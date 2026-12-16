@@ -1,0 +1,509 @@
+# Vintage Towns — Design
+
+> Status: **design mostly set (53 decisions); first slice defined.**
+> Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
+> This file is about what the mod *is*. Every decision is logged at the bottom.
+
+## The one-line idea
+
+**Living NPC towns that work like real towns: survivor communities that grow, build,
+trade, fight, and rise and fall in the world as if they were players.**
+
+_(Draft wording; refine as the design firms up.)_
+
+## What "as if they were players" means
+
+- **They decide for themselves.** No player assigns jobs or zones. A town looks at what it
+  needs (food, shelter, tools, space, safety) and its people choose what to do about it.
+- **They play by the same rules.** They gather real resources, craft with real recipes,
+  build with real blocks, and go through the same technology progression
+  (stone → copper → bronze → iron → …).
+- **They expand.** Towns claim land, put up new buildings, and grow in population.
+- **They interact.** With players, with other towns, and with the world's dangers.
+
+## Setting
+
+Towns are **survivor communities**: people who endured the collapse and are rebuilding in
+the rust world. Temporal storms, ruins and the dangers of the wilds are part of their daily
+life and the stories they tell. Bandits are partly people who fell outside those communities.
+
+## Towns
+
+- **Origin:** placed at world generation, **scattered** across the world (a town every few
+  thousand blocks), so explorers meet several and towns have neighbours.
+- **Varied starts:** some begin as camps, others as established villages with copper or
+  bronze, so the world feels like it has history.
+- **Size varies by town:** most stay small; some grow large depending on land, resources
+  and luck. (Hard caps will still be needed for performance.)
+- **Always living:** while no player is near, each town runs as an abstract simulation
+  (population, stockpiles, buildings, tech). Changes become real blocks and NPCs when a
+  player arrives.
+- **Rise and fall:** towns can grow, prosper, decline, and be abandoned through storms,
+  raids, hunger or rivals. The world keeps changing.
+- **Character:** each town has a few traits that shape its priorities, relations, and how
+  it treats outsiders and outcasts (see Town traits).
+- **Founded by players (rarely):** a player can found a new town, but it's **very
+  difficult** and must be far enough from other towns (see Founding a town).
+- **Gaining people:** births and families, outcasts and exiles joining, and rescued
+  survivors (from ruins or after storms; players can bring them in).
+- **Families:** NPCs form families only when the town has spare housing and food. Children
+  take a few in-game years to grow up, inherit their parents' traits, and tend to learn
+  their parents' craft.
+
+### Founding a town (players)
+Deliberately hard:
+- **Enough settlers:** a minimum number of willing NPCs (outcasts, exiles, rescued
+  survivors, or people from an existing town).
+- **A costly charter:** an expensive item or structure to found it.
+- **Splitting supplies:** settling out from an existing town means dividing its supplies
+  between the old town and the new one.
+- **A dangerous journey:** settlers and their supplies travel to the new site and must be
+  protected on the way.
+- **Targeted early:** bandits and other towns prefer to hit new player towns before they can
+  defend themselves.
+- **A trial period:** the town must hold together for a season or more before it counts as
+  a real town.
+- **Seasons drive the year:** spring planting, summer building, autumn harvest and
+  cellaring, winter survival. A bad harvest can sink a town.
+
+### Fallen towns
+An abandoned town can:
+- **Become ruins:** buildings stay and decay; players can explore and loot what's left.
+- **Be resettled:** migrants or a new group move in and rebuild.
+- **Be taken over by bandits:** it becomes a bandit camp.
+
+## NPCs
+
+- **Light identity:** each NPC has a name, a job, a few traits, and opinions of the player.
+  Personal, without simulating whole lives.
+- **Skills:** NPCs get better at jobs they practise (faster, better results, less waste),
+  and players or skilled NPCs can teach others.
+- **Migration is very rare:** only when a town is failing or has lost too many people.
+- **Death is permanent.** The town has to replace the person.
+- **The town remembers:** graves, mourning, lower morale. Deaths a player caused hurt that
+  player's standing.
+- **Skills die with them** unless they taught someone (or wrote it down; see Knowledge).
+
+## Town traits
+
+Starting set, as opposing pairs (a town leans one way or neither):
+
+| Trait pair | Effect |
+|---|---|
+| **Peaceful / Militant** | Avoids conflict vs. strong guards and quicker to fight |
+| **Mercantile / Self-sufficient** | Lives by trade vs. makes everything itself |
+| **Welcoming / Insular** | Takes in outsiders and outcasts vs. distrusts them |
+| **Devout / Practical** | Shrines, rituals and stability vs. tools and output |
+
+**Cultish (special trait):** a town can come to worship the storm creatures. They spare it,
+but **at a price**: sacrifices, strange demands, slow decay, or the creatures turning on them
+in the end. Other towns are likely to distrust a cultish town. Exactly what the price is
+remains open.
+
+## Technology and knowledge
+
+A town advances (stone → copper → bronze → iron → …) when it has all of:
+- **Resources:** it must find or trade for ore, clay, fuel and so on. A town with no copper
+  nearby depends on trade.
+- **Skilled people:** someone has to know the craft. Losing them can set the town back.
+- **Buildings:** kilns, forges, bloomeries before the tech can be used.
+
+Ways to speed it up or protect it:
+- **Teaching and trade:** players or other towns can teach NPCs or trade tools and know-how.
+- **Books and a library:** knowledge can be written down and stored, so it survives the
+  death of the person who knew it.
+- **Knowledge can be lost:** attacks and other events (a burned library, a killed smith)
+  can cost a town what it knew.
+- **Players and books:** players can read a town's books to learn crafts or lore. Books
+  are items, so they can be **stolen or traded**, and a library needs protecting in raids
+  and storms. (Players writing books for a town wasn't chosen.)
+
+## The people cycle
+
+People move between towns, outcast camps and bandits as circumstances change:
+
+```
+        exile / split / rebellion
+  TOWN ───────────────────────────▶ OUTCASTS
+   ▲                                  │   │
+   │   join (town can feed them,      │   │ hard times
+   │   player vouches, traits allow)  │   ▼
+   └──────────────────────────────────┘ BANDITS
+   ▲                                       │
+   └──────── reformed / redeemed ──────────┘
+```
+
+- **Towns exile people** when they can't support them, for example short on food in winter.
+  Exile can be forced, or people can leave voluntarily.
+- **Leaders can be exiled** too, depending on how bad their mistakes were.
+- **Outcasts** either try to join a town or turn to banditry, depending on the town and
+  the outcasts themselves.
+- **Outcasts who fall on hard times** may become bandits to survive.
+- **Bandits can be reformed** back into a town's people (see Bandits and outcasts).
+
+This ties the town lifecycle, rebellion, winter, bandits and migration into one system.
+
+## Players and towns
+
+A player can have any of three relationships with a town:
+
+- **Neighbour / outsider:** trade with it, help it, or clash with it.
+- **Member:** join the town and take part in its life.
+- **Leader / strong influence:** steer the town without giving direct orders.
+
+### Earning standing
+Standing per player per town, earned through:
+- **Trading:** fair trades and supplying what the town needs.
+- **Gifts and favours:** requests from individual NPCs and giving them things they want.
+
+### Membership
+What a member gets:
+- **A plot of land** set aside in the town for the player.
+- **A home** built and maintained for them.
+- **Shared resources:** town storage and services.
+- **Protection:** guards defend them and their property near the town.
+
+What's expected:
+- **Give as well as take.** Taking too much from storage without giving back lowers
+  standing; supplying goods raises it.
+- **Duties:** members contribute work, goods or defense.
+- **Taxes may apply to members**, depending on the town and server settings.
+- **One town at a time:** joining a town means leaving your previous one.
+- **Leaving, exile or inactivity:** the plot and home are held for a while (server setting),
+  then the town reclaims them. Stored items go to town storage or are returned.
+
+### How players learn what a town wants
+- **Talking to NPCs:** requests, opinions, rumours.
+- **Notice board:** needs, jobs, bounties and trade offers.
+- **Town screen:** standing, town status and relations; fuller for members and leaders.
+- **Signs in the world:** empty stores, damaged walls, hungry people, banners.
+
+### Leadership
+- **The town decides.** Townsfolk choose their leader based on standing and opinions.
+  A better-liked player or NPC can replace the current one.
+- **Leaders can change:** priorities (food, defense, expansion, trade) and taxes (a share of
+  food, resources, or gears, the game's currency).
+- **Overtaxing:** morale and opinions of the leader drop, and the town may pick someone
+  else. If it keeps going, townsfolk may leave or rebel.
+
+### Rebellion
+When townsfolk rebel, any of these can happen, depending on how bad things are:
+- **The leader is removed** and loses much of their standing.
+- **The leader is exiled**, depending on the severity of their mistakes.
+- **The town splits:** unhappy townsfolk leave as outcasts or found a new settlement.
+- **Fighting in the town:** rebels and loyalists can actually fight, damaging the town.
+
+### Towns near player land
+A **server setting**. **Default: respect land claims and keep a buffer** around player
+bases. Admins can loosen it.
+
+## Between towns
+
+### Trade
+- **Caravans travel** between towns along roads.
+- **Players can rob or escort** caravans, which affects their standing with towns.
+- **Markets:** each town has a market or trader where players buy and sell.
+- **Prices follow supply:** plentiful goods are cheap; scarce ones are expensive.
+
+### Rivalry and war
+- **War is rare, not the default.** Most rivalry is competition.
+- **Cause:** tension over land and resources building up until it boils over.
+- **Real fighting** when it happens: attacks, raids and seizing land.
+- **Endings:** a peace treaty (tribute, land changing hands), or fighting to the end.
+- Player leaders don't declare war directly (not chosen); war comes from the towns' own tensions.
+
+Players in wars:
+- **Members fight for their town** when asked.
+- **Outsiders can take sides**, gaining standing with one town and losing it with the other.
+- **Mercenaries:** towns at war can pay players to fight for them.
+- **Brokering peace:** a player with standing in both towns can help negotiate a treaty.
+
+### Migration
+Very rare: see NPCs.
+
+## Threats and defense
+
+### Temporal storms
+Storms hit towns, not just players:
+- **Creatures attack** near the town, and guards fight them.
+- **NPCs shelter** indoors; work stops and production drops.
+- **Damage and losses:** poorly defended towns can lose buildings, people or stores.
+- **Fear and morale:** repeated storms wear people down; very unstable areas may push
+  people to leave.
+
+### Bandits and outcasts
+Our own NPC faction, with camps placed in the world:
+- **Camps grow like towns** if left alone, getting stronger and raiding more.
+- **Camps can be destroyed** by players or town guards.
+- **Not all camps are bandits.** Some are **outcasts**, who may try to join a town or turn to
+  banditry depending on the town and the outcasts. A weakened bandit camp can also be reformed.
+- **Outcasts join a town when:** the town can feed and house them, a player with standing
+  vouches for them, and the town's traits allow it (welcoming towns accept; insular ones refuse).
+- Bandits raid towns and can take over fallen ones.
+
+Players joining bandits:
+- **Gain:** a share of raid and caravan loot, and a bandit camp as a base (living, storage,
+  recruiting).
+- **Cost:** hated by towns; guards may attack on sight.
+- **Redemption:** a player can leave the bandits and slowly rebuild standing with towns.
+
+### Other threats
+- **Rival towns** can attack (rarely; see War).
+- **Guards** protect the town and the area around it.
+- **Fortification:** towns build walls and choke points as they grow.
+
+## How towns build *(outline, proposed)*
+
+A mix of hand-made designs and procedural generation, split by what each does best:
+
+| Kind of structure | Approach | Why |
+|---|---|---|
+| **Landmark buildings** (smithy, meeting hall, temple, watchtower, gatehouse) | **Design library:** hand-made schematics | Need to look good and have a working layout; there are few of them |
+| **Homes, sheds, barns, workshops** | **Assembled from modules:** library parts (rooms, wall sections, roofs, doors) put together procedurally | Variety without hand-making every building |
+| **Walls, fences, palisades, gates** | **Procedural:** follow the town's edge and the terrain | Every town's shape and land are different |
+| **Roads, paths, bridges** | **Procedural:** link buildings, gates and other towns | Depend entirely on the layout |
+| **Fields, pens, orchards** | **Procedural:** shaped to fit open land | Depend on terrain and need |
+
+Applied to all of them:
+- **Materials follow the town:** the same design builds in whatever the town has and
+  can make (logs → planks → stone → brick; thatch → tiles), matching its tech level and
+  local resources.
+- **Fitting the terrain:** foundations, stilts, steps and terracing instead of flattening.
+- **Buildings change over time:** upgraded as the town advances (thatch roof → tile roof,
+  palisade → stone wall).
+- **Checked by the game's room detection:** a finished building must be enclosed and usable.
+- **Defense in the layout:** walls follow the edge, gates sit where roads enter, and choke
+  points use the terrain (ridges, rivers, narrow passes).
+- **Built block by block** by NPC builders when a player is near; built in one go when the
+  chunk loads otherwise.
+
+### Town layout *(decided 2026-12-17)*
+
+Towns should look grown, not planned on a grid:
+- **A reserved centre:** an open space kept free for a future central hall or castle (later
+  versions expand this). The well or meeting spot sits at its edge.
+- **Main roads:** from the centre, main roads leave in at least 2, preferably 3, roughly
+  cardinal directions. They follow the land, bending around hills, water and big trees rather than
+  running dead straight, and become the town's spine.
+- **Side paths:** branch off the main roads to reach buildings and work areas, also following
+  the terrain.
+- **Buildings along roads:** each faces the road it stands on, set back by a varying distance,
+  slightly offset and turned; spacing is uneven (a minimum gap, no fixed grid), giving clusters
+  and open patches.
+- **Growth outward:** new buildings fill along the roads from the centre outward; roads extend
+  as the town grows.
+- **Job areas at the edges:** fields, forests and dig sites are placed where the land suits them
+  (fields flat and near water, forestry where trees already are, dig sites where soil/clay/stone is
+  exposed), with homes kept near enough to the work.
+- **Terrain:** building sites prefer flat land; small differences are filled (free low-quality
+  fill dirt, a server setting) or dug away; paths are laid as packed dirt, later stone.
+
+## Main systems this needs
+
+| System | What it does |
+|---|---|
+| **Town planner** | Turns needs into goals into jobs ("short on food → expand farms → clear land → need axes"). The heart of the mod |
+| **Abstract simulation** | Runs every town cheaply while unloaded: population, stockpiles, buildings, tech, events |
+| **Materialization** | Turns abstract progress into blocks and NPCs when chunks load. One of the hardest problems |
+| **World generation** | Places starting towns (camps through villages) and bandit camps, and registers them |
+| **Building system** | Design library, module assembly, procedural walls/roads/fields, material and terrain fitting |
+| **NPC agents** | Real NPCs with jobs, needs, light identity, using the work adapters from TECHNICAL-FOUNDATIONS |
+| **Standing and membership** | Per-player standing per town; joining; leadership, priorities and taxes |
+| **Relations** | Town-to-town trade, rivalry, war, and memory of past conflict |
+| **Events** | Storms, bandit raids and town attacks; detailed when loaded, abstract when not |
+| **Combat and defense** | Guards, fortifications, raids and battles between towns |
+| **Lifecycle** | Rise, decline, abandonment, ruins, resettlement, bandit takeover, migration |
+| **People cycle** | Exile, outcasts, banditry, joining and reform; families and births |
+| **Knowledge** | Skills held by people, books and libraries, tech progression, losing knowledge |
+| **Founding** | Player-founded towns: settlers, charter, expedition, trial period |
+| **Communication** | NPC dialogue, notice boards, town screen |
+| **Server config** | Town density, size caps, land behaviour near players, offline simulation, conflict |
+
+## First playable slice
+
+**One living town.** A single world-generated town whose NPCs gather, eat, sleep, and build
+when a player is near. It proves the three core pieces together: NPC agents, the town
+planner, and the building system.
+
+- **Game version:** 1.22.7 (newest release as of 2026-12-16, .NET 10). Built to adapt to later versions (see [COMPATIBILITY.md](COMPATIBILITY.md)).
+- **Size:** 3–5 NPCs.
+- **Jobs:** woodcutter, gatherer/forager, farmer, builder.
+- **Buildings:** one hand-made design placed block by block first, then a module-built
+  hut (one room, door, roof, bed) to test the procedural path.
+
+**Progress:**
+- [x] Living townspeople (2026-12-16): spawn dressed and animated, wander, eat from town
+  storage when hungry, sleep in an assigned bed in an enclosed room at night. Town data
+  saves with the world. Confirmed in-game.
+- [x] Woodcutter (2026-12-16): takes an axe from storage, fells grown trees near town (not on
+  claims, not touching placed logs, sparing resin trees), collects drops, replants with a
+  collected seed, delivers to storage. Axe wears out. Assigned with `/vt npc job` for now.
+  Verified on a test server except walking; in-game test pending.
+- [x] Work areas (2026-12-17): one marker block per job; two markers of the same job at
+  opposite corners (≤ 64 apart, within 96 of a town) make a rectangular area, bedrock to sky,
+  for the nearest town. Forestry first: woodcutters cut only inside forestry areas; with none,
+  only outside the town (past its radius). Markers are creative-only for now. The same
+  mechanism is meant for farms, pastures, mines and so on; NPC towns can place their own later.
+- [x] Farmer (2026-12-17): works a farm area (farm markers): harvests, plants with crop
+  rotation (nutrient-based, avoids repeating), only crops forecast to ripen before frost, tills
+  with a hoe, levels the field to the lower marker's ground level (digs bumps, fills dips and
+  water with soil from storage), lays better soil from storage. Keeps seeds, stores produce.
+  Not yet: pumpkins, rice.
+- [x] Gatherer (2026-12-17): gathering area (gathering markers); picks ripe berries (bush
+  stays), reeds (root stays), mushrooms, loose sticks/stones/flint, items on the ground; delivers.
+- [x] Farmer watering + fertiliser (2026-12-17): waters dry crops with a watering can (refills at
+  water within 24 blocks), fertilises low plots with the best fertiliser in storage.
+- [x] Area outlines (2026-12-17): holding a marker outlines that job's areas (unpaired markers red).
+- [ ] Builder (next): designs from a blueprint tool and shipped files; town picks sites and plans
+  space for job areas, homes near work, paths; storage + simple crafting; scaffolding
+- [ ] Digger: dig sites worked layer by layer (soil, clay, sand, gravel, stone), terraced, fenced
+- [ ] Material processing: planks, cobble, thatch; clay forming and kiln firing (bricks, tiles)
+- [ ] Water: well building where no natural water is near
+- [ ] Town created by world generation instead of a command
+
+Deliberately left out of the first slice: the abstract simulation while unloaded, other
+towns, trade, bandits, events, standing and leadership. Each gets added on top once one
+town works.
+
+## Roles
+
+### Version 1 (first slice)
+Woodcutter, gatherer/forager, farmer, builder.
+
+### Future roles (not needed for version 1)
+
+**Defense**
+| Role | What they do |
+|---|---|
+| **Guard** | Protects the town. Gear level is capped |
+| **Knight** | Higher skill and gear than guards. Patrols inside and outside town, e.g. trade paths and around the walls |
+
+**Exploration**
+| Role | What they do |
+|---|---|
+| **Scout** | Explores for other towns, camps and resources, and maps the area for the town. **Must return to town** to report what they found |
+| **Prospector** | Searches for ore deposits; can mine what they find if the town has no miners. **Must return to town** to report where resources are |
+| **Adventurer** | Seeks out ruins that scouts found. Prefers to travel in groups, better at combat. Can escort other roles outside town, for a cost |
+
+**Crafting and production**
+| Role | What they do |
+|---|---|
+| **Cook** | Dedicated cook for the town's food |
+| **Blacksmith** | Makes anything metal |
+| **Tinker** | Makes technology and machines |
+| **Clothier** | Makes clothes and tans hides |
+| **Architect** | Advanced builder; needed for chiselled detail on buildings |
+
+**Town life**
+| Role | What they do |
+|---|---|
+| **Librarian** | Manages the town's knowledge; copies important books for storage or sale |
+| **Doctor** | Makes bandages and heals townsfolk; heals players for a cost |
+| **Trader** | Travels between towns, or runs a shop in town |
+| **Diplomat** | Runs the town and handles relations with other towns |
+
+### How the roles connect to other systems
+- **Scouts and prospectors** feed the **knowledge** system: the town only "knows" about a
+  place once someone returns to report it. A scout killed on the way back means the town
+  never learns what they found.
+- **Adventurers** turn scouted ruins into loot and lost knowledge (books), and their escort
+  service ties into protecting caravans and settler expeditions.
+- **Knights** patrolling trade paths are how towns protect **caravans** from bandits.
+- **Guard gear caps** keep defense tied to the town's **tech level** and smithing.
+- **Librarians** are how books get copied, so they protect against **losing knowledge**, and
+  sell copies as **trade** goods.
+- **Architects** give advanced towns visibly finer buildings (chiselled detail), so progress
+  shows in the town itself.
+- **Diplomats** give the town a voice in **relations**: treaties, trade agreements, ending wars.
+- **Doctors** reduce **permanent deaths**, which protects skills and morale.
+- **Traders** are the caravans and market stalls from the **trade** system.
+
+## Still open
+
+1. **Cult price:** exactly what a cultish town pays for being spared.
+2. **Founding distance:** how far from other towns a new town must be.
+3. **Child growth time:** how many in-game years to adulthood.
+4. **Miner:** prospectors mine "if no miners exist", so a dedicated miner role is implied;
+   add it to the future list?
+5. **Escort and healing costs:** paid in gears, goods, or standing?
+
+## Seeds (brainstorm, not decisions)
+
+Directions from Vintage Story itself, still unused. Mix, drop or replace freely.
+
+- **Homes, not huts.** NPCs judge the rooms they live in (size, light, warmth, items),
+  using the game's room detection.
+- **Known for something.** A town becomes known for what it makes, which shapes its trade.
+
+## Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| 1 | NPC towns are autonomous: they grow, build, gather, craft and interact as if they were players | The user's core vision (2026-12-16) |
+| 2 | Towns are placed at world generation, then grow from there | User choice (2026-12-16) |
+| 3 | Players can be neighbours/outsiders, join a town, or gain enough standing to lead or influence one | User choice (2026-12-16) |
+| 4 | Towns keep growing while unloaded, as an abstract simulation; changes appear when a player arrives | User choice (2026-12-16) |
+| 5 | Towns trade with each other and can be rivals or come into conflict | User choice (2026-12-16) |
+| 6 | Migration between towns is **very rare**: only when a town is failing or has lost too many people | User choice (2026-12-16) |
+| 7 | Towns face events: temporal storms hitting towns, bandit raids | User choice (2026-12-16) |
+| 8 | Guard NPCs protect the town and the area around it; towns build walls and choke points | User choice (2026-12-16) |
+| 9 | Buildings come from a mix of a design library and procedural generation | User choice (2026-12-16) |
+| 10 | Town size varies by town | User choice (2026-12-16) |
+| 11 | Towns are scattered: one every few thousand blocks | User choice (2026-12-16) |
+| 12 | NPCs have light identity: name, job, a few traits, opinions of the player | User choice (2026-12-16) |
+| 13 | Towns start varied: some camps, some established villages with copper or bronze | User choice (2026-12-16) |
+| 14 | Towns rise and fall: they can prosper, decline and be abandoned | User choice (2026-12-16) |
+| 15 | Standing is earned through trading, and through gifts and favours | User choice (2026-12-16) |
+| 16 | Bandits are our own NPC faction, partly outcasts and survivors of failed towns | User choice (2026-12-16) |
+| 17 | How towns treat land near players is a server setting | User choice (2026-12-16) |
+| 18 | Towns are survivor communities rebuilding in the rust world | User choice (2026-12-16) |
+| 19 | Fallen towns become ruins, can be resettled, or can be taken over by bandits | User choice (2026-12-16) |
+| 20 | Leaders can set priorities and collect taxes (food, resources, gears) | User choice (2026-12-16) |
+| 21 | Rival towns can really fight, including attacks and seizing land | User choice (2026-12-16) |
+| 22 | Land near players defaults to: respect claims and keep a buffer | User choice (2026-12-16) |
+| 23 | The town chooses its leader; a better-liked player or NPC can replace them | User choice (2026-12-16) |
+| 24 | War is rare. It comes from tension over land and resources, and ends in a treaty or a fight to the end | User choice (2026-12-16) |
+| 25 | Storms bring creature attacks, sheltering, damage and losses, and lower morale | User choice (2026-12-16) |
+| 26 | Members get a plot, a home, shared resources and protection; they're expected to give back, and may be taxed | User choice (2026-12-16) |
+| 27 | Overtaxing causes unrest and replacement; if it continues, people leave or rebel | User choice (2026-12-16) |
+| 28 | Bandit camps grow, can be destroyed or reformed, and players can join them; some camps are outcasts who can join a town | User choice (2026-12-16) |
+| 29 | Trade: caravans travel, players can rob or escort them, towns have markets, prices follow supply | User choice (2026-12-16) |
+| 30 | Seasons strongly drive town life; a bad harvest can sink a town | User choice (2026-12-16) |
+| 31 | Each town has a few traits that shape its decisions | User choice (2026-12-16) |
+| 32 | NPCs improve at jobs they practise and can be taught by players or skilled NPCs | User choice (2026-12-16) |
+| 33 | A player belongs to one town at a time | User choice (2026-12-16) |
+| 34 | Rebellion can remove or exile the leader, split the town, or cause fighting inside it | User choice (2026-12-16) |
+| 35 | Towns exile people (forced or voluntary) when they can't support them, e.g. winter food shortage | User choice (2026-12-16) |
+| 36 | Outcasts either join a town or turn to banditry; hard times push them toward banditry | User choice (2026-12-16) |
+| 37 | Players in wars: members fight, outsiders take sides, mercenaries, brokering peace | User choice (2026-12-16) |
+| 38 | Players can join bandits: share of loot, a camp base, hated by towns, can redeem | User choice (2026-12-16) |
+| 39 | Outcasts join a town if it can feed them, a player vouches, and its traits allow it | User choice (2026-12-16) |
+| 40 | Players can found a town, but it's very difficult and must be far from other towns | User choice (2026-12-16) |
+| 41 | Towns gain people through births and families, outcasts and exiles, and rescued survivors | User choice (2026-12-16) |
+| 42 | NPC death is permanent and remembered; skills are lost unless taught or written down | User choice (2026-12-16) |
+| 43 | Players learn about towns by talking to NPCs, notice boards, a town screen, and signs in the world | User choice (2026-12-16) |
+| 44 | Tech needs resources, skilled people and buildings; teaching and trade speed it up | User choice (2026-12-16) |
+| 45 | Books and libraries store knowledge; attacks and events can destroy it | User choice (2026-12-16) |
+| 46 | A departed member's plot is held for a while, then reclaimed | User choice (2026-12-16) |
+| 47 | Starting traits: Peaceful/Militant, Mercantile/Self-sufficient, Welcoming/Insular, Devout/Practical; cults as an idea | User choice (2026-12-16) |
+| 48 | First playable slice: one living town | User choice (2026-12-16) |
+| 49 | Cultish is a town trait: spared by storm creatures, at a price | User choice (2026-12-16) |
+| 50 | Founding needs settlers, a costly charter, split supplies, a protected journey, and a trial period; new towns are targeted early | User choice (2026-12-16) |
+| 51 | Families need homes and food; children grow up over time, inherit traits, and learn their parents' craft | User choice (2026-12-16) |
+| 52 | Players can read town books; books can be stolen or traded; libraries need protecting | User choice (2026-12-16) |
+| 53 | First slice: current stable version, 3–5 NPCs, woodcutter/gatherer/farmer/builder, a hand-made design then a module-built hut | User choice (2026-12-16) |
+| 54 | Future roles (not version 1): guard, knight, scout, prospector, adventurer, cook, blacksmith, tinker, clothier, architect, librarian, doctor, trader, diplomat | User's list (2026-12-16) |
+| 55 | Scouts and prospectors must return to town before the town knows what they found | User's list (2026-12-16) |
+| 56 | Build against the newest game version (1.22 line, .NET 10) | User choice (2026-12-16) |
+| 57 | Keep the mod easy to adapt to newer game versions; follow the rules in COMPATIBILITY.md | User choice (2026-12-16) |
+| 58 | Work areas are marked with two corner markers per job (forestry, farm, gathering, ...); woodcutters cut only in forestry areas, else only outside the town | User choice (2026-12-17) |
+| 59 | Farmer tills, levels the field flat, lays better soil from storage, rotates crops, plants only what ripens before frost, keeps seeds and stores the rest | User choice (2026-12-17) |
+| 60 | Water: towns start near rivers/lakes where possible; otherwise they build a well (a shaft with a water source) early on | User choice (2026-12-17) |
+| 61 | Building designs: copied from what players build (blueprint tool) and shipped with the mod; module-assembled buildings come after 1.0 | User choice (2026-12-17) |
+| 62 | The town chooses its own building sites, planning space for job areas (fields, forests, dig sites) with homes near the work, adapting to terrain and laying paths | User choice (2026-12-17) |
+| 63 | Builders take materials from storage, craft simple ones themselves, and use scaffolding for high parts | User choice (2026-12-17) |
+| 64 | Raw building materials (soil, clay, sand, gravel, stone) come from dig sites worked by a digger job, layer by layer | User choice (2026-12-17) |
+| 65 | Dug-out sites are left terraced and safe; builders put a perimeter fence around them when they can | User choice (2026-12-17) |
+| 66 | Towns process materials themselves in v1, including clay forming and kiln firing (bricks, tiles) | User choice (2026-12-17) |
+| 67 | Town layout is organic: reserved centre (future hall/castle), main roads in 2-3 cardinal directions following the terrain, buildings along roads facing them with uneven spacing, job areas at the edges | User choice (2026-12-17) |
+| 68 | Towns may fill under fields and foundations with free low-quality soil (server setting, on by default) | User choice (2026-12-17) |

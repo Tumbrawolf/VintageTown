@@ -1,0 +1,421 @@
+using System;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration.Ai;
+
+/// <summary>
+/// The woodcutter's working day, one step per run:
+/// deliver carried goods to town storage, fetch an axe from storage if not holding one,
+/// or walk to the nearest free tree, chop it down, collect what it drops and replant it.
+/// Doesn't work during sleep hours. Lower priority than eating and sleeping, so those interrupt it.
+/// </summary>
+public class AiTaskTownWoodcutter : AiTaskTownBase
+{
+    public const string Code = "vintagetowns-woodcutter";
+
+    private enum Step { Deliver, FetchAxe, Chop, Collect }
+
+    private readonly int workRadius;
+    private readonly bool spareResinTrees;
+    private readonly double bedtimeHour, wakeHour;
+    private readonly float chopSecondsBase, chopSecondsPerLog, chopSecondsMax;
+    private readonly string chopAnimation;
+
+    /// <summary>Trees this woodcutter couldn't walk to, skipped until the given time (ms).</summary>
+    private readonly System.Collections.Generic.Dictionary<string, long> unreachableUntil = new();
+    private const long UnreachableSkipMs = 10 * 60_000;
+
+    /// <summary>Where the last tree came down, and until when (ms) to go back for what it dropped.</summary>
+    private BlockPos? lastFell;
+    private long lastFellSince, collectUntil;
+    private const long CollectForMs = 15 * 60_000;
+
+    private Step step;
+    private BlockCoord target;
+    private BlockPos? treeBase;
+    private bool chopping;
+    private System.Collections.Generic.List<string> chopAnims = new();
+    private float chopTime, chopNeeded, soundTime;
+
+    private static readonly AssetLocation[] ChopSounds =
+    {
+        new("game:sounds/block/chop1"), new("game:sounds/block/chop2"), new("game:sounds/block/chop3"),
+    };
+    private static readonly AssetLocation FellSound = new("game:sounds/effect/treefell");
+
+    public AiTaskTownWoodcutter(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
+        : base(entity, taskConfig, aiConfig)
+    {
+        workRadius = taskConfig["workRadius"].AsInt(40);
+        spareResinTrees = taskConfig["spareResinTrees"].AsBool(true);
+        bedtimeHour = taskConfig["bedtimeHour"].AsDouble(20);
+        wakeHour = taskConfig["wakeHour"].AsDouble(6);
+        chopSecondsBase = taskConfig["chopSecondsBase"].AsFloat(3);
+        chopSecondsPerLog = taskConfig["chopSecondsPerLog"].AsFloat(0.5f);
+        chopSecondsMax = taskConfig["chopSecondsMax"].AsFloat(40);
+        chopAnimation = taskConfig["chopAnimation"].AsString("hit");
+    }
+
+    private EntityTownsperson? Person => entity as EntityTownsperson;
+
+    private ItemSlot? AxeSlot => Person?.RightHandItemSlot;
+
+    private static bool IsAxe(ItemStack? stack) => stack?.Collectible.Tool == EnumTool.Axe;
+
+    /// <summary>Records what the woodcutter is up to (shown by /vt town info) and logs it when debugging.</summary>
+    private bool Doing(string activity, bool result)
+    {
+        if (Person != null) Person.Activity = activity;
+        return Why(activity, result);
+    }
+
+    public override bool ShouldExecute()
+    {
+        if (WaitingToRetry) return Why("waiting to retry after a failed walk");
+        if (!PreconditionsSatisfied()) return Why("preconditions not met");
+        var m = Membership();
+        if (m == null) return Why("not linked to a town");
+        var (town, npc) = m.Value;
+        if (npc.Job != Jobs.Woodcutter) return Why("not a woodcutter");
+
+        var mod = Mod;
+        var tp = Person;
+        if (mod?.Trees == null || tp?.Carry == null) return Why("not ready");
+        if (!mod.SelfCheck.IsAvailable("woodcutter")) return Doing("can't work: woodcutting is disabled (see /vt selfcheck)", false);
+        if (Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour)) return Doing("done working for the day", false);
+
+        var from = entity.Pos.XYZ;
+
+        // 1. Bring home what's being carried: when the bag is full, or nothing is left to pick up.
+        var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
+        var loose = FindLooseDrop();
+        if (carried != null && (loose == null || tp.Carry.All(s => !s.Empty)))
+        {
+            var dest = TownStorage.FindNearestWithRoomFor(world, town, from, carried);
+            if (dest == null) return Doing($"carrying {Describe(tp)}, but town storage is full", false);
+            step = Step.Deliver;
+            target = dest.Value;
+            return Doing($"bringing {Describe(tp)} to storage at {target}", true);
+        }
+
+        // 2. Go back for what the last tree dropped that didn't fit in the bag.
+        if (loose != null)
+        {
+            step = Step.Collect;
+            var lp = loose.Pos.AsBlockPos;
+            target = new BlockCoord(lp.X, lp.Y, lp.Z);
+            return Doing($"picking up what the tree at {lastFell} dropped", true);
+        }
+
+        // 3. Get an axe.
+        if (AxeSlot == null) return Doing("can't hold tools", false);
+        if (!IsAxe(AxeSlot.Itemstack))
+        {
+            var axe = TownStorage.FindNearest(world, town, from, IsAxe);
+            if (axe == null) return Doing("needs an axe: put one in town storage", false);
+            step = Step.FetchAxe;
+            target = axe.Value.storage;
+            return Doing($"fetching an axe from storage at {target}", true);
+        }
+
+        // 4. Find a tree.
+        long now = world.ElapsedMilliseconds;
+        var tree = mod.Trees.FindTreeFor(town, npc.Id, from, workRadius, spareResinTrees,
+            b => unreachableUntil.TryGetValue(TreeFinder.KeyOf(b), out long until) && until > now, out string reason);
+        if (tree == null) return Doing(reason, false);
+        step = Step.Chop;
+        treeBase = tree;
+        target = new BlockCoord(tree.X, tree.Y, tree.Z);
+        return Doing($"going to fell the tree at {target}", true);
+    }
+
+    public override void StartExecute()
+    {
+        base.StartExecute();
+        chopping = false;
+        chopTime = 0;
+        soundTime = 0;
+        WalkTo(target, step == Step.Chop ? 2.0f : 1.8f);
+    }
+
+    private bool Arrived(double within) =>
+        reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
+
+    public override bool ContinueExecute(float dt)
+    {
+        if (failed)
+        {
+            if (step == Step.Chop && treeBase != null)
+            {
+                unreachableUntil[TreeFinder.KeyOf(treeBase)] = world.ElapsedMilliseconds + UnreachableSkipMs;
+                Doing($"can't reach the tree at {target}; trying another", false);
+            }
+            ReleaseTree();
+            return false;
+        }
+
+        switch (step)
+        {
+            case Step.Deliver:
+                if (!Arrived(2.5)) return true;
+                Deliver();
+                return false;
+
+            case Step.Collect:
+                if (!Arrived(2.0)) return true;
+                if (Person?.Carry != null)
+                {
+                    int got = PickUpAround(Person, entity.Pos.XYZ, 4, 3, lastFellSince);
+                    Person.SaveCarry();
+                    Doing($"picked up {got} item(s)", false);
+                }
+                return false;
+
+            case Step.FetchAxe:
+                if (!Arrived(2.5)) return true;
+                TakeAxe();
+                return false;
+
+            default:
+                return ContinueChopping(dt);
+        }
+    }
+
+    private bool ContinueChopping(float dt)
+    {
+        var mod = Mod;
+        var npcId = Membership()?.npc.Id;
+        if (mod?.Trees == null || treeBase == null || npcId == null) return false;
+
+        if (!chopping)
+        {
+            if (!Arrived(3.0)) return true;
+            var tree = mod.Trees.GetTree(Membership()?.town, treeBase, spareResinTrees, out string problem);
+            if (tree == null)
+            {
+                Doing("tree no longer usable: " + problem, false);
+                ReleaseTree();
+                return false;
+            }
+            int logs = tree.Count(p => mod.Trees.IsLog(world.BlockAccessor.GetBlock(p)));
+            int tier = Math.Max(1, AxeSlot?.Itemstack?.Collectible.ToolTier ?? 1);
+            chopNeeded = Math.Min(chopSecondsMax, chopSecondsBase + chopSecondsPerLog * logs) / (1 + 0.25f * (tier - 1));
+
+            pathTraverser.Stop();
+            if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+            chopAnims = AnimationUtil.Start(entity, chopAnimation);
+            chopping = true;
+            Doing($"chopping the tree at {target} ({logs} logs, {chopNeeded:0}s)", true);
+        }
+
+        FaceTree();
+        chopTime += dt;
+        soundTime += dt;
+        if (soundTime >= 0.9f)
+        {
+            soundTime = 0;
+            world.PlaySoundAt(ChopSounds[world.Rand.Next(ChopSounds.Length)],
+                treeBase.X + 0.5, treeBase.Y + 0.5, treeBase.Z + 0.5, null, true, 24, 1);
+            mod.Trees.Renew(treeBase, npcId);
+        }
+
+        if (chopTime < chopNeeded) return true;
+        Fell();
+        return false;
+    }
+
+    private void FaceTree()
+    {
+        if (treeBase == null) return;
+        double dx = treeBase.X + 0.5 - entity.Pos.X;
+        double dz = treeBase.Z + 0.5 - entity.Pos.Z;
+        entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
+    }
+
+    private void Fell()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var mod = Mod;
+        var tp = Person;
+        var m = Membership();
+        if (mod?.Trees == null || tp?.Carry == null || treeBase == null || m == null) return;
+        var (town, _) = m.Value;
+
+        var tree = mod.Trees.GetTree(Membership()?.town, treeBase, spareResinTrees, out string problem, trimToThisTree: true);
+        if (tree == null)
+        {
+            Doing("tree no longer usable: " + problem, false);
+            ReleaseTree();
+            return;
+        }
+
+        var ba = world.BlockAccessor;
+        string? wood = ba.GetBlock(treeBase).Variant["wood"];
+        long fellStart = world.ElapsedMilliseconds;
+        int logs = 0, top = treeBase.Y;
+
+        // Break blocks the way the game's axe does: through BreakBlock (so leaves around get
+        // their decay check and neighbours update), with fewer drops from each further leaf.
+        float leavesMul = 1f, branchyMul = 0.8f;
+        foreach (var p in tree.OrderByDescending(p => p.Y))
+        {
+            var block = ba.GetBlock(p);
+            if (block.Id == 0) continue;
+            bool isLeaves = block.BlockMaterial == EnumBlockMaterial.Leaves;
+            bool isBranchy = block.Code.Path.Contains("branchy");
+            if (mod.Trees.IsLog(block)) logs++;
+            top = Math.Max(top, p.Y);
+
+            ba.BreakBlock(p, null, isLeaves ? leavesMul : isBranchy ? branchyMul : 1f);
+
+            if (isLeaves && leavesMul > 0.03f) leavesMul *= 0.85f;
+            if (isBranchy && branchyMul > 0.015f) branchyMul *= 0.7f;
+        }
+
+        PickUpDrops(tp, treeBase, top, fellStart);
+        lastFell = treeBase.Copy();
+        lastFellSince = fellStart;
+        collectUntil = fellStart + CollectForMs;
+        world.PlaySoundAt(FellSound, treeBase.X + 0.5, treeBase.Y + 0.5, treeBase.Z + 0.5, null, false, 32, 1);
+
+        var axe = AxeSlot;
+        if (axe?.Itemstack != null)
+        {
+            axe.Itemstack.Collectible.DamageItem(world, entity, axe, Math.Max(1, logs), true);
+            axe.MarkDirty();
+        }
+
+        bool replanted = wood != null && Replant(tp, treeBase, wood);
+        tp.SaveCarry();
+        mod.Trees.Invalidate(town);
+        ReleaseTree();
+        Doing($"felled a tree at {target}: {logs} logs{(replanted ? ", replanted" : "")}", false);
+        DebugLog($"felling took {watch.ElapsedMilliseconds} ms for {tree.Count} blocks");
+    }
+
+    /// <summary>Collects what the felled tree dropped (items spawned since <paramref name="since"/>) into the carry bag.</summary>
+    private void PickUpDrops(EntityTownsperson tp, BlockPos treeBase, int top, long since)
+    {
+        double half = (top - treeBase.Y) / 2.0 + 2;
+        var center = new Vec3d(treeBase.X + 0.5, treeBase.Y + half - 1, treeBase.Z + 0.5);
+        PickUpAround(tp, center, 40, (float)half + 4, since);
+    }
+
+    /// <summary>Puts items lying around (spawned since <paramref name="since"/>) into the bag. Returns how many were taken.</summary>
+    private int PickUpAround(EntityTownsperson tp, Vec3d center, float horRange, float vertRange, long since)
+    {
+        int taken = 0;
+        var items = world.GetEntitiesAround(center, horRange, vertRange,
+            e => e is EntityItem ei && ei.Alive && ei.itemSpawnedMilliseconds >= since);
+        foreach (EntityItem item in items)
+        {
+            var source = new DummySlot(item.Itemstack);
+            int before = source.StackSize;
+            while (!source.Empty)
+            {
+                var target = tp.Carry!.GetBestSuitedSlot(source, null, null)?.slot;
+                if (target == null || source.TryPutInto(world, target, source.StackSize) <= 0) break;
+            }
+            taken += before - source.StackSize;
+            if (source.Empty) item.Die(EnumDespawnReason.PickedUp);
+            else item.Itemstack = source.Itemstack; // bag full: the rest stays on the ground
+        }
+        return taken;
+    }
+
+    /// <summary>The nearest item still lying around the last felled tree, if it's worth going back for.</summary>
+    private EntityItem? FindLooseDrop()
+    {
+        if (lastFell == null) return null;
+        if (world.ElapsedMilliseconds > collectUntil) { lastFell = null; return null; }
+        var center = new Vec3d(lastFell.X + 0.5, lastFell.Y + 2, lastFell.Z + 0.5);
+        var items = world.GetEntitiesAround(center, 40, 12,
+            e => e is EntityItem ei && ei.Alive && ei.itemSpawnedMilliseconds >= lastFellSince);
+        var from = entity.Pos.XYZ;
+        var nearest = items.OfType<EntityItem>().OrderBy(e => e.Pos.SquareDistanceTo(from)).FirstOrDefault();
+        if (nearest == null) lastFell = null;
+        return nearest;
+    }
+
+    /// <summary>Plants a sapling where the tree stood, using a matching tree seed it collected.</summary>
+    private bool Replant(EntityTownsperson tp, BlockPos pos, string wood)
+    {
+        var ba = world.BlockAccessor;
+        if (ba.GetBlock(pos).Id != 0) return false;
+        var ground = ba.GetBlock(pos.DownCopy());
+        if (ground.Fertility <= 0) return false;
+
+        var sapling = world.GetBlock(new AssetLocation("game", $"sapling-{wood}-free"));
+        var seedCode = new AssetLocation("game", $"treeseed-{wood}");
+        var seedSlot = tp.Carry!.FirstOrDefault(s => s.Itemstack?.Collectible.Code.Equals(seedCode) == true);
+        if (sapling == null || seedSlot == null) return false;
+
+        ba.SetBlock(sapling.BlockId, pos);
+        if (sapling.EntityClass != null && ba.GetBlockEntity(pos) == null) ba.SpawnBlockEntity(sapling.EntityClass, pos);
+        seedSlot.TakeOut(1);
+        seedSlot.MarkDirty();
+        return true;
+    }
+
+    private void Deliver()
+    {
+        var tp = Person;
+        if (tp?.Carry == null) return;
+        int moved = TownStorage.Deposit(world, target, tp.Carry);
+        tp.SaveCarry();
+        Doing($"delivered {moved} item(s) to storage at {target}", false);
+    }
+
+    private void TakeAxe()
+    {
+        var hand = AxeSlot;
+        var inv = TownStorage.Inventory(world, target);
+        if (hand == null || inv == null || !hand.Empty && IsAxe(hand.Itemstack)) return;
+
+        var axeSlot = inv.FirstOrDefault(s => IsAxe(s.Itemstack));
+        if (axeSlot == null) return;
+
+        // Whatever was in the hand goes into the carry bag (delivered back to storage later).
+        if (!hand.Empty && Person?.Carry != null)
+        {
+            TownStorage.GiveOrDrop(world, Person.Carry, hand.TakeOutWhole(), entity.Pos.XYZ);
+            Person.SaveCarry();
+        }
+
+        hand.Itemstack = axeSlot.TakeOutWhole();
+        axeSlot.MarkDirty();
+        hand.MarkDirty();
+        Doing("took an axe from storage", false);
+    }
+
+    private void ReleaseTree()
+    {
+        var npcId = Membership()?.npc.Id;
+        if (treeBase != null && npcId != null) Mod?.Trees?.Release(treeBase, npcId);
+    }
+
+    private static string Describe(EntityTownsperson tp)
+    {
+        var parts = tp.Carry!.Where(s => !s.Empty)
+            .GroupBy(s => s.Itemstack!.GetName())
+            .Select(g => $"{g.Sum(s => s.StackSize)} {g.Key}");
+        return string.Join(", ", parts);
+    }
+
+    public override void FinishExecute(bool cancelled)
+    {
+        AnimationUtil.Stop(entity, chopAnims);
+        chopAnims.Clear();
+        chopping = false;
+        bool treeUnreachable = failed && step == Step.Chop;
+        base.FinishExecute(cancelled);
+        // An unreachable tree is skipped instead; no need to wait before trying the next one.
+        if (treeUnreachable) retryAfterMs = 0;
+    }
+}

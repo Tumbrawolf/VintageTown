@@ -1,0 +1,77 @@
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
+using Vintagestory.GameContent;
+
+namespace VintageTowns.Integration.Entities;
+
+/// <summary>
+/// A member of a town. Builds on the game's villager so it gets the villager's body,
+/// clothing, animations and voice. Listed in docs/COMPATIBILITY.md (known fragile spots).
+/// </summary>
+public class EntityTownsperson : EntityVillager
+{
+    public const string ClassName = "VintageTowns.EntityTownsperson";
+
+    /// <summary>Slots in the bag a townsperson carries goods in (logs, harvest) until delivered.</summary>
+    public const int CarrySlots = 16;
+
+    private const string TownIdKey = "vintagetownsTownId";
+    private const string NpcIdKey = "vintagetownsNpcId";
+    private const string CarryKey = "vintagetownsCarry";
+
+    public string TownId
+    {
+        get => WatchedAttributes.GetString(TownIdKey, "");
+        set => WatchedAttributes.SetString(TownIdKey, value);
+    }
+
+    public string NpcId
+    {
+        get => WatchedAttributes.GetString(NpcIdKey, "");
+        set => WatchedAttributes.SetString(NpcIdKey, value);
+    }
+
+    /// <summary>Goods being carried. Server side only; saved with the entity.</summary>
+    public InventoryGeneric? Carry { get; private set; }
+
+    /// <summary>What the townsperson is doing, for /vt town info. Not saved.</summary>
+    public string Activity { get; set; } = "";
+
+    public bool IsCarrying => Carry != null && Carry.Any(s => !s.Empty);
+
+    public override void Initialize(EntityProperties properties, ICoreAPI api, long InChunkIndex3d)
+    {
+        base.Initialize(properties, api, InChunkIndex3d);
+        if (api.Side != EnumAppSide.Server) return;
+
+        Carry = new InventoryGeneric(CarrySlots, "vintagetownscarry-" + EntityId, api);
+        var tree = WatchedAttributes.GetTreeAttribute(CarryKey);
+        if (tree != null)
+        {
+            Carry.FromTreeAttributes(tree);
+            Carry.ResolveBlocksOrItems();
+        }
+    }
+
+    /// <summary>Writes the carried goods into the entity's saved attributes. Call after changing them.</summary>
+    public void SaveCarry()
+    {
+        if (Carry == null) return;
+        var tree = new TreeAttribute();
+        Carry.ToTreeAttributes(tree);
+        WatchedAttributes[CarryKey] = tree;
+        WatchedAttributes.MarkPathDirty(CarryKey);
+    }
+
+    public override void Die(EnumDespawnReason reason = EnumDespawnReason.Death, DamageSource? damageSourceForDeath = null)
+    {
+        if (Api?.Side == EnumAppSide.Server && reason == EnumDespawnReason.Death && Carry != null)
+        {
+            Carry.DropAll(Pos.XYZ);
+            SaveCarry();
+        }
+        base.Die(reason, damageSourceForDeath);
+    }
+}

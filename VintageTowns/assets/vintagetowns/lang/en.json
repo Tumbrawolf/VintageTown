@@ -1,0 +1,9 @@
+{
+	"block-workmarker-forestry": "Forestry marker",
+	"blockdesc-workmarker-forestry": "Place two at opposite corners near a town: its woodcutters will fell trees only inside that area.",
+	"block-workmarker-farm": "Farm marker",
+	"blockdesc-workmarker-farm": "Place two at opposite corners near a town: its farmers will level, till, plant and harvest that area. The field is level with the ground under the lower marker.",
+	"block-workmarker-gathering": "Gathering marker",
+	"blockdesc-workmarker-gathering": "Place two at opposite corners near a town: its gatherers will pick ripe berries, reeds, mushrooms, loose sticks, stones and flint, and items lying on the ground in that area.",
+	"vintagetowns-hold-marker-hint": "Holding a marker shows this job's areas as outlines."
+}

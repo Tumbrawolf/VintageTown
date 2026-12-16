@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using ProtoBuf;
+
+namespace VintageTowns.Core.Data;
+
+/// <summary>
+/// One town. Plain data only: no game API types, so Core stays independent of the game.
+/// </summary>
+[ProtoContract]
+public class TownData
+{
+    [ProtoMember(1)]
+    public string Id { get; set; } = "";
+
+    [ProtoMember(2)]
+    public string Name { get; set; } = "";
+
+    [ProtoMember(3)]
+    public BlockCoord Center { get; set; }
+
+    /// <summary>In-game total days when the town was founded.</summary>
+    [ProtoMember(4)]
+    public double FoundedTotalDays { get; set; }
+
+    [ProtoMember(5)]
+    public List<string> Traits { get; set; } = new();
+
+    [ProtoMember(6)]
+    public List<NpcData> Npcs { get; set; } = new();
+
+    /// <summary>Beds (head block) inside enclosed rooms, found by the last scan.</summary>
+    [ProtoMember(7)]
+    public List<BlockCoord> Beds { get; set; } = new();
+
+    /// <summary>Storage containers found by the last scan.</summary>
+    [ProtoMember(8)]
+    public List<BlockCoord> Storage { get; set; } = new();
+
+    [ProtoMember(9)]
+    public double LastScanTotalHours { get; set; }
+
+    /// <summary>How far (blocks, horizontally) the town reaches from its center.</summary>
+    [ProtoMember(10)]
+    public int Radius { get; set; } = 24;
+
+    /// <summary>Work-area corner markers placed for this town (see WorkAreas).</summary>
+    [ProtoMember(11)]
+    public List<WorkMarker> Markers { get; set; } = new();
+
+    /// <summary>Last crop grown on each farm plot ("x,y,z" -> crop type), for crop rotation.</summary>
+    [ProtoMember(12)]
+    public Dictionary<string, string> PlotCrops { get; set; } = new();
+}
+
+/// <summary>A placed work-area marker: one corner of an area for a job ("forestry", ...).</summary>
+[ProtoContract]
+public class WorkMarker
+{
+    [ProtoMember(1)] public string Job { get; set; } = "";
+    [ProtoMember(2)] public BlockCoord Pos { get; set; }
+}
+
+[ProtoContract]
+public struct BlockCoord
+{
+    [ProtoMember(1)] public int X { get; set; }
+    [ProtoMember(2)] public int Y { get; set; }
+    [ProtoMember(3)] public int Z { get; set; }
+
+    public BlockCoord(int x, int y, int z) { X = x; Y = y; Z = z; }
+
+    public double DistanceSq(double x, double y, double z)
+    {
+        double dx = X + 0.5 - x, dy = Y - y, dz = Z + 0.5 - z;
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    public override string ToString() => $"{X}, {Y}, {Z}";
+}

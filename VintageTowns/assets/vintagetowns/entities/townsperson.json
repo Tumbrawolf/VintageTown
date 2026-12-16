@@ -1,0 +1,642 @@
+{
+	// Townsperson: a member of a Vintage Towns town.
+	// The client section (shape, behaviors, animations) is copied from the game's villager
+	// (survival/entities/humanoid/villager.json, game 1.22.7) with asset paths pointed at the
+	// "game" domain. Listed in docs/COMPATIBILITY.md under known fragile spots.
+	code: "townsperson",
+	class: "VintageTowns.EntityTownsperson",
+	tags: ["humanoid", "human", "habitat-land", "townsperson"],
+	weight: 80,
+	canClimb: true,
+	hitboxSize: { x: 0.6, y: 1.75 },
+	deadHitboxSize: { x: 0.75, y: 0.5 },
+	behaviorConfigs: {
+		nametag: { showtagonlywhentargeted: true },
+		conversable: { dialogue: "game:config/dialogue/villager", approachPlayer: false }
+	},
+	variantgroups: [
+		{ code: "gender", states: ["male", "female"] }
+	],
+	attributes: {
+		frostOverlayThreshold: -10,
+		voiceSoundsByType: {
+			"*-male": [ "game:sounds/voice/duduk/", "game:sounds/voice/harp/", "game:sounds/voice/oboe/", "game:sounds/voice/ocarina/", "game:sounds/voice/trumpet/", "game:sounds/voice/tuba/" ],
+			"*-female": [ "game:sounds/voice/altoflute/", "game:sounds/voice/harp/", "game:sounds/voice/oboe/" ]
+		},
+		personality: "balanced",
+		personalities: {
+			"balanced": { chordDelayMul: 1.3, pitchModifier: 0.7, volumneModifier: 1.1 }
+		},
+		shouldSwivelFromMotion: false,
+		outfitConfigFileNameByType: {
+			"*-male": "game:villageraccessories-male",
+			"*-female": "game:villageraccessories-female"
+		},
+		deathByMultiplier: 0
+	},
+	client: {
+		renderer: "Shape",
+		shapeByType: {
+			"*": { base: "game:entity/humanoid/villager-{gender}" }
+		},
+		behaviors: [
+			{ code: "villagerinventory" },
+			{ code: "nametag", "showtagonlywhentargeted": true },
+			{ code: "repulseagents" },
+			{ code: "controlledphysics", stepHeight: 1.01 },
+			{ code: "interpolateposition" },
+			{ code: "conversable" }
+		],
+		animations: [
+			{
+				code: "idle",
+				animation: "idle",
+				blendMode: "Average",
+				triggeredBy: { defaultAnim: true }
+			},
+			{
+				code: "sleep",
+				animation: "lie",
+				blendMode: "Add"
+			},
+			{
+				code: "die",
+				animation: "die",
+				animationSpeed: 1.75,
+				weight: 10,
+				blendMode: "AddAverage"
+			},
+			{
+				code: "hurt",
+				animation: "hurt",
+				animationSpeed: 2,
+				blendMode: "AddAverage"
+			},
+			{
+				animation: "balanced-walk",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-hit",
+				blendMode: "AddAverage",
+				animationSpeed: 0.7,
+				animationSounds: [{
+					frame: 5,
+					location: "game:effect/anvilhit*",
+					pitch: { avg: 1.0, var: 0.25 },
+				}]
+			},
+			{
+				animation: "balanced-run",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-walk",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-hoe-till",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-sitfloor",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-sitedge",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-sitchair",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-sitchairtable",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-lie",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-sitfloor",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-spindle-spinsit",
+				blendMode: "Add",
+				elementWeight: {
+					"UpperArmR": 100,
+					"LowerArmR": 100,
+					"UpperArmL": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-holdbothhands",
+				blendMode: "Add",
+				elementWeight: {
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-bowl-eatsittable",
+				blendMode: "Add",
+				elementWeight: {
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-mug-stand",
+				blendMode: "Add",
+				elementWeight: {
+					"Origin": 100,
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"Origin": "AddAverage",
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-mug-standdrink",
+				blendMode: "Add",
+				elementWeight: {
+					"Origin": 100,
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"Origin": "AddAverage",
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-mug-tablesit",
+				blendMode: "Add",
+				elementWeight: {
+					"Origin": 100,
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"Origin": "AddAverage",
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-mug-tablesitdrink",
+				blendMode: "Add",
+				elementWeight: {
+					"UpperTorso": 200,
+					"UpperArmRHelper": 200,
+					"UpperArmR": 200,
+					"LowerArmRHelper": 200,
+					"LowerArmR": 200,
+					"UpperArmLHelper": 200,
+					"UpperArmL": 200,
+					"LowerArmLHelper": 200,
+					"LowerArmL": 200
+				},
+				elementBlendMode: {
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-pipe-sitchair",
+				blendMode: "Add",
+				elementWeight: {
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-jugglingballs-juggle",
+				blendMode: "Add",
+				elementWeight: {
+					"BallRblueORIGIN": 200,
+					"BallRredORIGIN": 200,
+					"BallLyellowORIGIN": 200,
+					"UpperTorso": 200,
+					"UpperArmRHelper": 200,
+					"UpperArmR": 200,
+					"LowerArmRHelper": 200,
+					"LowerArmR": 200,
+					"UpperArmLHelper": 200,
+					"UpperArmL": 200,
+					"LowerArmLHelper": 200,
+					"LowerArmL": 200
+				},
+				elementBlendMode: {
+					"BallRblueORIGIN": "AddAverage",
+					"BallRredORIGIN": "AddAverage",
+					"BallLyellowORIGIN": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-torch-hold",
+				blendMode: "Add",
+				elementWeight: {
+					"UpperArmLHelper": 90,
+					"UpperArmL": 90,
+					"LowerArmLHelper": 90,
+				},
+				elementBlendMode: {
+					"UpperArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+				}
+			},
+			{
+				animation: "hurdygurdy-bow",
+				blendMode: "Add",
+				elementWeight: {
+					"BeltAttachment": 100
+				},
+				elementBlendMode: {
+					"BeltAttachment": "AddAverage"
+				}
+			},
+			{
+				animation: "balanced-hoe-till",
+				blendMode: "Average",
+				animationSounds: [{
+					frame: 19,
+					location: "game:block/dirt*",
+					pitch: { avg: 1.0, var: 0.25 },
+				}]
+			},
+			{
+				animation: "elderbalanced-walk",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-run",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-walk",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-sitfloor",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-sitedge",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-sitchair",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-sitchairtable",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-lie",
+				blendMode: "Average"
+			},
+			{
+				animation: "elderbalanced-sitfloor",
+				blendMode: "Average"
+			},
+			{
+				animation: "balanced-hammer-forge",
+				blendMode: "Add",
+				animationSounds: [{
+					frame: 10,
+					location: "game:effect/anvilhit*",
+					pitch: { avg: 1.0, var: 0.25 },
+				}],
+				elementWeight: {
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				},
+			},
+			{
+				animation: "balanced-spear-attack",
+				blendMode: "Add",
+				animationSounds: [{
+					frame: 25,
+					location: "game:tool/slash",
+					pitch: { avg: 1.0, var: 0.25 },
+				}],
+				elementWeight: {
+					"Neck": 100,
+					"Head": 100,
+					"LowerTorso": 100,
+					"UpperTorso": 100,
+					"UpperArmRHelper": 100,
+					"UpperArmR": 100,
+					"LowerArmRHelper": 100,
+					"LowerArmR": 100,
+					"UpperArmLHelper": 100,
+					"UpperArmL": 100,
+					"LowerArmLHelper": 100,
+					"LowerArmL": 100
+				},
+				elementBlendMode: {
+					"Neck": "AddAverage",
+					"Head": "AddAverage",
+					"LowerTorso": "AddAverage",
+					"UpperTorso": "AddAverage",
+					"UpperArmRHelper": "AddAverage",
+					"LowerArmRHelper": "AddAverage",
+					"UpperArmR": "AddAverage",
+					"LowerArmR": "AddAverage",
+					"UpperArmLHelper": "AddAverage",
+					"LowerArmLHelper": "AddAverage",
+					"UpperArmL": "AddAverage",
+					"LowerArmL": "AddAverage"
+				}
+			}
+		]
+	},
+	server: {
+		attributes: {
+			pathfinder: {
+				minTurnAnglePerSec: 720,
+				maxTurnAnglePerSec: 1440
+			}
+		},
+		behaviors: [
+			{ code: "villagerinventory" },
+			{ code: "nametag", "showtagonlywhentargeted": true },
+			{ code: "repulseagents" },
+			{ code: "controlledphysics", stepHeight: 1.05 },
+			{ code: "health", currenthealth: 20, maxhealth: 20 },
+			{
+				code: "emotionstates",
+				states: [
+					{ code: "fleeondamage", duration: 10, chance: 1, slot: 0, priority: 1, accumType: "max" }
+				]
+			},
+			{
+				code: "taskai",
+				aitasks: [
+					{
+						code: "fleeentity",
+						entityCodes: ["player"],
+						priority: 2,
+						movespeed: 0.035,
+						seekingRange: 12,
+						animation: "Run",
+						animationSpeed: 1.75,
+						whenInEmotionState: "fleeondamage"
+					},
+					{
+						code: "fleeentity",
+						entityCodes: ["drifter-*", "shiver-*", "bowtorn-*", "wolf-*", "bear-*"],
+						priority: 1.9,
+						movespeed: 0.035,
+						seekingRange: 8,
+						animation: "Run",
+						animationSpeed: 1.75
+					},
+					{
+						code: "vintagetowns-sleep",
+						priority: 1.6,
+						movespeed: 0.012,
+						animation: "Walk",
+						sleepAnimation: "sleep",
+						bedtimeHour: 20,
+						wakeHour: 6
+					},
+					{
+						code: "vintagetowns-eat",
+						priority: 1.5,
+						movespeed: 0.012,
+						animation: "Walk",
+						hungerThreshold: 0.6,
+						mincooldown: 5000,
+						maxcooldown: 10000
+					},
+					{
+						code: "vintagetowns-woodcutter",
+						priority: 1.3,
+						movespeed: 0.012,
+						animation: "Walk",
+						workRadius: 40,
+						spareResinTrees: true,
+						bedtimeHour: 20,
+						wakeHour: 6,
+						chopSecondsBase: 3,
+						chopSecondsPerLog: 0.5,
+						chopSecondsMax: 40,
+						chopAnimation: "hit",
+						mincooldown: 1000,
+						maxcooldown: 3000
+					},
+					{
+						code: "vintagetowns-farmer",
+						priority: 1.3,
+						movespeed: 0.012,
+						animation: "Walk",
+						bedtimeHour: 20,
+						wakeHour: 6,
+						workSeconds: 1.5,
+						workAnimation: "hit",
+						seedsToCarry: 32,
+						soilToCarry: 16,
+						mincooldown: 500,
+						maxcooldown: 1500
+					},
+					{
+						code: "vintagetowns-gatherer",
+						priority: 1.3,
+						movespeed: 0.012,
+						animation: "Walk",
+						bedtimeHour: 20,
+						wakeHour: 6,
+						workSeconds: 1.2,
+						workAnimation: "hit",
+						mincooldown: 500,
+						maxcooldown: 1500
+					},
+					{
+						code: "idle",
+						priority: 1.2,
+						minduration: 2500,
+						maxduration: 2500,
+						mincooldown: 5000,
+						maxcooldown: 30000,
+						animation: "idlelook"
+					},
+					{
+						code: "wander",
+						priority: 1.0,
+						movespeed: 0.01,
+						animation: "Walk",
+						executionChance: 0.01,
+						maxDistanceToSpawn: 20,
+						wanderRangeMin: 2,
+						wanderRangeMax: 6
+					},
+					{
+						code: "lookaround",
+						priority: 0.5
+					}
+				]
+			},
+			{ code: "conversable" },
+			{ code: "entitystatetags" }
+		]
+	},
+	sounds: {
+	}
+}

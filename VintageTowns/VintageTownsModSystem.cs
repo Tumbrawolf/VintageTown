@@ -1,0 +1,147 @@
+using Vintagestory.API.Common;
+using Vintagestory.API.Server;
+using Vintagestory.GameContent;
+using VintageTowns.Core;
+using VintageTowns.Integration;
+using VintageTowns.Integration.Ai;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns;
+
+/// <summary>
+/// Entry point. Wires the game (Integration) to town logic (Core).
+/// </summary>
+public class VintageTownsModSystem : ModSystem
+{
+    /// <summary>How often (in-game hours) a loaded town rescans for beds and storage.</summary>
+    private const double RescanEveryHours = 1;
+
+    private ICoreServerAPI? sapi;
+    private TownsSaveStore? store;
+
+    public TownRegistry Towns { get; } = new();
+    public TownsConfig Config { get; private set; } = new();
+    public SelfCheck SelfCheck { get; } = new();
+    public GameIds GameIds { get; private set; } = new();
+    public TownScanner? Scanner { get; private set; }
+    public Reservations Reservations { get; } = new();
+    public TreeFinder? Trees { get; private set; }
+    public MarkerService? Markers { get; private set; }
+    public FieldPlanner? Fields { get; private set; }
+    public AreaHighlighter? Highlighter { get; private set; }
+    public GatherFinder? Gathering { get; private set; }
+
+    /// <summary>Crops farmers don't plant: they need more than a farm plot (pumpkin vines, rice paddies).</summary>
+    public static readonly string[] CropsFarmersSkip = { "pumpkin", "rice" };
+
+    /// <summary>Logs AI task decisions. On during dev tests; toggle with /vt debug ai.</summary>
+    public bool DebugAi { get; set; } = System.Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST") == "1";
+    public NpcSpawner? Spawner { get; private set; }
+
+    // Entity and AI task classes must be known on both sides.
+    public override void Start(ICoreAPI api)
+    {
+        api.RegisterEntity(EntityTownsperson.ClassName, typeof(EntityTownsperson));
+        api.RegisterBlockClass(Integration.Blocks.BlockWorkMarker.ClassName, typeof(Integration.Blocks.BlockWorkMarker));
+        AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
+        AiTaskRegistry.Register<AiTaskTownSleep>(AiTaskTownSleep.Code);
+        AiTaskRegistry.Register<AiTaskTownWoodcutter>(AiTaskTownWoodcutter.Code);
+        AiTaskRegistry.Register<AiTaskTownFarmer>(AiTaskTownFarmer.Code);
+        AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
+    }
+
+    public override void StartServerSide(ICoreServerAPI api)
+    {
+        sapi = api;
+        store = new TownsSaveStore(api);
+        try
+        {
+            Config = api.LoadModConfig<TownsConfig>("vintagetowns.json") ?? new TownsConfig();
+        }
+        catch (System.Exception e)
+        {
+            api.Logger.Error("[VintageTowns] vintagetowns.json is invalid, using defaults: {0}", e.Message);
+            Config = new TownsConfig();
+        }
+        api.StoreModConfig(Config, "vintagetowns.json");
+
+        api.Event.SaveGameLoaded += () => Towns.Load(store.Load());
+        api.Event.GameWorldSave += () => store.Save(Towns.Data);
+
+        // Blocks, items and entity types are only all registered once the game is about to run.
+        api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
+        {
+            GameIds = GameIds.Load(api);
+            Scanner = new TownScanner(api, GameIds);
+            Spawner = new NpcSpawner(api, Towns);
+            Trees = new TreeFinder(api, GameIds, Reservations);
+            Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
+            Fields = new FieldPlanner(api, Reservations, CropsFarmersSkip);
+            if (Config.FreeFillDirt)
+            {
+                Fields.FreeFill = api.World.GetBlock(new AssetLocation(Config.FreeFillBlock));
+                if (Fields.FreeFill == null) api.Logger.Warning("[VintageTowns] FreeFillBlock {0} not found; free filling is off", Config.FreeFillBlock);
+            }
+            Highlighter = new AreaHighlighter(api, Towns);
+            Gathering = new GatherFinder(api, GameIds, Reservations);
+            api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
+
+            SelfCheck.AddGameIdChecks(api, GameIds);
+            SelfCheck.Add("townsperson", "Townsperson entity types", () =>
+                api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-male")) != null
+                && api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-female")) != null
+                    ? null : "vintagetowns:townsperson-* not loaded");
+            SelfCheck.Add("townsperson", "Villager outfit config", () =>
+                api.Assets.Exists(new AssetLocation("game:config/villageraccessories-male.json"))
+                    ? null : "game:config/villageraccessories-male.json missing");
+            SelfCheck.Add("woodcutter", "Axe tree logic (ItemAxe.FindTree)", () =>
+                typeof(ItemAxe).GetMethod("FindTree") != null
+                && System.Linq.Enumerable.Any(api.World.Items, i => i is ItemAxe)
+                    ? null : "ItemAxe.FindTree or axe items missing");
+            SelfCheck.Add("woodcutter", "Sapling and tree seed codes", () =>
+                api.World.GetBlock(new AssetLocation("game:sapling-oak-free")) != null
+                && api.World.GetItem(new AssetLocation("game:treeseed-oak")) != null
+                    ? null : "game:sapling-oak-free or game:treeseed-oak missing");
+            SelfCheck.Add("farmer", "Farmland, crops, seeds and hoes", () =>
+                api.World.GetBlock(new AssetLocation("game:farmland-dry-medium")) is Vintagestory.GameContent.BlockFarmland
+                && api.World.GetBlock(new AssetLocation("game:crop-spelt-1")) is Vintagestory.GameContent.BlockCrop { CropProps: not null }
+                && api.World.GetItem(new AssetLocation("game:seeds-spelt")) != null
+                && System.Linq.Enumerable.Any(api.World.Items, i => i.Tool == EnumTool.Hoe)
+                    ? null : "farmland/crop/seed/hoe codes changed");
+            SelfCheck.Add("farmer", "Watering cans and fertiliser", () =>
+                System.Linq.Enumerable.Any(api.World.Blocks, b => b is Vintagestory.GameContent.BlockWateringCan)
+                && api.World.GetItem(new AssetLocation("game:compost"))?.Attributes?["fertilizerProps"].Exists == true
+                    ? null : "watering can block or compost fertilizerProps changed");
+            SelfCheck.Add("gatherer", "Berry bushes can be harvested (IHarvestable)", () =>
+                typeof(Vintagestory.GameContent.IHarvestable).IsAssignableFrom(typeof(Vintagestory.GameContent.BEBehaviorFruitingBush))
+                    ? null : "berry bush harvest interface changed");
+            SelfCheck.Add("markers", "Gathering marker block", () =>
+                api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-gathering")) is Integration.Blocks.BlockWorkMarker
+                    ? null : "vintagetowns:workmarker-gathering missing or wrong class");
+            SelfCheck.Add("markers", "Farm marker block", () =>
+                api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-farm")) is Integration.Blocks.BlockWorkMarker
+                    ? null : "vintagetowns:workmarker-farm missing or wrong class");
+            SelfCheck.Add("markers", "Forestry marker block", () =>
+                api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-forestry")) is Integration.Blocks.BlockWorkMarker
+                    ? null : "vintagetowns:workmarker-forestry missing or wrong class");
+            SelfCheck.Run(api.Logger);
+
+            DevTest.StartIfRequested(api, this);
+        });
+
+        api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
+
+        Commands.Register(api, this);
+    }
+
+    private void RescanLoadedTowns()
+    {
+        if (sapi == null || Scanner == null) return;
+        double now = sapi.World.Calendar.TotalHours;
+        foreach (var town in Towns.Towns)
+        {
+            if (now - town.LastScanTotalHours < RescanEveryHours) continue;
+            if (Scanner.Scan(town)) Markers?.Validate(town);
+        }
+    }
+}

@@ -1,0 +1,36 @@
+{
+	"textureWidth": 16,
+	"textureHeight": 16,
+	"textures": {
+		"wood": "game:block/wood/debarked/oak",
+		"cloth": "game:block/cloth/linen/green"
+	},
+	"elements": [
+		{
+			"name": "Stake",
+			"from": [ 7, 0, 7 ],
+			"to": [ 9, 16, 9 ],
+			"faces": {
+				"north": { "texture": "#wood", "uv": [ 7, 0, 9, 16 ] },
+				"east": { "texture": "#wood", "uv": [ 7, 0, 9, 16 ] },
+				"south": { "texture": "#wood", "uv": [ 7, 0, 9, 16 ] },
+				"west": { "texture": "#wood", "uv": [ 7, 0, 9, 16 ] },
+				"up": { "texture": "#wood", "uv": [ 7, 7, 9, 9 ] },
+				"down": { "texture": "#wood", "uv": [ 7, 7, 9, 9 ] }
+			}
+		},
+		{
+			"name": "Flag",
+			"from": [ 9, 10, 7.5 ],
+			"to": [ 15, 15, 8.5 ],
+			"faces": {
+				"north": { "texture": "#cloth", "uv": [ 1, 1, 7, 6 ] },
+				"east": { "texture": "#cloth", "uv": [ 1, 1, 2, 6 ] },
+				"south": { "texture": "#cloth", "uv": [ 1, 1, 7, 6 ] },
+				"west": { "texture": "#cloth", "uv": [ 1, 1, 2, 6 ] },
+				"up": { "texture": "#cloth", "uv": [ 1, 1, 7, 2 ] },
+				"down": { "texture": "#cloth", "uv": [ 1, 1, 7, 2 ] }
+			}
+		}
+	]
+}

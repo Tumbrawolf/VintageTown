@@ -1,0 +1,20 @@
+{
+	"_comment": "Block/item code patterns Vintage Towns relies on. Checked at startup by the self-check (/vt selfcheck). After a game update, fix names here rather than in code.",
+	"naturalLogs": [ "game:log-grown-*" ],
+	"placedLogs": [ "game:log-placed-*" ],
+	"resinLogs": [ "game:log-resin-*" ],
+	"harvestedResinLogs": [ "game:log-resinharvested-*" ],
+	"saplings": [ "game:sapling-*" ],
+	"crops": [ "game:crop-*" ],
+	"farmland": [ "game:farmland-*" ],
+	"fruitingBushes": [ "game:fruitingbush-*" ],
+	"gatherReeds": [ "game:tallplant-*-normal-*" ],
+	"gatherMushrooms": [ "game:mushroom-*" ],
+	"gatherLoose": [ "game:loosestick-*", "game:loosestones-*", "game:looseflints-*" ],
+	"populatedSkeps": [ "game:skep-*-populated-*" ],
+	"beds": [ "game:bed-*" ],
+	"bedHeads": [ "game:bed-*-head-*" ],
+	"storage": [ "game:chest-*", "game:labeledchest*", "game:trunk*", "game:storagevessel*" ],
+	"troughs": [ "game:trough-*" ],
+	"henboxes": [ "game:henbox*" ]
+}

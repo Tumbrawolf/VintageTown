@@ -1,0 +1,232 @@
+using System.Linq;
+using System.Text;
+using Vintagestory.API.Common;
+using Vintagestory.API.Server;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// Admin/debug commands under /vt. Town creation here is a stand-in until world generation
+/// places towns.
+/// </summary>
+public static class Commands
+{
+    public static void Register(ICoreServerAPI api, VintageTownsModSystem mod)
+    {
+        var parsers = api.ChatCommands.Parsers;
+        var towns = mod.Towns;
+
+        TextCommandResult WithTown(TextCommandCallingArgs args, System.Func<TownData, TextCommandResult> action)
+        {
+            var town = towns.FindByName((string)args[0]);
+            if (town != null) return action(town);
+
+            string existing = towns.Towns.Count == 0
+                ? "There are no towns yet."
+                : "Existing towns: " + string.Join(", ", towns.Towns.Select(t => t.Name)) + ".";
+            return TextCommandResult.Error(
+                $"No town named '{args[0]}'. Create it first with /vt town create {args[0]}. {existing}");
+        }
+
+        api.ChatCommands.Create("vt")
+            .WithDescription("Vintage Towns admin and debug commands")
+            .RequiresPrivilege(Privilege.controlserver)
+
+            .BeginSubCommand("selfcheck")
+                .WithDescription("Check the mod's assumptions about the game")
+                .HandleWith(_ =>
+                {
+                    var results = mod.SelfCheck.Run(api.Logger);
+                    var sb = new StringBuilder();
+                    sb.AppendLine($"Self-check: {results.Count(r => r.Ok)}/{results.Count} passed");
+                    foreach (var r in results)
+                    {
+                        sb.AppendLine($"{(r.Ok ? "OK  " : "FAIL")} {r.Name}{(r.Ok ? "" : ": " + r.Detail)}");
+                    }
+                    return TextCommandResult.Success(sb.ToString());
+                })
+            .EndSubCommand()
+
+            .BeginSubCommand("debug")
+                .WithDescription("Debug switches")
+                .BeginSubCommand("ai")
+                    .WithDescription("Toggle logging of town AI decisions to the server log")
+                    .HandleWith(_ =>
+                    {
+                        mod.DebugAi = !mod.DebugAi;
+                        return TextCommandResult.Success("AI debug logging " + (mod.DebugAi ? "on" : "off") + ".");
+                    })
+                .EndSubCommand()
+            .EndSubCommand()
+
+            .BeginSubCommand("town")
+                .WithDescription("Manage towns")
+
+                .BeginSubCommand("create")
+                    .WithDescription("Create a test town centered on your position")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args =>
+                    {
+                        string name = (string)args[0];
+                        if (towns.FindByName(name) != null)
+                        {
+                            return TextCommandResult.Error($"A town named '{name}' already exists.");
+                        }
+                        var pos = args.Caller.Entity.Pos.AsBlockPos;
+                        var town = towns.CreateTown(name, new BlockCoord(pos.X, pos.Y, pos.Z),
+                            api.World.Calendar.TotalDays);
+                        mod.Scanner?.Scan(town);
+                        return TextCommandResult.Success(
+                            $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
+                            $"in enclosed rooms and {town.Storage.Count} storage container(s).");
+                    })
+                .EndSubCommand()
+
+                .BeginSubCommand("list")
+                    .WithDescription("List all towns")
+                    .HandleWith(_ =>
+                    {
+                        if (towns.Towns.Count == 0) return TextCommandResult.Success("No towns.");
+                        var lines = towns.Towns.Select(t =>
+                            $"{t.Name} at {t.Center}, {t.Npcs.Count} NPC(s), founded day {t.FoundedTotalDays:0}");
+                        return TextCommandResult.Success(string.Join("\n", lines));
+                    })
+                .EndSubCommand()
+
+                .BeginSubCommand("info")
+                    .WithDescription("Show a town's beds, storage and people")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        double now = api.World.Calendar.TotalHours;
+                        var sb = new StringBuilder();
+                        sb.AppendLine($"{town.Name} at {town.Center}, radius {town.Radius}");
+                        sb.AppendLine($"Beds in enclosed rooms: {town.Beds.Count}, storage: {town.Storage.Count}");
+                        foreach (var areaJob in WorkAreas.AllJobs)
+                        {
+                            string label = MarkerService.JobName(areaJob);
+                            var (areas, unpaired) = WorkAreas.Pair(town.Markers, areaJob);
+                            if (areas.Count == 0 && unpaired.Count == 0)
+                            {
+                                sb.AppendLine(areaJob == WorkAreas.Forestry
+                                    ? "Forestry: no area marked; woodcutters cut outside the town"
+                                    : $"{label}: no area marked");
+                            }
+                            foreach (var area in areas)
+                            {
+                                string extra = areaJob == WorkAreas.Farm ? $", field level y={FieldPlanner.SurfaceY(area)}" : "";
+                                sb.AppendLine($"{label} area: {area}{extra}");
+                            }
+                            foreach (var m in unpaired) sb.AppendLine($"{label} marker at {m.Pos} has no partner (opposite corner within {WorkAreas.MaxSide} blocks)");
+                        }
+                        float hour = api.World.Calendar.HourOfDay;
+                        sb.AppendLine($"Time now {(int)hour:00}:{(int)(hour % 1 * 60):00}; townspeople sleep 20:00-06:00");
+                        foreach (var npc in town.Npcs)
+                        {
+                            var e = api.World.GetEntityById(npc.EntityId);
+                            string where = e == null ? "not loaded" : $"at {e.Pos.AsBlockPos}, {e.State}";
+                            string bed = npc.HasBed ? $"bed at {npc.Bed}" : "no bed";
+                            sb.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            if (e is EntityTownsperson tp)
+                            {
+                                var held = tp.RightHandItemSlot?.Itemstack;
+                                var carried = tp.Carry?.Where(s => !s.Empty)
+                                    .GroupBy(s => s.Itemstack!.GetName())
+                                    .Select(g => $"{g.Sum(s => s.StackSize)} {g.Key}").ToList();
+                                string heldText = held == null ? "nothing" : $"{held.GetName()} ({held.Collectible.GetRemainingDurability(held)} durability)";
+                                string carriedText = carried == null || carried.Count == 0 ? "nothing" : string.Join(", ", carried);
+                                sb.AppendLine($"    holding {heldText}; carrying {carriedText}");
+                                if (tp.Activity != "") sb.AppendLine($"    {tp.Activity}");
+                            }
+                        }
+                        return TextCommandResult.Success(sb.ToString());
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("scan")
+                    .WithDescription("Rescan a town for beds and storage")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        if (mod.Scanner == null || !mod.Scanner.Scan(town))
+                        {
+                            return TextCommandResult.Error("The town's area isn't loaded.");
+                        }
+                        mod.Markers?.Validate(town);
+                        mod.Trees?.Invalidate(town);
+                        return TextCommandResult.Success(
+                            $"{town.Name}: {town.Beds.Count} bed(s) in enclosed rooms, {town.Storage.Count} storage container(s).");
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("remove")
+                    .WithDescription("Remove a town (its people stay in the world, unlinked)")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        towns.Remove(town);
+                        return TextCommandResult.Success($"Removed town '{town.Name}'.");
+                    }))
+                .EndSubCommand()
+
+            .EndSubCommand()
+
+            .BeginSubCommand("npc")
+                .WithDescription("Manage townspeople")
+
+                .BeginSubCommand("spawn")
+                    .WithDescription("Add a new person to a town, spawned at your position")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("town"), parsers.OptionalWordRange("gender", "male", "female"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        if (mod.Spawner == null) return TextCommandResult.Error("Not ready yet.");
+                        string? gender = args.Parsers[1].IsMissing ? null : (string)args[1];
+                        var (npc, entity) = mod.Spawner.CreateAndSpawn(town, args.Caller.Entity.Pos.XYZ, gender);
+                        if (entity == null) return TextCommandResult.Error("Couldn't spawn the entity; see the server log.");
+                        string bed = npc.HasBed ? $"Assigned bed at {npc.Bed}." : "No free bed in an enclosed room.";
+                        return TextCommandResult.Success($"{npc.Name} joined {town.Name}. {bed}");
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("job")
+                    .WithDescription("Give a townsperson a job (" + string.Join(", ", Jobs.Available) + ", or none)")
+                    .WithArgs(parsers.Word("town"), parsers.Word("person"), parsers.Word("job"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        string name = (string)args[1];
+                        var npc = town.Npcs.FirstOrDefault(n => string.Equals(n.Name, name, System.StringComparison.OrdinalIgnoreCase));
+                        if (npc == null)
+                        {
+                            return TextCommandResult.Error($"Nobody named '{name}' in {town.Name}. People: " +
+                                string.Join(", ", town.Npcs.Select(n => n.Name)) + ".");
+                        }
+                        string? job = Jobs.Parse((string)args[2]);
+                        if (job == null)
+                        {
+                            return TextCommandResult.Error($"Unknown job '{args[2]}'. Jobs: {string.Join(", ", Jobs.Available)}, none.");
+                        }
+                        npc.Job = job;
+                        if (job != Jobs.Woodcutter) mod.Reservations.ReleaseAll(npc.Id);
+                        return TextCommandResult.Success($"{npc.Name} is now {(job == Jobs.None ? "without a job" : "a " + job)}.");
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("hungry")
+                    .WithDescription("Debug: make everyone in a town hungry")
+                    .WithArgs(parsers.Word("town"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        double now = api.World.Calendar.TotalHours;
+                        foreach (var npc in town.Npcs) npc.LastFedTotalHours = now - Needs.HoursUntilHungry;
+                        return TextCommandResult.Success($"Everyone in {town.Name} is now hungry.");
+                    }))
+                .EndSubCommand()
+
+            .EndSubCommand();
+    }
+}
