@@ -31,8 +31,10 @@ Build a closed room with 2 beds, and put a chest outside with bread, berries and
 
 - [ ] `/vt npc hungry Test`. They walk to a chest and eat. Nobody eats the fly agaric.
 - [ ] They eat several berries but only a piece or two of bread.
-- [ ] **Time away:** note the food in the chests, then add 10 days to the clock with the game's `/time add`
-      command. Within a few seconds about 10 days' food is gone, 3 days' worth is left, and nobody binges.
+- [ ] **Time away:** put plenty of food in the town's chests, at least 2 stacks of bread. Check
+      `/vt town ledger Test`, then add 10 days to the clock with the game's `/time add` command. Wait a few
+      seconds and check again: it should show about 10 fewer days of food, and nobody binges.
+- [ ] The same with only a little food: it stops when 3 days' food is left.
 
 ## 4. Ledger and plan (10 min)
 
