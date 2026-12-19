@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (163 decisions); first slice defined.**
+> Status: **design mostly set (167 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -15,6 +15,7 @@
 > Morale, across all releases: [MORALE.md](MORALE.md).
 > Animals and hunting, across releases: [ANIMALS.md](ANIMALS.md).
 > Talking with townspeople: [TALK.md](TALK.md).
+> Finding a town and the first visit: [FIRST-HOURS.md](FIRST-HOURS.md).
 
 ## The one-line idea
 
@@ -585,3 +586,7 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 161 | People remember gifts and favours, harm, what you last talked about, and shared events, and pass on rumours and tips | User choice (2026-12-19) |
 | 162 | Players can overhear townspeople sharing real news with each other | User choice (2026-12-19) |
 | 163 | People talk differently by temperament and mood, job and skill, age, and their town's traits | User choice (2026-12-19) |
+| 164 | Players find towns by signs in the world, travellers and notes, and the game's own traders, who can mark one on the map | User choice (2026-12-19) |
+| 165 | To a new player a town is useful but wary: trade and small jobs | User choice (2026-12-19) |
+| 166 | Towns help a little with early survival: basics for sale, good things need standing | User choice (2026-12-19) |
+| 167 | Townspeople's tone is bleak and weary | User choice (2026-12-19) |

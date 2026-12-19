@@ -45,7 +45,7 @@ rumours and tips.**
 | **A gift or favour** | A year; the biggest for life | Using it, wearing it, mentioning it |
 | **Harm** | Until made right; a killing for life | Coldness first, then saying why |
 | **Last talk** | One season | "Did you ever find that ore?" |
-| **Shared events:** a raid, a feast, a journey, a death | For life | "You were there when the roof went" |
+| **Shared events:** a raid, a feast, a journey, a death | For life | "You were there when the roof went. Not many are left who were" |
 | **Rumours and tips** | Until told or out of date | See below |
 
 - Each person keeps up to 12 memories of each player; small old ones go first.
@@ -71,7 +71,15 @@ people who like you. Some are old or half wrong, and the speaker says so: "this 
 Lines are tagged with these, and each person leans toward lines that fit. Two or three habits of speech are
 given to each person for good: a pet saying, a favourite subject, a way of greeting.
 
-**Tone: not decided yet.** The samples here are plain and grounded, as a placeholder.
+**[Jess] Tone: bleak and weary.** These are people who've outlasted something, in a world that isn't finished
+falling apart.
+
+- Short, tired, honest. They expect the worst and plan for it. Humour is there, but dark and rare.
+- **Not hopeless.** They keep mending the roof. What they care about shows in what they do, more than in what
+  they say.
+- **Mood still moves it.** Joyful people in a bleak world sing under their breath and are a little embarrassed
+  about it. That's worth more for being rare. Children haven't learned to be weary yet.
+- Never bleak *at* the player as a joke, and never making light of real despair.
 
 ## 5. Talking with each other
 
@@ -109,7 +117,7 @@ In JSON, so anyone can add or translate them, and other mods can too:
 ```json
 {
   "id": "food-low-farmer",
-  "say": ["Store's thinner than I'd like.", "We'll want every last turnip, this year."],
+  "say": ["Store's thin. It was thin last year, too.", "Count the turnips again. It won't help, but count them."],
   "when": { "foodDaysBelow": 10, "job": "farmer" },
   "mood": ["steady", "low"],
   "weight": 3
