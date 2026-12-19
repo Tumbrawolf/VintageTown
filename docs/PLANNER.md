@@ -224,6 +224,12 @@ checked in late autumn, in winter with and without food, and in April, but not y
 year. Seen and accepted as they are: in winter it still suggests a farmer and gathering, and it calls food
 "secure" for growth at 15 days even when short of the winter target.
 
+**Step 4, main jobs (2026-12-20, branch `0.1a-jobs`):** written, **not yet tried in game** (TEST-CHECKLIST part 7).
+Behind the setting `PlannerAssignsJobs`, off by default. People with no job, or doubled up, take the jobs the town
+lacks (`Adviser.JobChanges`, applied hourly by `TownPlanner`); pinned jobs never move; a main job changes at most
+once per 27 days unless someone was lost since (decisions 174 to 176); `/vt npc job` pins and `auto` unpins. Moods
+(MORALE.md step 1) set work speed and days off. Helping, the other half of this step, is not started.
+
 Step 3 before step 4 is the important one: the planner can be judged by reading it before it
 controls anyone. World generation is last because a generated town has nobody to rescue it.
 

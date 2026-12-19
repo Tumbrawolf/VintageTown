@@ -1,6 +1,8 @@
 # Morale
 
-> Status: **draft for review (2026-12-19).** Rules in `Core/Moods.cs`, not used by the mod yet.
+> Status: **draft for review (2026-12-19).** Rules in `Core/Moods.cs` and `Core/Morale.cs`. Step 1 of the build
+> order is in the mod from 2026-12-20, behind the setting `PlannerAssignsJobs` (off by default) and not yet tried
+> in game; moods come from food, beds and deaths only (decision 175).
 > **[Jess]** marks decided lines; numbers are proposals. Brings together what other docs say about morale.
 
 ## 1. How it works
