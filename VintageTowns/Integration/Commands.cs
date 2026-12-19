@@ -42,7 +42,8 @@ public static class Commands
         var chosen = Adviser.Choose(needs, town.PlanNeed);
         var sb = new StringBuilder();
         sb.AppendLine(chosen == null ? $"{town.Name} has nobody to plan for." : $"{town.Name} would: {chosen.Project}");
-        foreach (var n in needs) sb.AppendLine($"{(n == chosen ? ">" : "-")} {n.Name} {n.Urgency * 100:0}%: {n.Reason}{(n == chosen ? "" : $". {n.Project}")}");
+        // Chat is drawn as VTML: a bare < or > is a markup error and the whole message silently vanishes
+        foreach (var n in needs) sb.AppendLine($"{(n == chosen ? "*" : "-")} {n.Name} {n.Urgency * 100:0}%: {n.Reason}{(n == chosen ? "" : $". {n.Project}")}");
         foreach (var j in Adviser.JobChanges(view)) sb.AppendLine($"Job: {j.Person.Name}, now {Jobs.Describe(j.Person.Job)}, would become {j.Job} ({j.Reason})");
         sb.AppendLine("Advice only; nothing is changed.");
         return TextCommandResult.Success(sb.ToString());
