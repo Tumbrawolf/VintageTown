@@ -86,7 +86,7 @@ and what to check after a game update.
 
 | Where | Touches | Why | Check after update |
 |---|---|---|---|
-| `Integration/Entities/EntityTownsperson.cs` | Subclasses the game's `EntityVillager` | Gives townspeople the villager's body, clothing, personality animations and voice for free | Townspeople spawn, look dressed, and animate; `/vt selfcheck` passes |
+| `Integration/Entities/EntityTownsperson.cs` | Subclasses the game's `EntityVillager` | Gives townspeople the villager's body, clothing, personality animations and voice for free | Townspeople spawn, look dressed, and animate; `/vt selfcheck` passes; hitting one doesn't log an exception and they die at 0 health (`EntityVillager.OnHurt` assumes the activity behaviour, so `EntityTownsperson` skips it when that's missing) |
 | `assets/vintagetowns/entities/townsperson.json` (client section) | Copied from `survival/entities/humanoid/villager.json` (1.22.7), paths pointed at `game:` | Entity files can't inherit from another entity | Diff against the new villager.json; check animations play |
 | `townsperson.json` attributes | `game:villageraccessories-{gender}` outfit config, `game:config/dialogue/villager` | Reuses vanilla clothing and dialogue | Self-check "Villager outfit config"; NPCs aren't naked |
 | `Integration/NpcSpawner.cs` | `Entity.AlwaysActive` (dev test only) | Lets AI run on a test server with no players | Dev test shows state "Active" |

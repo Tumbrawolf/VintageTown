@@ -65,6 +65,18 @@ public class EntityTownsperson : EntityVillager
         WatchedAttributes.MarkPathDirty(CarryKey);
     }
 
+    /// <summary>
+    /// The game's villager assumes every villager has the activity behaviour and crashes without it.
+    /// The crash comes after health has been taken but before the death check, so townspeople went
+    /// below 0 health and never died. Nothing between the villager and Entity adds anything here,
+    /// and Entity.OnHurt is empty, so skipping it when the behaviour is missing loses nothing.
+    /// </summary>
+    public override void OnHurt(DamageSource dmgSource, float damage)
+    {
+        if (GetBehavior<EntityBehaviorActivityDriven>() == null) return;
+        base.OnHurt(dmgSource, damage);
+    }
+
     public override void Die(EnumDespawnReason reason = EnumDespawnReason.Death, DamageSource? damageSourceForDeath = null)
     {
         if (Api?.Side == EnumAppSide.Server && reason == EnumDespawnReason.Death && Carry != null)
