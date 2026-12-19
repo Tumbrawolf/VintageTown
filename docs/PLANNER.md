@@ -217,11 +217,12 @@ Each step can be played and tested before the next:
 **Progress (2026-12-19):** steps 1, 2 and 3 are written and pass their tests without the game. Not in
 the advice yet: firewood, materials for projects, and separating what players give from what the town makes.
 
-**First in-game test (2026-12-20, TEST-CHECKLIST parts 1 to 4):** step 1 passes after two fixes (townspeople
-couldn't die; a meal before the time-away catch-up ate 2 extra days). Step 2 passes: ledger counts matched the
-chests. Step 3: **[Jess] the advice looks fine,** checked in late autumn, in winter with and without food, and in
-April, but not yet followed through a whole year. Seen and accepted as they are: in winter it still suggests a
-farmer and gathering, and it calls food "secure" for growth at 15 days even when short of the winter target.
+**First in-game test (2026-12-20, TEST-CHECKLIST parts 1 to 5):** step 1 passes after two fixes (townspeople
+couldn't die; a meal before the time-away catch-up ate 2 extra days), and going away, coming back and reloading
+kept everything. Step 2 passes: ledger counts matched the chests. Step 3: **[Jess] the advice looks fine,**
+checked in late autumn, in winter with and without food, and in April, but not yet followed through a whole
+year. Seen and accepted as they are: in winter it still suggests a farmer and gathering, and it calls food
+"secure" for growth at 15 days even when short of the winter target.
 
 Step 3 before step 4 is the important one: the planner can be judged by reading it before it
 controls anyone. World generation is last because a generated town has nobody to rescue it.

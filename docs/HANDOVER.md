@@ -16,8 +16,14 @@
   3. `Core/Simulation` and `Core/Moods.cs`: tested, but **not used by the mod yet**.
 - **Checked:** `tools/CoreTests` passes. `tools/TypeCheck/check.sh` finds no mistakes against the game's public
   1.22.7 source.
-- **Not checked:** it has **never been built against the real game DLLs or run in the game.** Type-checking used
-  empty stand-ins for protobuf and graphics libraries, so look there first if the build or saving fails.
+- **In-game test (2026-12-20):** built against the real 1.22.7 DLLs and run through TEST-CHECKLIST.md parts 1
+  to 5 on a second PC (game at `%APPDATA%\Vintagestory`, repo at `D:\vs`). Self-check 40/40; saving and reloading
+  through real protobuf works. Three bugs fixed: townspeople couldn't die, a meal before the time-away catch-up
+  ate 2 extra days, and `/vt town plan` vanished from chat (a bare `>` breaks VTML). Jess judged the plan's advice
+  fine; see PLANNER.md section 10.
+- **Still not checked:** opening a world saved by an older build (migration 1 to 2 on a real save), and
+  checklist part 6 (doors, crude door, thatch, stone tools, boats). Jess's unpushed design answers weren't on the
+  second PC; if they exist, they're on the first one.
 
 ## Do this first
 
