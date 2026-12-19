@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (172 decisions); first slice defined.**
+> Status: **design mostly set (173 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -408,7 +408,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | **Librarian** | Manages the town's knowledge; copies important books for storage or sale |
 | **Doctor** | Makes bandages and heals townsfolk; heals players for a cost |
 | **Trader** | Travels between towns, or runs a shop in town |
-| **Diplomat** | Runs the town and handles relations with other towns |
+| **Diplomat** | Travels to other towns as an envoy: calms tension and carries offers. Leaders run the town |
 
 ### How the roles connect to other systems
 - **Scouts and prospectors** feed the **knowledge** system: the town only "knows" about a
@@ -602,3 +602,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 170 | Family keeps a dead person's things, then the town; one thing is buried with them | User choice (2026-12-19) |
 | 171 | A fixed number of players can belong to one town, set by the server | User choice (2026-12-19) |
 | 172 | Players can fight each other in wars only if the server allows player combat | User choice (2026-12-19) |
+| 173 | Diplomats are envoys who travel and calm tensions; leaders run towns | User choice (2026-12-19) |

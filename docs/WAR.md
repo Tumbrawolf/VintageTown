@@ -111,7 +111,7 @@ All decided earlier (decision 37); this is how it works:
 
 - **Knights:** from iron on, in towns of 12 or more adults. Guards who've fought and lived. They patrol
   trade roads and lead in battle.
-- **Diplomats:** someone well liked and well travelled. They visit neighbours, calm tension, and carry
+- **[Jess] Diplomats are envoys,** not rulers: someone well liked and well travelled. They visit neighbours, calm tension, and carry
   offers. They can be refused, or held.
 
 ## 7. What the simulation says
