@@ -27,6 +27,7 @@ VintageTowns/                 the mod project
     Reservations.cs           short claims on work targets so people don't collide
     WorkAreas.cs              pairs corner markers into work areas
     Farming.cs                crop rotation, soil quality order, frost check
+    Simulation/               town planner and day-by-day simulation of sleeping towns (not used by the mod yet)
   Integration/                everything that talks to the game
     Entities/                 the townsperson entity class
     Ai/                       town AI tasks (eat, sleep, woodcutter, farmer, gatherer)
@@ -51,6 +52,7 @@ VintageTowns/                 the mod project
     blocktypes/workmarker.json work-area markers (one variant per job)
     lang/en.json
   VintageTownsModSystem.cs    entry point
+tools/TownSim/                runs the town planner and simulation without the game
 CakeBuild/                    packaging (builds the release zip)
 docs/                         design and technical docs
 ```

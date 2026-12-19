@@ -1,8 +1,17 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (53 decisions); first slice defined.**
+> Status: **design mostly set (144 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
+> Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
+> Release order: [ROADMAP.md](ROADMAP.md). Towns while unloaded: [SIMULATION.md](SIMULATION.md).
+> Standing, membership and markets (0.3): [STANDING.md](STANDING.md).
+> Raids, storms, guards and camps (0.4): [DANGER.md](DANGER.md).
+> Trade, roads and caravans (0.5): [TRADE.md](TRADE.md).
+> Knowledge, mines and metal (0.6): [KNOWLEDGE.md](KNOWLEDGE.md).
+> Leaders and politics (0.7): [LEADERS.md](LEADERS.md).
+> Rivalry and war (0.8): [WAR.md](WAR.md).
+> Traits, cults, adventurers, homes and crafts (0.9): [DEPTH.md](DEPTH.md).
 
 ## The one-line idea
 
@@ -42,27 +51,13 @@ life and the stories they tell. Bandits are partly people who fell outside those
   raids, hunger or rivals. The world keeps changing.
 - **Character:** each town has a few traits that shape its priorities, relations, and how
   it treats outsiders and outcasts (see Town traits).
-- **Founded by players (rarely):** a player can found a new town, but it's **very
-  difficult** and must be far enough from other towns (see Founding a town).
+- **Not founded by players:** founding a town is a creative-mode testing tool only.
 - **Gaining people:** births and families, outcasts and exiles joining, and rescued
   survivors (from ruins or after storms; players can bring them in).
 - **Families:** NPCs form families only when the town has spare housing and food. Children
   take a few in-game years to grow up, inherit their parents' traits, and tend to learn
   their parents' craft.
 
-### Founding a town (players)
-Deliberately hard:
-- **Enough settlers:** a minimum number of willing NPCs (outcasts, exiles, rescued
-  survivors, or people from an existing town).
-- **A costly charter:** an expensive item or structure to found it.
-- **Splitting supplies:** settling out from an existing town means dividing its supplies
-  between the old town and the new one.
-- **A dangerous journey:** settlers and their supplies travel to the new site and must be
-  protected on the way.
-- **Targeted early:** bandits and other towns prefer to hit new player towns before they can
-  defend themselves.
-- **A trial period:** the town must hold together for a season or more before it counts as
-  a real town.
 - **Seasons drive the year:** spring planting, summer building, autumn harvest and
   cellaring, winter survival. A bad harvest can sink a town.
 
@@ -96,9 +91,9 @@ Starting set, as opposing pairs (a town leans one way or neither):
 | **Devout / Practical** | Shrines, rituals and stability vs. tools and output |
 
 **Cultish (special trait):** a town can come to worship the storm creatures. They spare it,
-but **at a price**: sacrifices, strange demands, slow decay, or the creatures turning on them
-in the end. Other towns are likely to distrust a cultish town. Exactly what the price is
-remains open.
+but **at a price**. Other towns are likely to distrust a cultish town.
+
+**The price:** goods left out as offerings, and a slow decay of the town's land and its people's health.
 
 ## Technology and knowledge
 
@@ -315,7 +310,6 @@ Towns should look grown, not planned on a grid:
 | **Lifecycle** | Rise, decline, abandonment, ruins, resettlement, bandit takeover, migration |
 | **People cycle** | Exile, outcasts, banditry, joining and reform; families and births |
 | **Knowledge** | Skills held by people, books and libraries, tech progression, losing knowledge |
-| **Founding** | Player-founded towns: settlers, charter, expedition, trial period |
 | **Communication** | NPC dialogue, notice boards, town screen |
 | **Server config** | Town density, size caps, land behaviour near players, offline simulation, conflict |
 
@@ -383,6 +377,7 @@ Woodcutter, gatherer/forager, farmer, builder.
 |---|---|
 | **Scout** | Explores for other towns, camps and resources, and maps the area for the town. **Must return to town** to report what they found |
 | **Prospector** | Searches for ore deposits; can mine what they find if the town has no miners. **Must return to town** to report where resources are |
+| **Miner** | Mines ore and stone underground. Prospectors mine only when a town has no miner |
 | **Adventurer** | Seeks out ruins that scouts found. Prefers to travel in groups, better at combat. Can escort other roles outside town, for a cost |
 
 **Crafting and production**
@@ -417,23 +412,6 @@ Woodcutter, gatherer/forager, farmer, builder.
 - **Diplomats** give the town a voice in **relations**: treaties, trade agreements, ending wars.
 - **Doctors** reduce **permanent deaths**, which protects skills and morale.
 - **Traders** are the caravans and market stalls from the **trade** system.
-
-## Still open
-
-1. **Cult price:** exactly what a cultish town pays for being spared.
-2. **Founding distance:** how far from other towns a new town must be.
-3. **Child growth time:** how many in-game years to adulthood.
-4. **Miner:** prospectors mine "if no miners exist", so a dedicated miner role is implied;
-   add it to the future list?
-5. **Escort and healing costs:** paid in gears, goods, or standing?
-
-## Seeds (brainstorm, not decisions)
-
-Directions from Vintage Story itself, still unused. Mix, drop or replace freely.
-
-- **Homes, not huts.** NPCs judge the rooms they live in (size, light, warmth, items),
-  using the game's room detection.
-- **Known for something.** A town becomes known for what it makes, which shapes its trade.
 
 ## Decisions
 
@@ -478,7 +456,7 @@ Directions from Vintage Story itself, still unused. Mix, drop or replace freely.
 | 37 | Players in wars: members fight, outsiders take sides, mercenaries, brokering peace | User choice (2026-12-16) |
 | 38 | Players can join bandits: share of loot, a camp base, hated by towns, can redeem | User choice (2026-12-16) |
 | 39 | Outcasts join a town if it can feed them, a player vouches, and its traits allow it | User choice (2026-12-16) |
-| 40 | Players can found a town, but it's very difficult and must be far from other towns | User choice (2026-12-16) |
+| 40 | *(Replaced by 95)* Players can found a town, but it's very difficult and must be far from other towns | User choice (2026-12-16) |
 | 41 | Towns gain people through births and families, outcasts and exiles, and rescued survivors | User choice (2026-12-16) |
 | 42 | NPC death is permanent and remembered; skills are lost unless taught or written down | User choice (2026-12-16) |
 | 43 | Players learn about towns by talking to NPCs, notice boards, a town screen, and signs in the world | User choice (2026-12-16) |
@@ -488,7 +466,7 @@ Directions from Vintage Story itself, still unused. Mix, drop or replace freely.
 | 47 | Starting traits: Peaceful/Militant, Mercantile/Self-sufficient, Welcoming/Insular, Devout/Practical; cults as an idea | User choice (2026-12-16) |
 | 48 | First playable slice: one living town | User choice (2026-12-16) |
 | 49 | Cultish is a town trait: spared by storm creatures, at a price | User choice (2026-12-16) |
-| 50 | Founding needs settlers, a costly charter, split supplies, a protected journey, and a trial period; new towns are targeted early | User choice (2026-12-16) |
+| 50 | *(Replaced by 95)* Founding needs settlers, a costly charter, split supplies, a protected journey, and a trial period; new towns are targeted early | User choice (2026-12-16) |
 | 51 | Families need homes and food; children grow up over time, inherit traits, and learn their parents' craft | User choice (2026-12-16) |
 | 52 | Players can read town books; books can be stolen or traded; libraries need protecting | User choice (2026-12-16) |
 | 53 | First slice: current stable version, 3–5 NPCs, woodcutter/gatherer/farmer/builder, a hand-made design then a module-built hut | User choice (2026-12-16) |
@@ -507,3 +485,79 @@ Directions from Vintage Story itself, still unused. Mix, drop or replace freely.
 | 66 | Towns process materials themselves in v1, including clay forming and kiln firing (bricks, tiles) | User choice (2026-12-17) |
 | 67 | Town layout is organic: reserved centre (future hall/castle), main roads in 2-3 cardinal directions following the terrain, buildings along roads facing them with uneven spacing, job areas at the edges | User choice (2026-12-17) |
 | 68 | Towns may fill under fields and foundations with free low-quality soil (server setting, on by default) | User choice (2026-12-17) |
+| 69 | Towns can fail through outside pressure and bad leadership, not through bad planning | User choice (2026-12-19) |
+| 70 | Going without food slows work, lowers morale, drives people away and can finally kill, slowly enough to respond | User choice (2026-12-19) |
+| 71 | Each person has a main job and helps elsewhere when needed | User choice (2026-12-19) |
+| 72 | 0.1 is the planner, builder with a longhouse and a hut, digger, roads and organic layout, world-generated town and simple families | User choice (2026-12-19) |
+| 73 | 0.1 towns grow through simple families, and outcasts and survivors who join | User choice (2026-12-19) |
+| 74 | Generated towns start with 5 people, one per job | User choice (2026-12-19) |
+| 75 | Towns use player-built huts only if donated | User choice (2026-12-19) |
+| 76 | Player-placed markers become admin and testing only once towns place their own areas | User choice (2026-12-19) |
+| 77 | Children take 2 in-game years to grow up by default (server setting) | User choice (2026-12-19) |
+| 78 | Players donate huts with a deed item | User choice (2026-12-19) |
+| 79 | Towns go from starting shelters to a shared longhouse beside the centre, then huts as couples form; shelters are dismantled | User choice (2026-12-19) |
+| 80 | First buildings have packed earth walls and thatch roofs; a hut takes about a day | User choice (2026-12-19) |
+| 81 | Generated towns start with shelters, food and seeds, stone tools and a small planted field | User choice (2026-12-19) |
+| 82 | Building is visible: staked outline, material pile, scaffolding, helpers hauling | User choice (2026-12-19) |
+| 83 | In 0.1 players help by adding materials or better tools | User choice (2026-12-19) |
+| 84 | In 0.1 towns repair damage and theft without blame, and record it | User choice (2026-12-19) |
+| 85 | Starting shelters are tiny earth huts | User choice (2026-12-19) |
+| 86 | The longhouse has a tended central firepit; firewood is a real winter need | User choice (2026-12-19) |
+| 87 | Each town digs one terraced pit that grows over time | User choice (2026-12-19) |
+| 88 | Roads are planned and built by the town, not worn in by walking | User choice (2026-12-19) |
+| 89 | Townspeople cook simple food at the firepit in 0.1 | User choice (2026-12-19) |
+| 90 | In 0.1 townspeople run indoors from danger and can still die | User choice (2026-12-19) |
+| 91 | The mod uses its own room check, where any door counts as a wall | User choice (2026-12-19) |
+| 92 | Doors never break when townspeople use them | User choice (2026-12-19) |
+| 93 | 0.1 targets 1.22.7; move to 1.23 once it's stable | User choice (2026-12-19) |
+| 94 | A cultish town pays with offerings of goods and slow decay of its land and health | User choice (2026-12-19) |
+| 95 | Players don't found towns outside creative testing (replaces 40 and 50) | User choice (2026-12-19) |
+| 96 | Wells, clay and kilns, and outcasts and survivors joining are part of 0.1 | User choice (2026-12-19) |
+| 97 | A separate miner role is added later | User choice (2026-12-19) |
+| 98 | Escorts and healing are paid in gears or goods, cheaper with good standing | User choice (2026-12-19) |
+| 99 | 0.2 is many towns that keep living while players are away | User choice (2026-12-19) |
+| 100 | A player's own town can fall while they're away, but a messenger warns them first | User choice (2026-12-19) |
+| 101 | Established towns get their past by simulating years before the player arrives | User choice (2026-12-19) |
+| 102 | A large town holds about 25 people by default (server setting) | User choice (2026-12-19) |
+| 103 | A town grows only if its land could feed one more; how cautious it is varies by town and leader | User choice (2026-12-19) |
+| 104 | People die of old age, with a lifespan of 20 to 100 in-game years rolled at birth, weighted towards shorter lives (half by 30, about 1 in 5 past 60) | User choice (2026-12-19) |
+| 105 | A town's standing for a player is the average of its people's opinions | User choice (2026-12-19) |
+| 106 | The town always knows who stole or did harm, seen or not (from 0.3, replacing 84's no blame) | User choice (2026-12-19) |
+| 107 | Players ask to join, and the townspeople vote by their opinions | User choice (2026-12-19) |
+| 108 | Standing is shown in words, not numbers | User choice (2026-12-19) |
+| 109 | Raiders come for goods, and sometimes take captives to ransom or rescue | User choice (2026-12-19) |
+| 110 | Raid frequency scales with a town's wealth and how near camps are, and is mostly infrequent | User choice (2026-12-19) |
+| 111 | People are badly hurt first and die only if not helped in time | User choice (2026-12-19) |
+| 112 | In small towns everyone able fights; full-time guards start at about 8 people | User choice (2026-12-19) |
+| 113 | Storm creatures can break a town's doors, thatch and fences | User choice (2026-12-19) |
+| 114 | Some raids are extra aggressive and target townsfolk, especially when raiders outnumber the town | User choice (2026-12-19) |
+| 115 | Camps raid towns whenever their own food runs low | User choice (2026-12-19) |
+| 116 | Camps also ambush trade routes they know of, for food and money (later, with trade) | User choice (2026-12-19) |
+| 117 | Caravans go on foot in small groups at first, and by cart for big trades once a road has formed | User choice (2026-12-19) |
+| 118 | Roads between towns are worn tracks with markers, better near towns; busy routes slowly improve | User choice (2026-12-19) |
+| 119 | Towns always know who robbed a caravan, even in the wild | User choice (2026-12-19) |
+| 120 | Towns become known for what they make, growing from their land and skills | User choice (2026-12-19) |
+| 121 | Players can carry goods for profit, introduce towns to each other, and catch a ride with caravans | User choice (2026-12-19) |
+| 122 | A lucky, undisturbed town takes about 3 in-game years from stone to iron | User choice (2026-12-19) |
+| 123 | Towns can advance to steel and machines, such as windmills | User choice (2026-12-19) |
+| 124 | Players teach a town by bringing a finished example to study, or a skilled person from another town | User choice (2026-12-19) |
+| 125 | Books and lessons give players small craft bonuses, maps and clues, and stories and history | User choice (2026-12-19) |
+| 126 | Mines are real, with shafts and props, and players can enter them | User choice (2026-12-19) |
+| 127 | Towns choose their leader at a yearly gathering, or sooner in a crisis | User choice (2026-12-19) |
+| 128 | Leader kinds: careful steward, glory seeker, hard defender, greedy | User choice (2026-12-19) |
+| 129 | A player leader picks the order from projects the town proposes | User choice (2026-12-19) |
+| 130 | When a player leader is away, a deputy they chose runs things their way; long absence costs support | User choice (2026-12-19) |
+| 131 | Taxes are for town use, plus a small leader's share | User choice (2026-12-19) |
+| 132 | War comes about once every 10 in-game years in a region of 16 towns | User choice (2026-12-19) |
+| 133 | War is a season of raids and skirmishes, with perhaps one big battle | User choice (2026-12-19) |
+| 134 | A completely defeated town may be annexed, emptied, burned, or (dark setting) have people enslaved or sacrificed | User choice (2026-12-19) |
+| 135 | An annexed town is capped one stage below the winner and pays it a yearly tax | User choice (2026-12-19) |
+| 136 | Town stages: camp to 5 people, hamlet to 10, village to 18, town to 25 | User choice (2026-12-19) |
+| 137 | Close trading partners may send help or goods in a war | User choice (2026-12-19) |
+| 138 | Only cultish towns sacrifice, and only captives; enslavement is a rare choice by ruthless towns, hated by others | User choice (2026-12-19) |
+| 139 | Enslavement and sacrifice are a server setting, off by default | User choice (2026-12-19) |
+| 140 | Towns can become cultish from fear, through a preacher, or from the start | User choice (2026-12-19) |
+| 141 | Town traits change slowly, shaped by what happens to the town | User choice (2026-12-19) |
+| 142 | Players can join, lead, hire or rescue adventuring parties, and sell them maps | User choice (2026-12-19) |
+| 143 | Townspeople care how nice their homes are, and it affects their morale | User choice (2026-12-19) |
+| 144 | A little under half of wars ending in complete defeat is right | User choice (2026-12-19) |
