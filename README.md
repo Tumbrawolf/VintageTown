@@ -2,7 +2,7 @@
 
 A Vintage Story mod about living NPC towns. Design in progress; first playable slice underway.
 
-- [Design](docs/DESIGN.md): what the mod is
+- [Design](docs/DESIGN.md): what the mod is, every decision, and links to the plan for each part
 - [Technical foundations](docs/TECHNICAL-FOUNDATIONS.md): what the engine allows
 - [Compatibility rules](docs/COMPATIBILITY.md): keeping the mod easy to update for new game versions
 - [Roadmap](docs/ROADMAP.md): what comes in each release
@@ -61,6 +61,7 @@ VintageTowns/                 the mod project
     lang/en.json
   VintageTownsModSystem.cs    entry point
 tools/CoreTests/              tests for town logic that need no game (dotnet run)
+tools/TypeCheck/check.sh      checks the mod against the game's public source, without the game
 tools/TownSim/                runs the town planner and simulation without the game
 CakeBuild/                    packaging (builds the release zip)
 docs/                         design and technical docs
@@ -85,6 +86,17 @@ and use a test world. Use `-ModsFolder <path>` (or set `VINTAGE_STORY_MODS`) for
 
 Alternative without installing: the **Client**/**Server** launch profiles (Visual Studio, Rider,
 VS Code) load the mod straight from the build folder. Don't use both at once, or the mod loads twice.
+
+## Check without the game
+
+```bash
+dotnet run --project tools/CoreTests      # town logic
+tools/TypeCheck/check.sh                  # names and types against the game's 1.22.7 source (Git Bash on Windows)
+cd tools/TownSim && dotnet run -c Release -- 640 morale
+```
+
+The simulation takes a number of towns and a topic: `all`, `tune`, `leaving`, `century`, `raids`, `trade`, `tech`,
+`leaders`, `war`, `character`, `morale`, `hunting`, `graves` or `stories`. Results are written up in the docs.
 
 ## Package a release
 

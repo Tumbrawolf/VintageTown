@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Compiles the mod together with the game's public source, to find mistakes without a game install.
+       Run check.sh, not this file: the game's own code gives thousands of errors here, which don't matter. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);CS0618;CS0612</NoWarn>
+    <LangVersion>latest</LangVersion>
+    <Game>$(MSBuildThisFileDirectory)game</Game>
+    <S>$(Game)/vssurvivalmod</S>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Stubs.cs;game/patched/*.cs" />
+    <Compile Include="$(Game)/vsapi/**/*.cs;$(Game)/vsessentialsmod/**/*.cs;$(S)/**/*.cs"
+             Exclude="$(Game)/**/AssemblyInfo.cs;$(S)/Lore/Village/ModSystemVillagerDebug.cs;$(S)/Systems/Microblock/MicroblockTool.cs;$(S)/Systems/WorldGen/Standard/ChunkGen/8.GenVegetationAndPatches/Treegen/TreeGenTool.cs;$(S)/Gui/ProgressBarRenderer.cs;$(S)/Systems/Handbook/Gui/MealstackTextComponent.cs;$(Game)/vsessentialsmod/Systems/Weather/WeatherCommands.cs" />
+    <Compile Include="../../VintageTowns/**/*.cs" Exclude="../../VintageTowns/obj/**;../../VintageTowns/bin/**" />
+    <Reference Include="Newtonsoft.Json"><HintPath>game/Newtonsoft.Json.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>

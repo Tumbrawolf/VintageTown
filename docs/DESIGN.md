@@ -17,6 +17,8 @@
 > Talking with townspeople: [TALK.md](TALK.md).
 > Finding a town and the first visit: [FIRST-HOURS.md](FIRST-HOURS.md).
 > Death and remembrance: [REMEMBRANCE.md](REMEMBRANCE.md). Several players: [SERVERS.md](SERVERS.md).
+> Art and sound: [ART.md](ART.md). Engine questions: [OPEN-QUESTIONS.md](OPEN-QUESTIONS.md).
+> What to try in game now: [TEST-CHECKLIST.md](TEST-CHECKLIST.md).
 
 ## The one-line idea
 
@@ -31,7 +33,7 @@ _(Draft wording; refine as the design firms up.)_
   needs (food, shelter, tools, space, safety) and its people choose what to do about it.
 - **They play by the same rules.** They gather real resources, craft with real recipes,
   build with real blocks, and go through the same technology progression
-  (stone → copper → bronze → iron → …).
+  (stone → copper → bronze → iron → steel and machines).
 - **They expand.** Towns claim land, put up new buildings, and grow in population.
 - **They interact.** With players, with other towns, and with the world's dangers.
 
@@ -48,7 +50,7 @@ life and the stories they tell. Bandits are partly people who fell outside those
 - **Varied starts:** some begin as camps, others as established villages with copper or
   bronze, so the world feels like it has history.
 - **Size varies by town:** most stay small; some grow large depending on land, resources
-  and luck. (Hard caps will still be needed for performance.)
+  and luck. A large town holds about 25 people by default.
 - **Always living:** while no player is near, each town runs as an abstract simulation
   (population, stockpiles, buildings, tech). Changes become real blocks and NPCs when a
   player arrives.
@@ -102,7 +104,7 @@ but **at a price**. Other towns are likely to distrust a cultish town.
 
 ## Technology and knowledge
 
-A town advances (stone → copper → bronze → iron → …) when it has all of:
+A town advances (stone → copper → bronze → iron → steel and machines) when it has all of:
 - **Resources:** it must find or trade for ore, clay, fuel and so on. A town with no copper
   nearby depends on trade.
 - **Skilled people:** someone has to know the craft. Losing them can set the town back.
@@ -271,7 +273,7 @@ Applied to all of them:
 - **Fitting the terrain:** foundations, stilts, steps and terracing instead of flattening.
 - **Buildings change over time:** upgraded as the town advances (thatch roof → tile roof,
   palisade → stone wall).
-- **Checked by the game's room detection:** a finished building must be enclosed and usable.
+- **Checked by the mod's own room check** (BUILDER.md): a finished building must be enclosed and usable.
 - **Defense in the layout:** walls follow the edge, gates sit where roads enter, and choke
   points use the terrain (ridges, rivers, narrow passes).
 - **Built block by block** by NPC builders when a player is near; built in one go when the
@@ -325,10 +327,10 @@ when a player is near. It proves the three core pieces together: NPC agents, the
 planner, and the building system.
 
 - **Game version:** 1.22.7 (newest release as of 2026-12-16, .NET 10). Built to adapt to later versions (see [COMPATIBILITY.md](COMPATIBILITY.md)).
-- **Size:** 3–5 NPCs.
-- **Jobs:** woodcutter, gatherer/forager, farmer, builder.
-- **Buildings:** one hand-made design placed block by block first, then a module-built
-  hut (one room, door, roof, bed) to test the procedural path.
+- **Size:** 5 people, one per job.
+- **Jobs:** woodcutter, gatherer (who also hunts), farmer, builder, digger.
+- **Buildings:** a longhouse, then huts, from two hand-made designs. Module-built homes come after 1.0.
+- **Full list and order:** PLANNER.md section 10, and the four test builds in ROADMAP.md.
 
 **Progress:**
 - [x] Living townspeople (2026-12-16): spawn dressed and animated, wander, eat from town
@@ -353,7 +355,11 @@ planner, and the building system.
 - [x] Farmer watering + fertiliser (2026-12-17): waters dry crops with a watering can (refills at
   water within 24 blocks), fertilises low plots with the best fertiliser in storage.
 - [x] Area outlines (2026-12-17): holding a marker outlines that job's areas (unpaired markers red).
-- [ ] Builder (next): designs from a blueprint tool and shipped files; town picks sites and plans
+- [x] Fixes (2026-12-19): eating by how filling food is, time away, deaths, owned beds and storage.
+  Tested without the game; in-game test pending (TEST-CHECKLIST.md).
+- [x] Ledger and advice-only planner (2026-12-19): `/vt town ledger` and `/vt town plan`. In-game test pending.
+- [ ] The planner hands out jobs (next, once its advice has been checked in game)
+- [ ] Builder: designs from a blueprint tool and shipped files; town picks sites and plans
   space for job areas, homes near work, paths; storage + simple crafting; scaffolding
 - [ ] Digger: dig sites worked layer by layer (soil, clay, sand, gravel, stone), terraced, fenced
 - [ ] Material processing: planks, cobble, thatch; clay forming and kiln firing (bricks, tiles)
@@ -367,7 +373,7 @@ town works.
 ## Roles
 
 ### Version 1 (first slice)
-Woodcutter, gatherer/forager, farmer, builder.
+Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or more.
 
 ### Future roles (not needed for version 1)
 
@@ -409,7 +415,7 @@ Woodcutter, gatherer/forager, farmer, builder.
   place once someone returns to report it. A scout killed on the way back means the town
   never learns what they found.
 - **Adventurers** turn scouted ruins into loot and lost knowledge (books), and their escort
-  service ties into protecting caravans and settler expeditions.
+  service ties into protecting caravans.
 - **Knights** patrolling trade paths are how towns protect **caravans** from bandits.
 - **Guard gear caps** keep defense tied to the town's **tech level** and smithing.
 - **Librarians** are how books get copied, so they protect against **losing knowledge**, and
@@ -476,7 +482,7 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 50 | *(Replaced by 95)* Founding needs settlers, a costly charter, split supplies, a protected journey, and a trial period; new towns are targeted early | User choice (2026-12-16) |
 | 51 | Families need homes and food; children grow up over time, inherit traits, and learn their parents' craft | User choice (2026-12-16) |
 | 52 | Players can read town books; books can be stolen or traded; libraries need protecting | User choice (2026-12-16) |
-| 53 | First slice: current stable version, 3–5 NPCs, woodcutter/gatherer/farmer/builder, a hand-made design then a module-built hut | User choice (2026-12-16) |
+| 53 | *(Partly replaced by 61, 74 and 79)* First slice: current stable version, 3–5 NPCs, woodcutter/gatherer/farmer/builder, a hand-made design then a module-built hut | User choice (2026-12-16) |
 | 54 | Future roles (not version 1): guard, knight, scout, prospector, adventurer, cook, blacksmith, tinker, clothier, architect, librarian, doctor, trader, diplomat | User's list (2026-12-16) |
 | 55 | Scouts and prospectors must return to town before the town knows what they found | User's list (2026-12-16) |
 | 56 | Build against the newest game version (1.22 line, .NET 10) | User choice (2026-12-16) |
