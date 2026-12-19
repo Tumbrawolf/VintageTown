@@ -145,6 +145,8 @@ public class TownBooks
             FieldPlots = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Sum(a => a.Width * a.Depth),
             HasGatheringArea = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas.Count > 0,
             HeldTools = held,
+            Today = api.World.Calendar.TotalDays,
+            LastLossDay = town.LastLossDay,
         };
     }
 

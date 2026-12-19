@@ -59,6 +59,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
         if (npc.Job != Jobs.Gatherer) return Why("not a gatherer");
+        if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
+        pace = PaceOf(npc);
 
         var mod = Mod;
         var tp = Person;
@@ -129,7 +131,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
         }
 
-        workTime += dt;
+        workTime += dt * pace;
         if (workTime < workSeconds) return true;
 
         Doing(Gather(tp, goal), false);

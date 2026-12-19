@@ -19,6 +19,10 @@ public class TownView
     public bool HasGatheringArea { get; init; }
     /// <summary>Tools in people's hands, by the same codes as the ledger ("tool:axe").</summary>
     public Dictionary<string, int> HeldTools { get; init; } = new();
+    /// <summary>The game day. The default is far enough on that no job is held back by the once-a-season rule.</summary>
+    public double Today { get; init; } = 1_000_000;
+    /// <summary>Game day someone last died or left; 0 = nobody has.</summary>
+    public double LastLossDay { get; init; }
 }
 
 /// <summary>Something the town needs: how much (0 to 1), why, and what it would do about it.</summary>
@@ -145,8 +149,10 @@ public static class Adviser
     public static List<JobChange> JobChanges(TownView v)
     {
         var want = Enumerable.Range(0, v.People.Count).Select(i => JobOrder[i % JobOrder.Length]).ToList();
+        // People who can't change (pinned, or changed lately) hold their jobs first, so the rest fill what's left
+        foreach (var p in v.People.Where(p => !CanChangeJob(p, v))) want.Remove(p.Job);
         var free = new List<NpcData>();
-        foreach (var p in v.People) if (!want.Remove(p.Job)) free.Add(p);
+        foreach (var p in v.People.Where(p => CanChangeJob(p, v))) if (!want.Remove(p.Job)) free.Add(p);
 
         // People without a job first, then whoever is doubled up
         var changes = new List<JobChange>();
@@ -158,6 +164,16 @@ public static class Adviser
         }
         return changes;
     }
+
+    /// <summary>Days before a main job may change again: a quarter of the game's year (decision 176).</summary>
+    public const double JobLockDays = 27;
+
+    /// <summary>
+    /// Pinned jobs never change. Otherwise a job changes at most once a season, unless it's empty, or someone
+    /// was lost since it was set (to fill the gap).
+    /// </summary>
+    public static bool CanChangeJob(NpcData p, TownView v) =>
+        !p.JobPinned && (p.Job == Jobs.None || v.Today - p.JobSetDay >= JobLockDays || v.LastLossDay > p.JobSetDay);
 
     private static string Article(string word) => ("aeiou".Contains(word[0]) ? "an " : "a ") + word;
 }

@@ -73,6 +73,22 @@ public class TownData
     /// <summary>Code of the need the planner is working on, so plans don't flip back and forth.</summary>
     [ProtoMember(17)]
     public string PlanNeed { get; set; } = "";
+
+    /// <summary>Last game day moods were worked out; 0 = not yet.</summary>
+    [ProtoMember(18)]
+    public int MoodDay { get; set; }
+
+    /// <summary>Game day someone last died or left; lets jobs change early to fill the gap.</summary>
+    [ProtoMember(19)]
+    public double LastLossDay { get; set; }
+
+    /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
+    public double FoodDaysNow { get; set; } = double.MaxValue;
+
+    /// <summary>Food under this many days is an emergency: everyone works (docs/MORALE.md, safeguards).</summary>
+    public const double RallyBelowFoodDays = 5;
+
+    public bool Rallying => FoodDaysNow < RallyBelowFoodDays;
 }
 
 /// <summary>What was in a town's stores on one day.</summary>

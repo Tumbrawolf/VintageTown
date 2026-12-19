@@ -116,6 +116,83 @@ Check("one gloomy person among happy ones is lifted, a little", Settle(-15, good
 Check("nobody skips work or refuses help in an emergency", Moods.SkipChance(5, true) == 0 && Moods.Helps(5, true) && !Moods.Helps(5, false));
 Check("variety helps, but only up to four kinds", Moods.Food(0, 1) < Moods.Food(0, 4) && Moods.Food(0, 4) == Moods.Food(0, 5));
 
+// ---- Handing out jobs
+{
+    TownView Jobbed(string[] jobs, double today = 1000, double lastLoss = 0, Action<List<NpcData>>? tweak = null)
+    {
+        var v = Town(30, jobs);
+        tweak?.Invoke(v.People);
+        return new TownView { People = v.People, Stores = v.Stores, Season = v.Season, UsableBeds = 4, StorageCount = 2, FieldPlots = 0, Today = today, LastLossDay = lastLoss };
+    }
+    var pinnedIdle = Jobbed(new[] { "", "", "" }, tweak: ps => ps[0].JobPinned = true);
+    var moved = Adviser.JobChanges(pinnedIdle);
+    Check("a pinned person is left alone, even with no job", moved.Count == 2 && moved.All(c => c.Person != pinnedIdle.People[0]));
+    var pinnedFarmers = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, tweak: ps => { ps[2].JobPinned = true; ps[3].JobPinned = true; });
+    var byPin = Adviser.JobChanges(pinnedFarmers);
+    Check("pinned farmers stay farmers; the others move", byPin.Count == 2 && byPin.All(c => !c.Person.JobPinned));
+    var pinnedAll = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, tweak: ps => ps.ForEach(x => x.JobPinned = true));
+    Check("nobody moves when everyone is pinned", Adviser.JobChanges(pinnedAll).Count == 0);
+
+    var recent = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, today: 100, tweak: ps => ps.ForEach(x => x.JobSetDay = 95));
+    Check("a job set 5 days ago isn't changed again", Adviser.JobChanges(recent).Count == 0);
+    var aSeason = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, today: 100, tweak: ps => ps.ForEach(x => x.JobSetDay = 100 - Adviser.JobLockDays));
+    Check("a season later it can be", Adviser.JobChanges(aSeason).Count == 2);
+    var afterLoss = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, today: 100, lastLoss: 98, tweak: ps => ps.ForEach(x => x.JobSetDay = 95));
+    Check("a death since it was set frees it to fill the gap", Adviser.JobChanges(afterLoss).Count == 2);
+    var idleRecent = Jobbed(new[] { "", "" }, today: 100, tweak: ps => ps.ForEach(x => x.JobSetDay = 99));
+    Check("someone with no job is never held back", Adviser.JobChanges(idleRecent).Count == 2);
+    Check("a quarter of a 108-day year", Near(Adviser.JobLockDays, 27));
+}
+
+// ---- Morale in a town
+{
+    var rng = new Random(7);
+    TownData Make(int people)
+    {
+        var tn = new TownData { Name = "M" };
+        for (int i = 0; i < people; i++) tn.Npcs.Add(new NpcData { Id = "m" + i, Name = "M" + i, HasBed = true });
+        return tn;
+    }
+    var tn = Make(6);
+    Morale.UpTo(tn, 100, _ => 0.2, rng);
+    Check("everyone gets a nature and steadiness once", tn.Npcs.All(x => x.Steadiness is >= 0.6 and <= 1.4 && x.Nature is >= -20 and <= 20));
+    double natureBefore = tn.Npcs[0].Nature;
+    Morale.UpTo(tn, 101, _ => 0.2, rng);
+    Check("which never change", tn.Npcs[0].Nature == natureBefore);
+    Check("a well-fed, housed town is steady", tn.Npcs.All(x => Moods.Word(x.Mood) == "steady") && tn.Npcs.Average(x => x.Mood) is > 45 and < 60);
+    int before = tn.MoodDay;
+    Morale.UpTo(tn, 101, _ => 0.2, rng);
+    Check("working out the same day twice does nothing", tn.MoodDay == before && tn.Npcs.All(x => x.DaysShort == 0));
+
+    var hungry = Make(6); Morale.UpTo(hungry, 100, _ => 1.5, rng);
+    Morale.UpTo(hungry, 110, _ => 1.5, rng);
+    Check("hunger days add up and bring spirits down", hungry.Npcs.All(x => x.DaysShort >= 10) && hungry.Npcs.Average(x => x.Mood) < 35);
+    Morale.UpTo(hungry, 160, _ => 0.2, rng);
+    Check("and people recover once fed", hungry.Npcs.All(x => x.DaysShort == 0) && hungry.Npcs.Average(x => x.Mood) > 45);
+
+    var mourn = Make(5); Morale.UpTo(mourn, 100, _ => 0.2, rng);
+    mourn.Npcs.RemoveAt(4); Morale.Grieve(mourn, "Old Ada", 100);
+    Check("a death in a town of 5 is -20 each at first", mourn.Npcs.All(x => Near(x.Memories.Single().Effect, -20)));
+    Check("it halves in two weeks", Near(Morale.Faded(mourn.Npcs[0].Memories[0], 114), -10));
+    double calm = mourn.Npcs.Average(x => x.Mood);
+    Morale.UpTo(mourn, 103, _ => 0.2, rng);
+    Check("and lowers spirits for a while", mourn.Npcs.Average(x => x.Mood) < calm - 3);
+    Morale.UpTo(mourn, 200, _ => 0.2, rng);
+    Check("then it's forgotten, and each settles where their own nature puts them",
+        mourn.Npcs.All(x => x.Memories.Count == 0 && Math.Abs(x.Mood - (Moods.Plain + x.Nature + 5 / x.Steadiness)) < 4));
+
+    var away = Make(3); Morale.UpTo(away, 100, _ => 0.2, rng);
+    Morale.UpTo(away, 100_000, _ => 0.2, rng);
+    Check("a very long absence doesn't take forever to work through", away.MoodDay == 100_000);
+
+    var low = new NpcData { Mood = 10, Steadiness = 1 };
+    int off = 0; var tl = new TownData(); tl.Npcs.Add(low);
+    for (int d = 1; d <= 600; d++) { Morale.OneDay(tl, d, _ => 0.2, rng); low.Mood = 10; if (Morale.IsOff(low, d, false)) off++; }
+    Check($"a miserable person skips about a third of days ({off} of 600)", off is > 150 and < 250);
+    Check("but not when food is short", Enumerable.Range(1, 100).All(d => !Morale.IsOff(new NpcData { Mood = 5, OffOnDayPlusOne = d + 1 }, d, true)));
+    Check("and someone with no mood yet works at normal speed", Near(Moods.WorkSpeed(new NpcData().Mood), 0.8) && new NpcData().Steadiness == 0);
+}
+
 // ---- Old saves
 var old = new WorldTownsData { SchemaVersion = 1 };
 var t = new TownData { Name = "Old" }; t.Beds.Add(new BlockCoord(1, 2, 3)); t.Storage.Add(new BlockCoord(4, 5, 6)); old.Towns.Add(t);

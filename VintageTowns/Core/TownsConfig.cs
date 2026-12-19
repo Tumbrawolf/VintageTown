@@ -21,6 +21,13 @@ public class TownsConfig
     /// <summary>Days of food left untouched when a town eats from its stores for time no player was near.</summary>
     public double DaysOfFoodKeptWhileAway { get; set; } = 3;
 
+    /// <summary>
+    /// The planner hands out main jobs, and moods affect work speed and who skips a day (docs/PLANNER.md
+    /// section 10 step 4, docs/MORALE.md step 1). Off by default until it's been seen working in game;
+    /// with it off nothing changes and /vt npc job is the only way to give a job.
+    /// </summary>
+    public bool PlannerAssignsJobs { get; set; } = false;
+
     /// <summary>Builders put up their own scaffolding (it costs nothing and is removed afterwards).</summary>
     public bool FreeScaffolding { get; set; } = true;
 }

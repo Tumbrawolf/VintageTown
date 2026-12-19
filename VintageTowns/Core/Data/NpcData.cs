@@ -44,4 +44,51 @@ public class NpcData
     /// <summary>Head block of the assigned bed; only meaningful when HasBed.</summary>
     [ProtoMember(9)]
     public BlockCoord Bed { get; set; }
+
+    // Saved fields below start at zero on purpose: protobuf doesn't write a zero, so a field whose
+    // starting value isn't zero would come back wrong after a save.
+
+    /// <summary>Set by /vt npc job: the planner leaves this person's job alone.</summary>
+    [ProtoMember(10)]
+    public bool JobPinned { get; set; }
+
+    /// <summary>Game day their main job last changed (by the planner or an admin); 0 = never.</summary>
+    [ProtoMember(11)]
+    public double JobSetDay { get; set; }
+
+    /// <summary>0 to 100 (docs/MORALE.md). Only meaningful once <see cref="Steadiness"/> is set.</summary>
+    [ProtoMember(12)]
+    public double Mood { get; set; }
+
+    /// <summary>Natural leaning, about -20 (gloomy) to 20 (cheerful). Set once.</summary>
+    [ProtoMember(13)]
+    public double Nature { get; set; }
+
+    /// <summary>0.6 (takes things hard) to 1.4 (unshaken). 0 = not yet rolled (made before moods existed).</summary>
+    [ProtoMember(14)]
+    public double Steadiness { get; set; }
+
+    /// <summary>Days in a row they've gone to bed a day or more without food.</summary>
+    [ProtoMember(15)]
+    public int DaysShort { get; set; }
+
+    /// <summary>Game day they're skipping work, plus one; 0 = working.</summary>
+    [ProtoMember(16)]
+    public int OffOnDayPlusOne { get; set; }
+
+    /// <summary>Things that happened to them, fading by half every two weeks.</summary>
+    [ProtoMember(17)]
+    public List<MoodMemory> Memories { get; set; } = new();
+}
+
+/// <summary>Something that lifted or lowered a person's spirits, fading over time.</summary>
+[ProtoContract]
+public class MoodMemory
+{
+    [ProtoMember(1)] public double Day { get; set; }
+
+    /// <summary>Effect on the day it happened; halves every <see cref="VintageTowns.Core.Morale.MemoryHalfLifeDays"/> days.</summary>
+    [ProtoMember(2)] public double Effect { get; set; }
+
+    [ProtoMember(3)] public string What { get; set; } = "";
 }

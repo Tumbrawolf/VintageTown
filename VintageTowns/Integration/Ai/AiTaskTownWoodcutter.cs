@@ -83,6 +83,8 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
         if (npc.Job != Jobs.Woodcutter) return Why("not a woodcutter");
+        if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
+        pace = PaceOf(npc);
 
         var mod = Mod;
         var tp = Person;
@@ -215,7 +217,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         }
 
         FaceTree();
-        chopTime += dt;
+        chopTime += dt * pace;
         soundTime += dt;
         if (soundTime >= 0.9f)
         {

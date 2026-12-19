@@ -31,6 +31,7 @@ public class VintageTownsModSystem : ModSystem
     public GameIds GameIds { get; private set; } = new();
     public TownScanner? Scanner { get; private set; }
     public TownBooks? Books { get; private set; }
+    public TownPlanner? Planner { get; private set; }
     public Reservations Reservations { get; } = new();
     public TreeFinder? Trees { get; private set; }
     public MarkerService? Markers { get; private set; }
@@ -82,6 +83,7 @@ public class VintageTownsModSystem : ModSystem
             Scanner = new TownScanner(api, GameIds);
             Books = new TownBooks(api, Config);
             Books.AddChecks(SelfCheck);
+            Planner = new TownPlanner(api, this);
             Spawner = new NpcSpawner(api, Towns);
             Trees = new TreeFinder(api, GameIds, Reservations);
             Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
@@ -150,7 +152,11 @@ public class VintageTownsModSystem : ModSystem
         Reservations.ReleaseAll(who.NpcId);
         if (sapi != null && Towns.FindNpc(who.TownId, who.NpcId) is { } m)
         {
-            TownRegistry.RemoveDead(m.town, m.npc, sapi.World.Calendar.TotalDays);
+            if (TownRegistry.RemoveDead(m.town, m.npc, sapi.World.Calendar.TotalDays))
+            {
+                m.town.LastLossDay = sapi.World.Calendar.TotalDays;
+                if (Config.PlannerAssignsJobs) Morale.Grieve(m.town, m.npc.Name, sapi.World.Calendar.TotalDays);
+            }
         }
     }
 
@@ -196,6 +202,7 @@ public class VintageTownsModSystem : ModSystem
             if (!Scanner.Scan(town)) continue;
             Markers?.Validate(town);
             Books?.Update(town);
+            Planner?.Run(town);
         }
     }
 }

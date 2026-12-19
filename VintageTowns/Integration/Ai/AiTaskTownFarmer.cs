@@ -92,6 +92,8 @@ public class AiTaskTownFarmer : AiTaskTownBase
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
         if (npc.Job != Jobs.Farmer) return Why("not a farmer");
+        if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
+        pace = PaceOf(npc);
 
         var mod = Mod;
         var tp = Person;
@@ -318,7 +320,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
             entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
         }
 
-        workTime += dt;
+        workTime += dt * pace;
         if (workTime < workSeconds) return true;
 
         var m = Membership();

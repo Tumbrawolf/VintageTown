@@ -62,6 +62,27 @@ Only if you feel like it. Each answers a ⚠ in the docs.
 - [ ] Can a hay bed, a crude door, thatch and rammed earth be made with stone tools only?
 - [ ] Put a townsperson near a boat. Anything interesting?
 
+## 7. The planner hands out jobs (branch `0.1a-jobs`, about 15 min)
+
+Off by default. Everything below happens only with the setting on.
+
+- [ ] **Turn it on.** Close the game. Open `%APPDATA%\VintagestoryData\ModConfig\vintagetowns.json` and add the
+      line `"PlannerAssignsJobs": true,` right after the opening `{`. Start the game and open the world.
+- [ ] `/vt town info Test`: each person has a line like `mood: steady (50)`. It may say `mood not known yet`
+      until the town's next hourly check: wait a minute, or `/time add 2 hours`.
+- [ ] **New people get the job the town lacks.** Spawn 2 more with `/vt npc spawn Test`. Within a game hour they
+      become a gatherer and a woodcutter (Bram is already a pinned farmer). `/vt town info Test` shows it, and the
+      town's history says `became a ...`. The server log has the same line.
+- [ ] **Pinned means pinned.** `/vt npc job Test Bram auto` hands Bram back to the planner; the info line stops
+      saying `pinned`. Pin him again with `/vt npc job Test Bram farmer`.
+- [ ] **Once a season.** Pin the new woodcutter as a gatherer (`/vt npc job Test <name> gatherer`), then spawn a
+      4th person. The 4th takes the missing farmer job. Nobody else changes: it's less than 27 days.
+- [ ] **A death fills the gap at once.** Kill the woodcutter or gatherer who isn't pinned. Within a game hour
+      someone moves to cover the job, with no 27-day wait. Everyone left shows a lower mood than before.
+- [ ] **Grief fades.** `/time add 20 days` (keep food in the chests). Moods climb back toward where they were.
+- [ ] Work speed and days off need a long low mood (a week or two hungry), so they're hard to see here. If you
+      want to try: empty the chests, `/time add 10 days`, and look at the mood words in `/vt town info Test`.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

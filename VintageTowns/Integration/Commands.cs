@@ -165,7 +165,13 @@ public static class Commands
                             var e = api.World.GetEntityById(npc.EntityId);
                             string where = e == null ? "not loaded" : $"at {e.Pos.AsBlockPos}, {e.State}";
                             string bed = npc.HasBed ? $"bed at {npc.Bed}" : "no bed";
-                            sb.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            string pinned = npc.JobPinned ? ", pinned" : "";
+                            sb.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            if (mod.Config.PlannerAssignsJobs)
+                            {
+                                bool off = Morale.IsOff(npc, (int)api.World.Calendar.TotalDays, town.Rallying);
+                                sb.AppendLine($"    mood: {Morale.Describe(npc)}{(off ? ", taking the day off" : "")}");
+                            }
                             if (e is EntityTownsperson tp)
                             {
                                 var held = tp.RightHandItemSlot?.Itemstack;
@@ -277,14 +283,21 @@ public static class Commands
                             return TextCommandResult.Error($"Nobody named '{name}' in {town.Name}. People: " +
                                 string.Join(", ", town.Npcs.Select(n => n.Name)) + ".");
                         }
+                        if (string.Equals((string)args[2], "auto", System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            npc.JobPinned = false;
+                            return TextCommandResult.Success($"{npc.Name}'s job is the planner's to decide again (now {Jobs.Describe(npc.Job)}).");
+                        }
                         string? job = Jobs.Parse((string)args[2]);
                         if (job == null)
                         {
-                            return TextCommandResult.Error($"Unknown job '{args[2]}'. Jobs: {string.Join(", ", Jobs.Available)}, none.");
+                            return TextCommandResult.Error($"Unknown job '{args[2]}'. Jobs: {string.Join(", ", Jobs.Available)}, none, or auto to hand it back to the planner.");
                         }
                         npc.Job = job;
+                        npc.JobPinned = true;
+                        npc.JobSetDay = api.World.Calendar.TotalDays;
                         if (job != Jobs.Woodcutter) mod.Reservations.ReleaseAll(npc.Id);
-                        return TextCommandResult.Success($"{npc.Name} is now {(job == Jobs.None ? "without a job" : "a " + job)}.");
+                        return TextCommandResult.Success($"{npc.Name} is now {(job == Jobs.None ? "without a job" : "a " + job)}, pinned: the planner won't change it. Use 'auto' to undo that.");
                     }))
                 .EndSubCommand()
 

@@ -1,6 +1,7 @@
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using VintageTowns.Core;
 using VintageTowns.Core.Data;
 using VintageTowns.Integration.Entities;
 
@@ -40,6 +41,20 @@ public abstract class AiTaskTownBase : AiTaskBase
         if (entity is not EntityTownsperson tp || tp.TownId == "") return null;
         return Mod?.Towns.FindNpc(tp.TownId, tp.NpcId);
     }
+
+    /// <summary>
+    /// Whether this person is staying home today (low spirits). False when the planner is off, and for
+    /// everyone while food is short (docs/MORALE.md: in an emergency everyone rallies).
+    /// </summary>
+    protected bool TakingDayOff(TownData town, NpcData npc) =>
+        Mod?.Config.PlannerAssignsJobs == true && Morale.IsOff(npc, (int)world.Calendar.TotalDays, town.Rallying);
+
+    /// <summary>Work speed from mood: 0.8 when miserable to 1.1 when joyful; 1 when the planner is off.</summary>
+    protected float PaceOf(NpcData npc) =>
+        Mod?.Config.PlannerAssignsJobs == true && npc.Steadiness > 0 ? (float)Moods.WorkSpeed(npc.Mood) : 1f;
+
+    /// <summary>Set when a task decides to run; multiplies the time that passes for work timers.</summary>
+    protected float pace = 1f;
 
     private string lastWhy = "";
 
