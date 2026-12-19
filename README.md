@@ -5,7 +5,10 @@ A Vintage Story mod about living NPC towns. Design in progress; first playable s
 - [Design](docs/DESIGN.md): what the mod is
 - [Technical foundations](docs/TECHNICAL-FOUNDATIONS.md): what the engine allows
 - [Compatibility rules](docs/COMPATIBILITY.md): keeping the mod easy to update for new game versions
+- [Roadmap](docs/ROADMAP.md): what comes in each release
 - [Open questions](docs/OPEN-QUESTIONS.md): engine details to verify
+- [Art and sound](docs/ART.md): what each release needs
+- [Test checklist](docs/TEST-CHECKLIST.md): what to try in game now
 
 ## Requirements
 
