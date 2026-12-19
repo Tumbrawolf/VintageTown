@@ -33,7 +33,7 @@ in, that's 15 steps with hunting, so it's split into four test builds:
 | **1.0** | **Finish** | Balance, performance, settings, translations, compatibility | |
 | **After 1.0** | | Buildings assembled from modules (decision 61), central hall or castle | |
 
-**Spread across releases:** [morale](MORALE.md) and [animals](ANIMALS.md) arrive a piece at a time; each has its
+**Spread across releases:** [morale](MORALE.md), [animals](ANIMALS.md) and [talk](TALK.md) arrive a piece at a time; each has its
 own order.
 
 **Pulled forward in small form:** town history (0.1) feeds ruins, graves and books. Trait weights are

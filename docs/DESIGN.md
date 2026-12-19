@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (159 decisions); first slice defined.**
+> Status: **design mostly set (163 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -14,6 +14,7 @@
 > Traits, cults, adventurers, homes and crafts (0.9): [DEPTH.md](DEPTH.md).
 > Morale, across all releases: [MORALE.md](MORALE.md).
 > Animals and hunting, across releases: [ANIMALS.md](ANIMALS.md).
+> Talking with townspeople: [TALK.md](TALK.md).
 
 ## The one-line idea
 
@@ -580,3 +581,7 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 157 | Towns raise caught elk calves first, and breed elk once skilled (added by the mod) | User choice (2026-12-19) |
 | 158 | Towns use mounts for carts and goods, for knights and messengers, and for scouts and traders | User choice (2026-12-19) |
 | 159 | Clothiers use hides and flax, plus wool if a wool mod is installed | User choice (2026-12-19) |
+| 160 | Townspeople make short remarks in passing, and have a conversation menu when you stop to talk | User choice (2026-12-19) |
+| 161 | People remember gifts and favours, harm, what you last talked about, and shared events, and pass on rumours and tips | User choice (2026-12-19) |
+| 162 | Players can overhear townspeople sharing real news with each other | User choice (2026-12-19) |
+| 163 | People talk differently by temperament and mood, job and skill, age, and their town's traits | User choice (2026-12-19) |
