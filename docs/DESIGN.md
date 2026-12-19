@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (148 decisions); first slice defined.**
+> Status: **design mostly set (152 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -12,6 +12,7 @@
 > Leaders and politics (0.7): [LEADERS.md](LEADERS.md).
 > Rivalry and war (0.8): [WAR.md](WAR.md).
 > Traits, cults, adventurers, homes and crafts (0.9): [DEPTH.md](DEPTH.md).
+> Morale, across all releases: [MORALE.md](MORALE.md).
 
 ## The one-line idea
 
@@ -565,3 +566,7 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 146 | Variety in food lifts morale a little; nobody gets sick without it | User choice (2026-12-19) |
 | 147 | Each person has favourite and disliked foods | User choice (2026-12-19) |
 | 148 | A townsperson eats about 500 satiety a day by default (server setting) | User choice (2026-12-19) |
+| 149 | Very low morale means skipped work, quarrels and no helping outside one's own job, besides slower work and leaving | User choice (2026-12-19) |
+| 150 | High morale means better work, more couples and newcomers, bravery, and joy you can see | User choice (2026-12-19) |
+| 151 | Towns lift spirits with feasts, seasonal festivals, music and stories by the fire, and games | User choice (2026-12-19) |
+| 152 | Each person has a natural mood, and takes things more or less hard | User choice (2026-12-19) |

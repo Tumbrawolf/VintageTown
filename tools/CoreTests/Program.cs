@@ -102,6 +102,20 @@ Check("three idle people cover three jobs", idle.Select(c => c.Job).ToHashSet().
 var doubled = Adviser.JobChanges(Town(30, new[] { "farmer", "farmer", "farmer", "farmer" }));
 Check("too many farmers: two move, two stay", doubled.Count == 2 && doubled.Select(c => c.Person.Id).Distinct().Count() == 2 && doubled.Select(c => c.Job).ToHashSet().SetEquals(new[] { "gatherer", "woodcutter" }));
 
+// ---- Moods
+double Settle(double nature, double life, double company = 50, double steady = 1, double from = 50, int days = 200)
+{ double m = from; for (int i = 0; i < days; i++) m = Moods.NextDay(m, nature, life, company, steady); return m; }
+double good = Moods.Food(0, 3) + 1;
+Check($"an ordinary life settles as steady ({Settle(0, good):0})", Moods.Word(Settle(0, good)) == "steady");
+Check("a gloomy person sits lower than a cheerful one", Settle(-15, good) < Settle(15, good) - 25);
+Check("long hunger makes anyone low or worse", Settle(15, Moods.Food(8, 1)) < 35);
+Check("steady people take bad news less hard", Settle(0, -20, steady: 1.4) > Settle(0, -20, steady: 0.6) + 10);
+Check("moods stay between 0 and 100", Settle(-20, -500) == 0 && Settle(20, 500) == 100);
+Check("people recover", Settle(0, good, from: 0, days: 30) > 45);
+Check("one gloomy person among happy ones is lifted, a little", Settle(-15, good, company: 75) - Settle(-15, good, company: 50) is > 2 and < 6);
+Check("nobody skips work or refuses help in an emergency", Moods.SkipChance(5, true) == 0 && Moods.Helps(5, true) && !Moods.Helps(5, false));
+Check("variety helps, but only up to four kinds", Moods.Food(0, 1) < Moods.Food(0, 4) && Moods.Food(0, 4) == Moods.Food(0, 5));
+
 // ---- Old saves
 var old = new WorldTownsData { SchemaVersion = 1 };
 var t = new TownData { Name = "Old" }; t.Beds.Add(new BlockCoord(1, 2, 3)); t.Storage.Add(new BlockCoord(4, 5, 6)); old.Towns.Add(t);

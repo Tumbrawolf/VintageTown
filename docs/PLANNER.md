@@ -133,7 +133,7 @@ dies while no player is near.
   food kinds (fruit, vegetable, protein, grain, dairy) the town ate lately.
 - **[Jess] Each person has favourite and disliked foods.** They choose a favourite when there is one, and
   eat a disliked food only when there's nothing else. A favourite is a better gift; a disliked one a worse.
-- To build with morale, after the planner starts giving out jobs.
+- To build with morale ([MORALE.md](MORALE.md)), after the planner starts giving out jobs.
 
 ## 6. Leaders and failing towns
 

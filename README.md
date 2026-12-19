@@ -24,6 +24,7 @@ VintageTowns/                 the mod project
     TownRegistry.cs           all towns in the world; bed assignment
     Needs.cs                  hunger and sleep times (timestamp-based, works while unloaded)
     Jobs.cs                   job codes
+    Moods.cs                  how people's spirits work (not used by the mod yet)
     Reservations.cs           short claims on work targets so people don't collide
     WorkAreas.cs              pairs corner markers into work areas
     Farming.cs                crop rotation, soil quality order, frost check

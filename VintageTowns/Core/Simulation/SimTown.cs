@@ -40,6 +40,7 @@ public sealed class SimPerson
     public double Morale = 0.7; public int ColdNights; public bool Founder;
     public double HoursLeft;         // today
     public int Craft;                // metal step this person knows: 0 stone, 1 copper, 2 bronze, 3 iron, 4 steel and machines
+    public double Mood = 50, Nature, Steady = 1, Grief;   // Grief: fading memories, negative is sad
     public LeaderType Style; public double Likeable;
     public int AwayUntil = -1;       // travelling with a caravan
 }
@@ -77,6 +78,7 @@ public sealed class SimTown
     public double CampDistance = -1, CampStrength, CampFood; public int HungryRaids; public int[] RaidsBySeason = new int[4]; public int LastRaidDay = -999, NextStorm; public double Repairs;
     public int RaidsSeen, RaidsBeaten, BrutalRaids, FellToRaid, Taken, Returned, RaidDeaths; public List<(SimPerson who, int until)> Captives = new();
     public bool[] Ore = new bool[4]; public int Best, Books, Setbacks, Recovered; public double Progress; public int[] FirstAt = { 0, -1, -1, -1, -1 };
+    public double MoodSum, LowDays, MoodDays, Skipped; public int FeastsHeld, LastFeast = -999, MoodDeaths, MoodRaids, MoodBirths, MoodLong;
     public SimPerson? Leader; public double Support; public int LedSince, LastMonument = -999, Monuments, Ousted, Gatherings; public double Skimmed;
     public int[] DaysLed = new int[5]; public int FellUnder = -1;
     public SimTown? Overlord; public int Cap = int.MaxValue; public bool Cultish; public double Fear, Blight; public int CultDays, CultFrom = -1, CultsEnded; public int[] CultBy = new int[3];

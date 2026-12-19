@@ -44,6 +44,29 @@ public static class TownSimulation
         foreach (var p in t.People.Where(p => t.Day >= p.DiesOn).ToList()) { t.AgeDeaths++; Remove(t, c, p, "died of old age"); }
     }
 
+    private static void Spirits(SimTown t, SimConfig c)
+    {
+        foreach (var p in t.People.Where(p => p.Nature == 0))
+        { p.Nature = Math.Clamp(t.Rng.Gauss() * 9, -20, 20) + 0.001; p.Steady = t.Rng.Range(0.6, 1.4); }
+        int deaths = t.HungerDeaths + t.DangerDeaths + t.AgeDeaths - t.MoodDeaths, raids = t.RaidsSeen - t.MoodRaids, births = t.Births - t.MoodBirths, homes = t.Longhouses + t.Huts.Count;
+        double news = -deaths * 100.0 / Math.Max(4, t.People.Count) - raids * 10 + births * 6 + (homes > t.MoodLong ? 4 : 0);
+        t.MoodDeaths += deaths; t.MoodRaids += raids; t.MoodBirths += births; t.MoodLong = homes;
+        double food = TownPlanner.FoodDays(t, c);
+        bool feast = c.Feasts && t.Day - t.LastFeast > 25 && food > TownPlanner.FoodWanted(t, c) && food > 12 && t.Day - t.LastHungryDay > 10;
+        if (feast) { t.LastFeast = t.Day; t.FeastsHeld++; news += 9; t.Goods.Take(Good.Veg, TownPlanner.DailyNeed(t, c) * 0.6); }
+        int kinds = (t.Goods[Good.Forage] > 50 ? 1 : 0) + (t.Goods[Good.Veg] > 50 ? 1 : 0) + (t.Goods[Good.Grain] > 50 ? 1 : 0);
+        double around = t.People.Average(p => p.Mood);
+        foreach (var p in t.People)
+        {
+            p.Grief = p.Grief * 0.95 + news;
+            bool hut = t.Huts.Any(h => t.LivesIn(p, h));
+            double home = hut ? 5 : t.Longhouses > 0 ? 1 : -3, cold = Math.Min(3, p.ColdNights) * -3;
+            p.Mood = Moods.NextDay(p.Mood, p.Nature, Moods.Food(p.Short, kinds) + home + cold + p.Grief, around, p.Steady);
+            p.Morale = p.Mood / 100;
+            t.MoodSum += p.Mood; t.MoodDays++; if (p.Mood < 35) t.LowDays++;
+        }
+    }
+
     /// <summary>Fear and faith, and traits moved by what happens to the town.</summary>
     private static void Character(SimTown t, SimConfig c)
     {
@@ -119,6 +142,7 @@ public static class TownSimulation
         if (c.Leaders) Lead(t, c);
         TownPlanner.ReviewJobs(t, c, false);
         TownPlanner.ChooseProject(t, c);
+        if (c.Moods) Spirits(t, c);
         DoWork(t, c);
         Land(t, c);
         Eat(t, c);
@@ -140,7 +164,13 @@ public static class TownSimulation
         {
             double speed = p.Short >= c.StopAt ? 0 : p.Short >= c.VerySlowAt ? 0.5 : p.Short >= c.SlowAt ? 0.75 : 1;
             if (p.ColdNights >= 3) speed *= 0.75;
-            if (p.Morale < 0.3) speed *= 0.85;
+            if (!c.Moods) { if (p.Morale < 0.3) speed *= 0.85; }
+            else
+            {
+                bool rally = c.RallyInEmergency && TownPlanner.FoodDays(t, c) < 5;
+                speed *= Moods.WorkSpeed(p.Mood);
+                if (t.Rng.Chance(Moods.SkipChance(p.Mood, rally))) { speed = 0; t.Skipped++; }
+            }
             p.HoursLeft = p.AwayUntil > t.Day ? 0 : t.IsAdult(p, c) ? c.WorkHours * speed : t.IsHelper(p, c) ? 4 * speed : 0;
         }
         if (c.Raids) foreach (var g in TownDanger.Guards(t, c)) g.HoursLeft = 0;       // on watch

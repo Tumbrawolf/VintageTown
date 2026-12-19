@@ -8,5 +8,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\VintageTowns\Core\Simulation\*.cs" LinkBase="Simulation" />
+    <Compile Include="..\..\VintageTowns\Core\Moods.cs" LinkBase="Core" />
   </ItemGroup>
 </Project>

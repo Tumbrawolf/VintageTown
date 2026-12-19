@@ -92,6 +92,12 @@ public record SimConfig
     public double CampStoreDays { get; init; } = 40;            // ASSUMED: camps keep little
     public int CampRaidGap { get; init; } = 12;                 // days between a camp's hungry raids
     public double CarryPerRaider { get; init; } = 12;           // person-days of food
+    // Morale (docs/MORALE.md, Core/Moods.cs). Off: the simpler rule used in earlier runs.
+    public bool Moods { get; init; } = false;
+    public bool Feasts { get; init; } = true;
+    /// <summary>For tests: without it, unhappy people skip work even when food is short.</summary>
+    public bool RallyInEmergency { get; init; } = true;
+
     // Cults and drifting traits (docs/DEPTH.md, release 0.9). All ASSUMED.
     public bool Character { get; init; } = false;
     public double CultStart { get; init; } = 0.03;              // towns that begin that way
