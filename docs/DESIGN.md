@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (167 decisions); first slice defined.**
+> Status: **design mostly set (172 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -16,6 +16,7 @@
 > Animals and hunting, across releases: [ANIMALS.md](ANIMALS.md).
 > Talking with townspeople: [TALK.md](TALK.md).
 > Finding a town and the first visit: [FIRST-HOURS.md](FIRST-HOURS.md).
+> Death and remembrance: [REMEMBRANCE.md](REMEMBRANCE.md). Several players: [SERVERS.md](SERVERS.md).
 
 ## The one-line idea
 
@@ -590,3 +591,8 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 165 | To a new player a town is useful but wary: trade and small jobs | User choice (2026-12-19) |
 | 166 | Towns help a little with early survival: basics for sale, good things need standing | User choice (2026-12-19) |
 | 167 | Townspeople's tone is bleak and weary | User choice (2026-12-19) |
+| 168 | The dead are carried home and buried, with a short gathering | User choice (2026-12-19) |
+| 169 | Grave markers give name and dates, how they died, and a line about who they were | User choice (2026-12-19) |
+| 170 | Family keeps a dead person's things, then the town; one thing is buried with them | User choice (2026-12-19) |
+| 171 | A fixed number of players can belong to one town, set by the server | User choice (2026-12-19) |
+| 172 | Players can fight each other in wars only if the server allows player combat | User choice (2026-12-19) |
