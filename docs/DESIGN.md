@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (173 decisions); first slice defined.**
+> Status: **design mostly set (176 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -603,3 +603,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 171 | A fixed number of players can belong to one town, set by the server | User choice (2026-12-19) |
 | 172 | Players can fight each other in wars only if the server allows player combat | User choice (2026-12-19) |
 | 173 | Diplomats are envoys who travel and calm tensions; leaders run towns | User choice (2026-12-19) |
+| 174 | The first job assignment sets main jobs only; helping comes after it has been seen working | User choice (2026-12-20) |
+| 175 | Mood starts with food, beds and the memory of a death in town; other causes come with their features | User choice (2026-12-20) |
+| 176 | "At most once a season" for main jobs means a quarter of the game's year | User choice (2026-12-20) |
