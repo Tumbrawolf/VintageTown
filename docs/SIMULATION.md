@@ -37,6 +37,10 @@ Sleeping towns advance one in-game day at a time:
 Each town's day uses a fixed random seed, so a reload gives the same result. Towns take turns
 across ticks rather than all updating at midnight.
 
+**[Jess] Towns follow the game's own clock.** If a server's time stops while nobody is online, towns
+stop too. If its time keeps running, they keep living. Days are counted from the in-game calendar, never
+from real time.
+
 ## 3. Which towns are simulated
 
 **A default world is far too big to simulate in full.** At about 1 million blocks across, with a town

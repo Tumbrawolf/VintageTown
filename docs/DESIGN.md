@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (144 decisions); first slice defined.**
+> Status: **design mostly set (145 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -561,3 +561,4 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 142 | Players can join, lead, hire or rescue adventuring parties, and sell them maps | User choice (2026-12-19) |
 | 143 | Townspeople care how nice their homes are, and it affects their morale | User choice (2026-12-19) |
 | 144 | A little under half of wars ending in complete defeat is right | User choice (2026-12-19) |
+| 145 | Towns follow the game's own clock: if a server's time stops with nobody online, they stop too | User choice (2026-12-19) |
