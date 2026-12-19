@@ -206,6 +206,10 @@ public static class TownSimulation
                 t.Goods.Add(Good.Forage, got);
                 t.ForageStock = Math.Max(0.05, t.ForageStock - got / (220000 * t.Site.Forage));
                 break;
+            case "hunt":
+                double meat = Math.Min(h * c.MeatPerHour * t.GameStock, Math.Max(0, t.GameStock - c.LeaveGame) * c.GameLand);
+                t.Goods.Add(Good.Forage, meat); t.MeatTaken += meat; t.GameStock = Math.Max(0.02, t.GameStock - meat / c.GameLand);
+                break;
             case "fell trees": t.Goods.Add(Good.Logs, h * c.LogsPerHour * t.Site.Forest); break;
             case "split firewood": t.Goods.Add(Good.Firewood, t.Goods.Take(Good.Logs, h * 40 / c.FirewoodPerLog) * c.FirewoodPerLog); break;
             case "dig": t.Goods.Add(Good.Earth, h * c.EarthPerHour); break;
@@ -267,6 +271,7 @@ public static class TownSimulation
             if (lost > 10) t.Note("lost a crop to frost");
         }
         t.Fertility = Math.Min(1, t.Fertility + 0.004);
+        t.GameStock = Math.Min(1, t.GameStock + c.GameRegrowth * t.GameStock * (1 - t.GameStock) * 4);
         if (temp > 5) t.ForageStock = Math.Min(1, t.ForageStock + 0.02);
         t.Goods.Take(Good.Forage, t.Goods[Good.Forage] * c.SpoilForage);
         t.Goods.Take(Good.Veg, t.Goods[Good.Veg] * c.SpoilVeg);

@@ -1,6 +1,6 @@
 # Vintage Towns — Design
 
-> Status: **design mostly set (152 decisions); first slice defined.**
+> Status: **design mostly set (159 decisions); first slice defined.**
 > Engine facts (what's possible) live in [TECHNICAL-FOUNDATIONS.md](TECHNICAL-FOUNDATIONS.md).
 > This file is about what the mod *is*. Every decision is logged at the bottom.
 > Detail for 0.1: [PLANNER.md](PLANNER.md), [BUILDER.md](BUILDER.md), [TOWN-LIFE.md](TOWN-LIFE.md).
@@ -13,6 +13,7 @@
 > Rivalry and war (0.8): [WAR.md](WAR.md).
 > Traits, cults, adventurers, homes and crafts (0.9): [DEPTH.md](DEPTH.md).
 > Morale, across all releases: [MORALE.md](MORALE.md).
+> Animals and hunting, across releases: [ANIMALS.md](ANIMALS.md).
 
 ## The one-line idea
 
@@ -378,6 +379,8 @@ Woodcutter, gatherer/forager, farmer, builder.
 |---|---|
 | **Scout** | Explores for other towns, camps and resources, and maps the area for the town. **Must return to town** to report what they found |
 | **Prospector** | Searches for ore deposits; can mine what they find if the town has no miners. **Must return to town** to report where resources are |
+| **Hunter** | Hunts game without emptying the land; brings meat, hides and bone |
+| **Herder** | Keeps chickens, sheep, goats, pigs and bees; raises elk |
 | **Miner** | Mines ore and stone underground. Prospectors mine only when a town has no miner |
 | **Adventurer** | Seeks out ruins that scouts found. Prefers to travel in groups, better at combat. Can escort other roles outside town, for a cost |
 
@@ -570,3 +573,10 @@ Woodcutter, gatherer/forager, farmer, builder.
 | 150 | High morale means better work, more couples and newcomers, bravery, and joy you can see | User choice (2026-12-19) |
 | 151 | Towns lift spirits with feasts, seasonal festivals, music and stories by the fire, and games | User choice (2026-12-19) |
 | 152 | Each person has a natural mood, and takes things more or less hard | User choice (2026-12-19) |
+| 153 | Towns keep chickens, sheep, goats, pigs and bees | User choice (2026-12-19) |
+| 154 | First animals are caught nearby, traded for, or there from the start in some towns | User choice (2026-12-19) |
+| 155 | A hunter role that avoids overhunting | User choice (2026-12-19) |
+| 156 | Hunting arrives in 0.1; keeping animals comes later | User choice (2026-12-19) |
+| 157 | Towns raise caught elk calves first, and breed elk once skilled (added by the mod) | User choice (2026-12-19) |
+| 158 | Towns use mounts for carts and goods, for knights and messengers, and for scouts and traders | User choice (2026-12-19) |
+| 159 | Clothiers use hides and flax, plus wool if a wool mod is installed | User choice (2026-12-19) |

@@ -72,6 +72,7 @@ public sealed class SimTown
     public List<SimPerson> People = new(); public SimLedger Goods = new();
     public List<SimHut> Huts = new(); public int Shelters, Longhouses;
     public double Plots; public List<SimCrop> Crops = new(); public double Fertility = 1;
+    public double GameStock = 1, MeatTaken;
     public double ForageStock = 1; public bool HasWell, HasPot;
     public SimProject? Project; public double YearTemp, YearYield = 1;
     public int LastHungryDay = -999, LastDeathDay = -999, LastLeftDay = -999; public int HungerDeaths, DangerDeaths, AgeDeaths, Left, Births, Joined, Exodus;

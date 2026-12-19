@@ -68,8 +68,8 @@ chest, and treat porridge as a bonus rather than something survival depends on.
 **Poisonous mushrooms.** The gatherer picks every `mushroom-*`, and the eat task takes anything with
 a nutrition value, so people would eat poisonous ones. Skip food that costs health.
 
-**Where meat comes from:** nobody hunts in 0.1, so meat is only what players give. Food is mainly
-crops, berries, mushrooms and roots, which makes the first winter depend on the first harvest.
+**Where meat comes from:** hunting (decision 156, [ANIMALS.md](ANIMALS.md)) and what players give. Food is
+still mainly crops, berries, mushrooms and roots.
 
 ## 5. Danger
 

@@ -124,6 +124,9 @@ public static class TownPlanner
         double perHour = c.ForagePerHour * t.Site.Forage * Season(t, c) * t.ForageStock;
         if (perHour > 8) Want("forage", Work.Gather, foodUrgency, Math.Min(60, Math.Max(0, (wanted - food) * need) / perHour));
 
+        if (c.Hunting && t.GameStock > c.LeaveGame + 0.02)
+            Want("hunt", Work.Gather, foodUrgency * 0.95, Math.Min(25, Math.Max(0, (wanted - food) * need) / (c.MeatPerHour * t.GameStock)));
+
         // Firewood
         double perDay = FirewoodPerDay(t, c, cold: true);
         double fwWanted = 5 * FirewoodPerDay(t, c, !warm) + WinterDays(t, c) * perDay * AutumnRise(t, c);

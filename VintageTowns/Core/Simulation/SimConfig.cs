@@ -92,6 +92,14 @@ public record SimConfig
     public double CampStoreDays { get; init; } = 40;            // ASSUMED: camps keep little
     public int CampRaidGap { get; init; } = 12;                 // days between a camp's hungry raids
     public double CarryPerRaider { get; init; } = 12;           // person-days of food
+    // Hunting (docs/ANIMALS.md). All ASSUMED.
+    public bool Hunting { get; init; } = false;
+    public double MeatPerHour { get; init; } = 170;             // satiety, with plenty of game about
+    public double GameLand { get; init; } = 60000;              // satiety of meat living around a town
+    public double GameRegrowth { get; init; } = 0.012;          // share of what's there, per day
+    /// <summary>Hunters stop when game falls to this share; 0 = they never stop.</summary>
+    public double LeaveGame { get; init; } = 0.5;
+
     // Morale (docs/MORALE.md, Core/Moods.cs). Off: the simpler rule used in earlier runs.
     public bool Moods { get; init; } = false;
     public bool Feasts { get; init; } = true;

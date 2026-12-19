@@ -21,7 +21,7 @@ before the design relies on them. Design questions live in [DESIGN.md](DESIGN.md
 - [ ] **Axe felling from an NPC:** does calling the axe's "block broken with" method with a non-player entity fell the whole tree?
 - [ ] **Breaking blocks with no player:** right drops for ores, crops and logs?
 - [ ] **Quern and barrel sealing:** what's the cleanest hook for an NPC?
-- [ ] **Animal butchering:** reading the harvest drop table without a player.
+- [x] **Animal butchering** (1.22.7 source): `EntityBehaviorHarvestable.GenerateDrops` reads the player's stats without a null check, so it can't be called for a townsperson. Read the entity's drop list ourselves.
 - [ ] **Dialogue and activity systems:** both exist in 1.22.7 (`assets/survival/config/dialogue` and `config/activitycollections`). Still to check: how open they are to mods.
 - [x] **Chunk borders:** an entity spawned just across a chunk border into an unloaded chunk disappears from `GetEntityById` (it's unloaded with its chunk). Town areas must be loaded as a whole.
 - [ ] **Console commands on a test server:** stdin commands didn't run when the server was started with redirected input during automated testing; check in-game or find the right way to script them.

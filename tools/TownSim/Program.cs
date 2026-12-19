@@ -43,7 +43,7 @@ var b = Run(basic, Math.Min(50, towns));
 for (int i = 0; i < b.all.Count; i++) if (!a.pop[i].SequenceEqual(b.pop[i])) throw new Exception("same seed gave a different town");
 Console.WriteLine($"checks passed: goods balance, cap held, same seed same town. {towns} towns x {Years} years in {sw.Elapsed.TotalSeconds:0.0}s\n");
 
-if (!args.Contains("century") && !args.Contains("raids") && !args.Contains("trade") && !args.Contains("tech") && !args.Contains("leaders") && !args.Contains("war") && !args.Contains("character") && !args.Contains("morale")) {
+if (!args.Contains("century") && !args.Contains("raids") && !args.Contains("trade") && !args.Contains("tech") && !args.Contains("leaders") && !args.Contains("war") && !args.Contains("character") && !args.Contains("morale") && !args.Contains("hunting")) {
 Console.WriteLine($"{"",-34} alive after year            people      fell from       per town-year");
 Console.WriteLine($"{"",-34}     1      3     10     20   10/50/90   hunger danger  starve   left births");
 Row("as in the docs", basic);
@@ -53,7 +53,7 @@ Row("+ households leave 5 days apart", basic with { DaysBetweenLeaving = 5 });
 Row("+ rationing in winter", basic with { Rationing = true });
 }
 var best = basic with { LookAheadToHarvest = true, KnowsItsLimit = true, DaysBetweenLeaving = 5, Rationing = true };
-if (!args.Contains("century") && !args.Contains("raids") && !args.Contains("trade") && !args.Contains("tech") && !args.Contains("leaders") && !args.Contains("war") && !args.Contains("character") && !args.Contains("morale")) Row("all four", best);
+if (!args.Contains("century") && !args.Contains("raids") && !args.Contains("trade") && !args.Contains("tech") && !args.Contains("leaders") && !args.Contains("war") && !args.Contains("character") && !args.Contains("morale") && !args.Contains("hunting")) Row("all four", best);
 if (args.Contains("all"))
 {
     Console.WriteLine("\nAll four rules, changing one other thing at a time:");
@@ -198,6 +198,18 @@ if (args.Contains("morale"))
         var moods = live.SelectMany(t => t.People).Select(p => p.Mood).Order().ToList();
         string Share(double lo, double hi) => $"{100.0 * moods.Count(m => m >= lo && m < hi) / moods.Count:0}%";
         Console.WriteLine($"{name,-22} alive {100.0 * live.Count / all.Count:0}%  starved+left/yr {all.Sum(t => t.HungerDeaths + t.Left) / ty:0.00}  average mood {all.Sum(t => t.MoodSum) / md:0}  low or worse {100 * all.Sum(t => t.LowDays) / md:0.0}% of days  skipped days per person a year {108 * all.Sum(t => t.Skipped) / md:0.0}  feasts a year {all.Sum(t => t.FeastsHeld) / ty:0.0}  now: miserable {Share(0, 20)} low {Share(20, 35)} steady {Share(35, 65)} cheerful {Share(65, 80)} joyful {Share(80, 101)}");
+    }
+    return;
+}
+if (args.Contains("hunting"))
+{
+    var b0 = SimConfig.Recommended with { Raids = true, DangerDeathsPerPersonYear = 0.02, Moods = true };
+    Console.WriteLine($"\n{towns} towns on their own, no trade: alive after 1/3/20 years");
+    foreach (var (name, c) in new[] { ("no hunting", b0), ("hunters hold back", b0 with { Hunting = true }), ("hunters don't hold back", b0 with { Hunting = true, LeaveGame = 0 }), ("twice the game", b0 with { Hunting = true, GameLand = 120000 }) })
+    {
+        var (all, pop) = Run(c, towns); double ty = all.Sum(t => (t.Fallen ? t.FallenDay : t.Day) / 108.0), eaten = all.Sum(t => t.MeatTaken) / ty;
+        string A(int y) => $"{100.0 * pop.Count(x => x[y] > 0) / towns:0}%";
+        Console.WriteLine($"{name,-26} {A(1)} {A(3)} {A(20)}  size {all.Where(t => !t.Fallen).Select(t => t.People.Count).Order().ElementAt(all.Count(t => !t.Fallen) / 2)}  starved+left/yr {all.Sum(t => t.HungerDeaths + t.Left) / ty:0.00}  meat a year {eaten / c.NeedPerDay:0} person-days  game left {100 * all.Where(t => !t.Fallen).Average(t => t.GameStock):0}%");
     }
     return;
 }

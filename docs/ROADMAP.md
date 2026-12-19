@@ -9,7 +9,7 @@ depends on.
 ## 0.1 One living town
 
 The full step list is in [PLANNER.md](PLANNER.md), section 10. With wells, clay and newcomers back
-in, that's 14 steps, so it's split into four test builds:
+in, that's 15 steps with hunting, so it's split into four test builds:
 
 | Build | Contains | You can see |
 |---|---|---|
@@ -32,6 +32,9 @@ in, that's 14 steps, so it's split into four test builds:
 | **[0.9](DEPTH.md)** | **Depth** | Cults, adventurers, cook, clothier, tinker, architect, full town traits | Most of the above |
 | **1.0** | **Finish** | Balance, performance, settings, translations, compatibility | |
 | **After 1.0** | | Buildings assembled from modules (decision 61), central hall or castle | |
+
+**Spread across releases:** [morale](MORALE.md) and [animals](ANIMALS.md) arrive a piece at a time; each has its
+own order.
 
 **Pulled forward in small form:** town history (0.1) feeds ruins, graves and books. Trait weights are
 in the planner from the start, so traits can be added one at a time.

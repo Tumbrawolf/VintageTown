@@ -230,6 +230,7 @@ winter with no commands and no player help.
 |---|---|---|
 | **Clay and kilns:** dig clay, form pots, bowls, storage vessels and bricks, fire them in a pit kiln | 8 | A town with no pot makes one and cooks porridge |
 | **Wells:** a lined shaft with a water source, dug when no water is near | Clay and kilns | Farmers and cooks use the well; nobody falls in |
+| **Hunting:** a hunter, or the gatherer in small towns | 4 | Meat reaches storage and the young are left alone |
 | **Newcomers** | 10 | A town that lost someone can recover |
 
 **Kilns must stand well away from thatch.** Unlike firepits, pit kilns use the game's real fire code,
