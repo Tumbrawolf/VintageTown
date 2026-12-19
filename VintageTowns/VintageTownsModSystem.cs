@@ -30,6 +30,7 @@ public class VintageTownsModSystem : ModSystem
     public SelfCheck SelfCheck { get; } = new();
     public GameIds GameIds { get; private set; } = new();
     public TownScanner? Scanner { get; private set; }
+    public TownBooks? Books { get; private set; }
     public Reservations Reservations { get; } = new();
     public TreeFinder? Trees { get; private set; }
     public MarkerService? Markers { get; private set; }
@@ -79,6 +80,8 @@ public class VintageTownsModSystem : ModSystem
         {
             GameIds = GameIds.Load(api);
             Scanner = new TownScanner(api, GameIds);
+            Books = new TownBooks(api, Config);
+            Books.AddChecks(SelfCheck);
             Spawner = new NpcSpawner(api, Towns);
             Trees = new TreeFinder(api, GameIds, Reservations);
             Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
@@ -183,7 +186,9 @@ public class VintageTownsModSystem : ModSystem
         foreach (var town in Towns.Towns)
         {
             if (now - town.LastScanTotalHours < RescanEveryHours) continue;
-            if (Scanner.Scan(town)) Markers?.Validate(town);
+            if (!Scanner.Scan(town)) continue;
+            Markers?.Validate(town);
+            Books?.Update(town);
         }
     }
 }

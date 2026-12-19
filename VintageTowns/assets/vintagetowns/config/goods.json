@@ -1,0 +1,16 @@
+{
+	"_comment": "How the town ledger sorts goods. The first category with a matching code wins. Food and tools are recognised from the game itself, not listed here. Every pattern is checked at startup by the self-check (/vt selfcheck).",
+	"seeds":      { "name": "Seeds",      "match": [ "game:seeds-*" ] },
+	"treeseeds":  { "name": "Tree seeds", "match": [ "game:treeseed-*", "game:sapling-*" ] },
+	"logs":       { "name": "Logs",       "match": [ "game:log-*" ] },
+	"firewood":   { "name": "Firewood",   "match": [ "game:firewood" ] },
+	"planks":     { "name": "Planks",     "match": [ "game:plank-*" ] },
+	"sticks":     { "name": "Sticks",     "match": [ "game:stick" ] },
+	"grass":      { "name": "Dry grass",  "match": [ "game:drygrass" ] },
+	"reeds":      { "name": "Reeds",      "match": [ "game:cattailtops", "game:papyrustops" ] },
+	"clay":       { "name": "Clay",       "match": [ "game:clay-*" ] },
+	"earth":      { "name": "Earth",      "match": [ "game:soil-*" ] },
+	"stone":      { "name": "Stone",      "match": [ "game:stone-*" ] },
+	"flint":      { "name": "Flint",      "match": [ "game:flint" ] },
+	"fertiliser": { "name": "Fertiliser", "match": [ "game:compost", "game:powder-*" ] }
+}

@@ -65,6 +65,22 @@ public class TownData
     /// <summary>Notable events, oldest first (see TownRegistry.Record).</summary>
     [ProtoMember(15)]
     public List<HistoryEntry> History { get; set; } = new();
+
+    /// <summary>The stores on each of the last few days, oldest first (see LedgerHistory).</summary>
+    [ProtoMember(16)]
+    public List<LedgerDay> LedgerDays { get; set; } = new();
+
+    /// <summary>Code of the need the planner is working on, so plans don't flip back and forth.</summary>
+    [ProtoMember(17)]
+    public string PlanNeed { get; set; } = "";
+}
+
+/// <summary>What was in a town's stores on one day.</summary>
+[ProtoContract]
+public class LedgerDay
+{
+    [ProtoMember(1)] public int Day { get; set; }
+    [ProtoMember(2)] public Dictionary<string, double> Amounts { get; set; } = new();
 }
 
 /// <summary>One line of a town's history.</summary>

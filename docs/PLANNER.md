@@ -127,6 +127,14 @@ death takes a long time, so there's time to respond.**
 the days missed, down to a floor of 3 days' food, and hunger is capped at day 1. Nobody leaves or
 dies while no player is near.
 
+### Taste
+
+- **[Jess] Variety lifts morale a little.** Nobody gets sick without it. Counted as how many of the game's
+  food kinds (fruit, vegetable, protein, grain, dairy) the town ate lately.
+- **[Jess] Each person has favourite and disliked foods.** They choose a favourite when there is one, and
+  eat a disliked food only when there's nothing else. A favourite is a better gift; a disliked one a worse.
+- To build with morale, after the planner starts giving out jobs.
+
 ## 6. Leaders and failing towns
 
 **[Jess] Outside pressure and bad leadership can both sink a town. Bad planning can't.**
@@ -205,6 +213,10 @@ Each step can be played and tested before the next:
 | 9 | **Layout:** town picks centre, roads, building sites and work areas | A command-made town grows without any markers placed by a player |
 | 10 | **Families** | A child is born in a town doing well, grows up and takes a job |
 | 11 | **World generation:** a 5-person camp near water | Found by exploring; survives its first winter most of the time |
+
+**Progress (2026-12-19):** steps 1, 2 and 3 are written and pass their tests without the game, but
+haven't been tried in game. Step 3's test, a full in-game year of sensible advice, is still to do. Not in
+the advice yet: firewood, materials for projects, and separating what players give from what the town makes.
 
 Step 3 before step 4 is the important one: the planner can be judged by reading it before it
 controls anyone. World generation is last because a generated town has nobody to rescue it.

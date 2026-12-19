@@ -4,6 +4,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Planning;
 using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration;
@@ -14,6 +15,39 @@ namespace VintageTowns.Integration;
 /// </summary>
 public static class Commands
 {
+    private const string NotLoaded = "Some of the town's storage isn't loaded; go nearer and try again.";
+
+    private static TextCommandResult ShowLedger(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)
+    {
+        if (mod.Books?.Read(town) is not { } ledger) return TextCommandResult.Error(NotLoaded);
+        double today = api.World.Calendar.TotalDays;
+        string Trend(string code, double now, double per = 1) =>
+            LedgerHistory.ChangePerDay(town, code, now, today) is { } c && System.Math.Abs(c / per) >= 0.05 ? $" ({c / per:+0.#;-0.#} a day)" : "";
+
+        var sb = new StringBuilder();
+        double perDay = System.Math.Max(1, town.Npcs.Count * mod.Config.SatietyPerDay);
+        sb.AppendLine($"{town.Name}: {town.Storage.Count} storage container(s), {ledger.FreeSlots} of {ledger.Slots} slots free");
+        sb.AppendLine($"Food: {ledger.FoodDays(town.Npcs.Count, mod.Config.SatietyPerDay):0.#} days for {town.Npcs.Count} people");
+        double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
+        if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
+        foreach (var (kind, satiety) in ledger.FoodKinds.OrderByDescending(k => k.Value)) sb.AppendLine($"  {kind}: {satiety / perDay:0.#} days");
+        foreach (var (code, n) in ledger.Goods.OrderBy(g => g.Key.StartsWith("tool:")).ThenBy(g => g.Key)) sb.AppendLine($"{mod.Books.NameOf(code)}: {n:0}{Trend(code, n)}");
+        return TextCommandResult.Success(sb.ToString());
+    }
+
+    private static TextCommandResult ShowPlan(VintageTownsModSystem mod, TownData town)
+    {
+        if (mod.Books?.View(town) is not { } view) return TextCommandResult.Error(NotLoaded);
+        var needs = Adviser.Needs(view);
+        var chosen = Adviser.Choose(needs, town.PlanNeed);
+        var sb = new StringBuilder();
+        sb.AppendLine(chosen == null ? $"{town.Name} has nobody to plan for." : $"{town.Name} would: {chosen.Project}");
+        foreach (var n in needs) sb.AppendLine($"{(n == chosen ? ">" : "-")} {n.Name} {n.Urgency * 100:0}%: {n.Reason}{(n == chosen ? "" : $". {n.Project}")}");
+        foreach (var j in Adviser.JobChanges(view)) sb.AppendLine($"Job: {j.Person.Name}, now {Jobs.Describe(j.Person.Job)}, would become {j.Job} ({j.Reason})");
+        sb.AppendLine("Advice only; nothing is changed.");
+        return TextCommandResult.Success(sb.ToString());
+    }
+
     public static void Register(ICoreServerAPI api, VintageTownsModSystem mod)
     {
         var parsers = api.ChatCommands.Parsers;
@@ -146,6 +180,18 @@ public static class Commands
                         foreach (var h in town.History.TakeLast(5)) sb.AppendLine($"Day {h.TotalDays:0}: {h.Text}");
                         return TextCommandResult.Success(sb.ToString());
                     }))
+                .EndSubCommand()
+
+                .BeginSubCommand("ledger")
+                    .WithDescription("Show what a town has in store")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town => ShowLedger(api, mod, town)))
+                .EndSubCommand()
+
+                .BeginSubCommand("plan")
+                    .WithDescription("Show what a town would do next, and why (advice only)")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town => ShowPlan(mod, town)))
                 .EndSubCommand()
 
                 .BeginSubCommand("scan")

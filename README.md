@@ -27,6 +27,7 @@ VintageTowns/                 the mod project
     Reservations.cs           short claims on work targets so people don't collide
     WorkAreas.cs              pairs corner markers into work areas
     Farming.cs                crop rotation, soil quality order, frost check
+    Planning/                 the ledger, seasons, and the planner that advises (changes nothing yet)
     Simulation/               town planner and day-by-day simulation of sleeping towns (not used by the mod yet)
   Integration/                everything that talks to the game
     Entities/                 the townsperson entity class
@@ -38,6 +39,7 @@ VintageTowns/                 the mod project
     FieldPlanner.cs           picks the next field job (harvest, water, fertilise, plant, till, level, soil)
     GatherFinder.cs           finds things to gather in gathering areas
     AreaHighlighter.cs        outlines areas while a player holds a marker
+    TownBooks.cs              counts stores and reads the season for the planner
     TownFood.cs               what townspeople eat, and catching up after time away
     TownStorage.cs            taking from and putting into town storage
     MarkerService.cs          links work-area marker blocks to towns
@@ -48,6 +50,7 @@ VintageTowns/                 the mod project
     DevTest.cs                automated smoke test (only with VINTAGETOWNS_DEVTEST=1)
   assets/vintagetowns/
     config/gameids.json       block/item code patterns; fix names here after game updates
+    config/goods.json         how the ledger sorts goods
     config/names.json         townsperson names
     entities/townsperson.json the townsperson entity (built on the game's villager)
     blocktypes/workmarker.json work-area markers (one variant per job)
@@ -96,6 +99,8 @@ Produces `Releases\vintagetowns_<version>.zip`, ready to drop into a `Mods` fold
 | `/vt town list` | Lists towns |
 | `/vt town info <name>` | Beds, storage, and each townsperson's hunger, bed and position |
 | `/vt town scan <name>` | Rechecks the town's own beds and storage (also happens every in-game hour) |
+| `/vt town ledger <name>` | What the town has in store, how long the food lasts, and how it's changing |
+| `/vt town plan <name>` | What the town would do next and why. Advice only: nothing is changed |
 | `/vt town give <name>` | Gives the town the bed or storage container you're looking at |
 | `/vt town adopt <name>` | Gives the town every enclosed bed and storage container around it |
 | `/vt town remove <name>` | Removes a town |

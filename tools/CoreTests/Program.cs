@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using ProtoBuf;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Persistence;
+using VintageTowns.Core.Planning;
 
 int failed = 0;
 void Check(string what, bool ok) { Console.WriteLine($"{(ok ? "pass" : "FAIL")}  {what}"); if (!ok) failed++; }
@@ -45,6 +47,60 @@ Check("a second report of the same death does nothing", !TownRegistry.RemoveDead
 for (int i = 0; i < 250; i++) TownRegistry.Record(town, i, "event " + i);
 Check("history keeps the latest 100 events", town.History.Count(h => !h.Lasting) == 100 && town.History[^1].Text == "event 249");
 Check("and never drops the founding or a death", town.History.Any(h => h.Text == "Founded") && town.History.Any(h => h.Text == "Marta died"));
+
+// ---- Seasons
+double[] Year(double mean, int from) => Enumerable.Range(0, 108).Select(d => mean + 13 * Math.Sin(2 * Math.PI * (d + from) / 108)).ToArray();
+var spring = Season.From(Year(9, 5)); var autumn = Season.From(Year(9, 50)); var winter = Season.From(Year(9, 75)); var tropics = Season.From(Year(25, 0));
+Check($"spring wants 10 days of food ({spring.FoodDaysWanted():0})", Near(spring.FoodDaysWanted(), 10));
+Check($"autumn wants most of a winter's food ({autumn.Describe()}: {autumn.FoodDaysWanted():0})", autumn.FoodDaysWanted() > 10 + autumn.WinterLength * 0.6);
+Check($"winter wants what's left of it ({winter.Describe()}: {winter.FoodDaysWanted():0})", winter.IsWinter && Near(winter.FoodDaysWanted(), 10 + winter.WinterLeft) && winter.WinterLeft < winter.WinterLength);
+Check("a place with no winter just wants 10", Near(tropics.FoodDaysWanted(), 10) && !tropics.IsWinter);
+Check("a place that never thaws doesn't hang", Season.From(Enumerable.Repeat(-5.0, 108).ToArray()).WinterLeft == 108);
+
+// ---- Ledger
+var books = new TownData();
+var shelf = new Ledger(); shelf.AddFood("grain", 4000); shelf.AddFood("fruit", 1000); shelf.Add("logs", 10); shelf.Add("logs", 5);
+Check("food days count how filling it is", Near(shelf.FoodDays(5, 500), 2) && shelf["logs"] == 15 && shelf["nothing"] == 0);
+Check("no change known on the first day", LedgerHistory.Snapshot(books, shelf, 10) && LedgerHistory.ChangePerDay(books, "logs", 15, 10.5) == null);
+Check("one snapshot a day", !LedgerHistory.Snapshot(books, shelf, 10));
+Check("change per day", Near(LedgerHistory.ChangePerDay(books, "logs", 35, 14)!.Value, 5));
+Check("new goods count from nothing", Near(LedgerHistory.ChangePerDay(books, "clay", 8, 14)!.Value, 2));
+for (int d = 11; d < 40; d++) LedgerHistory.Snapshot(books, shelf, d);
+Check("keeps 8 days", books.LedgerDays.Count == LedgerHistory.DaysKept && books.LedgerDays[^1].Day == 39);
+
+// ---- Planner
+NpcData Person(string name, string job = "") => new() { Id = name, Name = name, Job = job };
+TownView Town(double foodDays, string[] jobs, int beds = 5, Season? season = null, int plots = 175, Action<Ledger>? more = null)
+{
+    var l = new Ledger { Slots = 32, FreeSlots = 16 };
+    l.AddFood("grain", foodDays * jobs.Length * 500); l.Add("tool:axe", 3); l.Add("tool:hoe", 4); l.Add("seeds", 20); more?.Invoke(l);
+    return new TownView { People = jobs.Select((j, i) => Person("P" + i, j)).ToList(), Stores = l, Season = season ?? spring, UsableBeds = beds, StorageCount = 2, FieldPlots = plots, HasGatheringArea = true };
+}
+string[] five = { "farmer", "gatherer", "woodcutter", "farmer", "gatherer" };
+string Top(TownView v) => Adviser.Needs(v).First().Code;
+Check("a healthy town thinks about growing", Top(Town(30, five)) == "growth");
+Check("2 days of food is an emergency", Adviser.Needs(Town(2, five)).First() is { Code: "food", Urgency: 1 });
+Check("30 days is plenty in spring but not in autumn", Top(Town(30, five)) != "food" && Top(Town(30, five, season: autumn)) == "food");
+Check("nobody freezes while there's some food", Top(Town(60, five, beds: 4, season: winter)) == "shelter");
+Check("starving comes before beds, even in winter", Top(Town(1, five, beds: 0, season: winter)) == "food");
+Check("a woodcutter without an axe needs one", Adviser.Needs(Town(30, five, more: l => l.Add("tool:axe", -3))).First() is { Code: "tool:axe", Project: "Make an axe" });
+Check("full chests are noticed", Adviser.Needs(new TownView { People = { Person("A") }, UsableBeds = 1, StorageCount = 1, Stores = FullShelf() }).Any(n => n.Code == "storage"));
+Ledger FullShelf() { var l = new Ledger { Slots = 16 }; l.AddFood("grain", 20_000); return l; }
+Check("an empty town has no needs and doesn't crash", Adviser.Needs(new TownView()).Count == 0 && Adviser.Choose(Adviser.Needs(new TownView()), "food") == null);
+Check("a town with too small a field enlarges it", Adviser.Needs(Town(5, five, plots: 40)).First().Project.StartsWith("Enlarge"));
+Check("but not in winter", !Adviser.Needs(Town(5, five, plots: 40, season: winter)).First().Project.StartsWith("Enlarge"));
+
+Need N(string code, double u) => new(code, code, u, "", "");
+Check("plans hold while needs are close", Adviser.Choose(new[] { N("food", 0.6), N("shelter", 0.5) }, "shelter")!.Code == "shelter");
+Check("and change when something is clearly worse", Adviser.Choose(new[] { N("food", 0.75), N("shelter", 0.5) }, "shelter")!.Code == "food");
+Check("and at once when food runs out", Adviser.Choose(new[] { N("food", 1), N("shelter", 0.95) }, "shelter")!.Code == "food");
+Check("and when the old need is met", Adviser.Choose(new[] { N("food", 0.3) }, "shelter")!.Code == "food");
+
+Check("a balanced town keeps its jobs", Adviser.JobChanges(Town(30, five)).Count == 0);
+var idle = Adviser.JobChanges(Town(30, new[] { "", "", "" }));
+Check("three idle people cover three jobs", idle.Select(c => c.Job).ToHashSet().SetEquals(new[] { "farmer", "gatherer", "woodcutter" }));
+var doubled = Adviser.JobChanges(Town(30, new[] { "farmer", "farmer", "farmer", "farmer" }));
+Check("too many farmers: two move, two stay", doubled.Count == 2 && doubled.Select(c => c.Person.Id).Distinct().Count() == 2 && doubled.Select(c => c.Job).ToHashSet().SetEquals(new[] { "gatherer", "woodcutter" }));
 
 // ---- Old saves
 var old = new WorldTownsData { SchemaVersion = 1 };
