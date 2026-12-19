@@ -172,6 +172,13 @@ public class VintageTownsModSystem : ModSystem
         }
     }
 
+    /// <summary>
+    /// True while a town's time away hasn't been settled yet. Its people mustn't eat until it has:
+    /// hunger is capped at two days, so a meal first would eat up to two days' food on top of the catch-up.
+    /// </summary>
+    public bool AwaitingCatchUp(TownData town) =>
+        sapi != null && town.LastAwakeTotalHours > 0 && sapi.World.Calendar.TotalHours - town.LastAwakeTotalHours > AwayAfterHours;
+
     private bool PlayerNear(TownData town)
     {
         double range = GlobalConstants.DefaultSimulationRange;

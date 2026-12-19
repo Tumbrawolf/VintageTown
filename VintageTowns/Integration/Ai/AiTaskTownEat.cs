@@ -30,6 +30,7 @@ public class AiTaskTownEat : AiTaskTownBase
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
 
+        if (Mod?.AwaitingCatchUp(town) == true) return Why("waiting for the town to settle time away");
         if (Needs.Hunger(npc, world.Calendar.TotalHours) < hungerThreshold) return Why("not hungry");
 
         var pos = entity.Pos;
@@ -71,6 +72,7 @@ public class AiTaskTownEat : AiTaskTownBase
         var m = Membership();
         var config = Mod?.Config;
         if (m == null || config == null) return;
+        if (Mod?.AwaitingCatchUp(m.Value.town) == true) return;   // the clock jumped while walking over
         TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay);
     }
 
