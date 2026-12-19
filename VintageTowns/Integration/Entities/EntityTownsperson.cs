@@ -72,6 +72,8 @@ public class EntityTownsperson : EntityVillager
             Carry.DropAll(Pos.XYZ);
             SaveCarry();
         }
+        bool died = Alive && reason == EnumDespawnReason.Death && Api?.Side == EnumAppSide.Server;
         base.Die(reason, damageSourceForDeath);
+        if (died) Api!.ModLoader.GetModSystem<VintageTownsModSystem>()?.OnTownspersonDied(this);
     }
 }

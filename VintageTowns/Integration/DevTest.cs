@@ -120,7 +120,7 @@ public static class DevTest
     {
         var town = NewTown(api, mod, "T-Basics", c);
         PlaceChest(api, c.AddCopy(0, 0, 1), ("game:fruit-blueberry", 16));
-        mod.Scanner?.Scan(town);
+        mod.Scanner?.Adopt(town);
         var eater = Spawn(api, mod, town, c);
         if (eater == null) return;
         var npc = town.Npcs.Last();
@@ -169,7 +169,7 @@ public static class DevTest
         PlaceChest(api, c.AddCopy(0, 0, 1),
             ("game:hoe-copper", 1), ("game:seeds-spelt", 16), ("game:seeds-flax", 16), ("game:soil-high-none", 3),
             ("game:soil-medium-none", 8), ("game:wateringcan-blue-fired", 1), ("game:compost", 8));
-        mod.Scanner?.Scan(town);
+        mod.Scanner?.Adopt(town);
         PlaceMarkers(api, mod, "farm", new BlockPos(c.X, c.Y, c.Z - 1), new BlockPos(c.X + 2, c.Y, c.Z + 1));
         var farmer = Spawn(api, mod, town, c.AddCopy(1, 0, 0), Jobs.Farmer);
         if (farmer != null) workers.Add(("farmer", farmer));
@@ -238,7 +238,7 @@ public static class DevTest
         var flint = api.World.GetItem(new AssetLocation("game:flint"));
         var lying = flint == null ? null : api.World.SpawnItemEntity(new ItemStack(flint, 3), new Vec3d(c.X + 1.5, c.Y + 0.2, c.Z + 1.5));
 
-        mod.Scanner?.Scan(town);
+        mod.Scanner?.Adopt(town);
         PlaceMarkers(api, mod, "gathering", c.AddCopy(-2, 0, -2), c.AddCopy(2, 0, 2));
         var gatherer = Spawn(api, mod, town, c, Jobs.Gatherer);
         if (gatherer != null) workers.Add(("gatherer", gatherer));

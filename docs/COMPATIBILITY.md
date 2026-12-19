@@ -107,4 +107,7 @@ and what to check after a game update.
 | `Ai/AiTaskTownFarmer.cs` (water, fertilise) | `BlockWateringCan.Get/SetRemainingWateringSeconds`, `CapacitySeconds`; `BlockEntitySoilNutrition.WaterFarmland`, `Nutrients`; item attribute `fertilizerProps {n,p,k}` | The game's own watering and fertiliser numbers | Self-check "Watering cans and fertiliser"; farm checks in the dev test |
 | `Integration/AreaHighlighter.cs` | `IWorldAccessor.HighlightBlocks` (server to client), highlight slots 4710-4733 | Outlines without client code | Holding a marker shows outlines |
 
+| `Integration/TownFood.cs` | `GetNutritionProperties` (satiety, health); `BlockContainer` | What's edible and how filling it is; meals in pots and bowls are skipped | Townspeople eat bread and berries, not poisonous mushrooms |
+| `VintageTownsModSystem.cs` (waking towns) | `GlobalConstants.DefaultSimulationRange` | Same range at which the game lets creatures move | Come back after a few days: stores are lower, nobody binges |
+
 **Already adapted:** 1.22 marks `Entity.ServerPos` obsolete; the code uses `Entity.Pos`.

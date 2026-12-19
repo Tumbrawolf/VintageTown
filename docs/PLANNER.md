@@ -225,7 +225,8 @@ which can spread flames.
 
 ## 11. Faults to fix first
 
-Found by reading the code; not yet reproduced in game.
+**Fixed in code on 2026-12-19** (branch `0.1a-fixes`), type-checked against the game's 1.22.7 source and
+covered by `tools/CoreTests` where they don't need the game. **Not yet tried in game.**
 
 | Where | Problem | Fix |
 |---|---|---|

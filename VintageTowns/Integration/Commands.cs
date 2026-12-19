@@ -79,7 +79,7 @@ public static class Commands
                         var pos = args.Caller.Entity.Pos.AsBlockPos;
                         var town = towns.CreateTown(name, new BlockCoord(pos.X, pos.Y, pos.Z),
                             api.World.Calendar.TotalDays);
-                        mod.Scanner?.Scan(town);
+                        mod.Scanner?.Adopt(town);
                         return TextCommandResult.Success(
                             $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
                             $"in enclosed rooms and {town.Storage.Count} storage container(s).");
@@ -143,12 +143,13 @@ public static class Commands
                                 if (tp.Activity != "") sb.AppendLine($"    {tp.Activity}");
                             }
                         }
+                        foreach (var h in town.History.TakeLast(5)) sb.AppendLine($"Day {h.TotalDays:0}: {h.Text}");
                         return TextCommandResult.Success(sb.ToString());
                     }))
                 .EndSubCommand()
 
                 .BeginSubCommand("scan")
-                    .WithDescription("Rescan a town for beds and storage")
+                    .WithDescription("Recheck a town's own beds and storage")
                     .WithArgs(parsers.Word("name"))
                     .HandleWith(args => WithTown(args, town =>
                     {
@@ -160,6 +161,30 @@ public static class Commands
                         mod.Trees?.Invalidate(town);
                         return TextCommandResult.Success(
                             $"{town.Name}: {town.Beds.Count} bed(s) in enclosed rooms, {town.Storage.Count} storage container(s).");
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("give")
+                    .WithDescription("Give a town the bed or storage container you're looking at")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        var at = args.Caller.Player?.CurrentBlockSelection?.Position;
+                        string? what = at == null ? null : mod.Scanner?.Give(town, at);
+                        return what == null
+                            ? TextCommandResult.Error("Look at a bed or a storage container first.")
+                            : TextCommandResult.Success($"{town.Name} now owns this {what}. It has {town.Beds.Count} usable bed(s) and {town.Storage.Count} storage container(s).");
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("adopt")
+                    .WithDescription("Give a town every enclosed bed and storage container around it")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        if (mod.Scanner == null || !mod.Scanner.Adopt(town)) return TextCommandResult.Error("The town's area isn't loaded.");
+                        return TextCommandResult.Success($"{town.Name} now has {town.Beds.Count} usable bed(s) and {town.Storage.Count} storage container(s).");
                     }))
                 .EndSubCommand()
 

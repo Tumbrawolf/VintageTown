@@ -33,11 +33,12 @@ VintageTowns/                 the mod project
     Ai/                       town AI tasks (eat, sleep, woodcutter, farmer, gatherer)
     GameIds.cs                named block/item code groups (from JSON)
     SelfCheck.cs              startup checks of our assumptions about the game
-    TownScanner.cs            finds beds in enclosed rooms and storage around a town
+    TownScanner.cs            tracks which beds and storage belong to a town and can be used
     TreeFinder.cs             finds trees a woodcutter may fell
     FieldPlanner.cs           picks the next field job (harvest, water, fertilise, plant, till, level, soil)
     GatherFinder.cs           finds things to gather in gathering areas
     AreaHighlighter.cs        outlines areas while a player holds a marker
+    TownFood.cs               what townspeople eat, and catching up after time away
     TownStorage.cs            taking from and putting into town storage
     MarkerService.cs          links work-area marker blocks to towns
     Blocks/                   the work-area marker block
@@ -52,6 +53,7 @@ VintageTowns/                 the mod project
     blocktypes/workmarker.json work-area markers (one variant per job)
     lang/en.json
   VintageTownsModSystem.cs    entry point
+tools/CoreTests/              tests for town logic that need no game (dotnet run)
 tools/TownSim/                runs the town planner and simulation without the game
 CakeBuild/                    packaging (builds the release zip)
 docs/                         design and technical docs
@@ -93,7 +95,9 @@ Produces `Releases\vintagetowns_<version>.zip`, ready to drop into a `Mods` fold
 | `/vt town create <name>` | Creates a test town centered on your position and scans it |
 | `/vt town list` | Lists towns |
 | `/vt town info <name>` | Beds, storage, and each townsperson's hunger, bed and position |
-| `/vt town scan <name>` | Rescans for beds and storage (also happens every in-game hour) |
+| `/vt town scan <name>` | Rechecks the town's own beds and storage (also happens every in-game hour) |
+| `/vt town give <name>` | Gives the town the bed or storage container you're looking at |
+| `/vt town adopt <name>` | Gives the town every enclosed bed and storage container around it |
 | `/vt town remove <name>` | Removes a town |
 | `/vt npc spawn <town> [male\|female]` | Adds a new townsperson at your position |
 | `/vt npc job <town> <person> <job>` | Gives someone a job: `woodcutter`, `farmer`, `gatherer`, or `none` |
@@ -105,7 +109,8 @@ Produces `Releases\vintagetowns_<version>.zip`, ready to drop into a `Mods` fold
 1. Build a small enclosed room (no gaps) with a bed inside, and put a chest with some food
    (berries, bread…) nearby.
 2. Stand in the middle and run `/vt town create Testville`. It reports the beds and storage it found.
-   A bed only counts if its room is fully enclosed.
+   A bed only counts if its room is fully enclosed. Everything found now belongs to the town;
+   beds and chests you add later are yours until you use `/vt town give` or `/vt town adopt`.
 3. Run `/vt npc spawn Testville` a couple of times.
 4. Watch: they wander and idle. `/vt npc hungry Testville` sends them to the chest to eat.
    At night (20:00–06:00) they walk to their bed and sleep.

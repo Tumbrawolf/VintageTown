@@ -1,13 +1,13 @@
+using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
-using Vintagestory.API.MathTools;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 
 namespace VintageTowns.Integration.Ai;
 
 /// <summary>
-/// When hungry, walk to the nearest town storage that has food and eat one item from it.
+/// When hungry, walk to the nearest town storage that has food and eat a meal from it.
 /// </summary>
 public class AiTaskTownEat : AiTaskTownBase
 {
@@ -38,7 +38,7 @@ public class AiTaskTownEat : AiTaskTownBase
         foreach (var storage in town.Storage)
         {
             double d = storage.DistanceSq(pos.X, pos.Y, pos.Z);
-            if (d < best && FindFoodSlot(storage) != null)
+            if (d < best && HasFood(storage))
             {
                 best = d;
                 target = storage;
@@ -69,30 +69,11 @@ public class AiTaskTownEat : AiTaskTownBase
     private void TryEat()
     {
         var m = Membership();
-        var slot = FindFoodSlot(target);
-        if (m == null || slot == null) return;
-
-        slot.TakeOut(1);
-        slot.MarkDirty();
-        Needs.Eat(m.Value.npc, world.Calendar.TotalHours);
+        var config = Mod?.Config;
+        if (m == null || config == null) return;
+        TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay);
     }
 
-    private ItemSlot? FindFoodSlot(BlockCoord storage)
-    {
-        if (world.BlockAccessor.GetBlockEntity(new BlockPos(storage.X, storage.Y, storage.Z))
-            is not IBlockEntityContainer container)
-        {
-            return null;
-        }
-
-        foreach (var slot in container.Inventory)
-        {
-            var stack = slot.Itemstack;
-            if (stack != null && stack.Collectible.GetNutritionProperties(world, stack, entity) != null)
-            {
-                return slot;
-            }
-        }
-        return null;
-    }
+    private bool HasFood(BlockCoord storage) =>
+        TownStorage.Inventory(world, storage)?.Any(slot => TownFood.Satiety(world, slot.Itemstack, entity) > 0) == true;
 }

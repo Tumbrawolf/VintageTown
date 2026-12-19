@@ -10,13 +10,20 @@ namespace VintageTowns.Core.Persistence;
 /// </summary>
 public static class Migrations
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     // Key: the version a step upgrades FROM. Each step must leave data at key + 1.
     private static readonly Dictionary<int, Action<WorldTownsData>> Steps = new()
     {
-        // Example for the future:
-        // [1] = data => { /* fill new fields from old ones */ },
+        // 2: towns own specific beds and storage. Existing towns keep everything they were using.
+        [1] = data =>
+        {
+            foreach (var town in data.Towns)
+            {
+                foreach (var pos in town.Beds) if (!town.Owned.Contains(pos)) town.Owned.Add(pos);
+                foreach (var pos in town.Storage) if (!town.Owned.Contains(pos)) town.Owned.Add(pos);
+            }
+        },
     };
 
     /// <summary>Returns a list of what was done, for logging.</summary>

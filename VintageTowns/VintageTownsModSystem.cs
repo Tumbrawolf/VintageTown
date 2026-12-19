@@ -1,7 +1,10 @@
+using System.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 using VintageTowns.Core;
+using VintageTowns.Core.Data;
 using VintageTowns.Integration;
 using VintageTowns.Integration.Ai;
 using VintageTowns.Integration.Entities;
@@ -15,6 +18,9 @@ public class VintageTownsModSystem : ModSystem
 {
     /// <summary>How often (in-game hours) a loaded town rescans for beds and storage.</summary>
     private const double RescanEveryHours = 1;
+
+    /// <summary>In-game hours with no player near before a town settles the time as "away". Longer than a night's sleep.</summary>
+    private const double AwayAfterHours = 24;
 
     private ICoreServerAPI? sapi;
     private TownsSaveStore? store;
@@ -130,8 +136,44 @@ public class VintageTownsModSystem : ModSystem
         });
 
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
+        api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
 
         Commands.Register(api, this);
+    }
+
+    /// <summary>Called by a townsperson that just died, so the town knows.</summary>
+    public void OnTownspersonDied(EntityTownsperson who)
+    {
+        Reservations.ReleaseAll(who.NpcId);
+        if (sapi != null && Towns.FindNpc(who.TownId, who.NpcId) is { } m)
+        {
+            TownRegistry.RemoveDead(m.town, m.npc, sapi.World.Calendar.TotalDays);
+        }
+    }
+
+    /// <summary>
+    /// Notes which towns have a player near. A town that's been alone for a day or more first eats what
+    /// it needed from its stores, so nobody makes up for lost meals one item at a time.
+    /// </summary>
+    private void WakeTowns()
+    {
+        if (sapi == null || Scanner == null) return;
+        double now = sapi.World.Calendar.TotalHours;
+        foreach (var town in Towns.Towns)
+        {
+            if (!Scanner.IsLoaded(town) || !PlayerNear(town)) continue;
+            double away = now - town.LastAwakeTotalHours;
+            if (town.LastAwakeTotalHours > 0 && away > AwayAfterHours
+                && !TownFood.CatchUp(sapi.World, town, away / 24, Config)) continue;     // try again once its storage has loaded
+            town.LastAwakeTotalHours = now;
+        }
+    }
+
+    private bool PlayerNear(TownData town)
+    {
+        double range = GlobalConstants.DefaultSimulationRange;
+        return sapi!.World.AllOnlinePlayers.Any(p => p.Entity?.Pos is { } pos
+            && (pos.X - town.Center.X) * (pos.X - town.Center.X) + (pos.Z - town.Center.Z) * (pos.Z - town.Center.Z) <= range * range);
     }
 
     private void RescanLoadedTowns()

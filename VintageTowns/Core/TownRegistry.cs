@@ -26,6 +26,7 @@ public class TownRegistry
             FoundedTotalDays = totalDays,
         };
         Data.Towns.Add(town);
+        Record(town, totalDays, "Founded", lasting: true);
         return town;
     }
 
@@ -77,6 +78,24 @@ public class TownRegistry
         town.Npcs.Add(npc);
         AssignBeds(town);
         return npc;
+    }
+
+    /// <summary>Takes someone who died off the town's list, frees their bed for others, and records it.</summary>
+    public static bool RemoveDead(TownData town, NpcData npc, double totalDays)
+    {
+        if (!town.Npcs.Remove(npc)) return false;
+        Record(town, totalDays, $"{npc.Name} died", lasting: true);
+        AssignBeds(town);
+        return true;
+    }
+
+    /// <summary>The most history lines a town keeps, not counting lasting ones.</summary>
+    public const int HistoryLimit = 100;
+
+    public static void Record(TownData town, double totalDays, string text, bool lasting = false)
+    {
+        town.History.Add(new HistoryEntry { TotalDays = totalDays, Text = text, Lasting = lasting });
+        if (town.History.Count(h => !h.Lasting) > HistoryLimit) town.History.Remove(town.History.First(h => !h.Lasting));
     }
 
     /// <summary>

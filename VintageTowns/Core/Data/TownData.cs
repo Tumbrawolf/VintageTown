@@ -50,6 +50,32 @@ public class TownData
     /// <summary>Last crop grown on each farm plot ("x,y,z" -> crop type), for crop rotation.</summary>
     [ProtoMember(12)]
     public Dictionary<string, string> PlotCrops { get; set; } = new();
+
+    /// <summary>
+    /// Beds (head block) and storage that belong to the town. Only these are used, so townspeople leave
+    /// a player's own bed and chests alone.
+    /// </summary>
+    [ProtoMember(13)]
+    public List<BlockCoord> Owned { get; set; } = new();
+
+    /// <summary>In-game total hours when a player was last near enough for townspeople to move. 0 = never yet.</summary>
+    [ProtoMember(14)]
+    public double LastAwakeTotalHours { get; set; }
+
+    /// <summary>Notable events, oldest first (see TownRegistry.Record).</summary>
+    [ProtoMember(15)]
+    public List<HistoryEntry> History { get; set; } = new();
+}
+
+/// <summary>One line of a town's history.</summary>
+[ProtoContract]
+public class HistoryEntry
+{
+    [ProtoMember(1)] public double TotalDays { get; set; }
+    [ProtoMember(2)] public string Text { get; set; } = "";
+
+    /// <summary>Never dropped to make room: the founding, and deaths.</summary>
+    [ProtoMember(3)] public bool Lasting { get; set; }
 }
 
 /// <summary>A placed work-area marker: one corner of an area for a job ("forestry", ...).</summary>
