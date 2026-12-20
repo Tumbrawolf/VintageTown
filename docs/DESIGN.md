@@ -606,3 +606,8 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 174 | The first job assignment sets main jobs only; helping comes after it has been seen working | User choice (2026-12-20) |
 | 175 | Mood starts with food, beds and the memory of a death in town; other causes come with their features | User choice (2026-12-20) |
 | 176 | "At most once a season" for main jobs means a quarter of the game's year | User choice (2026-12-20) |
+| 177 | The planner works on more than one thing at a time: one large and one small project | User choice (2026-12-21) |
+| 178 | A worker whose job can't help with the top project goes to the next need on the list their job can answer, or carries on with their own work | User choice (2026-12-21) |
+| 179 | The planner pulls extra people onto a task only when it is urgent (from 80%, up to half the town; everyone in an emergency) | User choice (2026-12-21) |
+| 180 | Town info, ledger and plan open in a scrollable window, and a test menu of buttons (Ctrl+Shift+T) runs the /vt commands | User choice (2026-12-21) |
+| 181 | The planner handing out jobs is on by default | User choice (2026-12-20) |

@@ -94,6 +94,9 @@ The top need picks a project from a JSON list of what can answer it:
 
 - **Main job:** set by shortage, then skill. Changes at most once a season, except to replace
   someone who died or left.
+- **[Jess] The planner can work on more than one thing at a time** (one large, one small project). **A worker whose
+  job can't help with the top project goes for the next item on the list it can contribute to,** unless the planner
+  decides a task needs more people dragged in (decisions 177 to 179).
 - **Helping:** each morning the planner offers help slots for the most urgent work. People whose
   main job can best spare them take a slot for the day, then return to their own work.
 - **Never borrowed:** a farmer with ripe crops, or the last person bringing in food.
