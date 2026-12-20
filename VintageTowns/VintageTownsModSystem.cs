@@ -49,6 +49,7 @@ public class VintageTownsModSystem : ModSystem
     // Entity and AI task classes must be known on both sides.
     public override void Start(ICoreAPI api)
     {
+        TownWindow.Register(api);
         api.RegisterEntity(EntityTownsperson.ClassName, typeof(EntityTownsperson));
         api.RegisterBlockClass(Integration.Blocks.BlockWorkMarker.ClassName, typeof(Integration.Blocks.BlockWorkMarker));
         AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
@@ -57,6 +58,8 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownFarmer>(AiTaskTownFarmer.Code);
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
     }
+
+    public override void StartClientSide(Vintagestory.API.Client.ICoreClientAPI api) => TownWindow.StartClient(api);
 
     public override void StartServerSide(ICoreServerAPI api)
     {
