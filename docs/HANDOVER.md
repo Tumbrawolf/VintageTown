@@ -34,6 +34,13 @@
   fields and buttons for the `/vt` commands. Each button just sends the command as the player, so new commands only
   need a line in the `Sections` table there.
 
+## Two projects and helping (written 2026-12-21, NOT tried in game)
+
+See PLANNER.md "Two projects and helping" and TEST-CHECKLIST part 8. `Core/Planning/Helping.cs` holds the rules (tests
+in `tools/CoreTests`); `TownPlanner.HandOutDuties` applies them; `AiTaskTownBase.JobToday` is what the work tasks read.
+New saved fields: person 18 to 20 (`DutyJob`, `DutyDay`, `DutyNeed`), town 20 to 22 (`SmallPlanNeed`, `DutyDay`,
+`DutyEmergency`). Next: builder and crafting jobs, so shelter, tools and storage get more than supply work.
+
 ## Job assignment
 
 Decisions 174 to 176: main jobs only (helping comes later); mood comes from food, beds and the memory of a death

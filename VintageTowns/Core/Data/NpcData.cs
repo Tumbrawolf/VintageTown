@@ -79,6 +79,18 @@ public class NpcData
     /// <summary>Things that happened to them, fading by half every two weeks.</summary>
     [ProtoMember(17)]
     public List<MoodMemory> Memories { get; set; } = new();
+
+    /// <summary>The work they were given for <see cref="DutyDay"/>: their own job, or one they're helping with. Empty = none.</summary>
+    [ProtoMember(18)]
+    public string DutyJob { get; set; } = "";
+
+    /// <summary>The game day the duty is for; it lapses after that day.</summary>
+    [ProtoMember(19)]
+    public int DutyDay { get; set; }
+
+    /// <summary>The need that work answers, for display.</summary>
+    [ProtoMember(20)]
+    public string DutyNeed { get; set; } = "";
 }
 
 /// <summary>Something that lifted or lowered a person's spirits, fading over time.</summary>

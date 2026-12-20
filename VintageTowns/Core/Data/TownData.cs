@@ -82,6 +82,18 @@ public class TownData
     [ProtoMember(19)]
     public double LastLossDay { get; set; }
 
+    /// <summary>Code of the small project (a chest, a tool, seeds), kept apart from <see cref="PlanNeed"/>, the large one.</summary>
+    [ProtoMember(20)]
+    public string SmallPlanNeed { get; set; } = "";
+
+    /// <summary>Game day duties were last handed out; 0 = never.</summary>
+    [ProtoMember(21)]
+    public int DutyDay { get; set; }
+
+    /// <summary>Whether a need was an emergency when duties were handed out, so the town re-plans when one starts.</summary>
+    [ProtoMember(22)]
+    public bool DutyEmergency { get; set; }
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

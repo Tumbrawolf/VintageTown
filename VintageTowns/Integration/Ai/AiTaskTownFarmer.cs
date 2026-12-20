@@ -91,7 +91,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         var m = Membership();
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
-        if (npc.Job != Jobs.Farmer) return Why("not a farmer");
+        if (JobToday(npc) != Jobs.Farmer) return Why("not a farmer");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
         pace = PaceOf(npc);
 

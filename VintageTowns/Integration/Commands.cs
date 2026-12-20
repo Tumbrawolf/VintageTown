@@ -48,11 +48,23 @@ public static class Commands
     {
         if (mod.Books?.View(town) is not { } view) return TextCommandResult.Error(NotLoaded);
         var needs = Adviser.Needs(view);
-        var chosen = Adviser.Choose(needs, town.PlanNeed);
+        var day = Helping.Plan(view, needs, town.PlanNeed, town.SmallPlanNeed);
         var sb = new StringBuilder();
-        sb.AppendLine(chosen == null ? $"{town.Name} has nobody to plan for." : $"{town.Name} would: {chosen.Project}");
+        if (needs.Count == 0) sb.AppendLine($"{town.Name} has nobody to plan for, or nothing it needs.");
+        else
+        {
+            sb.AppendLine($"{town.Name} works on two things at once:");
+            sb.AppendLine($"  Large project: {(day.Large == null ? "none" : day.Large.Project)}");
+            sb.AppendLine($"  Small project: {(day.Small == null ? "none" : day.Small.Project)}");
+        }
         // Chat is drawn as VTML: a bare < or > is a markup error and the whole message silently vanishes
-        foreach (var n in needs) sb.AppendLine($"{(n == chosen ? "*" : "-")} {n.Name} {n.Urgency * 100:0}%: {n.Reason}{(n == chosen ? "" : $". {n.Project}")}");
+        foreach (var n in needs) sb.AppendLine($"{(n == day.Large || n == day.Small ? "*" : "-")} {n.Name} {n.Urgency * 100:0}%: {n.Reason}{(n == day.Large || n == day.Small ? "" : $". {n.Project}")}");
+        if (mod.Config.PlannerAssignsJobs)
+        {
+            sb.AppendLine("Who would work on what:");
+            foreach (var d in day.Duties)
+                sb.AppendLine($"  {d.Person.Name} ({Jobs.Describe(d.Person.Job)}): {(d.Need == "" ? "own work" : $"{d.Job}, for {d.Need}")}{(d.Helping ? ", helping" : "")}");
+        }
         foreach (var j in Adviser.JobChanges(view)) sb.AppendLine($"Job: {j.Person.Name}, now {Jobs.Describe(j.Person.Job)}, would become {j.Job} ({j.Reason})");
         sb.AppendLine("Advice only; nothing is changed.");
         return Present(api, args, $"{town.Name}: the plan", sb.ToString());
@@ -178,6 +190,8 @@ public static class Commands
                             sb.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
                             if (mod.Config.PlannerAssignsJobs)
                             {
+                                if (npc.DutyDay == (int)api.World.Calendar.TotalDays && npc.DutyNeed != "")
+                                    sb.AppendLine($"    today: {npc.DutyJob}, for {npc.DutyNeed}{(npc.DutyJob != npc.Job ? " (helping)" : "")}");
                                 bool off = Morale.IsOff(npc, (int)api.World.Calendar.TotalDays, town.Rallying);
                                 sb.AppendLine($"    mood: {Morale.Describe(npc)}{(off ? ", taking the day off" : "")}");
                             }

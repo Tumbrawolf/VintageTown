@@ -228,7 +228,24 @@ year. Seen and accepted as they are: in winter it still suggests a farmer and ga
 Behind the setting `PlannerAssignsJobs`, on by default. People with no job, or doubled up, take the jobs the town
 lacks (`Adviser.JobChanges`, applied hourly by `TownPlanner`); pinned jobs never move; a main job changes at most
 once per 27 days unless someone was lost since (decisions 174 to 176); `/vt npc job` pins and `auto` unpins. Moods
-(MORALE.md step 1) set work speed and days off. Helping, the other half of this step, is not started.
+(MORALE.md step 1) set work speed and days off.
+
+**Two projects and helping (2026-12-21, `Core/Planning/Helping.cs`, written, not yet tried in game):**
+- The town works on **one large and one small project at a time** (large: food, shelter, growth; small: tools, seeds,
+  storage). Each keeps to what it was doing unless something is clearly more urgent (`Adviser.Choose`).
+- **Everyone goes to the first need on the list their own job can answer** (`Helping.RoleJobs`): farmers and gatherers
+  to food, gatherers to seeds and tool materials, woodcutters to shelter and storage, farmers to growth. The two
+  projects come first, the more urgent of them first, then the rest of the list by urgency. A woodcutter whose town
+  only needs food skips it and takes the next need his work answers; with nothing, he carries on with his own work.
+- **Dragging people in:** only when a need is urgent. From 80% urgency the planner pulls people up to half the town onto
+  it; in an emergency (100%, under 3 days of food) everyone. Helpers do the work anyone can (`Helping.HelperWork`:
+  gathering, or felling for shelter and storage), at 70% speed except gathering. The first pulled are those on the
+  least urgent work. Never pulled: pinned people, and the only worker on a need just as urgent.
+- **When:** `TownPlanner.HandOutDuties`, each game day, and again the moment a need becomes an emergency. A duty
+  (`NpcData.DutyJob`, `DutyDay`, `DutyNeed`) lasts that day; the three work tasks read `JobToday`. Helping is logged to
+  the town's history and the server log. `/vt town plan` shows both projects and who would do what.
+- **Not done yet:** builder and crafting jobs (so shelter, tools and storage have only supply work), and the
+  "never borrow a farmer with ripe crops" rule, which needs game state.
 
 Step 3 before step 4 is the important one: the planner can be judged by reading it before it
 controls anyone. World generation is last because a generated town has nobody to rescue it.

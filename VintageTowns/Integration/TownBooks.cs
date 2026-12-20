@@ -155,6 +155,8 @@ public class TownBooks
     {
         if (View(town) is not { } view) return;
         LedgerHistory.Snapshot(town, view.Stores, (int)api.World.Calendar.TotalDays);
-        town.PlanNeed = Adviser.Choose(Adviser.Needs(view), town.PlanNeed)?.Code ?? "";
+        var (large, small) = Helping.Slots(Adviser.Needs(view), town.PlanNeed, town.SmallPlanNeed);
+        town.PlanNeed = large?.Code ?? "";
+        town.SmallPlanNeed = small?.Code ?? "";
     }
 }

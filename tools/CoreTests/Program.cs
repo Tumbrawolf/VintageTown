@@ -205,5 +205,49 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check($"{type.Name}: every saved field has its own number", tags.Distinct().Count() == tags.Count);
 }
 
+// ---- Two projects and helping
+{
+    Need Nd(string code, double u) => new(code, code, u, "", "");
+    DayPlan PlanOf(string[] jobs, Need[] needs, Action<List<NpcData>>? tweak = null)
+    {
+        var v = Town(30, jobs); tweak?.Invoke(v.People);
+        return Helping.Plan(v, needs, null, null);
+    }
+    Duty Of(DayPlan d, int i) => d.Duties[i];
+    string[] mix = { "farmer", "gatherer", "woodcutter", "farmer", "gatherer" };
+
+    var calm = PlanOf(mix, new[] { Nd("food", 0.5), Nd("shelter", 0.45), Nd("storage", 0.3) });
+    Check("one large and one small project run together", calm.Large?.Code == "food" && calm.Small?.Code == "storage");
+    Check("a farmer and gatherer work on food", Of(calm, 0).Need == "food" && Of(calm, 1).Need == "food" && Of(calm, 0).Job == "farmer");
+    Check("a woodcutter skips food and takes the next need his work answers (the small project, storage)", Of(calm, 2).Need == "storage" && Of(calm, 2).Job == "woodcutter");
+    var noSmall = PlanOf(mix, new[] { Nd("food", 0.5), Nd("shelter", 0.45) });
+    Check("with no small project he goes down the list to shelter", Of(noSmall, 2).Need == "shelter");
+    Check("nobody is pulled off their work when nothing is urgent", calm.Duties.All(d => !d.Helping && d.Job == d.Person.Job));
+
+    var noWood = PlanOf(mix, new[] { Nd("food", 0.5), Nd("tool:hoe", 0.4) });
+    Check("a woodcutter with nothing his work answers carries on as usual", Of(noWood, 2).Need == "" && Of(noWood, 2).Job == "woodcutter" && !Of(noWood, 2).Helping);
+    Check("tools go to the gatherers when food is not first", PlanOf(mix, new[] { Nd("tool:hoe", 0.6), Nd("food", 0.3) }, null).Duties[1].Need == "tool:hoe");
+
+    var urgent = PlanOf(new[] { "farmer", "woodcutter", "woodcutter", "woodcutter", "woodcutter" }, new[] { Nd("food", 0.85), Nd("shelter", 0.5) });
+    Check("an urgent need pulls extra people, up to half the town", urgent.Duties.Count(d => d.Need == "food") == 3);
+    Check("pulled people gather, and are marked as helping", urgent.Duties.Where(d => d.Helping).All(d => d.Job == "gatherer"));
+
+    var emergency = PlanOf(mix, new[] { Nd("food", 1), Nd("shelter", 0.9) });
+    Check("an emergency puts everyone on food", emergency.Duties.All(d => d.Need == "food"));
+    Check("including the woodcutter, who gathers", Of(emergency, 2).Job == "gatherer" && Of(emergency, 2).Helping);
+
+    var protectedPlan = PlanOf(new[] { "farmer", "woodcutter", "woodcutter" }, new[] { Nd("food", 0.9), Nd("shelter", 0.9) });
+    Check("nobody is pulled from the only worker on another urgent need", protectedPlan.Duties.Count(d => d.Need == "shelter") >= 1 && protectedPlan.Duties.Any(d => d.Need == "food"));
+
+    var pinned = PlanOf(mix, new[] { Nd("food", 1) }, ps => ps[2].JobPinned = true);
+    Check("pinned people aren't pulled away", Of(pinned, 2).Job == "woodcutter" && !Of(pinned, 2).Helping);
+
+    Check("a lone person doesn't crash the plan", Helping.Plan(Town(30, new[] { "farmer" }), new[] { Nd("food", 1) }, null, null).Duties.Count == 1);
+    Check("no needs, no duties beyond their own work", PlanOf(mix, Array.Empty<Need>()).Duties.All(d => d.Need == ""));
+    var held = new NpcData { Job = "farmer", DutyJob = "gatherer", DutyDay = 40 };
+    Check("a duty lasts the day it was given, then lapses", Helping.JobToday(held, 40) == "gatherer" && Helping.JobToday(held, 41) == "farmer");
+    Check("with no duty a person does their own job", Helping.JobToday(new NpcData { Job = "farmer" }, 5) == "farmer");
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

@@ -82,7 +82,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         var m = Membership();
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
-        if (npc.Job != Jobs.Woodcutter) return Why("not a woodcutter");
+        if (JobToday(npc) != Jobs.Woodcutter) return Why("not a woodcutter");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
         pace = PaceOf(npc);
 

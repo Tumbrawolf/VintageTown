@@ -48,6 +48,42 @@ public class TownPlanner
             TownRegistry.Record(town, calendar.TotalDays, $"{p.Name} became {Article(change.Job)} ({change.Reason})");
             api.Logger.Notification("[VintageTowns] {0}: {1} was {2}, now {3} ({4})", town.Name, p.Name, was, change.Job, change.Reason);
         }
+
+        HandOutDuties(town, view, today);
+    }
+
+    /// <summary>
+    /// Settles the two projects and hands out the day's duties: each morning, and again the moment a need turns into an
+    /// emergency. People keep to their duty for the day (docs/PLANNER.md sections 3 and 4).
+    /// </summary>
+    private void HandOutDuties(TownData town, TownView view, int today)
+    {
+        var needs = Adviser.Needs(view);
+        bool emergency = needs.Any(n => n.Urgency >= 1);
+        if (town.DutyDay == today && town.DutyEmergency == emergency) return;
+
+        var plan = Helping.Plan(view, needs, town.PlanNeed, town.SmallPlanNeed);
+        town.PlanNeed = plan.Large?.Code ?? "";
+        town.SmallPlanNeed = plan.Small?.Code ?? "";
+        town.DutyDay = today;
+        town.DutyEmergency = emergency;
+        double now = api.World.Calendar.TotalDays;
+
+        foreach (var d in plan.Duties)
+        {
+            var p = d.Person;
+            string before = Helping.JobToday(p, today);
+            p.DutyJob = d.Job;
+            p.DutyDay = today;
+            p.DutyNeed = d.Need;
+            if (before == d.Job) continue;
+            mod.Reservations.ReleaseAll(p.Id);
+            if (d.Helping)
+            {
+                TownRegistry.Record(town, now, $"{p.Name} helps as {Article(d.Job)} today ({d.Reason})");
+                api.Logger.Notification("[VintageTowns] {0}: {1} ({2}) helps as {3} today: {4}", town.Name, p.Name, Jobs.Describe(p.Job), d.Job, d.Reason);
+            }
+        }
     }
 
     private static string Article(string word) => ("aeiou".Contains(word[0]) ? "an " : "a ") + word;

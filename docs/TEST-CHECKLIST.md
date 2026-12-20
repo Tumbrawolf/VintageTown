@@ -86,6 +86,21 @@ On by default. Everything below happens only with the setting on (`PlannerAssign
 - [ ] Work speed and days off need a long low mood (a week or two hungry), so they're hard to see here. If you
       want to try: empty the chests, `/time add 10 days`, and look at the mood words in `/vt town info Test`.
 
+## 8. Two projects and helping (about 15 min)
+
+`/vt town plan Test` (or the menu's Plan button) now shows a **large** and a **small** project and who works on what.
+
+- [ ] Set up a town of 5: pin them as 2 farmers, 2 gatherers and 1 woodcutter (`/vt npc job Test <name> <job>`), with
+      plenty of food. Plan: two projects are listed, and every person has a line. The woodcutter is **not** put on
+      food; he is on shelter or storage if either is a need, otherwise `own work`.
+- [ ] Empty the food chests and `/time add 1 hours`. Food becomes an emergency (under 3 days): the plan's list now has
+      everyone on food, the woodcutter as `gatherer, helping`. `/vt town info Test` shows `today: gatherer, for food
+      (helping)` on him, and the town history says he helps. He should walk out and gather.
+- [ ] Put food back in. After the next game day (`/time add 1 days`) he goes back to woodcutting.
+- [ ] Pin the woodcutter on **auto** with `/vt npc job Test <name> auto` and again as `woodcutter` pinned: while pinned he
+      is never pulled onto food, even in an emergency.
+- [ ] Nobody stands idle for long. If someone does, send the plan text and `/vt town info`.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

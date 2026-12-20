@@ -3,6 +3,7 @@ using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Planning;
 using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration.Ai;
@@ -49,9 +50,24 @@ public abstract class AiTaskTownBase : AiTaskBase
     protected bool TakingDayOff(TownData town, NpcData npc) =>
         Mod?.Config.PlannerAssignsJobs == true && Morale.IsOff(npc, (int)world.Calendar.TotalDays, town.Rallying);
 
-    /// <summary>Work speed from mood: 0.8 when miserable to 1.1 when joyful; 1 when the planner is off.</summary>
-    protected float PaceOf(NpcData npc) =>
-        Mod?.Config.PlannerAssignsJobs == true && npc.Steadiness > 0 ? (float)Moods.WorkSpeed(npc.Mood) : 1f;
+    /// <summary>
+    /// The work this person does today: their main job, or the job the planner has them helping with. Their own job
+    /// when the planner is off.
+    /// </summary>
+    protected string JobToday(NpcData npc) =>
+        Mod?.Config.PlannerAssignsJobs == true ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+
+    /// <summary>
+    /// Work speed from mood: 0.8 when miserable to 1.1 when joyful; 1 when the planner is off. Helping with work that
+    /// isn't their own (anything but gathering) is slower.
+    /// </summary>
+    protected float PaceOf(NpcData npc)
+    {
+        if (Mod?.Config.PlannerAssignsJobs != true) return 1f;
+        float mood = npc.Steadiness > 0 ? (float)Moods.WorkSpeed(npc.Mood) : 1f;
+        string today = JobToday(npc);
+        return today != npc.Job && today != Jobs.Gatherer ? mood * (float)Helping.HelperPace : mood;
+    }
 
     /// <summary>Set when a task decides to run; multiplies the time that passes for work timers.</summary>
     protected float pace = 1f;
