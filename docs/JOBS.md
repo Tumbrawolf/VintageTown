@@ -114,3 +114,25 @@ the routine (the planner's helping can still put more hands on it).
 
 **Not built yet:** all of it. There is no builder job yet; shelter, tools and storage in the planner are answered only
 by supply work until it exists.
+
+## Digger
+
+**Routine [Jess]: both.** Dig by what the town needs (the planner asks for clay, sand, gravel or stone, and the digger
+picks the matching spot or layer), but always finish a layer cleanly and leave a safe, terraced, fenced site, worked
+layer by layer (soil, clay, sand, gravel, stone) with stairs or ramps to climb out (`DigPlanner`).
+
+**Spoil [Jess]: store it, and sell the excess.** Soil and rubble the town doesn't need goes into storage, and what
+piles up beyond use is sold through trade (TRADE.md). A town may later need a **bulk storage warehouse**, or an
+**open storage site** (a yard for soil, stone and gravel) built for it; the planner's storage need would raise that.
+
+**Skill [Jess]: speed and tool care.** Digs faster and wears shovels and picks less. (Reading the ground and safe
+digging were not chosen.)
+
+**Limits [Jess]:**
+- **No shovel or pick:** asks the planner for one; makes a stone one if none (PLANNER.md section 3).
+- **Water and caves:** stops before breaking into water, lava, caves or other people's builds, and fences the site.
+- **Depth limit:** digs only to a set depth (today `MaxDigDepth` 6 blocks), and refills pits left open.
+- **Danger nearby:** climbs out and runs indoors from wolves or storm monsters.
+
+**Not built yet:** the planner choosing a layer by need, selling spoil, the warehouse or open yard, tool care, and
+running indoors. Dig sites, terracing and fences exist in `DigPlanner`.

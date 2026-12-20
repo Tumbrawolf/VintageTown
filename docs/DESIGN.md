@@ -622,3 +622,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 190 | Builders work in shifts; between projects they repair, prepare materials, dig and level, and help the town | User choice (2026-12-21) |
 | 191 | Builders improve in speed, building types and site judgement; limited by materials, danger, and reach and scaffolding | User choice (2026-12-21) |
 | 192 | The pathfinders must be updated to climb and build properly before the builder job, because current NPC pathing is messy | User choice (2026-12-21) |
+| 193 | Diggers dig by town need but finish each layer cleanly and leave a safe terraced site | User choice (2026-12-21) |
+| 194 | Spoil is stored and the excess sold; a bulk storage warehouse or open storage yard may be built later | User choice (2026-12-21) |
+| 195 | Diggers improve in speed and tool care; limited by shovel or pick, water and caves, depth, and danger | User choice (2026-12-21) |
