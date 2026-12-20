@@ -611,3 +611,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 179 | The planner pulls extra people onto a task only when it is urgent (from 80%, up to half the town; everyone in an emergency) | User choice (2026-12-21) |
 | 180 | Town info, ledger and plan open in a scrollable window, and a test menu of buttons (Ctrl+Shift+T) runs the /vt commands | User choice (2026-12-21) |
 | 181 | The planner handing out jobs is on by default | User choice (2026-12-20) |
+| 182 | Farmers work the field in order of need, and in winter do farm-adjacent chores (fences, tools, baskets, compost) before helping the town | User choice (2026-12-21) |
+| 183 | Farm skill improves with practice: yield, speed, crop knowledge, and better seed returns and crafting | User choice (2026-12-21) |
+| 184 | A farm is limited by hoe, seeds and water, nearby danger, field size per person, and weather | User choice (2026-12-21) |
