@@ -628,3 +628,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 196 | Potters fill orders first, then make stock; they tend the kiln themselves, order firewood, and sometimes fail a firing | User choice (2026-12-21) |
 | 197 | Traders can place orders with potters, and potters make surplus of some items to sell | User choice (2026-12-21) |
 | 198 | Potters improve in forming speed, firing quality, and shapes and glazes; limited by clay, kiln and fuel, water and tools, and danger | User choice (2026-12-21) |
+| 199 | Guards patrol, train and maintain defences when nothing threatens; they fight outside lone threats and hold the line when outnumbered | User choice (2026-12-21) |
+| 200 | Guards improve in combat, awareness and leadership; limited by the gear cap, weapons from storage, fatigue and shifts, and never leaving their post | User choice (2026-12-21) |

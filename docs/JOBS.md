@@ -165,3 +165,27 @@ in `config/buildrecipes.json`.
 
 **Not built yet:** the job itself (the kiln block exists), orders and surplus, firewood and clay needs in the planner,
 failed firings, the three skills, and running indoors.
+
+## Guard
+
+When guards appear (about 8 adults), their weapons, and their day and night loops are in [DANGER.md](DANGER.md).
+
+**Routine [Jess]:** patrol (the loop of gates, stores and fields by day; turns on watch at night), train (practise at a
+yard to improve combat skill and morale, within the gear cap) and maintain defences (repair walls, gates, doors and
+lamps, and keep weapons and armour in order). Helping the town was not chosen for guards.
+
+**Threats [Jess]: depends on numbers.** Fight outside against lone creatures; hold the line (a gate or door) and shelter
+people when outnumbered (DANGER.md).
+
+**Skill [Jess]: improves with practice in three ways:**
+- **Combat:** hits harder and takes less damage, up to the gear cap.
+- **Awareness:** spots threats from further away, and tells storm creatures from wolves from raiders.
+- **Leadership:** experienced guards steady others, so nearby townspeople panic less.
+
+**Limits [Jess]:**
+- **Gear cap by town tech:** weapon and armour quality is capped by the town's tech level and smithing (DESIGN.md).
+- **Weapons from storage:** starts with flint spears; the planner supplies better gear.
+- **Fatigue and shifts:** guards need sleep and rest, so a town needs enough of them to rotate.
+- **Won't leave their post:** never abandons the town to chase a threat far away, or leaves a gate unattended.
+
+**Not built yet:** the guard job itself (training, repair, shifts, the three skills, the gear cap).
