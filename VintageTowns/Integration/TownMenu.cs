@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using Vintagestory.API.Client;
+using Vintagestory.API.Config;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// A menu of buttons for testing, opened with Ctrl+Shift+T or the client command .vtmenu. Each button just sends
+/// the matching /vt command as the player, so it works the same as typing it and needs the same privileges.
+/// </summary>
+public class GuiDialogTownMenu : GuiDialog
+{
+    private const string OpenKey = "vintagetowns-menu";
+    private const double ButtonWidth = 150, ButtonHeight = 28, Gap = 8, Columns = 3;
+
+    private string town = "Test", person = "", job = "";
+
+    /// <summary>Label, command. {town}, {person} and {job} are filled from the fields; blank when a field is empty.</summary>
+    private static readonly (string Section, (string Label, string Command)[] Buttons)[] Sections =
+    {
+        ("Town", new[]
+        {
+            ("Create town here", "/vt town create {town}"),
+            ("Town info", "/vt town info {town}"),
+            ("Ledger", "/vt town ledger {town}"),
+            ("Plan", "/vt town plan {town}"),
+            ("Rescan", "/vt town scan {town}"),
+            ("Adopt beds/chests", "/vt town adopt {town}"),
+            ("Give looked-at", "/vt town give {town}"),
+            ("List towns", "/vt town list"),
+            ("Remove town", "/vt town remove {town}"),
+        }),
+        ("People", new[]
+        {
+            ("Spawn person", "/vt npc spawn {town}"),
+            ("Make hungry", "/vt npc hungry {town}"),
+            ("Set job (pin)", "/vt npc job {town} {person} {job}"),
+            ("Job: auto", "/vt npc job {town} {person} auto"),
+        }),
+        ("Time", new[]
+        {
+            ("+1 hour", "/time add 1 hours"),
+            ("+1 day", "/time add 1 days"),
+            ("+10 days", "/time add 10 days"),
+            ("+20 days", "/time add 20 days"),
+        }),
+        ("Checks", new[]
+        {
+            ("Self-check", "/vt selfcheck"),
+        }),
+    };
+
+    public GuiDialogTownMenu(ICoreClientAPI capi) : base(capi)
+    {
+        capi.Input.RegisterHotKey(OpenKey, "Vintage Towns menu", GlKeys.T, HotkeyType.GUIOrOtherControls, false, true, true);
+        capi.Input.SetHotKeyHandler(OpenKey, _ => { Toggle(); return true; });
+        capi.ChatCommands.Create("vtmenu")
+            .WithDescription("Open the Vintage Towns test menu")
+            .HandleWith(_ => { capi.Event.EnqueueMainThreadTask(Toggle, "vtmenu"); return Vintagestory.API.Common.TextCommandResult.Success(); });
+    }
+
+    private void Toggle()
+    {
+        if (IsOpened()) TryClose(); else TryOpen();
+    }
+
+    public override string? ToggleKeyCombinationCode => null;
+
+    public override bool TryOpen()
+    {
+        Compose();
+        return base.TryOpen();
+    }
+
+    private string Fill(string command)
+    {
+        string Value(string v) => v.Trim().Replace(' ', '_');
+        return command.Replace("{town}", Value(town)).Replace("{person}", Value(person)).Replace("{job}", Value(job));
+    }
+
+    private void Compose()
+    {
+        var dialog = ElementStdBounds.AutosizedMainDialog.WithAlignment(EnumDialogArea.RightMiddle)
+            .WithFixedAlignmentOffset(-20, 0);
+        var background = ElementBounds.Fill.WithFixedPadding(GuiStyle.ElementToDialogPadding);
+        background.BothSizing = ElementSizing.FitToChildren;
+
+        double fullWidth = Columns * ButtonWidth + (Columns - 1) * Gap;
+        double y = GuiStyle.TitleBarHeight + 4;
+        var label = CairoFont.WhiteSmallText();
+
+        var composer = capi.Gui.CreateCompo("vintagetowns-menu", dialog)
+            .AddShadedDialogBG(background)
+            .AddDialogTitleBar("Vintage Towns", () => TryClose())
+            .BeginChildElements(background);
+
+        // Fields: town, person and job, side by side
+        double fieldWidth = (fullWidth - 2 * Gap) / 3;
+        void Field(int i, string text, string key, string value, Action<string> changed)
+        {
+            double x = i * (fieldWidth + Gap);
+            composer.AddStaticText(text, label, ElementBounds.Fixed(x, y, fieldWidth, 20));
+            composer.AddTextInput(ElementBounds.Fixed(x, y + 22, fieldWidth, 28), changed, CairoFont.TextInput(), key);
+        }
+        Field(0, "Town", "town", town, v => town = v);
+        Field(1, "Person", "person", person, v => person = v);
+        Field(2, "Job", "job", job, v => job = v);
+        y += 60;
+
+        foreach (var (section, buttons) in Sections)
+        {
+            composer.AddStaticText(section, CairoFont.WhiteSmallishText(),
+                ElementBounds.Fixed(0, y, fullWidth, 22));
+            y += 26;
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                var (text, command) = buttons[i];
+                double x = i % (int)Columns * (ButtonWidth + Gap);
+                double row = i / (int)Columns * (ButtonHeight + Gap);
+                composer.AddSmallButton(text, () => { Run(command); return true; },
+                    ElementBounds.Fixed(x, y + row, ButtonWidth, ButtonHeight));
+            }
+            y += ((buttons.Length - 1) / (int)Columns + 1) * (ButtonHeight + Gap) + 6;
+        }
+
+        composer.AddStaticText("Ctrl+Shift+T opens this menu. Results of info, ledger and plan open in a window.",
+            CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, fullWidth, 36));
+        composer.EndChildElements();
+
+        SingleComposer?.Dispose();
+        SingleComposer = composer.Compose();
+        SingleComposer.GetTextInput("town").SetValue(town);
+        SingleComposer.GetTextInput("person").SetValue(person);
+        SingleComposer.GetTextInput("job").SetValue(job);
+    }
+
+    private void Run(string command)
+    {
+        string line = Fill(command);
+        if (line.Contains("{") || line.Contains("  "))
+        {
+            capi.ShowChatMessage("Vintage Towns menu: fill in the Town, Person and Job fields this button needs.");
+            return;
+        }
+        capi.SendChatMessage(line);
+    }
+}

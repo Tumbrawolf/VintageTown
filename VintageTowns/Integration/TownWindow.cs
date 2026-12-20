@@ -28,6 +28,7 @@ public static class TownWindow
 
     public static void StartClient(ICoreClientAPI capi)
     {
+        new GuiDialogTownMenu(capi);
         var dialog = new GuiDialogTownText(capi);
         capi.Network.GetChannel(Channel).SetMessageHandler<TownWindowPacket>(p => dialog.Show(p.Title, p.Text));
     }
