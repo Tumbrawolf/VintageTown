@@ -625,3 +625,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 193 | Diggers dig by town need but finish each layer cleanly and leave a safe terraced site | User choice (2026-12-21) |
 | 194 | Spoil is stored and the excess sold; a bulk storage warehouse or open storage yard may be built later | User choice (2026-12-21) |
 | 195 | Diggers improve in speed and tool care; limited by shovel or pick, water and caves, depth, and danger | User choice (2026-12-21) |
+| 196 | Potters fill orders first, then make stock; they tend the kiln themselves, order firewood, and sometimes fail a firing | User choice (2026-12-21) |
+| 197 | Traders can place orders with potters, and potters make surplus of some items to sell | User choice (2026-12-21) |
+| 198 | Potters improve in forming speed, firing quality, and shapes and glazes; limited by clay, kiln and fuel, water and tools, and danger | User choice (2026-12-21) |

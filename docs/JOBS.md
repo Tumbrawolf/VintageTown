@@ -136,3 +136,32 @@ digging were not chosen.)
 
 **Not built yet:** the planner choosing a layer by need, selling spoil, the warehouse or open yard, tool care, and
 running indoors. Dig sites, terracing and fences exist in `DigPlanner`.
+
+## Potter
+
+**Routine [Jess]: both.** Fills orders first (a cooking pot, storage vessels, bricks for a building), then makes stock
+of common pots while the kiln is going, in batches fired when there is a full load. What the potter forms from clay is
+in `config/buildrecipes.json`.
+
+**Kiln and fuel [Jess]:**
+- **Tends it themselves:** loads the kiln, lights it, watches the burn and unloads it.
+- **Orders firewood:** raises a firewood need with the planner and waits for woodcutters to supply it (woodcutters
+  split firewood, see Woodcutter).
+- **Fails sometimes:** a bad firing cracks some pieces, more often for beginners.
+- **Orders from traders, and surplus to sell:** traders can place orders, and the potter makes a surplus of some items to
+  sell (TRADE.md).
+- Fire safety (thatch kept well away from pit kilns) is a standing rule from PLANNER.md, not a choice here.
+
+**Skill [Jess]: improves with practice in three ways:**
+- **Forming speed:** faster, with less clay wasted.
+- **Firing quality:** fewer cracked pieces and better heat control.
+- **More shapes and glazes:** finer pottery, tiles and glazed pieces that sell for more.
+
+**Limits [Jess]:**
+- **Clay supply:** needs clay from diggers; stops and raises a clay need when it runs low.
+- **Kiln and fuel:** needs a built kiln and firewood; without them the town asks for a kiln.
+- **Water and tools:** needs water (a well or river nearby) and basic tools.
+- **Danger nearby:** stops and goes indoors from wolves or storm monsters.
+
+**Not built yet:** the job itself (the kiln block exists), orders and surplus, firewood and clay needs in the planner,
+failed firings, the three skills, and running indoors.
