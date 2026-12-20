@@ -56,4 +56,30 @@ flint, items lying about) and bring full loads to storage; choosing by need is n
 
 ## Woodcutter
 
-*(to come)*
+**Routine [Jess]: all four.**
+- **Fell, clear and replant:** fell trees, trim branches and stumps, replant a sapling for each tree, carry the logs in.
+  Built today, apart from trimming.
+- **Process wood:** split logs into firewood, saw planks if a saw exists, sort logs by kind in storage.
+- **Tap resin and collect bark:** resin from pine and acacia (regrows after 168 in-game hours), and bark for tanning
+  or thatch. **[Jess, as a question] Mark dedicated resin trees to tap?** Proposed: a resin marker or tag on a tree
+  that is never felled and tapped on a cycle. To confirm.
+- **Supply the builder:** fetch the specific logs and planks the active building project is short of (the planner's
+  shelter and storage needs, PLANNER.md section 3).
+
+**Forest [Jess]: need-driven.** They cut as much as the town needs. The planner raises "plant more trees" as a need
+when forests thin (a new need; not in `Adviser.Needs` yet).
+
+**Skill [Jess]: improves with practice in three ways:**
+- **Felling speed and axe care:** fells faster and wears the axe less.
+- **Tree knowledge:** which trees give which wood, which are worth resin, and where fruit trees are (and spares them).
+- **Safe felling:** beginners sometimes drop a tree badly (logs lost, a chance of damage); experts fell cleanly.
+
+**Limits [Jess]:**
+- **No axe:** asks the planner for one; with none, makes a stone one from gathered materials (PLANNER.md section 3).
+- **Danger nearby:** runs indoors from wolves or storm monsters; forests are riskier than fields.
+- **Spare what's valued:** fruit trees, resin trees, trees near buildings, and trees claimed by players or other towns.
+- **Distance and weight:** only works within reach of town and carries limited loads, so a far forest needs a cart or a
+  closer forestry area.
+
+**Not built yet:** trimming, processing, resin and bark, supplying the builder, the planting need, the three skills,
+fruit-tree sparing beyond today's claims and placed-log rules, distance and weight limits, and running indoors.

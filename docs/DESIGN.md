@@ -328,7 +328,7 @@ planner, and the building system.
 
 - **Game version:** 1.22.7 (newest release as of 2026-12-16, .NET 10). Built to adapt to later versions (see [COMPATIBILITY.md](COMPATIBILITY.md)).
 - **Size:** 5 people, one per job.
-- **Jobs:** woodcutter, gatherer (who also hunts), farmer, builder, digger.
+- **Jobs:** woodcutter, gatherer (who also fishes, decision 185), farmer, builder, digger.
 - **Buildings:** a longhouse, then huts, from two hand-made designs. Module-built homes come after 1.0.
 - **Full list and order:** PLANNER.md section 10, and the four test builds in ROADMAP.md.
 
@@ -373,7 +373,7 @@ town works.
 ## Roles
 
 ### Version 1 (first slice)
-Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or more.
+Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or more (gatherers fish but don't hunt, decision 185).
 
 ### Future roles (not needed for version 1)
 
@@ -616,3 +616,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 184 | A farm is limited by hoe, seeds and water, nearby danger, field size per person, and weather | User choice (2026-12-21) |
 | 185 | Gatherers gather by town need, fish and trap near water but don't hunt, and improve in plant knowledge, speed and carrying, and finding things | User choice (2026-12-21) |
 | 186 | Gatherers leave some of each patch, run indoors from danger, and never bring in poisonous things unless the town knows their use | User choice (2026-12-21) |
+| 187 | Woodcutters fell, clear and replant, process wood, tap resin and collect bark, and supply the builder | User choice (2026-12-21) |
+| 188 | Forestry is need-driven: they cut what the town needs, and the planner raises "plant more trees" when forests thin | User choice (2026-12-21) |
+| 189 | Woodcutters improve in felling speed and axe care, tree knowledge, and safe felling; limited by axe, danger, valued trees, and distance and weight | User choice (2026-12-21) |
