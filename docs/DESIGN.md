@@ -614,3 +614,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 182 | Farmers work the field in order of need, and in winter do farm-adjacent chores (fences, tools, baskets, compost) before helping the town | User choice (2026-12-21) |
 | 183 | Farm skill improves with practice: yield, speed, crop knowledge, and better seed returns and crafting | User choice (2026-12-21) |
 | 184 | A farm is limited by hoe, seeds and water, nearby danger, field size per person, and weather | User choice (2026-12-21) |
+| 185 | Gatherers gather by town need, fish and trap near water but don't hunt, and improve in plant knowledge, speed and carrying, and finding things | User choice (2026-12-21) |
+| 186 | Gatherers leave some of each patch, run indoors from danger, and never bring in poisonous things unless the town knows their use | User choice (2026-12-21) |

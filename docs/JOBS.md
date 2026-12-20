@@ -34,7 +34,25 @@ frost checks are built.
 
 ## Gatherer
 
-*(next)*
+**Routine [Jess]: gather by town need.** The planner's list steers them: food first when food is short, then tool
+materials (sticks, stone, flint), then seeds, then anything useful (`Helping.RoleJobs`: food, seeds and tool needs).
+Today they take whatever is nearest in the gathering area (ripe berries, reeds, mushrooms, loose sticks, stone and
+flint, items lying about) and bring full loads to storage; choosing by need is not built.
+
+**Fishing yes, hunting no [Jess].** Gatherers fish and trap near water but leave hunting to the hunter job.
+
+**Skill [Jess]: improves with practice in three ways:**
+- **Plant knowledge:** learns which berries, mushrooms and herbs are safe or valuable; beginners avoid the risky ones
+  and miss rarer finds.
+- **Speed and carrying:** faster picking and bigger loads.
+- **Finding things:** a wider search area, and spots rare plants, herbs and ore outcrops.
+
+**Limits [Jess]:**
+- **Don't strip the land:** leave some of each patch so it regrows, and stop on a patch that is nearly bare.
+- **Danger nearby:** run indoors when wolves or storm monsters come (DANGER.md).
+- **Poison and safety:** never eat or bring in poisonous things such as fly agaric, unless the town knows how to use them.
+
+**Not built yet:** choosing by need, fishing, the three skills, leaving some of each patch, and running indoors.
 
 ## Woodcutter
 
