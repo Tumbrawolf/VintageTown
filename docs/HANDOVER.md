@@ -19,7 +19,7 @@
   before the time-away catch-up ate 2 extra days, and `/vt town plan` vanished from chat (a bare `>` breaks the
   game's chat markup, VTML; never put `<` or `>` in chat text).
 - **Written but NOT tried in game: the planner handing out jobs** (branch `0.1a-jobs`, TEST-CHECKLIST part 7).
-  It's behind the setting `PlannerAssignsJobs`, **off by default**. Core tests cover the rules (86 pass); nothing
+  It's behind the setting `PlannerAssignsJobs`, **on by default** (set it to false to turn it off). Core tests cover the rules (86 pass); nothing
   has run it in the game. See "Job assignment" below.
 - **Still not checked:** opening a world saved by an *older* build (migration 1 to 2 on a real save), the new
   saved person and town fields through a real save, and TEST-CHECKLIST part 6 (doors, crude door, thatch, stone
@@ -30,7 +30,7 @@
 Decisions 174 to 176: main jobs only (helping comes later); mood comes from food, beds and the memory of a death
 for now; "at most once a season" means 27 days, a quarter of a 108-day year.
 
-With `PlannerAssignsJobs` true, for each loaded town, about once per game hour:
+With `PlannerAssignsJobs` true (the default), for each loaded town, about once per game hour:
 - `TownPlanner.Run` (new, `Integration/`) brings moods up to today and applies `Adviser.JobChanges`. People with
   no job, or doubled up, take the jobs the town lacks. It writes a history line and a server-log line.
 - **Pinned jobs:** `/vt npc job Test Bram farmer` now pins (the planner never moves them); `... Bram auto`
@@ -43,7 +43,7 @@ With `PlannerAssignsJobs` true, for each loaded town, about once per game hour:
   nobody skips work when food is under 5 days (`TownData.Rallying`). `/vt town info` shows the mood line.
 - **Saved data:** person fields 10 to 17 (and the new `MoodMemory`), town fields 18 and 19. All start at zero,
   because protobuf doesn't write a zero. Keep it that way for new fields.
-- **To try it:** TEST-CHECKLIST part 7. Add `"PlannerAssignsJobs": true,` to
+- **To try it:** TEST-CHECKLIST part 7. It's on by default; to turn it off add `"PlannerAssignsJobs": false,` to
   `%APPDATA%\VintagestoryData\ModConfig\vintagetowns.json` with the game closed.
 - **Next after it's seen working:** make it default on, then helping (PLANNER.md section 4), then MORALE.md
   step 2 (variety, favourite foods, feasts, evenings by the fire). Nothing in the planner yet knows about firewood,

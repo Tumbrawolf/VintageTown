@@ -64,10 +64,9 @@ Only if you feel like it. Each answers a ⚠ in the docs.
 
 ## 7. The planner hands out jobs (branch `0.1a-jobs`, about 15 min)
 
-Off by default. Everything below happens only with the setting on.
+On by default. Everything below happens only with the setting on (`PlannerAssignsJobs`).
 
-- [ ] **Turn it on.** Close the game. Open `%APPDATA%\VintagestoryData\ModConfig\vintagetowns.json` and add the
-      line `"PlannerAssignsJobs": true,` right after the opening `{`. Start the game and open the world.
+- [ ] **It's on by default.** An old `vintagetowns.json` without the line gets it on too. Start the game and open the world.
 - [ ] `/vt town info Test`: each person has a line like `mood: steady (50)`. It may say `mood not known yet`
       until the town's next hourly check: wait a minute, or `/time add 2 hours`.
 - [ ] **New people get the job the town lacks.** Spawn 2 more with `/vt npc spawn Test`. Within a game hour they
