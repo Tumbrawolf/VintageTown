@@ -1,11 +1,11 @@
 # Handover
 
-> Last updated 2026-12-20, at the end of the first in-game test and the start of job assignment. Read this first,
+> Last updated 2026-12-21, at the end of the first in-game test and the start of job assignment. Read this first,
 > then DESIGN.md, PLANNER.md and TEST-CHECKLIST.md. Delete this file once it's out of date.
 
 ## Where things stand
 
-- **Branches** (all on GitHub, `origin`):
+- **Branches** (all on GitHub, `origin`; as of 2026-12-21 `main` holds everything, and the older branches are included in it):
   - `0.1a-jobs` is the **newest** and holds everything. **Start here.** It adds the planner handing out jobs.
   - `0.1a-planner` is the same minus job assignment. It's the version that was tested in game (parts 1 to 5).
   - `0.1a-fixes` and `planning-docs` are earlier steps, already included in both. `main` is still the first
@@ -25,7 +25,16 @@
   saved person and town fields through a real save, and TEST-CHECKLIST part 6 (doors, crude door, thatch, stone
   tools, boats). Jess said part 6 can wait.
 
-## Job assignment (branch `0.1a-jobs`)
+## Windows and the test menu (tried in game 2026-12-21, works)
+
+- `/vt town info`, `ledger` and `plan` open in a scrollable window (`Integration/TownWindow.cs`). The server sends the
+  text over the mod channel `vintagetowns`; the client draws it as rich text, so `<`, `>` and `&` are escaped there.
+  The console still gets plain text. Chat is no longer the place for long answers.
+- **Ctrl+Shift+T** or the client command `.vtmenu` opens a test menu (`Integration/TownMenu.cs`): Town, Person and Job
+  fields and buttons for the `/vt` commands. Each button just sends the command as the player, so new commands only
+  need a line in the `Sections` table there.
+
+## Job assignment
 
 Decisions 174 to 176: main jobs only (helping comes later); mood comes from food, beds and the memory of a death
 for now; "at most once a season" means 27 days, a quarter of a 108-day year.

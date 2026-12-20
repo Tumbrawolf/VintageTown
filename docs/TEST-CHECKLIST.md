@@ -3,11 +3,15 @@
 > For branch `0.1a-planner`, which includes the fixes. About 45 minutes; parts 1 to 3 take 20 and matter most.
 > Note anything odd, even small. If something breaks, `server-main.log` is the most useful thing to send.
 
+> **Test menu:** press **Ctrl+Shift+T** (or type `.vtmenu`) for buttons that run the `/vt` commands below: create town,
+> info, ledger, plan, spawn, hungry, job, `+1 hour` to `+20 days`, self-check. Fill in the Town, Person and Job fields
+> first. `town info`, `ledger` and `plan` open in a scrollable window instead of chat.
+
 ## Before you start
 
 - [ ] **Back up any world you care about.** The save format changed, and older builds can't read it after.
 - [ ] Push or save anything on your PC that isn't on GitHub yet (`git status`).
-- [ ] `git fetch`, then `git checkout 0.1a-planner`
+- [ ] `git fetch`, then `git checkout main`
 - [ ] Close the game, run `.\deploy.ps1`, start the game, and make a **new creative world**.
 
 ## 1. Does it load? (5 min)

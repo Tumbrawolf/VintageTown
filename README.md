@@ -52,6 +52,8 @@ VintageTowns/                 the mod project
     NpcSpawner.cs             creates and spawns townspeople
     TownsSaveStore.cs         save/load in the world save
     Commands.cs               /vt admin and debug commands
+    TownWindow.cs             scrollable window for /vt town info, ledger and plan (server sends text, client draws it)
+    TownMenu.cs               test menu of buttons for the /vt commands (Ctrl+Shift+T or .vtmenu)
     DevTest.cs                automated smoke test (only with VINTAGETOWNS_DEVTEST=1)
   assets/vintagetowns/
     config/gameids.json       block/item code patterns; fix names here after game updates

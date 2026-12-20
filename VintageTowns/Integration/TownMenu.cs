@@ -60,7 +60,7 @@ public class GuiDialogTownMenu : GuiDialog
             .HandleWith(_ => { capi.Event.EnqueueMainThreadTask(Toggle, "vtmenu"); return Vintagestory.API.Common.TextCommandResult.Success(); });
     }
 
-    private void Toggle()
+    private new void Toggle()
     {
         if (IsOpened()) TryClose(); else TryOpen();
     }
