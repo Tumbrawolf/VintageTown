@@ -83,3 +83,34 @@ when forests thin (a new need; not in `Adviser.Needs` yet).
 
 **Not built yet:** trimming, processing, resin and bark, supplying the builder, the planting need, the three skills,
 fruit-tree sparing beyond today's claims and placed-log rules, distance and weight limits, and running indoors.
+
+## Builder
+
+What gets built, where and how is in [BUILDER.md](BUILDER.md). This is how the builder works day to day.
+
+**Routine [Jess]: build in work shifts.** A set number of hours a day on the project, and the rest of the day fetching
+materials and tidying the site, so a hut takes about 1.5 to 2 days (BUILDER.md).
+
+**With nothing to build [Jess]:** repair (broken walls, roofs, doors, roads and fences), prepare materials (stone,
+clay bricks, planks and thatch ahead of the next project), dig and level building sites and clear rubble (shared with
+the digger), and help the town through the helping system.
+
+**Skill [Jess]: improves with practice in three ways:**
+- **Speed:** faster block placing and less wasted material.
+- **Building types:** beginners build huts; practice and knowledge unlock longhouses, workshops and finer detail
+  (architects later).
+- **Site judgement:** better at choosing flat, safe sites and fitting buildings to the land.
+
+**Limits [Jess]:**
+- **Missing materials:** stops and raises a materials need (logs, planks, stone, clay) until supplied.
+- **Danger nearby:** stops and runs indoors when wolves or storm monsters come.
+- **Reach and scaffolding:** builds from scaffolding for high walls and places only within arm's reach.
+- **[Jess] The pathfinders must be updated** so people can climb and build properly; current NPC pathing is messy.
+  Needed: climbing ladders and scaffolding, standing on the structure being built, getting down again, and not
+  walling themselves in or leaving a roof they can't descend from.
+
+**Not chosen:** no weather or night rule for building was picked, and several builders on one project was not picked as
+the routine (the planner's helping can still put more hands on it).
+
+**Not built yet:** all of it. There is no builder job yet; shelter, tools and storage in the planner are answered only
+by supply work until it exists.

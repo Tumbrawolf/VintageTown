@@ -619,3 +619,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 187 | Woodcutters fell, clear and replant, process wood, tap resin and collect bark, and supply the builder | User choice (2026-12-21) |
 | 188 | Forestry is need-driven: they cut what the town needs, and the planner raises "plant more trees" when forests thin | User choice (2026-12-21) |
 | 189 | Woodcutters improve in felling speed and axe care, tree knowledge, and safe felling; limited by axe, danger, valued trees, and distance and weight | User choice (2026-12-21) |
+| 190 | Builders work in shifts; between projects they repair, prepare materials, dig and level, and help the town | User choice (2026-12-21) |
+| 191 | Builders improve in speed, building types and site judgement; limited by materials, danger, and reach and scaffolding | User choice (2026-12-21) |
+| 192 | The pathfinders must be updated to climb and build properly before the builder job, because current NPC pathing is messy | User choice (2026-12-21) |
