@@ -97,8 +97,8 @@ On by default. Everything below happens only with the setting on (`PlannerAssign
       everyone on food, the woodcutter as `gatherer, helping`. `/vt town info Test` shows `today: gatherer, for food
       (helping)` on him, and the town history says he helps. He should walk out and gather.
 - [ ] Put food back in. After the next game day (`/time add 1 days`) he goes back to woodcutting.
-- [ ] Pin the woodcutter on **auto** with `/vt npc job Test <name> auto` and again as `woodcutter` pinned: while pinned he
-      is never pulled onto food, even in an emergency.
+- [ ] **Pinned people aren't pulled.** Empty the food chests again, and pin the woodcutter with
+      `/vt npc job Test <name> woodcutter`. In the emergency he stays on his own work.
 - [ ] Nobody stands idle for long. If someone does, send the plan text and `/vt town info`.
 
 ## What to send back
