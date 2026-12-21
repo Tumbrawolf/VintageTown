@@ -639,3 +639,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 207 | Diggers clear the upper layers first; a miner branches off only once deep enough below the surface | User choice (2026-12-21) |
 | 208 | Miners improve in speed and tool care, reading rock, ore knowledge and bigger yields; limited by tools, known deposits, danger, depth and haul distance, and light | User choice (2026-12-21) |
 | 209 | Miners build crude torch holders that only NPCs can use, to light mines | User choice (2026-12-21) |
+| 210 | Cooks prepare meals, preserve food, keep the kitchen, plan the menu, and make extra food for sale or long storage | User choice (2026-12-21) |
+| 211 | Cooked and mixed meals give better satiety and morale | User choice (2026-12-21) |
+| 212 | Cooks improve in recipes, taste and quality, preserving, and speed and stretching food; limited by pots, fire and fuel, ingredients, town size, and never poisoning the town | User choice (2026-12-21) |

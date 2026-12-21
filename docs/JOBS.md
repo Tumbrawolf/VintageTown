@@ -279,3 +279,34 @@ a scarce ore. They haul it out and store it sorted.
   the player's own torches or blocks. (A new block: usable by townspeople, not by players.)
 
 **Not built yet:** the miner job and all of the above.
+
+## Cook
+
+Until the cook role exists, whoever tends the fire cooks simple food at the firepit in the evening (TOWN-LIFE.md section 4,
+decision 89). The dedicated cook is planned for release 0.9 (ROADMAP.md).
+
+**Routine [Jess]: all five.**
+- **Prepare meals:** cook for the whole town through the day (porridge, stews, roasts, bread) and set food out at
+  mealtimes.
+- **Preserve food:** salt, smoke and dry meat and fish, make cheese, pickle or dry vegetables, so winter food keeps.
+- **Keep the kitchen:** tend the firepit or hearth, keep firewood and water stocked, clean and mend pots.
+- **Plan the menu:** mix foods for variety and favourites, and hold feasts when stores allow (MORALE.md step 2).
+- **Make extra food for sale or long storage:** surplus goes to trade (TRADE.md) or into long-keeping stores.
+
+**Meals [Jess]: yes, better satiety and morale.** Cooked and mixed meals fill more and lift mood; a varied table counts
+for more than raw food. (Today's satiety counts cooked food as the food item's own value; the bonus is new.)
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Recipes:** learns more of them, also from books or travelling traders (KNOWLEDGE.md).
+- **Taste and quality:** better meals, so more morale and satiety from the same food.
+- **Preserving and spoilage:** less waste, and food keeps longer.
+- **Speed and stretching food:** cooks faster and gets more meals from the same ingredients.
+
+**Limits [Jess]:**
+- **Pots, fire and fuel:** needs a cooking pot (the potter makes it), a firepit or hearth, firewood and water.
+- **Ingredients:** works only with food in storage, and raises a food need when low. Never uses seed grain.
+- **Town size:** appears only once there are enough mouths to feed; in a small town people share the fire.
+- **[Jess] Avoid poisoning the town:** never cooks poisonous food (fly agaric); a skill of knowing the safe ones. (Fire
+  risk near thatch is the standing rule from TOWN-LIFE.md.)
+
+**Not built yet:** the cook job. Simple firepit cooking is planned for 0.1c.
