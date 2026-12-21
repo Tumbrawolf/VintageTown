@@ -667,3 +667,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 235 | Diplomats visit neighbours, calm tensions, carry offers, and speak for the town | User choice (2026-12-21) |
 | 236 | Diplomats have some room to bargain within limits the leader sets; treaties and ceasefires stay with the leader | User choice (2026-12-21) |
 | 237 | Diplomats improve in persuasion, reading people, travel and safety, and reputation and contacts; limited by standing and trust, road danger, knowing the neighbours, and the leader's priorities | User choice (2026-12-21) |
+| 238 | Knights patrol outside, hunt threats, escort, and lead guards; a knight is a guard promoted by the leader | User choice (2026-12-21) |
+| 239 | Knights improve in combat, tactics, horsemanship or speed, and leadership and reputation; limited by gear and upkeep, cost to the town, coming home, and risk of death | User choice (2026-12-21) |

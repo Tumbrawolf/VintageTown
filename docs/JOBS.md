@@ -550,6 +550,33 @@ sets; treaties and ceasefires stay with the leader.
 
 **Not built yet:** the diplomat job and all of the above.
 
+## Knight
+
+Higher skill and gear than a guard; patrols inside and outside town, for example the trade paths and around the walls
+(DESIGN.md). Roads with knights see fewer ambushes (WAR.md step 8).
+
+**Routine [Jess]: all four.**
+- **Patrol outside:** walks the trade paths and the land around the walls.
+- **Hunt threats:** goes after bandits, camps and dangerous creatures that threaten the town or its roads.
+- **Escort:** caravans, traders and diplomats on dangerous routes.
+- **Lead guards:** trains and steadies guards, and commands the town's defenders in a fight.
+
+**Becoming one [Jess]: promoted guards.** A guard with enough combat skill and good gear is named a knight by the leader.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Combat:** hits harder and takes less damage, within the town's gear tier.
+- **Tactics:** better in groups, holds chokepoints, picks fights well.
+- **Horsemanship or speed:** covers ground faster on patrol (a mount, if the game allows).
+- **Leadership and reputation:** steadies others, and a known knight deters raiders.
+
+**Limits [Jess]:**
+- **Gear and upkeep:** better arms and armour from the smith, and repairs; the gear cap follows the town's tech.
+- **Cost to the town:** a knight eats, needs shifts and rest, and draws on the town's wealth, so a town has only a few.
+- **Must come home:** returns to town on schedule, never leaves it undefended, and doesn't wander far.
+- **Risk of death:** a knight killed in the field is a loss to skill, morale and standing.
+
+**Not built yet:** the knight job and all of the above.
+
 ## Roles not yet gone through
 
-Knight, scout, prospector and adventurer (DESIGN.md) have not been asked about yet.
+Scout, prospector and adventurer (DESIGN.md) have not been asked about yet.
