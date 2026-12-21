@@ -318,6 +318,14 @@ Towns should look grown, not planned on a grid:
   caravans can load, unload and turn. A small shrine or monument stands in it, with remembrance markers (REMEMBRANCE.md).
 - **[Jess] Services** (decision 304): wells in the square and at road junctions so nobody is far from water; lamps or torches at
   junctions and along main roads; fire pits in the square and at the longhouse as meeting points.
+- **[Jess] A new camp has shelters and a fire first, and no roads yet** (decision 305): the square, main roads and lots are
+  planned when the first longhouse is. **From then on, roads and lots are built ahead of buildings** (decision 306), so the
+  street plan shows the town's future shape.
+- **[Jess] Character shows in the layout** (decision 307): the leader's kind (a glory seeker builds a grand hall and wide road,
+  a hard defender walls first, a steward keeps stores near the centre), the town's traits (a Devout town has a shrine near the
+  square, an insular one is compact with a walled core, a mercantile one has a bigger market), and its land and trade (a
+  pottery town has kilns by the clay and a potters' quarter, a forest town has timber yards).
+- **[Jess] A declining town's ruins stay as landmarks** (decision 308); a later town can resettle the old layout or build new.
 - **Job areas at the edges:** fields, forests and dig sites are placed where the land suits them
   (fields flat and near water, forestry where trees already are, dig sites where soil/clay/stone is
   exposed), with homes kept near enough to the work.
@@ -758,3 +766,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 302 | The square has stalls around its edge, hosts gatherings and the notice board, opens to roads for caravans, and holds a shrine or monument | User choice (2026-12-21) |
 | 303 | Roads open into the square so caravans can load, unload and turn | User choice (2026-12-21) |
 | 304 | Wells stand in the square and at junctions, lamps along main roads, and fire pits in the square and at the longhouse | User choice (2026-12-21) |
+| 305 | A new camp has shelters and a fire and no roads; the square, roads and lots are planned when the first longhouse is | User choice (2026-12-21) |
+| 306 | From the first longhouse on, roads and lots are built ahead of buildings | User choice (2026-12-21) |
+| 307 | A town's layout shows its leader's kind, traits, and local land and trade | User choice (2026-12-21) |
+| 308 | A declining town's remains stay as ruins and landmarks; a later town can resettle the old layout or build new | User choice (2026-12-21) |
