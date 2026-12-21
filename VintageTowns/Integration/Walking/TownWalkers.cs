@@ -61,6 +61,7 @@ public class TownWalkers
         public long WaitStart, BlockedSince, PauseUntil; public int Sidesteps, Retreats;
         public BlockCoord? RetreatCell; public bool ResumePending;
         public HashSet<BlockCoord> LaneCells = new(); public long LaneWaitStart;
+        public long LastIssueMs;
         public WalkPath? NarrowFor; public bool[] Narrow = Array.Empty<bool>();
         public AiTaskManager? Held; public ActionBoolReturn<IAiTask>? Veto;
     }
@@ -217,6 +218,15 @@ public class TownWalkers
         double dx = tx - pos.X, dz = tz - pos.Z, dy = ty - pos.Y;
         double flat = Math.Sqrt(dx * dx + dz * dz);
 
+        // Fell off something: well below the step we are heading for, and not on a ladder or a planned drop
+        if (step.Move != Move.Climb && step.Move != Move.Drop && dy > 1.3)
+        {
+            var prev = w.Index > 0 ? w.Path.Steps[w.Index - 1] : step;
+            Log($"#{e.EntityId} FELL: at {pos.X:0.0},{pos.Y:0.0},{pos.Z:0.0}, heading for {step.Pos} ({step.Move}), came from {prev.Pos} ({prev.Move}), narrow: {(w.Index < NarrowFlags(w).Length && NarrowFlags(w)[w.Index])}");
+            Stuck(w, step);
+            return;
+        }
+
         // Progress: moving at all?
         if (pos.XYZ.DistanceTo(w.LastPos) > 0.12) { w.LastPos = pos.XYZ.Clone(); w.LastMoveMs = now; }
         else if (now - w.LastMoveMs > StuckMs) { Stuck(w, step); return; }
@@ -242,9 +252,13 @@ public class TownWalkers
         StartWalkAnim(w);
         if (e.Controls.IsClimbing) e.Controls.IsClimbing = false;   // off the ladder: stop the climbing pose
 
-        if (w.IssuedFor != w.Index)
+        // On a narrow way, aim again every quarter second so a nudge sideways is corrected before it reaches the edge
+        var narrowSteps = NarrowFlags(w);
+        bool aimAgain = w.Index < narrowSteps.Length && narrowSteps[w.Index] && now - w.LastIssueMs > 250;
+        if (w.IssuedFor != w.Index || aimAgain)
         {
             w.IssuedFor = w.Index;
+            w.LastIssueMs = now;
             var traverser = e.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser;
             if (traverser == null) { Finish(w, false); return; }
             traverser.WalkTowards(new Vec3d(tx, ty, tz), w.Speed, 0.15f, () => { }, () => { }, EnumAICreatureType.Humanoid);
