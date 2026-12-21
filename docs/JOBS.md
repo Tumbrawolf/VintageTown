@@ -310,7 +310,7 @@ for more than raw food. (Today's satiety counts cooked food as the food item's o
 - **[Jess] Avoid poisoning the town:** never cooks poisonous food (fly agaric); a skill of knowing the safe ones. (Fire
   risk near thatch is the standing rule from TOWN-LIFE.md.)
 
-**Not built yet:** the cook job. Simple firepit cooking is planned for 0.1c.
+**Not built yet:** the cook job. Simple firepit cooking is planned for 0.1d.
 
 ## Blacksmith
 
@@ -430,7 +430,7 @@ different from each other.
 - **Materials and builders:** needs materials in storage and skilled builders to carry out the plans.
 - **Land and law:** must fit plots, other towns' claims and players' builds; won't build on claimed land.
 
-**Not built yet:** the architect job and all of the above. There is no town layout code yet (roadmap step 9), so the architect's
+**Not built yet:** the architect job and all of the above. There is no town layout code yet (planner steps 7 and 9), so the architect's
 planning waits for that, and for the pathfinder work in the builder's note.
 
 ## Librarian

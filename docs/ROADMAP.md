@@ -14,9 +14,12 @@ in, that's 15 steps with hunting, so it's split into four test builds:
 | Build | Contains | You can see |
 |---|---|---|
 | **0.1a Thinks** | Fault fixes, ledger, needs, projects, job assignment | A town that feeds itself with no commands |
-| **0.1b Builds** | Pathfinder that climbs and builds (decision 250), grass, digger, crafting, builder, longhouse | A longhouse going up block by block |
-| **0.1c Lives** | Fire, cooking, danger, clay and kilns, wells, roads and layout | A village surviving a winter |
-| **0.1d Lasts** | Families, newcomers, world generation | A town found in the wild |
+| **0.1b Climbs** | **[Jess] The pathfinder rework, its own test build** (decisions 250 and 309): climbing ladders and scaffolding, getting down again, never walling in | People climb a scaffold, work on it, and come down safely |
+| **0.1c Builds** | Grass, digger, crafting, builder, and the longhouse **together with** the basic layout: square, one main road, lots and the land map (decision 310) | A longhouse going up block by block, on a lot beside a road |
+| **0.1d Lives** | Fire, cooking, danger, clay and kilns, wells, the rest of the layout (more roads, back roads, districts, walls) | A village surviving a winter |
+| **0.1e Lasts** | Families, newcomers, world generation (kept last, decision 312) | A town found in the wild |
+
+**[Jess] Each build is tested as a whole** (decision 311): build everything in a release, then one longer test session.
 
 ## After 0.1
 
@@ -43,5 +46,5 @@ in the planner from the start, so traits can be added one at a time.
 **Largest risks**
 1. **0.2, turning simulated change into real blocks.** The hardest part of the mod. See
    [SIMULATION.md](SIMULATION.md).
-2. **0.1 size.** If it drags, release 0.1c publicly with command-made towns and follow with 0.1d.
+2. **0.1 size.** If it drags, release 0.1d publicly with command-made towns and follow with 0.1e.
 3. **Game updates.** 1.23 will likely arrive during 0.1. Move between builds, not in the middle of one.

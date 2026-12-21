@@ -770,3 +770,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 306 | From the first longhouse on, roads and lots are built ahead of buildings | User choice (2026-12-21) |
 | 307 | A town's layout shows its leader's kind, traits, and local land and trade | User choice (2026-12-21) |
 | 308 | A declining town's remains stay as ruins and landmarks; a later town can resettle the old layout or build new | User choice (2026-12-21) |
+| 309 | The pathfinder rework is its own test build (0.1b), before raw materials and the builder | User choice (2026-12-21) |
+| 310 | The longhouse and the basic layout (square, one main road, lots, land map) are built together as one step | User choice (2026-12-21) |
+| 311 | Each release's build is tested as a whole, in one longer session, not step by step | User choice (2026-12-21) |
+| 312 | World generation stays last in release 0.1, because a generated town has nobody to rescue it | User choice (2026-12-21) |

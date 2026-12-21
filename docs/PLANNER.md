@@ -209,11 +209,12 @@ Each step can be played and tested before the next:
 | 2 | **Ledger** and `/vt town ledger` | Numbers match the chests |
 | 3 | **Needs and projects, advice only,** with `/vt town plan` | The town's reasoning makes sense over a full in-game year |
 | 4 | **Job assignment** and helping | A town with no commands given feeds itself |
+| 4b | **Pathfinder rework** (own test build, 0.1b): climbing ladders and scaffolding, descending, never walling in | People climb a scaffold, work on it, and come down safely |
 | 5 | **Raw materials and crafting:** grass cutting, digger and dig sites, stone tools, building parts | A town with no tools makes an axe, then every part of a hut |
 | 6 | **Builder** and one hut, at a site picked by a command | The hut's bed counts as enclosed |
-| 7 | **Longhouse,** the move, dismantling shelters, repairs and deeds | Nobody loses a bed during the move |
+| 7 | **Longhouse together with the basic layout** (square, one main road, lots, land map), the move, dismantling shelters, repairs and deeds | Nobody loses a bed during the move |
 | 8 | **Fire, cooking and danger:** firepit, firewood, simple cooking, running indoors | People stay warm through a winter and get behind a shut door when wolves come |
-| 9 | **Layout:** town picks centre, roads, building sites and work areas | A command-made town grows without any markers placed by a player |
+| 9 | **Layout, the rest:** more roads, back roads, districts, walls, building sites and work areas | A command-made town grows without any markers placed by a player |
 | 10 | **Families** | A child is born in a town doing well, grows up and takes a job |
 | 11 | **World generation:** a 5-person camp near water | Found by exploring; survives its first winter most of the time |
 
