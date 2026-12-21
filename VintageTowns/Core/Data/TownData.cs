@@ -94,6 +94,10 @@ public class TownData
     [ProtoMember(22)]
     public bool DutyEmergency { get; set; }
 
+    /// <summary>The planned layout: square, main road, civic site and lots; null until planned (see Core/Layout).</summary>
+    [ProtoMember(23)]
+    public LayoutData? Layout { get; set; }
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

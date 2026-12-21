@@ -424,6 +424,14 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("every lot faces the road it stands beside", plan.Lots.All(l => l.Faces == Facing.South ? l.Area.MaxZ < plan.RoadArms[0].Z : l.Area.Z > plan.RoadArms[0].MaxZ));
     Check("lot sizes are the decided ones", plan.Lots.All(l => l.Size switch { LotSize.Small => l.Area.Width == 8 && l.Area.Depth == 10, LotSize.Medium => l.Area.Width == 12 && l.Area.Depth == 14, _ => l.Area.Width == 16 && l.Area.Depth == 20 }));
 
+    // saved with the town and read back whole
+    var loaded = new TownData { Id = "t", Layout = plan.ToData(12.5) };
+    var again = TownLayout.FromData(loaded.Layout!);
+    Check("a saved layout comes back the same", again.Valid && again.Square == plan.Square && again.RoadArms.SequenceEqual(plan.RoadArms) && again.Civic == plan.Civic
+        && again.Lots.Count == plan.Lots.Count && again.Lots.Zip(plan.Lots).All(p => p.First.Area == p.Second.Area && p.First.Size == p.Second.Size && p.First.Faces == p.Second.Faces)
+        && again.CivicFaces == plan.CivicFaces && again.ArmHigh.SequenceEqual(plan.ArmHigh));
+    Check("a town starts with no layout", new TownData().Layout == null);
+
     var lakeMap = Flat(l => { for (int x = 25; x <= 50; x++) for (int z = -30; z <= 30; z++) l.SetWater(x, z, 97, 3); });
     var lake = LayoutPlanner.Plan(lakeMap, 0, 0);
     Check("a lake across the road stops that arm short of the water", lake.Valid && lake.RoadArms.All(a => a.MaxX < 25 - 0 || a.X < 0) && NoOverlap(lake));

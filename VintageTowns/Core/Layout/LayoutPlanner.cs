@@ -72,7 +72,7 @@ public static class LayoutPlanner
         // Straight east to west unless the land stops it (decision 296)
         bool alongX = lenX >= lenZ;
         layout.RoadAlongX = alongX;
-        foreach (var arm in alongX ? armsX : armsZ) layout.RoadArms.Add(arm.Rect);
+        foreach (var arm in alongX ? armsX : armsZ) { layout.RoadArms.Add(arm.Rect); layout.ArmLow.Add(arm.Low); layout.ArmHigh.Add(arm.High); }
         var chosen = alongX ? armsX : armsZ;
         if (layout.RoadArms.Count == 0)
             layout.Notes.Add("No road can leave the square: water, slopes or other people's blocks stop it every way.");
@@ -81,7 +81,7 @@ public static class LayoutPlanner
         return chosen;
     }
 
-    private record Arm(Rect Rect, bool AlongX, int Sign, int Length, int Across, int Start);
+    private record Arm(Rect Rect, bool AlongX, int Sign, int Length, int Across, int Start, int Low, int High);
 
     /// <summary>The two arms (before and after the square) along an axis, each as far as a straight 7-wide road goes.</summary>
     private static List<Arm> ArmsFor(LandMap map, Rect sq, bool alongX)
@@ -92,7 +92,7 @@ public static class LayoutPlanner
         foreach (int sign in new[] { 1, -1 })
         {
             int edge = alongX ? (sign > 0 ? sq.MaxX : sq.X) : (sign > 0 ? sq.MaxZ : sq.Z);
-            int len = 0, lastHeight = int.MinValue;
+            int len = 0, lastHeight = int.MinValue, cLo = int.MaxValue, cHi = int.MinValue;
             for (int i = 1; i <= MaxArm; i++)
             {
                 int along = edge + sign * i;
@@ -108,6 +108,7 @@ public static class LayoutPlanner
                 var centre = alongX ? map.At(along, across) : map.At(across, along);
                 if (lastHeight != int.MinValue && Math.Abs(centre.Height - lastHeight) > 1) break;
                 lastHeight = centre.Height;
+                cLo = Math.Min(cLo, centre.Height); cHi = Math.Max(cHi, centre.Height);
                 len = i;
             }
             if (len < MinArm) continue;
@@ -115,7 +116,7 @@ public static class LayoutPlanner
             int far = edge + sign * len;
             int lowAlong = Math.Min(near, far), span = len;
             var rect = alongX ? new Rect(lowAlong, across - half, span, RoadWidth) : new Rect(across - half, lowAlong, RoadWidth, span);
-            arms.Add(new Arm(rect, alongX, sign, len, across, edge));
+            arms.Add(new Arm(rect, alongX, sign, len, across, edge, cLo, cHi));
         }
         return arms;
     }

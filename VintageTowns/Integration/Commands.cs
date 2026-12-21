@@ -49,17 +49,31 @@ public static class Commands
         return Present(api, args, "Land map", sb.ToString());
     }
 
-    private static TextCommandResult PlanLayout(ICoreServerAPI api, TextCommandCallingArgs args)
+    /// <summary>Plans a layout round a place on the real land. Nothing is built.</summary>
+    internal static (VintageTowns.Core.Layout.TownLayout layout, VintageTowns.Core.Layout.LandMap map, long ms) PlanAt(ICoreServerAPI api, int cx, int cz)
     {
-        var at = args.Caller.Player.Entity.Pos;
-        int cx = (int)at.X, cz = (int)at.Z;
         var map = new VintageTowns.Core.Layout.LandMap(cx, cz, 64);
         var watch = System.Diagnostics.Stopwatch.StartNew();
         map.Build(new GameLandSource(api.World.BlockAccessor));
         var layout = VintageTowns.Core.Layout.LayoutPlanner.Plan(map, cx, cz);
         watch.Stop();
-        var text = $"Layout round {cx}, {cz} (planned in {watch.ElapsedMilliseconds} ms):\n" + layout.Describe();
+        return (layout, map, watch.ElapsedMilliseconds);
+    }
+
+    private static TextCommandResult PlanLayout(ICoreServerAPI api, VintageTownsModSystem mod, TextCommandCallingArgs args, TownData? save)
+    {
+        var at = args.Caller.Player.Entity.Pos;
+        int cx = (int)at.X, cz = (int)at.Z;
+        var (layout, map, ms) = PlanAt(api, cx, cz);
+        if (save != null && layout.Valid)
+        {
+            save.Layout = layout.ToData(api.World.Calendar.TotalDays);
+            TownRegistry.Record(save, api.World.Calendar.TotalDays, "The town's layout was planned: a square, a main road and lots.");
+        }
+        var text = $"Layout round {cx}, {cz} (planned in {ms} ms){(save != null ? $" and saved for {save.Name}" : ", not saved")}:\n" + layout.Describe()
+                   + (layout.Valid ? "\n" + LayoutOverlay.Legend : "");
         api.Logger.Notification("[VintageTowns] {0}\n{1}\nKey: {2}; {3}", text, layout.Picture(map, 2), VintageTowns.Core.Layout.TownLayout.Key, VintageTowns.Core.Layout.LandMap.Key);
+        if (args.Caller.Player is IServerPlayer p) mod.Overlay?.Show(p, layout);
         return Present(api, args, "Town layout", text);
     }
 
@@ -173,9 +187,20 @@ public static class Commands
                         var town = towns.CreateTown(name, new BlockCoord(pos.X, pos.Y, pos.Z),
                             api.World.Calendar.TotalDays);
                         mod.Scanner?.Adopt(town);
+                        string layoutNote = "";
+                        try
+                        {
+                            var (layout, _, _) = PlanAt(api, pos.X, pos.Z);
+                            if (layout.Valid)
+                            {
+                                town.Layout = layout.ToData(api.World.Calendar.TotalDays);
+                                layoutNote = $" Planned its layout: square at {layout.Square}, {layout.Lots.Count} lots.";
+                            }
+                        }
+                        catch (System.Exception e) { api.Logger.Warning("[VintageTowns] Planning the layout of {0} failed: {1}", town.Name, e.Message); }
                         return TextCommandResult.Success(
                             $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
-                            $"in enclosed rooms and {town.Storage.Count} storage container(s).");
+                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + layoutNote);
                     })
                 .EndSubCommand()
 
@@ -382,9 +407,40 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("layout")
-                .WithDescription("Plan a town's layout (square, main road, civic site, lots) round where you stand; nothing is built")
-                .RequiresPlayer()
-                .HandleWith(args => PlanLayout(api, args))
+                .WithDescription("Town layouts (square, main road, civic site, lots): planned on paper and shown as coloured boxes; nothing is built")
+
+                .BeginSubCommand("try")
+                    .WithDescription("Plan a layout round where you stand and show it, without saving it")
+                    .RequiresPlayer()
+                    .HandleWith(args => PlanLayout(api, mod, args, null))
+                .EndSubCommand()
+
+                .BeginSubCommand("plan")
+                    .WithDescription("Plan a layout for a town round where you stand (re-plans it), save it and show it")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("town"))
+                    .HandleWith(args => WithTown(args, town => PlanLayout(api, mod, args, town)))
+                .EndSubCommand()
+
+                .BeginSubCommand("show")
+                    .WithDescription("Show a town's saved layout as coloured boxes")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("town"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        if (town.Layout == null || !town.Layout.Valid) return TextCommandResult.Error($"{town.Name} has no layout yet. Use Plan layout here.");
+                        var layout = VintageTowns.Core.Layout.TownLayout.FromData(town.Layout);
+                        mod.Overlay?.Show((IServerPlayer)args.Caller.Player, layout);
+                        return TextCommandResult.Success(LayoutOverlay.Legend);
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("hide")
+                    .WithDescription("Clear the layout boxes from your screen")
+                    .RequiresPlayer()
+                    .HandleWith(args => { mod.Overlay?.Hide((IServerPlayer)args.Caller.Player); return TextCommandResult.Success("Layout boxes cleared."); })
+                .EndSubCommand()
+
             .EndSubCommand()
 
             .BeginSubCommand("walk")

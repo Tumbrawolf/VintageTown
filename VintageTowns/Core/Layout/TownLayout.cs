@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using VintageTowns.Core.Data;
 
 namespace VintageTowns.Core.Layout;
 
@@ -45,11 +46,48 @@ public class TownLayout
     public bool SquareClean;
     public bool RoadAlongX;
     public List<Rect> RoadArms { get; } = new();
+    /// <summary>The lowest and highest ground along each arm's centre line, for drawing.</summary>
+    public List<int> ArmLow { get; } = new();
+    public List<int> ArmHigh { get; } = new();
     public Rect? Civic;
     public Facing CivicFaces;
     public int CivicLevel, CivicLevelCost;
     public List<Lot> Lots { get; } = new();
     public List<string> Notes { get; } = new();
+
+    static RectData ToData(Rect r) => new() { X = r.X, Z = r.Z, Width = r.Width, Depth = r.Depth };
+    static Rect FromData(RectData r) => new(r.X, r.Z, r.Width, r.Depth);
+
+    public LayoutData ToData(double totalDays)
+    {
+        var d = new LayoutData
+        {
+            Valid = Valid, Square = ToData(Square), SquareLevel = SquareLevel, SquareClean = SquareClean, RoadAlongX = RoadAlongX,
+            HasCivic = Civic != null, Civic = Civic is { } c ? ToData(c) : new(), CivicFaces = (int)CivicFaces,
+            CivicLevel = CivicLevel, CivicLevelCost = CivicLevelCost, PlannedTotalDays = totalDays,
+        };
+        foreach (var a in RoadArms) d.Arms.Add(ToData(a));
+        d.ArmLow.AddRange(ArmLow); d.ArmHigh.AddRange(ArmHigh);
+        foreach (var l in Lots)
+            d.Lots.Add(new LotData { Area = ToData(l.Area), Size = (int)l.Size, Faces = (int)l.Faces, Level = l.Level, LevelCost = l.LevelCost, Arm = l.Arm, Trees = l.Trees, Plants = l.Plants, Rubble = l.Rubble });
+        d.Notes.AddRange(Notes);
+        return d;
+    }
+
+    public static TownLayout FromData(LayoutData d)
+    {
+        var t = new TownLayout
+        {
+            Valid = d.Valid, Square = FromData(d.Square), SquareLevel = d.SquareLevel, SquareClean = d.SquareClean, RoadAlongX = d.RoadAlongX,
+            Civic = d.HasCivic ? FromData(d.Civic) : null, CivicFaces = (Facing)d.CivicFaces, CivicLevel = d.CivicLevel, CivicLevelCost = d.CivicLevelCost,
+        };
+        foreach (var a in d.Arms) t.RoadArms.Add(FromData(a));
+        t.ArmLow.AddRange(d.ArmLow); t.ArmHigh.AddRange(d.ArmHigh);
+        foreach (var l in d.Lots)
+            t.Lots.Add(new Lot { Area = FromData(l.Area), Size = (LotSize)l.Size, Faces = (Facing)l.Faces, Level = l.Level, LevelCost = l.LevelCost, Arm = l.Arm, Trees = l.Trees, Plants = l.Plants, Rubble = l.Rubble });
+        t.Notes.AddRange(d.Notes);
+        return t;
+    }
 
     public string Describe()
     {

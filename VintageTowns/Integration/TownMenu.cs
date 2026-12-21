@@ -57,7 +57,10 @@ public class GuiDialogTownMenu : GuiDialog
         ("Layout", new[]
         {
             ("Read the land here", "/vt land"),
-            ("Plan layout here", "/vt layout"),
+            ("Try layout here", "/vt layout try"),
+            ("Plan town layout here", "/vt layout plan {town}"),
+            ("Show town layout", "/vt layout show {town}"),
+            ("Hide layout", "/vt layout hide"),
         }),
         ("Checks", new[]
         {

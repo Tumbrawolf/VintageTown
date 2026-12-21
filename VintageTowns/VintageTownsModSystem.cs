@@ -40,6 +40,7 @@ public class VintageTownsModSystem : ModSystem
     public MarkerService? Markers { get; private set; }
     public FieldPlanner? Fields { get; private set; }
     public AreaHighlighter? Highlighter { get; private set; }
+    public LayoutOverlay? Overlay { get; private set; }
     public GatherFinder? Gathering { get; private set; }
 
     /// <summary>Crops farmers don't plant: they need more than a farm plot (pumpkin vines, rice paddies).</summary>
@@ -101,6 +102,7 @@ public class VintageTownsModSystem : ModSystem
             }
             Walkers = new Integration.Walking.TownWalkers(api, GameIds) { };
             Highlighter = new AreaHighlighter(api, Towns);
+            Overlay = new LayoutOverlay(api);
             Gathering = new GatherFinder(api, GameIds, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
 
