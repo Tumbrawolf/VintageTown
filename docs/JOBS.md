@@ -61,8 +61,8 @@ flint, items lying about) and bring full loads to storage; choosing by need is n
   Built today, apart from trimming.
 - **Process wood:** split logs into firewood, saw planks if a saw exists, sort logs by kind in storage.
 - **Tap resin and collect bark:** resin from pine and acacia (regrows after 168 in-game hours), and bark for tanning
-  or thatch. **[Jess, as a question] Mark dedicated resin trees to tap?** Proposed: a resin marker or tag on a tree
-  that is never felled and tapped on a cycle. To confirm.
+  or thatch. **[Jess] Mark dedicated resin trees to tap.** A resin marker or tag on a
+  tree. Admins, players and the town can mark a tree; a marked tree is never felled and is tapped when its resin has regrown (168 in-game hours).
 - **Supply the builder:** fetch the specific logs and planks the active building project is short of (the planner's
   shelter and storage needs, PLANNER.md section 3).
 
@@ -262,7 +262,8 @@ a scarce ore. They haul it out and store it sorted.
 - **Works with the digger:** the digger moves spoil and makes access ramps; the miner does the ore itself.
 - **[Jess] Minimum height below the surface:** diggers must clear the upper layers first, and the miner may branch off
   into tunnels only once the shaft is deep enough. The digger's depth limit (today 6 blocks) is the starting point;
-  the miner's minimum depth is a number to settle when mines are built.
+  **Confirmed [Jess]: 8 blocks.** Diggers clear the upper 8 layers first; the miner branches off below that. (The digger's
+  own depth limit today is 6, so it rises to at least 8 where a mine is planned.)
 
 **Skill [Jess]: improves with practice in four ways:**
 - **Mining speed and tool care:** faster, with less pick wear.
@@ -471,9 +472,9 @@ sleeps, about 3 in 10 die, or 1 in 10 with a doctor (DANGER.md). Planned for rel
 - **Make remedies:** bandages, salves and tinctures from herbs, cloth and honey.
 - **Look after health:** checks on the hungry, cold and elderly, spots illness early, and keeps the sick away from others.
 - **Gather herbs:** collects medicinal plants and mushrooms, or asks gatherers to, and keeps a stock.
-- **[Jess] Convert poisonous items and rotten ones ("rotate", probably meant rotten) into usable tinctures:** turns what
-  would otherwise be poisonous or spoiled (fly agaric, rotten food) into medicine, which is also how the town safely uses
-  poisonous finds (see Gatherer: poison and safety, and Cook). To confirm the wording.
+- **[Jess] Convert poisonous items and rotten food into usable tinctures:** turns what would otherwise be poisonous or
+  spoiled (fly agaric, rotten food) into medicine, which is also how the town safely uses poisonous finds (see
+  Gatherer: poison and safety, and Cook). **Confirmed [Jess]: rotten food.**
 
 **Players [Jess]: yes, for a cost.** Heals players for a price (DESIGN.md); standing with the town can lower it
 (STANDING.md).
@@ -664,9 +665,7 @@ the town gets what they bring back. (Not planner-assigned, unlike the hunter's u
 
 ## Still open
 
-- **Woodcutter:** mark dedicated resin trees to tap?
-- **Doctor:** "convert poisonous items and rotate into usable tinctures": rotten, or something else?
-- **Miner:** the minimum depth below the surface before they branch off.
-- **Builder:** the pathfinder rework for climbing and building (decision 192).
+- Answered 2026-12-21: resin trees are marked, the doctor converts rotten food, mines branch off at 8 blocks, and the
+  pathfinder is reworked before the builder (decisions 247 to 250).
 - Several jobs name needs the planner doesn't have yet: plant more trees, firewood, clay, ore, paper and ink, hides and
   flax, and pens. Each needs a line in `Adviser.Needs` and in `Helping.RoleJobs` when its job is built.

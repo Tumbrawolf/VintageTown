@@ -676,3 +676,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 244 | Prospectors improve in finding ore, judging richness, survival and travel, and speed; limited by having to return, tools, danger, and the town's knowledge | User choice (2026-12-21) |
 | 245 | Adventurers explore ruins, escort for a cost, fight and clear, and tell stories; they travel in parties of their own choosing | User choice (2026-12-21) |
 | 246 | Adventurers improve in combat, exploring ruins, survival, and lore and appraisal; limited by known ruins, gear and supplies, risk of death, and having to come home | User choice (2026-12-21) |
+| 247 | Resin trees are marked (by admins, players or the town): never felled, tapped when the resin has regrown | User choice (2026-12-21) |
+| 248 | Doctors turn poisonous finds and rotten food into usable tinctures | User choice (2026-12-21) |
+| 249 | Miners branch off only 8 blocks or more below the surface; diggers clear the layers above first | User choice (2026-12-21) |
+| 250 | The NPC pathfinder is reworked to climb ladders and scaffolding and descend again before the builder job is built | User choice (2026-12-21) |

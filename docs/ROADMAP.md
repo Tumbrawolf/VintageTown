@@ -14,7 +14,7 @@ in, that's 15 steps with hunting, so it's split into four test builds:
 | Build | Contains | You can see |
 |---|---|---|
 | **0.1a Thinks** | Fault fixes, ledger, needs, projects, job assignment | A town that feeds itself with no commands |
-| **0.1b Builds** | Grass, digger, crafting, builder, longhouse | A longhouse going up block by block |
+| **0.1b Builds** | Pathfinder that climbs and builds (decision 250), grass, digger, crafting, builder, longhouse | A longhouse going up block by block |
 | **0.1c Lives** | Fire, cooking, danger, clay and kilns, wells, roads and layout | A village surviving a winter |
 | **0.1d Lasts** | Families, newcomers, world generation | A town found in the wild |
 
