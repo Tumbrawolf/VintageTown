@@ -42,7 +42,7 @@ public static class Commands
         {
             var best = map.BestSite(w, d, maxRange: 3);
             sb.AppendLine(best is { } b
-                ? $"Best place for {label}: {b.X}, {b.Z}; height {b.MinHeight} to {b.MaxHeight}, levelling {b.LevelCost} blocks, clearing {b.Clearing} columns."
+                ? $"Best place for {label}: {b.X}, {b.Z}; height {b.MinHeight} to {b.MaxHeight}, levelling {b.LevelCost} blocks, clearing {b.Trees} trees, {b.Plants} grass and plants, {b.Rubble} loose stones."
                 : $"No place for {label} (needs dry, free ground within 3 blocks of height).");
         }
         api.Logger.Notification("[VintageTowns] Land map round {0}, {1}:\n{2}\nKey: {3}", (int)at.X, (int)at.Z, map.Picture(2), VintageTowns.Core.Layout.LandMap.Key);

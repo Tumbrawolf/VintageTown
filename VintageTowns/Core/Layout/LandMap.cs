@@ -52,6 +52,8 @@ public struct SiteFit
     public int Range => MaxHeight - MinHeight;
     public int Cells => Width * Depth;
     public int Clearing => Trees + Plants + Rubble;
+    /// <summary>Work to clear it: a tree is a real job, loose stones a small one, tall grass is almost free (it is cut for hay).</summary>
+    public double ClearingWork => Trees + Rubble * 0.3 + Plants * 0.05;
 
     /// <summary>Dry, known, free of other people's blocks and ruins, and not too uneven.</summary>
     public bool Usable(int maxRange) => AllKnown && Wet == 0 && Built == 0 && Ruins == 0 && Range <= maxRange;
@@ -144,7 +146,7 @@ public class LandMap
             {
                 var fit = Fit(x, z, width, depth);
                 if (!fit.Usable(maxRange)) continue;
-                double score = fit.LevelCost + fit.Clearing * 0.5;
+                double score = fit.LevelCost + fit.ClearingWork;
                 if (score < bestScore) { bestScore = score; best = fit; }
             }
         return best;
