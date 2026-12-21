@@ -633,3 +633,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 201 | Hunters go on regular trips, and the planner can send them out urgently; they leave breeding stock, use everything, and trap as well as hunt | User choice (2026-12-21) |
 | 202 | Hunters prefer to travel in groups with other hunters | User choice (2026-12-21) |
 | 203 | Hunters improve in tracking, marksmanship, butchering and speed; limited by weapons and ammunition, danger, carrying, and spoilage | User choice (2026-12-21) |
+| 204 | Herders feed and water, collect and milk, mend and move, and tend bees and breeding; the herd grows while there is room | User choice (2026-12-21) |
+| 205 | Herders improve in animal handling, husbandry knowledge, speed and animal trust (animals don't avoid them); limited by pens and pasture, feed, danger, and disease and weather | User choice (2026-12-21) |

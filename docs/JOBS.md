@@ -219,3 +219,31 @@ planner can send them out urgently when food is short, or hides and bone are nee
 - **Spoilage:** meat spoils, so it goes straight to storage and the town salts or smokes the surplus.
 
 **Not built yet:** the hunter job and all of the above.
+
+## Herder
+
+Feeding, milking, fences, catching calves and breeding are in [ANIMALS.md](ANIMALS.md). A herder is a job once there are
+more than a handful of animals.
+
+**Routine [Jess]: all four.**
+- **Feed and water:** fill troughs and feed from storage or the pasture, more in winter.
+- **Collect and milk:** eggs and wool, milking cows and goats, and take produce to storage.
+- **Mend and move:** mend fences, move animals between pens and pasture, and clean pens.
+- **Tend bees and breeding:** look after skeps, and arrange breeding and raising calves when conditions allow.
+
+**Herd size [Jess]: grow while there's room.** Breed whenever there's pasture and food; the planner raises a pen need
+when it's full. (This replaces ANIMALS.md's "match winter feed" culling as the rule; winter feed still limits growth.)
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Animal handling:** animals stay calmer, produce more and are easier to move; unlocks breeding.
+- **Husbandry knowledge:** diets, disease signs and breeding pairs; fewer losses over winter.
+- **Speed:** faster rounds and less wasted feed.
+- **Animal trust:** animals don't avoid them, so they can be approached, milked and led without fleeing.
+
+**Limits [Jess]:**
+- **Pens, fences and pasture:** needs built pens and fenced pasture; animals crowd or wander without them.
+- **Feed supply:** needs hay and grain from the farm; a shortfall raises a need.
+- **Danger:** brings animals in and runs indoors from wolves and storm creatures; wolves hunt the herd.
+- **Disease and weather:** cold, heat and disease can cost animals; winter shelter helps.
+
+**Not built yet:** the herder job and all of the above.
