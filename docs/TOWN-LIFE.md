@@ -116,7 +116,8 @@ the door, open it, step through, close it, walk on. This needs no change to the 
 | 18:00–20:00 | Deliver goods, cook, eat, sit by the fire |
 | 20:00–06:00 | Sleep; someone feeds the fire if it's freezing |
 
-Today work runs until 20:00. Stopping at 18:00 gives time for cooking, and gives players a moment
+**[Jess] Work stops at 18:00** (decision 255). Today the code still runs work until 20:00 (`bedtimeHour` in the work
+tasks' config); changing it is not built yet. Stopping at 18:00 gives time for cooking, and gives players a moment
 when the whole town is together. It shortens the day to 11 working hours, so one hut a day
 means a block about every 7 seconds.
 

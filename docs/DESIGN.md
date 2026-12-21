@@ -684,3 +684,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 252 | Support the Cartwright's Caravan mod if its licence allows, otherwise build our own cart | User choice (2026-12-21) |
 | 253 | A full longhouse is extended when there is room beside it, or a second is built when there isn't | User choice (2026-12-21) |
 | 254 | A new town's starting chest has no cooking pot; the town makes its first one | User choice (2026-12-21) |
+| 255 | The work day ends at 18:00; the evening until 20:00 is for delivering goods, cooking, eating and the fire | User choice (2026-12-21) |
+| 256 | Children take 2 game years to grow up (re-confirms 77) | User choice (2026-12-21) |
+| 257 | Generated towns are 1500 blocks apart by default, a server setting | User choice (2026-12-21) |
+| 258 | A cultish town's price stays offerings of goods and slow decay of land and health (re-confirms 94) | User choice (2026-12-21) |
