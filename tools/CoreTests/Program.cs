@@ -354,8 +354,56 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the route cost grows with its length", cheap.Cost > 2.9 && cheap.Cost < 3.1);
 }
 
+// ---- land map (0.1c-1 step 2) ----
+{
+    Console.WriteLine("\nLand map");
+    var land = new TestLand();
+    // 41 by 41 land, flat at 100, with a hill, a lake, a wood, a building and an unloaded corner
+    for (int x = 0; x < 41; x++) for (int z = 0; z < 41; z++) land.Set(x, z, 100);
+    for (int x = 0; x < 10; x++) for (int z = 0; z < 10; z++) land.Set(x, z, 100 + (x + z)); // hill rising to 118: steep at the edge? (1 per step)
+    for (int x = 30; x < 41; x++) for (int z = 0; z < 8; z++) land.SetWater(x, z, 99, 3);
+    for (int x = 0; x < 6; x++) for (int z = 30; z < 41; z++) land.SetCover(x, z, VintageTowns.Core.Layout.Cover.Tree);
+    land.SetCover(20, 20, VintageTowns.Core.Layout.Cover.Built);
+    land.Unload(40, 40);
+    var map = new VintageTowns.Core.Layout.LandMap(20, 20, 20);
+    map.Build(land);
+
+    Check("the map covers the radius round the centre", map.MinX == 0 && map.MaxX == 40 && map.Size == 41);
+    Check("a flat place has no slope", map.Slope(15, 15) == 0);
+    Check("a hillside has a slope", map.Slope(5, 5) == 1);
+    Check("an unloaded column is unknown and has no slope", !map.At(40, 40).Known && map.Slope(40, 40) == 0);
+    Check("water is read with its depth", map.At(35, 3).WaterDepth == 3 && map.At(35, 3).Wet);
+
+    var flat = map.Fit(12, 12, 8, 8);
+    Check("flat dry ground is usable and costs nothing to level", flat.Usable(1) && flat.LevelCost == 0 && flat.Level == 100);
+    var hill = map.Fit(0, 0, 8, 8);
+    Check("a hillside needs levelling and is too uneven for a tight limit", hill.LevelCost > 0 && !hill.Usable(3));
+    Check("a lake is not usable", !map.Fit(32, 2, 5, 5).Usable(10));
+    Check("a wood is usable but needs clearing", map.Fit(0, 31, 5, 5).Usable(2) && map.Fit(0, 31, 5, 5).Clearing == 25);
+    Check("another person's building is left alone", !map.Fit(18, 18, 5, 5).Usable(10));
+    Check("an unloaded corner is not usable", !map.Fit(36, 36, 5, 5).Usable(10));
+
+    var best = map.BestSite(10, 10, 1);
+    Check("the best site is flat, dry and clear of trees and the building", best is { } bs && bs.LevelCost == 0 && bs.Clearing == 0 && bs.Built == 0);
+    Check("nothing fits when the site is too big for the flat land", map.BestSite(41, 41, 1) == null);
+
+    var stats = map.Stats();
+    Check("the summary counts water, trees and the unloaded column", stats.Wet == 88 && stats.Trees == 66 && stats.Known == 41 * 41 - 1);
+    Check("the picture has a row per step and marks water, trees and the building", map.Picture(1).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 41 && map.Picture(1).Contains('~') && map.Picture(1).Contains('T') && map.Picture(1).Contains('#'));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
+
+class TestLand : VintageTowns.Core.Layout.ILandSource
+{
+    readonly Dictionary<(int, int), VintageTowns.Core.Layout.Column> cols = new();
+    public void Set(int x, int z, int h) => cols[(x, z)] = new VintageTowns.Core.Layout.Column { Known = true, Height = h, Ground = VintageTowns.Core.Layout.Ground.Soil };
+    public void SetWater(int x, int z, int h, int depth) { var c = cols[(x, z)]; c.Height = h; c.WaterDepth = depth; cols[(x, z)] = c; }
+    public void SetCover(int x, int z, VintageTowns.Core.Layout.Cover cover) { var c = cols[(x, z)]; c.Cover |= cover; cols[(x, z)] = c; }
+    public void Unload(int x, int z) => cols[(x, z)] = default;
+    public VintageTowns.Core.Layout.Column Sample(int x, int z) => cols.TryGetValue((x, z), out var c) ? c : default;
+}
 
 class Grid : VintageTowns.Core.Walking.IWalkWorld
 {

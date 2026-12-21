@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+namespace VintageTowns.Core.Layout;
+
+/// <summary>What the ground is made of at the surface.</summary>
+public enum Ground : byte { Unknown, Soil, Stone, Sand, Gravel, Clay, Snow, Other }
+
+/// <summary>What stands on the ground and would have to be cleared, or left alone.</summary>
+[Flags]
+public enum Cover : byte
+{
+    None = 0,
+    Tree = 1,     // trunks and leaves: clearable
+    Plant = 2,    // tall grass, flowers, bushes: clearable
+    Rubble = 4,   // loose stones and sticks: clearable
+    Built = 8,    // blocks someone built: left alone
+    Ruin = 16,    // ancient ruins: left alone (decision 300)
+}
+
+/// <summary>One column of the land: where the ground is, what it is, what stands on it, how deep the water over it is.</summary>
+public struct Column
+{
+    public bool Known;
+    /// <summary>Height of the top ground block (the bed, under water). People stand one block above it.</summary>
+    public int Height;
+    public Ground Ground;
+    public int WaterDepth;
+    public Cover Cover;
+
+    public bool Wet => WaterDepth > 0;
+}
+
+/// <summary>Where the map reads the land from: the game, or a made-up land in a test.</summary>
+public interface ILandSource
+{
+    Column Sample(int x, int z);
+}
+
+/// <summary>How well a rectangle of land suits a building, a road or the square.</summary>
+public struct SiteFit
+{
+    public int X, Z, Width, Depth;
+    public bool AllKnown;
+    public int MinHeight, MaxHeight;
+    public int Level;            // the height the site would be levelled to (the middle value)
+    public int LevelCost;        // blocks to dig or fill to get there
+    public int Wet, Deep, Trees, Plants, Rubble, Built, Ruins;
+
+    public int Range => MaxHeight - MinHeight;
+    public int Cells => Width * Depth;
+    public int Clearing => Trees + Plants + Rubble;
+
+    /// <summary>Dry, known, free of other people's blocks and ruins, and not too uneven.</summary>
+    public bool Usable(int maxRange) => AllKnown && Wet == 0 && Built == 0 && Ruins == 0 && Range <= maxRange;
+}
+
+/// <summary>
+/// The land round a place, one column at a time: height, ground, water and cover (decision 370). Pure data, so the layout
+/// planner can be tested on made-up land. Built from a source in one go; the game side fills it from the loaded chunks.
+/// </summary>
+public class LandMap
+{
+    public int MinX { get; }
+    public int MinZ { get; }
+    public int Size { get; }
+    private readonly Column[] cols;
+
+    public LandMap(int centerX, int centerZ, int radius)
+    {
+        Size = radius * 2 + 1;
+        MinX = centerX - radius;
+        MinZ = centerZ - radius;
+        cols = new Column[Size * Size];
+    }
+
+    public int MaxX => MinX + Size - 1;
+    public int MaxZ => MinZ + Size - 1;
+
+    public void Build(ILandSource source)
+    {
+        for (int z = 0; z < Size; z++)
+            for (int x = 0; x < Size; x++)
+                cols[z * Size + x] = source.Sample(MinX + x, MinZ + z);
+    }
+
+    public bool Contains(int x, int z) => x >= MinX && x <= MaxX && z >= MinZ && z <= MaxZ;
+
+    public Column At(int x, int z) => Contains(x, z) ? cols[(z - MinZ) * Size + (x - MinX)] : default;
+
+    /// <summary>The biggest step in height to the four neighbours that are known (0 where nothing is known).</summary>
+    public int Slope(int x, int z)
+    {
+        var c = At(x, z);
+        if (!c.Known) return 0;
+        int worst = 0;
+        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+        {
+            var n = At(x + dx, z + dz);
+            if (n.Known) worst = Math.Max(worst, Math.Abs(n.Height - c.Height));
+        }
+        return worst;
+    }
+
+    /// <summary>How a rectangle of land measures up. The level is the middle height, so digging and filling are least.</summary>
+    public SiteFit Fit(int x, int z, int width, int depth)
+    {
+        var fit = new SiteFit { X = x, Z = z, Width = width, Depth = depth, AllKnown = true, MinHeight = int.MaxValue, MaxHeight = int.MinValue };
+        var heights = new List<int>(width * depth);
+        for (int dz = 0; dz < depth; dz++)
+            for (int dx = 0; dx < width; dx++)
+            {
+                var c = At(x + dx, z + dz);
+                if (!c.Known) { fit.AllKnown = false; continue; }
+                heights.Add(c.Height);
+                fit.MinHeight = Math.Min(fit.MinHeight, c.Height);
+                fit.MaxHeight = Math.Max(fit.MaxHeight, c.Height);
+                if (c.Wet) { fit.Wet++; if (c.WaterDepth > 2) fit.Deep++; }
+                if ((c.Cover & Cover.Tree) != 0) fit.Trees++;
+                if ((c.Cover & Cover.Plant) != 0) fit.Plants++;
+                if ((c.Cover & Cover.Rubble) != 0) fit.Rubble++;
+                if ((c.Cover & Cover.Built) != 0) fit.Built++;
+                if ((c.Cover & Cover.Ruin) != 0) fit.Ruins++;
+            }
+        if (heights.Count == 0) { fit.MinHeight = fit.MaxHeight = 0; return fit; }
+        heights.Sort();
+        fit.Level = heights[heights.Count / 2];
+        foreach (var h in heights) fit.LevelCost += Math.Abs(h - fit.Level);
+        return fit;
+    }
+
+    /// <summary>
+    /// The best rectangle of this size: usable, and the least levelling and clearing. Looks every <paramref name="stride"/> blocks.
+    /// Null when nothing fits.
+    /// </summary>
+    public SiteFit? BestSite(int width, int depth, int maxRange, int stride = 2)
+    {
+        SiteFit? best = null;
+        double bestScore = double.MaxValue;
+        for (int z = MinZ; z + depth - 1 <= MaxZ; z += stride)
+            for (int x = MinX; x + width - 1 <= MaxX; x += stride)
+            {
+                var fit = Fit(x, z, width, depth);
+                if (!fit.Usable(maxRange)) continue;
+                double score = fit.LevelCost + fit.Clearing * 0.5;
+                if (score < bestScore) { bestScore = score; best = fit; }
+            }
+        return best;
+    }
+
+    /// <summary>Counts for a plain-words summary.</summary>
+    public LandStats Stats()
+    {
+        var s = new LandStats();
+        int min = int.MaxValue, max = int.MinValue;
+        for (int z = MinZ; z <= MaxZ; z++)
+            for (int x = MinX; x <= MaxX; x++)
+            {
+                var c = At(x, z);
+                s.Columns++;
+                if (!c.Known) continue;
+                s.Known++;
+                min = Math.Min(min, c.Height); max = Math.Max(max, c.Height);
+                int slope = Slope(x, z);
+                if (slope <= 1) s.Flat++; else if (slope == 2) s.Gentle++; else s.Steep++;
+                if (c.Wet) { s.Wet++; if (c.WaterDepth > 2) s.Deep++; }
+                if ((c.Cover & Cover.Tree) != 0) s.Trees++;
+                if ((c.Cover & Cover.Plant) != 0) s.Plants++;
+                if ((c.Cover & Cover.Rubble) != 0) s.Rubble++;
+                if ((c.Cover & Cover.Built) != 0) s.Built++;
+                if ((c.Cover & Cover.Ruin) != 0) s.Ruins++;
+                s.ByGround[c.Ground] = s.ByGround.GetValueOrDefault(c.Ground) + 1;
+            }
+        s.LowestHeight = s.Known == 0 ? 0 : min;
+        s.HighestHeight = s.Known == 0 ? 0 : max;
+        return s;
+    }
+
+    /// <summary>A picture of the land for a log: one letter per <paramref name="step"/> by <paramref name="step"/> blocks, north at the top.</summary>
+    public string Picture(int step = 2)
+    {
+        var sb = new StringBuilder();
+        for (int z = MinZ; z <= MaxZ; z += step)
+        {
+            for (int x = MinX; x <= MaxX; x += step) sb.Append(Letter(At(x, z), Slope(x, z)));
+            sb.AppendLine();
+        }
+        return sb.ToString();
+    }
+
+    public const string Key = "? unknown, ~ deep water, , shallow water, # built, R ruin, T tree, \" plants, ^ steep, : gentle slope, . flat soil, o stone, s sand, g gravel, c clay, * snow";
+
+    private static char Letter(Column c, int slope)
+    {
+        if (!c.Known) return '?';
+        if (c.WaterDepth > 2) return '~';
+        if (c.Wet) return ',';
+        if ((c.Cover & Cover.Built) != 0) return '#';
+        if ((c.Cover & Cover.Ruin) != 0) return 'R';
+        if ((c.Cover & Cover.Tree) != 0) return 'T';
+        if (slope >= 3) return '^';
+        if ((c.Cover & Cover.Plant) != 0 && c.Ground == Ground.Soil) return '"';
+        if (slope == 2) return ':';
+        return c.Ground switch
+        {
+            Ground.Stone => 'o',
+            Ground.Sand => 's',
+            Ground.Gravel => 'g',
+            Ground.Clay => 'c',
+            Ground.Snow => '*',
+            _ => '.',
+        };
+    }
+}
+
+public class LandStats
+{
+    public int Columns, Known, Flat, Gentle, Steep, Wet, Deep, Trees, Plants, Rubble, Built, Ruins, LowestHeight, HighestHeight;
+    public Dictionary<Ground, int> ByGround { get; } = new();
+
+    private double Pct(int n) => Known == 0 ? 0 : 100.0 * n / Known;
+
+    public string Describe()
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine($"{Known} of {Columns} columns are loaded ({100.0 * Known / Math.Max(1, Columns):0}%). Height {LowestHeight} to {HighestHeight}.");
+        sb.AppendLine($"Slope: flat {Pct(Flat):0}%, gentle {Pct(Gentle):0}%, steep {Pct(Steep):0}%.");
+        sb.AppendLine($"Water: {Pct(Wet):0}% (deep {Pct(Deep):0}%).");
+        sb.AppendLine($"Cover: trees {Pct(Trees):0}%, plants {Pct(Plants):0}%, loose stones {Pct(Rubble):0}%; built {Pct(Built):0}%, ruins {Pct(Ruins):0}%.");
+        sb.AppendLine("Ground: " + string.Join(", ", ByGround.OrderByDescending(p => p.Value).Select(p => $"{p.Key.ToString().ToLowerInvariant()} {Pct(p.Value):0}%")) + ".");
+        return sb.ToString();
+    }
+}

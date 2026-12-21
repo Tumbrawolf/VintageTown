@@ -26,6 +26,29 @@ public static class Commands
             ? TextCommandResult.Success($"{title}: shown in a window.")
             : TextCommandResult.Success(text);
 
+    private static TextCommandResult ReadLand(ICoreServerAPI api, TextCommandCallingArgs args, int radius)
+    {
+        radius = System.Math.Clamp(radius, 8, 96);
+        var at = args.Caller.Player.Entity.Pos;
+        var map = new VintageTowns.Core.Layout.LandMap((int)at.X, (int)at.Z, radius);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        watch.Stop();
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"Land within {radius} blocks of {(int)at.X}, {(int)at.Z} (read in {watch.ElapsedMilliseconds} ms):");
+        sb.Append(map.Stats().Describe());
+        foreach (var (w, d, label) in new[] { (25, 25, "the town square (25 by 25)"), (8, 10, "a small lot (8 by 10)"), (12, 14, "a medium lot (12 by 14)"), (16, 20, "a large lot (16 by 20)") })
+        {
+            var best = map.BestSite(w, d, maxRange: 3);
+            sb.AppendLine(best is { } b
+                ? $"Best place for {label}: {b.X}, {b.Z}; height {b.MinHeight} to {b.MaxHeight}, levelling {b.LevelCost} blocks, clearing {b.Clearing} columns."
+                : $"No place for {label} (needs dry, free ground within 3 blocks of height).");
+        }
+        api.Logger.Notification("[VintageTowns] Land map round {0}, {1}:\n{2}\nKey: {3}", (int)at.X, (int)at.Z, map.Picture(2), VintageTowns.Core.Layout.LandMap.Key);
+        return Present(api, args, "Land map", sb.ToString());
+    }
+
     private static TextCommandResult ShowLedger(ICoreServerAPI api, TextCommandCallingArgs args, VintageTownsModSystem mod, TownData town)
     {
         if (mod.Books?.Read(town) is not { } ledger) return TextCommandResult.Error(NotLoaded);
@@ -335,6 +358,13 @@ public static class Commands
                     }))
                 .EndSubCommand()
 
+            .EndSubCommand()
+
+            .BeginSubCommand("land")
+                .WithDescription("Read the land round you (height, slope, water, trees, ground) and report where a 25 by 25 square would fit")
+                .RequiresPlayer()
+                .WithArgs(parsers.OptionalInt("radius", 48))
+                .HandleWith(args => ReadLand(api, args, (int)args[0]))
             .EndSubCommand()
 
             .BeginSubCommand("walk")

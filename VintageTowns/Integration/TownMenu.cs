@@ -54,6 +54,10 @@ public class GuiDialogTownMenu : GuiDialog
             ("Walk log on/off", "/vt walk debug"),
             ("Clear path marks", "/vt walk clear"),
         }),
+        ("Layout", new[]
+        {
+            ("Read the land here", "/vt land"),
+        }),
         ("Checks", new[]
         {
             ("Self-check", "/vt selfcheck"),
