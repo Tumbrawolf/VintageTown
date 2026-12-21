@@ -43,7 +43,7 @@ public static class WalkTests
         bool ok = walkers.Start(entity, goal, 0, 0.02f,
             () => Tell(player, $"{npc.Name} arrived at {goal} in {(api.World.ElapsedMilliseconds - t0) / 1000.0:0.#} s."),
             () => Tell(player, $"{npc.Name} did NOT arrive at {goal} (stuck; see the server log)."),
-            out string why);
+            out string why, exclusive: true);
         sb.AppendLine(ok ? "Walking now. A line will say when they arrive or give up." : "Could not start: " + why);
         return TextCommandResult.Success(sb.ToString());
     }
@@ -86,7 +86,7 @@ public static class WalkTests
         var p = args.Caller.Entity?.Pos?.AsBlockPos;
         if (p == null) return TextCommandResult.Error("Stand where you want the course to start.");
         var solid = api.World.GetBlock(new AssetLocation(mod.Config.FreeFillBlock)) ?? api.World.GetBlock(new AssetLocation("game:soil-verylow-none"));
-        var ladder = api.World.GetBlock(new AssetLocation("game:ladder-stick-west")) ?? api.World.GetBlock(new AssetLocation("game:ladder-stick-north"));
+        var ladder = api.World.GetBlock(new AssetLocation("game:ladder-stick-east")) ?? api.World.GetBlock(new AssetLocation("game:ladder-stick-north"));
         if (solid == null) return TextCommandResult.Error("Couldn't find a block to build with.");
         var acc = api.World.BlockAccessor;
         int x0 = p.X, y0 = p.Y, z0 = p.Z;

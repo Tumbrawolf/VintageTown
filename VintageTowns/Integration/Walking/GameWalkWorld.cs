@@ -49,6 +49,17 @@ public class GameWalkWorld : IWalkWorld
             return path.Contains("crude") ? Cell.Blocked : Cell.Door;
         if (path.Contains("trapdoor")) return Cell.Blocked;
 
+        // The upper half of a door is a separate multiblock part: it is the door if a door block sits next to it
+        if (path.StartsWith("multiblock"))
+        {
+            foreach (var (dx, dy, dz) in new[] { (0, -1, 0), (0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -2, 0) })
+            {
+                var near = blocks.GetBlock(new BlockPos(x + dx, y + dy, z + dz));
+                string np = near?.Code?.Path ?? "";
+                if (np.StartsWith("door-") || np.Contains("fencegate")) return np.Contains("crude") ? Cell.Blocked : Cell.Door;
+            }
+        }
+
         var boxes = block.GetCollisionBoxes(blocks, pos);
         if (boxes == null || boxes.Length == 0) return Cell.Air;   // grass, flowers, an open door, torches
         float top = 0;

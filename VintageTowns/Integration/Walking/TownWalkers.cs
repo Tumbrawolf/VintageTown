@@ -8,6 +8,7 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Walking;
+using VintageTowns.Integration.Ai;
 
 namespace VintageTowns.Integration.Walking;
 
@@ -42,6 +43,8 @@ public class TownWalkers
         public HashSet<BlockCoord> Avoid = new();
         public int IssuedFor = -1; public long Started;
         public List<BlockPos> OpenedDoors = new();
+        public List<string>? WalkAnims;
+        public AiTaskManager? Held; public ActionBoolReturn<IAiTask>? Veto;
     }
 
     public TownWalkers(ICoreServerAPI api, GameIds ids)
@@ -73,7 +76,7 @@ public class TownWalkers
     }
 
     /// <summary>Begins a walk. Returns false (and calls nothing) if no route exists at all.</summary>
-    public bool Start(EntityAgent entity, BlockCoord goal, int reach, float speed, Action? reached, Action? failed, out string why)
+    public bool Start(EntityAgent entity, BlockCoord goal, int reach, float speed, Action? reached, Action? failed, out string why, bool exclusive = false)
     {
         Cancel(entity);
         why = "";
@@ -86,6 +89,7 @@ public class TownWalkers
             Entity = entity, Goal = goal, Reach = reach, Speed = speed, Path = path, OnReached = reached, OnFailed = failed,
             LastPos = entity.Pos.XYZ.Clone(), LastMoveMs = api.World.ElapsedMilliseconds, Started = api.World.ElapsedMilliseconds,
         };
+        if (exclusive) Hold(active[entity.EntityId]);
         Log($"#{entity.EntityId} route to {goal}: {path.Steps.Count} steps, cost {path.Cost:0.#}, {Summary(path)}");
         return true;
     }
@@ -93,8 +97,40 @@ public class TownWalkers
     public void Cancel(Entity? entity)
     {
         if (entity == null || !active.Remove(entity.EntityId, out var w)) return;
+        Release(w);
         Halt(w.Entity);
         CloseDoors(w);
+    }
+
+    private static void StartWalkAnim(Walk w)
+    {
+        if (w.WalkAnims != null) return;
+        try { w.WalkAnims = VintageTowns.Integration.Ai.AnimationUtil.Start(w.Entity, "walk"); } catch { w.WalkAnims = new List<string>(); }
+    }
+
+    private static void StopWalkAnim(Walk w)
+    {
+        if (w.WalkAnims == null) return;
+        try { VintageTowns.Integration.Ai.AnimationUtil.Stop(w.Entity, w.WalkAnims); } catch { }
+        w.WalkAnims = null;
+    }
+
+    /// <summary>Takes the person's other AI tasks out of the way, so nothing else gives the game's traverser orders mid-walk.</summary>
+    private void Hold(Walk w)
+    {
+        var tm = w.Entity.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager;
+        if (tm == null) return;
+        w.Held = tm;
+        w.Veto = _ => false;
+        tm.OnShouldExecuteTask += w.Veto;
+        tm.StopTasks();
+    }
+
+    private static void Release(Walk w)
+    {
+        StopWalkAnim(w);
+        if (w.Held != null && w.Veto != null) w.Held.OnShouldExecuteTask -= w.Veto;
+        w.Held = null; w.Veto = null;
     }
 
     public void CancelAll() { foreach (var w in active.Values.ToList()) Cancel(w.Entity); }
@@ -107,6 +143,7 @@ public class TownWalkers
     private static void Halt(EntityAgent e)
     {
         try { e.GetBehavior<EntityBehaviorTaskAI>()?.PathTraverser?.Stop(); } catch { /* the entity is going away */ }
+        try { e.Controls.IsClimbing = false; e.Controls.Forward = false; } catch { }
     }
 
     // ---- The tick
@@ -116,7 +153,7 @@ public class TownWalkers
         if (active.Count == 0) return;
         foreach (var w in active.Values.ToList())
         {
-            if (!w.Entity.Alive || w.Entity.World == null) { active.Remove(w.Entity.EntityId); continue; }
+            if (!w.Entity.Alive || w.Entity.World == null) { Release(w); active.Remove(w.Entity.EntityId); continue; }
             try { Step(w); }
             catch (Exception e)
             {
@@ -129,6 +166,7 @@ public class TownWalkers
     private void Finish(Walk w, bool ok)
     {
         active.Remove(w.Entity.EntityId);
+        Release(w);
         Halt(w.Entity);
         CloseDoors(w);
         if (ok) w.OnReached?.Invoke(); else w.OnFailed?.Invoke();
@@ -165,7 +203,9 @@ public class TownWalkers
 
         OpenAndCloseDoors(w);
 
-        if (step.Move == Move.Climb) { Climb(w, tx, ty, tz); return; }
+        if (step.Move == Move.Climb) { StopWalkAnim(w); Climb(w, tx, ty, tz); return; }
+        StartWalkAnim(w);
+        if (e.Controls.IsClimbing) e.Controls.IsClimbing = false;   // off the ladder: stop the climbing pose
 
         if (w.IssuedFor != w.Index)
         {
@@ -204,14 +244,14 @@ public class TownWalkers
             foreach (int dy in new[] { 0, 1 })
             {
                 var bp = new BlockPos(s.Pos.X, s.Pos.Y + dy, s.Pos.Z);
-                if (IsDoor(bp) && !IsOpen(bp) && DistSq(p, bp) < 9) { Toggle(bp); w.OpenedDoors.Add(bp); }
+                if (IsDoor(bp) && !IsOpen(bp) && DistSq(p, bp) < 9) { SetDoor(bp, true); w.OpenedDoors.Add(bp); }
             }
         }
         // close doors we opened once well past them
         for (int i = w.OpenedDoors.Count - 1; i >= 0; i--)
         {
             var bp = w.OpenedDoors[i];
-            if (DistSq(p, bp) > 6.25 && PassedDoor(w, bp)) { if (IsOpen(bp)) Toggle(bp); w.OpenedDoors.RemoveAt(i); }
+            if (DistSq(p, bp) > 6.25 && PassedDoor(w, bp)) { SetDoor(bp, false); w.OpenedDoors.RemoveAt(i); }
         }
     }
 
@@ -224,7 +264,7 @@ public class TownWalkers
 
     private void CloseDoors(Walk w)
     {
-        foreach (var bp in w.OpenedDoors) if (IsOpen(bp)) Toggle(bp);
+        foreach (var bp in w.OpenedDoors) SetDoor(bp, false);
         w.OpenedDoors.Clear();
     }
 
@@ -237,19 +277,26 @@ public class TownWalkers
         return b != null && (path.StartsWith("door-") || path.Contains("fencegate")) && !path.Contains("crude");
     }
 
+    private BEBehaviorDoor? DoorAt(BlockPos bp) => api.World.BlockAccessor.GetBlockEntity(bp)?.GetBehavior<BEBehaviorDoor>();
+
     private bool IsOpen(BlockPos bp)
     {
+        var d = DoorAt(bp);
+        if (d != null) return d.Opened;
         var b = api.World.BlockAccessor.GetBlock(bp);
         string path = b?.Code?.Path ?? "";
         if (b != null && b.Variant != null && b.Variant.TryGetValue("state", out var state)) return state == "opened" || state == "open";
         return path.Contains("opened") || path.Contains("-open");
     }
 
-    private void Toggle(BlockPos bp)
+    /// <summary>Sets a door open or shut with the door's own block-entity behaviour (the way the game does it for a player).</summary>
+    private void SetDoor(BlockPos bp, bool open)
     {
-        var b = api.World.BlockAccessor.GetBlock(bp);
-        try { b.Activate(api.World, new Caller { Pos = bp.ToVec3d(), Type = EnumCallerType.Block }, new BlockSelection { Position = bp, Block = b }, null); }
-        catch (Exception e) { api.Logger.Warning("[VintageTowns walk] could not toggle {0} at {1}: {2}", b.Code, bp, e.Message); }
+        var d = DoorAt(bp);
+        if (d == null) { Log($"no door behaviour at {bp}"); return; }
+        if (d.Opened == open) return;
+        try { d.ToggleDoorState(null!, open); Log($"door at {bp}: now {(d.Opened ? "open" : "closed")}"); }
+        catch (Exception e) { api.Logger.Warning("[VintageTowns walk] could not move door at {0}: {1}", bp, e.Message); }
     }
 
     // ---- Stuck: retry, reroute, rescue (decision 315)
