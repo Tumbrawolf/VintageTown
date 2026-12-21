@@ -606,6 +606,34 @@ lost if they die before reporting.
 
 **Not built yet:** the scout job and all of the above.
 
+## Prospector
+
+Searches for ore deposits. Can mine what they find if the town has no miner (decision 97). **Must return to town** to
+report where resources are (DESIGN.md, KNOWLEDGE.md).
+
+**Routine [Jess]: three.**
+- **Search for ore:** walks the hills and rock faces, finding outcrops and testing ground for ore, then returns to report where.
+- **Survey and mark:** marks deposit sites and rates how rich they are, so miners and the planner know where to dig.
+- **Test samples:** takes ore and rock samples back to the smith or tinker to learn what they are and how good they are.
+- Not chosen: mining small finds themselves. The design still lets a prospector mine when the town has no miner at all.
+
+**With the scout [Jess]: separate jobs.** Scouts find places; prospectors find ore. A prospector goes where scouts have
+mapped, and reports separately.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Finding ore:** spots outcrops and signs of ore, and knows which rock types hide which metals.
+- **Judging richness:** rates a deposit accurately (how much, how pure, how deep).
+- **Survival and travel:** longer, safer trips, with fewer losses to hunger and danger.
+- **Speed:** searches an area faster.
+
+**Limits [Jess]:**
+- **Must return:** has to get home to report; the find is lost if they die.
+- **Tools:** needs a pick, pan or test tools and knowledge of what to look for.
+- **Danger:** bandits, creatures and cave-ins; goes with an escort on risky trips.
+- **Town's knowledge:** can recognise only the ores the town has learned; new metals need new knowledge.
+
+**Not built yet:** the prospector job and all of the above.
+
 ## Roles not yet gone through
 
-Prospector and adventurer (DESIGN.md) have not been asked about yet.
+Adventurer (DESIGN.md) has not been asked about yet.

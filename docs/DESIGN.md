@@ -672,3 +672,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 240 | Scouts explore outward, watch and warn, mark the way, and follow rumours | User choice (2026-12-21) |
 | 241 | A scout's finds reach the town when they return, and a big find can be sent back with a runner while they keep exploring | User choice (2026-12-21) |
 | 242 | Scouts improve in navigation and range, stealth and awareness, mapping and noticing, and survival; limited by having to return, danger, supplies and time, and range and fog of war | User choice (2026-12-21) |
+| 243 | Prospectors search for ore, survey and mark deposits, and test samples; scouts find places and prospectors find ore, as separate jobs | User choice (2026-12-21) |
+| 244 | Prospectors improve in finding ore, judging richness, survival and travel, and speed; limited by having to return, tools, danger, and the town's knowledge | User choice (2026-12-21) |
