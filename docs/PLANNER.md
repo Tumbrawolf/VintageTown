@@ -210,7 +210,7 @@ Each step can be played and tested before the next:
 | 3 | **Needs and projects, advice only,** with `/vt town plan` | The town's reasoning makes sense over a full in-game year |
 | 4 | **Job assignment** and helping | A town with no commands given feeds itself |
 | 4b | **Pathfinder rework** (own test build, 0.1b): climbing ladders and scaffolding, descending, never walling in | People climb a scaffold, work on it, and come down safely |
-| 5 | **Raw materials and crafting:** grass cutting, digger and dig sites, stone tools, building parts | A town with no tools makes an axe, then every part of a hut |
+| 5 | **Raw materials and crafting** (now in 0.1c-1, see [BUILD-0.1C.md](BUILD-0.1C.md): layout first): grass cutting, digger and dig sites, stone tools, building parts | A town with no tools makes an axe, then every part of a hut |
 | 6 | **Builder** and one hut, at a site picked by a command | The hut's bed counts as enclosed |
 | 7 | **Longhouse together with the basic layout** (square, one main road, lots, land map), the move, dismantling shelters, repairs and deeds | Nobody loses a bed during the move |
 | 8 | **Fire, cooking and danger:** firepit, firewood, simple cooking, running indoors | People stay warm through a winter and get behind a shut door when wolves come |

@@ -148,6 +148,8 @@ game once and shipped.
 
 ## 9. Build order
 
+> **Replaced (2026-12-22):** the order for 0.1c is now in [BUILD-0.1C.md](BUILD-0.1C.md) (layout first, two test halves, real materials from the start, the longhouse first). The table below is the earlier plan.
+
 | # | Step | Done when |
 |---|---|---|
 | 1 | Check every ⚠ in section 2 in game | Each part has a code and a recipe |

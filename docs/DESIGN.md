@@ -825,3 +825,13 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 359 | A town with a tinker can build or restore the game's mechanical helper as a worker (a tool, not a person) | User choice (2026-12-21) |
 | 360 | The mod stays private until 1.0 | User choice (2026-12-21) |
 | 361 | Cartwright's Caravan states no licence, so we build our own cart and treat its support as an optional extra with no copied code and no bundling (settles 252 and 353) | Checked (2026-12-21) |
+| 362 | 0.1c builds the **layout first** (land map, square, main road, lots), then materials, then the builder | User choice (2026-12-22) |
+| 363 | 0.1c is tested in **two halves**: **0.1c-1** layout plus materials (grass, digger, crafting, roads laid, materials stockpiled); **0.1c-2** the builder, the longhouse, the move, repairs and deeds | User choice (2026-12-22) |
+| 364 | **Real materials from the start:** no free-materials hut stage; the first thing built uses real goods | User choice (2026-12-22) |
+| 365 | The building-part item and recipe codes are checked with **self-check lines** (`/vt selfcheck`), so a wrong name shows in one run | User choice (2026-12-22) |
+| 366 | The layout is seen with a **coloured overlay** (a menu button that shows lots, roads and the square, and clears again) **and roads are really laid** ahead of buildings (decision 306); stakes are for building sites, set by the builder | User choice (2026-12-22) |
+| 367 | The **longhouse is built first**, with no hut stage before it; the hut follows in 0.1c-2 | User choice (2026-12-22) |
+| 368 | A layout is planned **automatically for a new town, and by a menu button** (plan here, re-plan, or try elsewhere) | User choice (2026-12-22) |
+| 369 | In 0.1c-1 **diggers and helpers lay the first road** in packed earth (soil dug, packed-earth blocks placed along the planned road), with no builder needed | User choice (2026-12-22) |
+| 370 | The land map in 0.1c-1 records **slope and height, water and shore, trees and plants, and ground type** | User choice (2026-12-22) |
+| 371 | 0.1c-1 is done when a town **plans a sensible layout on real land, its workers lay the road and they stockpile materials for the longhouse**, and the overlay looks right | User choice (2026-12-22) |

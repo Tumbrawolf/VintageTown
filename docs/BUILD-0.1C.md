@@ -1,0 +1,47 @@
+# Build order: 0.1c Builds
+
+> Planned with Jess on 2026-12-22 (decisions 362 to 371). 0.1c is tested in two halves, each as a whole, as 0.1b was.
+> It replaces the order in PLANNER.md section 10 steps 5 to 7 and BUILDER.md section 9; those two now point here.
+
+## 1. Shape of it
+
+- **Layout first** (decision 362), then materials, then the builder. Every building then goes on a planned lot.
+- **Two test halves** (363): **0.1c-1** and **0.1c-2**.
+- **Real materials from the start** (364): no free-materials hut. The first thing built is the **longhouse** (367), and the hut follows it in 0.1c-2.
+- **Item and recipe codes** are checked with self-check lines (365), first, so a wrong name shows in one run.
+- The layout is seen with a **coloured overlay** and **roads really laid** (366). It is planned **automatically for a new
+  town and by a menu button** (368).
+
+## 2. 0.1c-1: layout and materials
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **Codes in self-check:** every item, block and recipe 0.1c needs (BUILDER section 2 warnings), in `/vt selfcheck` | The self-check passes, or lists each wrong name |
+| 2 | **Land map** (370): slope and height, water and shore, trees and plants, ground type, read from the real world around the town | A map of the land round a town, checked on flat, hilly, shore and wooded ground |
+| 3 | **Layout planner** (DESIGN.md decisions 287 to 308): the 25 by 25 square, one main road (7 to 10 wide), lots along it, the civic site for the longhouse on higher ground | A plan that respects the land: no lots in water or on cliffs, the civic site on higher ground nearby |
+| 4 | **Overlay and menu** (366, 368): a button shows lots, roads and the square as coloured boxes and clears again; a layout is planned automatically for a new town, and by a button | The overlay matches the plan on varied land |
+| 5 | **Grass cutting** | Dry grass reaches storage |
+| 6 | **Digger and dig sites** | Soil reaches storage |
+| 7 | **Simple crafting:** stone tools, packed earth, thatch, door, beds | A design's full parts list can be made from raw goods |
+| 8 | **Road laying** (369): diggers and helpers dig soil and place packed-earth blocks along the planned road, using the pathfinder's road costs | A road appears along the plan, built by workers |
+| 9 | **Stockpile:** materials for the longhouse are gathered ahead into a pile at the civic site | The pile fills toward the longhouse's parts list |
+| 10 | **One in-game test** of the half, with a checklist part | Done when (371): a sensible layout on real land, a road laid by workers, materials stockpiled, the overlay looks right |
+
+## 3. 0.1c-2: builder and longhouse
+
+| # | Step | Done when |
+|---|---|---|
+| 11 | **Stake out** the longhouse footprint on its lot | The stakes show the footprint before work starts |
+| 12 | **Builder** (BUILDER section 4): layer by layer, head builder plus apprentices, material pile, haulers, scaffolding from the game's ladders (pathfinder step 7) | The longhouse goes up block by block from real materials, nobody walled in |
+| 13 | **The room check:** our own enclosed-room check for beds | The longhouse's beds count as enclosed |
+| 14 | **The move and dismantling shelters** | Nobody loses a bed during the move |
+| 15 | **The hut** as the second design | A hut goes up on a lot with the same builder |
+| 16 | **Repairs and deeds** | A broken wall is fixed the next day; a player's donated hut joins the town |
+| 17 | **One in-game test** of the half | The longhouse going up block by block on a lot beside a road |
+
+## 4. Still open
+
+1. How the stakes look (a placed block, or only an overlay) and whether they stay once building starts.
+2. Which building parts are made by whom (crafter jobs) when no one holds the skill (TECHNOLOGY and JOBS).
+3. How the longhouse design is stored (BUILDER section 8, designs as data) and who exports it from the game.
+4. Layout details still decided in the code: lot sizes and how many back roads (decisions 297, 304).
