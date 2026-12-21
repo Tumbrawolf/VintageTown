@@ -703,3 +703,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 271 | Member duties are optional; skipping them lowers standing only slowly and never costs a place | User choice (2026-12-21) |
 | 272 | A player can lead a town only once it has 6 people; smaller towns settle things around the fire | User choice (2026-12-21) |
 | 273 | Killing a former townsperson (outcast, bandit, exile) is judged by their record: a raider earns standing, a harmless outcast the town misses costs it | User choice (2026-12-21) |
+| 274 | Players don't hire or run caravans | User choice (2026-12-21) |
+| 275 | Players can keep a stall in a town's market, but the town sets the prices | User choice (2026-12-21) |
+| 276 | Stolen goods have no special rule: they are just goods | User choice (2026-12-21) |
+| 277 | Prices move as players trade, so one route can't be milked | User choice (2026-12-21) |

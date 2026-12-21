@@ -90,7 +90,7 @@ the sender as theft, the buyer half as much. The same amends apply (STANDING.md 
 
 | | How it works |
 |---|---|
-| **[Jess] Carry goods for profit** | Buy where a thing is made, sell where it's scarce. Prices move as you trade, so one route can't be milked |
+| **[Jess] Carry goods for profit** | Buy where a thing is made, sell where it's scarce. Prices move as you trade, so one route can't be milked (**[Jess] confirmed**, decision 277) |
 | **[Jess] Introduce towns** | Section 1 |
 | **[Jess] Catch a ride** | Ask at the market or stop one on the road. Sit on a cart, or walk along with people on foot. Free if Liked, a few gears otherwise; helping defend it pays the fare |
 | **Escort** | Paid in gears or goods, cheaper with good standing (decision 98). Paid on arrival |
@@ -100,7 +100,13 @@ the sender as theft, the buyer half as much. The same amends apply (STANDING.md 
 time passes as it does when sleeping in a bed, and you may be woken by trouble. With other players
 online, it follows the same rules as beds.
 
-Players don't hire or run caravans; it wasn't chosen.
+**[Jess] Players don't hire or run caravans** (decision 274): they carry goods themselves, escort, ride along or rob.
+
+**[Jess] Players can keep a stall in a town's market, but the town sets the prices** (decision 275), not the player, so a stall
+can't be used to price-fix. Who may have a stall (members only, or anyone Liked) is not decided yet.
+
+**[Jess] Stolen goods have no special rule** (decision 276): they are just goods. Bandit camps still sell them on, and
+they can turn up in markets, but there is no fence or ban to model.
 
 ## 8. What the simulation says
 
