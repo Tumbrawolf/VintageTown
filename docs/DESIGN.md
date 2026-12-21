@@ -630,3 +630,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 198 | Potters improve in forming speed, firing quality, and shapes and glazes; limited by clay, kiln and fuel, water and tools, and danger | User choice (2026-12-21) |
 | 199 | Guards patrol, train and maintain defences when nothing threatens; they fight outside lone threats and hold the line when outnumbered | User choice (2026-12-21) |
 | 200 | Guards improve in combat, awareness and leadership; limited by the gear cap, weapons from storage, fatigue and shifts, and never leaving their post | User choice (2026-12-21) |
+| 201 | Hunters go on regular trips, and the planner can send them out urgently; they leave breeding stock, use everything, and trap as well as hunt | User choice (2026-12-21) |
+| 202 | Hunters prefer to travel in groups with other hunters | User choice (2026-12-21) |
+| 203 | Hunters improve in tracking, marksmanship, butchering and speed; limited by weapons and ammunition, danger, carrying, and spoilage | User choice (2026-12-21) |

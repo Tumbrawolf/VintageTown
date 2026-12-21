@@ -189,3 +189,33 @@ people when outnumbered (DANGER.md).
 - **Won't leave their post:** never abandons the town to chase a threat far away, or leaves a gate unattended.
 
 **Not built yet:** the guard job itself (training, repair, shifts, the three skills, the gear cap).
+
+## Hunter
+
+A dedicated hunter appears in towns of 6 or more; below that gatherers fish but don't hunt (decision 185).
+
+**Routine [Jess]: both.** Regular hunting trips, a loop every day or two that keeps storage filling steadily, and the
+planner can send them out urgently when food is short, or hides and bone are needed.
+
+**Land and animals [Jess]:**
+- **Leave breeding stock:** never hunt the last pair of an animal near the town, and leave the young alone.
+- **Use everything:** bring back meat, hides, bone and fat.
+- **Trap as well as hunt:** sets and checks traps.
+- **[Jess] Hunters prefer to travel in groups with other hunters,** so with two or more hunters they go out together
+  (safer and carries more). A lone hunter in a small town goes alone, and carefully. Group hunting is also how big or
+  dangerous game gets taken.
+- Not chosen: limiting hunting to a marked area.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Tracking:** finds game faster and knows where animals gather by season.
+- **Marksmanship:** hits at longer range with less waste.
+- **Butchering:** more meat, hide and bone from each animal.
+- **Speed:** faster over the whole hunt.
+
+**Limits [Jess]:**
+- **Weapons and ammunition:** needs a spear or bow and arrows from storage, and asks the planner to make more.
+- **Danger:** won't hunt where dangerous animals or storm creatures are, and returns before night.
+- **Carrying:** only so much at once, so big game needs a second trip or help.
+- **Spoilage:** meat spoils, so it goes straight to storage and the town salts or smokes the surplus.
+
+**Not built yet:** the hunter job and all of the above.
