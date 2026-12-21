@@ -57,6 +57,8 @@ Per the build rule, it is tested as a whole in one in-game session once built (d
 a town looks alive along its streets. Roads cost much less than open ground in the route search. Long trips are planned in
 segments of loaded land and replanned as chunks load (the walker never plans through unloaded land).
 
+**Tilled soil and other blocks a little under full height (15/16):** standing on one, the next full block up is just over a block higher and people get stuck trying (seen in play, farmers at the farm edge). Marked `Low` in the adapter; the planner never steps up from a `Low` block onto a full one.
+
 ## 7. Traffic
 
 **[Jess] All four** (decision 319):

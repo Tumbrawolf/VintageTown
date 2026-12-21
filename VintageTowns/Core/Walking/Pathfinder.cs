@@ -130,6 +130,8 @@ public static class Pathfinder
                 if (!Free(w.At(x, y + s + 1, z), p)) break;           // head room to jump
                 if (!Standable(w, nx, y + s, nz, p)) continue;
                 var f = w.At(nx, y + s, nz); var b = w.At(nx, y + s - 1, nz);
+                // From a block a little under full height (tilled soil) onto a full block is just over one block up: people get stuck
+                if ((w.At(x, y - 1, z) & Cell.Low) != 0 && (b & Cell.Solid) != 0 && (b & Cell.Low) == 0) continue;
                 var mv = SideMove(f, w.At(nx, y + s + 1, nz), b);
                 bool easy = (b & Cell.Step) != 0 || (w.At(x, y - 1, z) & Cell.Step) != 0;   // stairs and slabs need no jump
                 if (mv == Move.Walk && !easy) mv = Move.StepUp;

@@ -65,7 +65,7 @@ public class GameWalkWorld : IWalkWorld
         float top = 0;
         foreach (var b in boxes) if (b.Y2 > top) top = b.Y2;
         if (top > 1.05f) return Cell.Blocked;                      // fences and walls: not stood on, not walked through
-        Cell cell = top >= 0.95f ? Cell.Solid : top > 0.1f ? Cell.Step : Cell.Air;
+        Cell cell = top >= 0.95f ? Cell.Solid : top >= 0.9f ? Cell.Solid | Cell.Low : top > 0.1f ? Cell.Step : Cell.Air;
         if (cell != Cell.Air && ids.IsBlockIn("roadBlocks", block)) cell |= Cell.Road;
         return cell;
     }

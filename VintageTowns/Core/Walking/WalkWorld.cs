@@ -17,6 +17,7 @@ public enum Cell
     Road = 64,       // set on the solid block of a road, so people prefer to walk on it
     Unloaded = 128,  // not loaded: never plan through it
     Blocked = 256,   // passable in theory but not for walking: fences, walls of a pit, a person in the way
+    Low = 512,       // set with Solid on a block a little under full height (tilled soil, 15/16): standing on it, the next full block up is more than one block higher
 }
 
 /// <summary>A small view of the blocks, so route-finding can be tested without the game.</summary>
