@@ -774,3 +774,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 310 | The longhouse and the basic layout (square, one main road, lots, land map) are built together as one step | User choice (2026-12-21) |
 | 311 | Each release's build is tested as a whole, in one longer session, not step by step | User choice (2026-12-21) |
 | 312 | World generation stays last in release 0.1, because a generated town has nobody to rescue it | User choice (2026-12-21) |
+| 313 | The pathfinder is our own A* and walker, not a patch of the game's | User choice (2026-12-21) |
+| 314 | NPCs must be able to climb ladders and scaffolding, use stairs and steps, open doors and gates, handle drops, gaps and water, follow narrow walkways, and never walk off edges or into pits | User choice (2026-12-21) |
+| 315 | A stuck NPC retries, then reroutes, then is rescued to the nearest safe spot (never a roof) | User choice (2026-12-21) |
+| 316 | The pathfinder is tested with a walk command, an obstacle course, unit tests on a fake world, and a debug view | User choice (2026-12-21) |
