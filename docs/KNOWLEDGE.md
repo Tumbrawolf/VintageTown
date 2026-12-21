@@ -29,6 +29,16 @@ the way to **steel and machines, such as windmills.**
 - **Losing it:** if the last one dies, leaves or is taken, the town drops back. Its tools still work
   until they break, and it can learn again.
 
+**[Jess] Choices on learning** (decisions 330 to 333):
+- **The planner picks the next step** by need and land: the one the town has the ores and people for, weighted by the leader's
+  priorities.
+- **Books slow the loss:** a written book keeps a craft for a while after its last holder is gone, so relearning is quick.
+- **Anyone can learn from anyone:** workers pick up skills from those they work beside, slowly. Apprenticeship is the fast way.
+  **People go to the library to learn from books** that hold things they don't know.
+- **Shown in the UI** (decision 317): a **tech tree window** (the climb, what the town knows, what it is working on, who holds each
+  craft, what is missing), a short line on the town screen (age, current goal, crafts known), and the real books on the library
+  shelf, readable in a window.
+
 ### Bringing knowledge to a town
 
 **[Jess] Players teach a town in two ways:**

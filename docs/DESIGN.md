@@ -791,3 +791,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 327 | One head builder places blocks, with apprentices placing simple blocks slowly and others hauling | User choice (2026-12-21) |
 | 328 | Build speed is a server setting (a multiplier on top of skill) | User choice (2026-12-21) |
 | 329 | An interrupted build is secured first (roof and door on what exists), then resumed the next day | User choice (2026-12-21) |
+| 330 | The planner picks the town's next craft step by need and land, weighted by the leader's priorities | User choice (2026-12-21) |
+| 331 | A town's knowledge shows in a tech tree window, on the town screen, and on the library shelf | User choice (2026-12-21) |
+| 332 | A written book slows the loss of a craft after its last holder goes | User choice (2026-12-21) |
+| 333 | Anyone can slowly learn from those they work beside, and people go to the library to learn what books hold that they don't know | User choice (2026-12-21) |
