@@ -22,7 +22,7 @@ public class TownWalkers
     private const int TickMs = 50;
     private const double ArriveXz = 0.6, ArriveY = 0.9;
     private const double ClimbPerTick = 0.11;
-    private const int StuckMs = 3500, MaxReplans = 2;
+    private const int StuckMs = 3500, MaxReplans = 2, HopAfterMs = 1000;
     // Traffic (decision 319)
     private const int SidestepAfterMs = 1200, PushOnAfterMs = 4000, MaxQueueMs = 12000, MaxSidesteps = 3;
     /// <summary>On a one-wide way townspeople do not block each other (they may overlap for a moment). Players and animals still do.</summary>
@@ -242,7 +242,12 @@ public class TownWalkers
 
         // Progress: moving at all?
         if (pos.XYZ.DistanceTo(w.LastPos) > 0.12) { w.LastPos = pos.XYZ.Clone(); w.LastMoveMs = now; }
-        else if (now - w.LastMoveMs > StuckMs) { Stuck(w, step); return; }
+        else if (now - w.LastMoveMs > (IsLowStep(w, w.Index) ? HopAfterMs : StuckMs))
+        {
+            if (IsLowStep(w, w.Index)) { Hop(w, step, now); return; }
+            Stuck(w, step);
+            return;
+        }
 
         // Arrived at this step
         bool last = w.Index == w.Path.Steps.Count - 1;
@@ -654,6 +659,28 @@ public class TownWalkers
     }
 
     // ---- Stuck: retry, reroute, rescue (decision 315)
+
+    /// <summary>A step up from tilled soil (a little under full height) onto a full block: just over a block, which people cannot jump.</summary>
+    private bool IsLowStep(Walk w, int index)
+    {
+        if (index < 1 || index >= w.Path.Steps.Count) return false;
+        var step = w.Path.Steps[index];
+        if (step.Move != Move.StepUp) return false;
+        var prev = w.Path.Steps[index - 1].Pos;
+        world.Clear();
+        return (world.At(prev.X, prev.Y - 1, prev.Z) & Cell.Low) != 0;
+    }
+
+    /// <summary>Helps a person over a step they cannot jump: sets them on top of the block they were heading for.</summary>
+    private void Hop(Walk w, WalkStep step, long now)
+    {
+        var e = w.Entity;
+        Log($"#{e.EntityId} helped up onto {step.Pos} (a step up from tilled soil is just over a block)");
+        e.TeleportToDouble(step.Pos.X + 0.5, step.Pos.Y + 0.02, step.Pos.Z + 0.5);
+        w.LastPos = e.Pos.XYZ.Clone();
+        w.LastMoveMs = now;
+        w.IssuedFor = -1;
+    }
 
     /// <summary>What the walker and the game each say about the blocks round a place, for a stuck report.</summary>
     private string Surroundings(int x, int z, int y)

@@ -277,7 +277,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var down1 = Go(rise, C(8, 1, 3), C(0, 0, 3));
     Check("and stepped down again, with no drop move for one block", down1.Found && !Has(down1, Move.Drop) && NoFall(rise, down1));
     var tilled = Flat(); tilled.Fill(0, -1, 0, 4, -1, 11, Cell.Solid | Cell.Low); tilled.Fill(5, 0, 0, 11, 0, 11, Cell.Solid);
-    Check("tilled soil to a full block next to it is just over a block up: not stepped", !Go(tilled, C(0, 0, 3), C(8, 1, 3)).Found);
+    var lowUp = Go(tilled, C(0, 0, 3), C(8, 1, 3));
+    Check("tilled soil to a full block is still a way up, marked as a step up for the walker to help", lowUp.Found && Has(lowUp, Move.StepUp));
     var tilledFlat = Flat(); tilledFlat.Fill(0, -1, 0, 10, -1, 10, Cell.Solid | Cell.Low);
     Check("walking across tilled soil is fine", Go(tilledFlat, C(0, 0, 3), C(9, 0, 3)).Found);
     var cliff = Flat(); cliff.Fill(5, 0, 0, 11, 1, 11, Cell.Solid);   // two blocks high: too high to step

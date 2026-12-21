@@ -11,6 +11,8 @@ namespace VintageTowns.Core.Walking;
 /// </summary>
 public static class Pathfinder
 {
+    /// <summary>Extra cost of climbing from tilled soil (a little under full height) onto a full block: just over a block, so the walker has to help.</summary>
+    const double LowStepExtra = 8.0;
     const double WalkCost = 1.0, StepUpCost = 1.5, DropCost = 1.0, ClimbCost = 2.0, DoorCost = 3.0, WadeCost = 2.0;
 
     static readonly (int dx, int dz)[] Sides = { (1, 0), (-1, 0), (0, 1), (0, -1) };
@@ -130,12 +132,11 @@ public static class Pathfinder
                 if (!Free(w.At(x, y + s + 1, z), p)) break;           // head room to jump
                 if (!Standable(w, nx, y + s, nz, p)) continue;
                 var f = w.At(nx, y + s, nz); var b = w.At(nx, y + s - 1, nz);
-                // From a block a little under full height (tilled soil) onto a full block is just over one block up: people get stuck
-                if ((w.At(x, y - 1, z) & Cell.Low) != 0 && (b & Cell.Solid) != 0 && (b & Cell.Low) == 0) continue;
+                bool lowStep = (w.At(x, y - 1, z) & Cell.Low) != 0 && (b & Cell.Solid) != 0 && (b & Cell.Low) == 0;
                 var mv = SideMove(f, w.At(nx, y + s + 1, nz), b);
                 bool easy = (b & Cell.Step) != 0 || (w.At(x, y - 1, z) & Cell.Step) != 0;   // stairs and slabs need no jump
                 if (mv == Move.Walk && !easy) mv = Move.StepUp;
-                yield return (new BlockCoord(nx, y + s, nz), mv, CostOf(mv, b, p) + (mv == Move.StepUp ? StepUpCost - WalkCost : 0));
+                yield return (new BlockCoord(nx, y + s, nz), mv, CostOf(mv, b, p) + (mv == Move.StepUp ? StepUpCost - WalkCost : 0) + (lowStep ? LowStepExtra : 0));
                 up = true;
             }
             if (up) continue;
