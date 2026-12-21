@@ -577,6 +577,35 @@ Higher skill and gear than a guard; patrols inside and outside town, for example
 
 **Not built yet:** the knight job and all of the above.
 
+## Scout
+
+Explores for other towns, camps and resources, and maps the area for the town. **Must return to town** to report what
+they found; a scout killed on the way back means the town never learns it (DESIGN.md, KNOWLEDGE.md).
+
+**Routine [Jess]: all four.**
+- **Explore outward:** walks out in a direction, mapping terrain, water, ruins, other towns and camps, then returns to report.
+- **Watch and warn:** keeps watch from high ground, spots raiders and storms early, and warns the town (DANGER.md).
+- **Mark the way:** marks routes and landmarks for caravans, and finds safe sites for new fields, forests and dig sites.
+- **Follow rumours:** checks rumours from traders and travellers and reports what is true.
+
+**Reporting [Jess]: return, plus a runner.** Findings reach the town when the scout gets home, but a big find can be sent
+back with a runner while the scout keeps exploring. A runner who is lost loses that find; the scout's own knowledge is
+lost if they die before reporting.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Navigation and range:** travels further without getting lost and returns reliably.
+- **Stealth and awareness:** spots danger first and avoids fights.
+- **Mapping and noticing:** records more detail, and notices ruins, ore, water and trade routes.
+- **Survival:** lives off the land longer, with less food and fewer losses on a trip.
+
+**Limits [Jess]:**
+- **Must return:** has to get home to report; discoveries are lost if they die.
+- **Danger:** bandits, creatures and storms; a lone scout is at risk, and goes with an escort on risky trips.
+- **Supplies and time:** carries limited food and gear, and trips last a limited number of days.
+- **Range and fog of war:** reaches only so far at first, and wider as the town learns more.
+
+**Not built yet:** the scout job and all of the above.
+
 ## Roles not yet gone through
 
-Scout, prospector and adventurer (DESIGN.md) have not been asked about yet.
+Prospector and adventurer (DESIGN.md) have not been asked about yet.

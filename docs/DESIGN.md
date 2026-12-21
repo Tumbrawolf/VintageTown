@@ -669,3 +669,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 237 | Diplomats improve in persuasion, reading people, travel and safety, and reputation and contacts; limited by standing and trust, road danger, knowing the neighbours, and the leader's priorities | User choice (2026-12-21) |
 | 238 | Knights patrol outside, hunt threats, escort, and lead guards; a knight is a guard promoted by the leader | User choice (2026-12-21) |
 | 239 | Knights improve in combat, tactics, horsemanship or speed, and leadership and reputation; limited by gear and upkeep, cost to the town, coming home, and risk of death | User choice (2026-12-21) |
+| 240 | Scouts explore outward, watch and warn, mark the way, and follow rumours | User choice (2026-12-21) |
+| 241 | A scout's finds reach the town when they return, and a big find can be sent back with a runner while they keep exploring | User choice (2026-12-21) |
+| 242 | Scouts improve in navigation and range, stealth and awareness, mapping and noticing, and survival; limited by having to return, danger, supplies and time, and range and fog of war | User choice (2026-12-21) |
