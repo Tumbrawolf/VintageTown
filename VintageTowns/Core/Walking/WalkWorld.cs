@@ -42,7 +42,7 @@ public class WalkPath
 public class WalkProfile
 {
     public int MaxStepUp = 1;
-    public int MaxDrop = 3;
+    public int MaxDrop = 2;   // three blocks and more hurt (seen in play)
     public bool CanClimb = true;
     public bool OpensDoors = true;
     public bool CanWade = true;

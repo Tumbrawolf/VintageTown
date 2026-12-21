@@ -25,6 +25,9 @@ public class TownWalkers
     private const int StuckMs = 3500, MaxReplans = 2;
     // Traffic (decision 319)
     private const int SidestepAfterMs = 1200, PushOnAfterMs = 4000, MaxQueueMs = 12000, MaxSidesteps = 3;
+    /// <summary>On a one-wide way townspeople do not block each other (they may overlap for a moment). Players and animals still do.</summary>
+    private const bool TownspeoplePassOnNarrow = true;
+    private const int MaxLaneWaitMs = 60000;
     private const int YieldAfterMs = 1500, NarrowPushOnMs = 20000, RetreatPauseMs = 3500, MaxRetreats = 3;
 
     private readonly ICoreServerAPI api;
@@ -415,6 +418,12 @@ public class TownWalkers
         // 2. People in the way of the next step (not on a ladder, and not for the very last step: that's their destination)
         if (step.Move == Move.Climb || w.Index >= w.Path.Steps.Count - 1) { w.BlockedSince = 0; return false; }
         var blockers = Blockers(w, tx, ty, tz);
+        if (TownspeoplePassOnNarrow)
+        {
+            var flags = NarrowFlags(w);
+            bool onNarrow = (w.Index < flags.Length && flags[w.Index]) || (w.Index > 0 && w.Index - 1 < flags.Length && flags[w.Index - 1]);
+            if (onNarrow) blockers = blockers.Where(b => b is not Entities.EntityTownsperson).ToList();
+        }
         if (blockers.Count == 0) { w.BlockedSince = 0; return false; }
         if (w.BlockedSince == 0) { w.BlockedSince = now; Log($"#{e.EntityId} has {blockers.Count} in the way at {step.Pos}"); }
         long blocked = now - w.BlockedSince;
@@ -515,7 +524,7 @@ public class TownWalkers
     /// <summary>A narrow stretch ahead is entered only if nobody is coming the other way on it; the same way may follow in.</summary>
     private bool LaneHold(Walk w, long now)
     {
-        if (w.RetreatCell != null) return false;
+        if (TownspeoplePassOnNarrow || w.RetreatCell != null) return false;
         var e = w.Entity;
         var narrow = NarrowFlags(w);
         var steps = w.Path.Steps;
@@ -538,8 +547,11 @@ public class TownWalkers
             if (conflict)
             {
                 if (w.LaneWaitStart == 0) { w.LaneWaitStart = now; Log($"#{e.EntityId} waits for the narrow way at {steps[j].Pos} to clear"); }
-                if (now - w.LaneWaitStart < MaxQueueMs) { HoldStill(w, now); return true; }
-                Log($"#{e.EntityId} waited too long for the narrow way; going anyway");
+                if (now - w.LaneWaitStart < MaxLaneWaitMs) { HoldStill(w, now); return true; }
+                // Never push onto a beam against traffic: give up on this walk and let the job try again
+                Log($"#{e.EntityId} gave up waiting for the narrow way at {steps[j].Pos}");
+                Finish(w, false);
+                return true;
             }
             foreach (var c in run)
             {
@@ -595,6 +607,7 @@ public class TownWalkers
         var path = Pathfinder.Find(world, start.Value, safe.Value, sidestepProfile, 0, null);
         if (!path.Found) return false;
         Log($"#{w.Entity.EntityId} backs off to {safe} to let someone pass ({path.Steps.Count} steps)");
+        foreach (var c in w.LaneCells.ToList()) ReleaseLane(w, c);   // backing out: the way is not ours any more
         w.Path = path; w.Index = 1; w.IssuedFor = -1; w.RetreatCell = safe;
         gaveWay[w.Entity.EntityId] = gaveWay.GetValueOrDefault(w.Entity.EntityId) + 1;
         return true;
