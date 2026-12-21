@@ -803,3 +803,8 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 339 | Home happiness shows in a person window and on a plaque by the door | User choice (2026-12-21) |
 | 340 | The town warns of cult rumours on the notice board and players choose to help or ignore | User choice (2026-12-21) |
 | 341 | Adventurers are flavour and danger (stories, goods, trade, sometimes death), with no quests | User choice (2026-12-21) |
+| 342 | The town screen is one window with tabs (overview, people, plan, needs, knowledge, history, standing) | User choice (2026-12-21) |
+| 343 | The town screen opens by using something in the world (the notice board or the town's fire), not by hotkey; a hotkey is for admin and debugging | User choice (2026-12-21) |
+| 344 | Only urgent events (danger, deaths) get a short chat line; everything else stays in the UI | User choice (2026-12-21) |
+| 345 | There is no guided tutorial; players learn by exploring, with the handbook available | User choice (2026-12-21) |
+| 346 | The test menu stays as an admin and debug tool, hidden unless the player has the privilege | User choice (2026-12-21) |
