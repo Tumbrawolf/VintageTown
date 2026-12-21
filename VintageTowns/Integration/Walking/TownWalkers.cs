@@ -35,6 +35,8 @@ public class TownWalkers
     private readonly WalkProfile sidestepProfile = new() { MaxDrop = 0 };
     /// <summary>Ladders and doors in use: ('L' or 'D', x, z) to the entity that has it. One at a time; the rest queue.</summary>
     private readonly Dictionary<(char, int, int), long> claims = new();
+    /// <summary>Times each person has given way since they last got where they were going. More gives way less, so nobody always loses.</summary>
+    private readonly Dictionary<long, int> gaveWay = new();
 
     /// <summary>Log each plan, replan and rescue to the server log.</summary>
     public bool Debug;
@@ -182,6 +184,7 @@ public class TownWalkers
         Release(w);
         Halt(w.Entity);
         CloseDoors(w);
+        if (ok) gaveWay.Remove(w.Entity.EntityId);
         if (ok) w.OnReached?.Invoke(); else w.OnFailed?.Invoke();
     }
 
@@ -426,8 +429,16 @@ public class TownWalkers
     }
 
     /// <summary>Who gives way: the lower id backs off, and anyone who isn't a walker (a player, an animal, someone working) can't, so we do.</summary>
-    private bool IsYielder(Walk w, List<Entity> blockers) =>
-        blockers.All(b => !active.ContainsKey(b.EntityId) || w.Entity.EntityId < b.EntityId);
+    private bool IsYielder(Walk w, List<Entity> blockers)
+    {
+        int mine = gaveWay.GetValueOrDefault(w.Entity.EntityId);
+        return blockers.All(b =>
+        {
+            if (!active.ContainsKey(b.EntityId)) return true;
+            int theirs = gaveWay.GetValueOrDefault(b.EntityId);
+            return mine != theirs ? mine < theirs : w.Entity.EntityId < b.EntityId;   // fewer gives way yields; the id only breaks a tie
+        });
+    }
 
     /// <summary>Walks back to the nearest wide spot along the way we came, to let the other person through.</summary>
     private bool Retreat(Walk w, long now)
@@ -447,6 +458,7 @@ public class TownWalkers
         if (!path.Found) return false;
         Log($"#{w.Entity.EntityId} backs off to {safe} to let someone pass ({path.Steps.Count} steps)");
         w.Path = path; w.Index = 1; w.IssuedFor = -1; w.RetreatCell = safe;
+        gaveWay[w.Entity.EntityId] = gaveWay.GetValueOrDefault(w.Entity.EntityId) + 1;
         return true;
     }
 
