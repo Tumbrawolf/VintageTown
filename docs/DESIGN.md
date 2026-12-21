@@ -695,3 +695,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 263 | If villagers have recently starved, others are more likely to leave | User choice (2026-12-21) |
 | 264 | Every person has a background trait (resolve) for how likely they are to tough it out | User choice (2026-12-21) |
 | 265 | Families try to stick together in choices: they leave or stay as a household, led by their most resolute adult | User choice (2026-12-21) |
+| 266 | The default number of players per town is 5 (a server setting) | User choice (2026-12-21) |
+| 267 | Claimed towns, the 30-blocks-a-day damage limit, the griefer's mark, and repair at no cost are all on by default, each a server setting | User choice (2026-12-21) |
+| 268 | An absent member keeps their town place for a server setting, default 54 in-game days of online time | User choice (2026-12-21) |
+| 269 | The awake-town load target is set from the release 0.2 load test, not guessed | User choice (2026-12-21) |
