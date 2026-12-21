@@ -103,7 +103,7 @@ online, it follows the same rules as beds.
 **[Jess] Players don't hire or run caravans** (decision 274): they carry goods themselves, escort, ride along or rob.
 
 **[Jess] Players can keep a stall in a town's market, but the town sets the prices** (decision 275), not the player, so a stall
-can't be used to price-fix. Who may have a stall (members only, or anyone Liked) is not decided yet.
+can't be used to price-fix. **[Jess] Only members may have a stall** (decision 286).
 
 **[Jess] Stolen goods have no special rule** (decision 276): they are just goods. Bandit camps still sell them on, and
 they can turn up in markets, but there is no fence or ban to model.

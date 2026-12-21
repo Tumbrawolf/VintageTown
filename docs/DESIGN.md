@@ -715,3 +715,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 283 | Players can post requests on the notice board, which appear once the town approves them | User choice (2026-12-21) |
 | 284 | The mod adds handbook pages explaining towns, jobs, standing and settings | User choice (2026-12-21) |
 | 285 | All text lives in lang files so it can be translated; English is written first | User choice (2026-12-21) |
+| 286 | Only town members may keep a stall in the market | User choice (2026-12-21) |
