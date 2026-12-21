@@ -642,3 +642,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 210 | Cooks prepare meals, preserve food, keep the kitchen, plan the menu, and make extra food for sale or long storage | User choice (2026-12-21) |
 | 211 | Cooked and mixed meals give better satiety and morale | User choice (2026-12-21) |
 | 212 | Cooks improve in recipes, taste and quality, preserving, and speed and stretching food; limited by pots, fire and fuel, ingredients, town size, and never poisoning the town | User choice (2026-12-21) |
+| 213 | Blacksmiths fill orders, smelt and cast, repair and recycle, make goods to sell, and keep surplus ore back for special orders and planner needs | User choice (2026-12-21) |
+| 214 | What a smith can make comes from the town's knowledge, not the smith's own skill | User choice (2026-12-21) |
+| 215 | Smiths improve in quality, smelting yield, speed and fuel use, and new metals and shapes; limited by forge and fuel, ore, and knowledge | User choice (2026-12-21) |

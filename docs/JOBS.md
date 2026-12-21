@@ -310,3 +310,32 @@ for more than raw food. (Today's satiety counts cooked food as the food item's o
   risk near thatch is the standing rule from TOWN-LIFE.md.)
 
 **Not built yet:** the cook job. Simple firepit cooking is planned for 0.1c.
+
+## Blacksmith
+
+Makes anything metal. Planned for release 0.6, "Knowledge and metal" (ROADMAP.md). A town's guard gear cap follows its smithing.
+
+**Routine [Jess]: all four, plus a reserve.**
+- **Fill orders:** tools, weapons, nails, hinges and building metal, in the order of the planner's needs.
+- **Smelt and cast:** runs the bloomery or furnace, smelts ore into ingots and alloys, and casts simple pieces.
+- **Repair and recycle:** mends worn tools and gear, and melts down broken metal for reuse.
+- **Make goods to sell:** surplus metalwork, and orders from traders and players (TRADE.md).
+- **[Jess] Keep some surplus ore for special orders or planner needs:** a reserve is held back, not all smelted or
+  sold, so an urgent tool or a special order can be answered at once.
+
+**Tech [Jess]: town knowledge unlocks it.** Copper first, then bronze, iron and steel as the town learns each
+(KNOWLEDGE.md), and the guard gear cap rises with them. The smith's own skill does not gate what can be made.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Smithing quality:** better tools and weapons: more durable, sharper, a higher gear tier.
+- **Smelting yield:** more metal from the same ore.
+- **Speed and fuel use:** faster, using less charcoal or coal.
+- **New metals and shapes:** alloys and new items, with practice and knowledge.
+
+**Limits [Jess]:**
+- **Forge, anvil and fuel:** needs a forge, anvil, tools, and charcoal or coal; asks the planner for the building and fuel.
+- **Ore and ingots:** needs ore from miners; stops and raises a need when low.
+- **Knowledge:** can't make what the town hasn't learned, and a killed smith can lose that knowledge (DESIGN.md).
+- Not chosen: fire and heat danger as a limit (the standing fire rule near thatch still holds).
+
+**Not built yet:** the blacksmith job and all of the above.
