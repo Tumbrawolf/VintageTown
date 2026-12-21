@@ -63,6 +63,9 @@ pay may be helped anyway by one that likes it, and remembers the debt.
 | **Route** | Markers only, about every 60 blocks | First trip |
 | **Track** | Patches of bare earth, small cuts through brush | 4 trips |
 | **Road** | Packed earth 2 to 3 wide, fords and log bridges; **carts can use it** | 9 trips |
+
+These are roads *between* towns. Inside a town, roads are wider: main roads 7 to 10, side roads 3 to 5 (DESIGN.md, decision 287); a
+between-town road widens to meet them as it nears a town.
 | **Good road** | Gravel or stone, waystations, 100 blocks or so out from each town first | Much later |
 
 - Unused roads grow over again, slowly.

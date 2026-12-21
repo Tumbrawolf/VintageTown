@@ -286,9 +286,11 @@ Towns should look grown, not planned on a grid:
   versions expand this). The well or meeting spot sits at its edge.
 - **Main roads:** from the centre, main roads leave in at least 2, preferably 3, roughly
   cardinal directions. They follow the land, bending around hills, water and big trees rather than
-  running dead straight, and become the town's spine.
+  running dead straight, and become the town's spine. **[Jess] Main roads are 7 to 10 blocks wide** (decision 287), room for
+  caravans, carts and herds to pass each other.
 - **Side paths:** branch off the main roads to reach buildings and work areas, also following
-  the terrain.
+  the terrain. **[Jess] Back and side roads are 3 to 5 blocks wide, by what they're for** (decision 287): at the wide end where
+  caravans or animals use them (to a field, pen, dig site or storehouse), at the narrow end for foot traffic to homes.
 - **Buildings along roads:** each faces the road it stands on, set back by a varying distance,
   slightly offset and turned; spacing is uneven (a minimum gap, no fixed grid), giving clusters
   and open patches.
@@ -716,3 +718,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 284 | The mod adds handbook pages explaining towns, jobs, standing and settings | User choice (2026-12-21) |
 | 285 | All text lives in lang files so it can be translated; English is written first | User choice (2026-12-21) |
 | 286 | Only town members may keep a stall in the market | User choice (2026-12-21) |
+| 287 | Inside a town, main roads are 7 to 10 blocks wide and back or side roads 3 to 5 wide by their purpose (wider where caravans or animals pass) | User choice (2026-12-21) |
