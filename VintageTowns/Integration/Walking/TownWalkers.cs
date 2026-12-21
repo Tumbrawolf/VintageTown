@@ -219,9 +219,9 @@ public class TownWalkers
         double flat = Math.Sqrt(dx * dx + dz * dz);
 
         // Fell off something: well below the step we are heading for, and not on a ladder or a planned drop
-        if (step.Move != Move.Climb && step.Move != Move.Drop && dy > 1.3)
+        var prev = w.Index > 0 ? w.Path.Steps[w.Index - 1] : step;
+        if (step.Move != Move.Climb && step.Move != Move.Drop && prev.Move != Move.Climb && dy > 1.3)
         {
-            var prev = w.Index > 0 ? w.Path.Steps[w.Index - 1] : step;
             Log($"#{e.EntityId} FELL: at {pos.X:0.0},{pos.Y:0.0},{pos.Z:0.0}, heading for {step.Pos} ({step.Move}), came from {prev.Pos} ({prev.Move}), narrow: {(w.Index < NarrowFlags(w).Length && NarrowFlags(w)[w.Index])}");
             Stuck(w, step);
             return;
