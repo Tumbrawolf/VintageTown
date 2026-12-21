@@ -62,8 +62,9 @@ Covers release 0.1. See [PLANNER.md](PLANNER.md) for how towns decide and
 - **Eating order:** food about to spoil first, then cooked, then raw. Seeds last.
 
 **Grain can be eaten raw,** at about 60 satiety each (wiki), so a full harvest does feed a town.
-Porridge is better but needs a cooking pot. Proposal: put one pot and some bowls in the starting
-chest, and treat porridge as a bonus rather than something survival depends on.
+Porridge is better but needs a cooking pot. **[Jess] No pot in the starting chest** (decision 254): the town makes its first
+pot (the potter, or whoever forms clay until there is one), and until then everyone eats food raw or roasted. Porridge is a
+bonus, not something survival depends on.
 
 **Poisonous mushrooms.** The gatherer picks every `mushroom-*`, and the eat task takes anything with
 a nutrition value, so people would eat poisonous ones. Skip food that costs health.

@@ -143,6 +143,7 @@ With `PlannerAssignsJobs` true (the default), for each loaded town, about once p
 
 ## Still undecided
 
-- Who makes the new models (ART.md).
-- Whether to support the Cartwright's Caravan mod or build our own cart. Its licence hasn't been checked.
-- Whether a longhouse can be extended, or a second one built (BUILDER.md).
+- Decided 2026-12-21 (decisions 251 to 254): game's own models for now; support Cartwright's Caravan if its licence
+  allows (**still to check**); a longhouse is extended or a second built, by site; no pot in a new town's starting chest.
+- Still open: the three answers lost on the first PC (the cult's price, town spacing, child growth time), and the
+  work-day end time (18:00 or 20:00).

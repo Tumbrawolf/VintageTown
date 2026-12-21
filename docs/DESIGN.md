@@ -680,3 +680,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 248 | Doctors turn poisonous finds and rotten food into usable tinctures | User choice (2026-12-21) |
 | 249 | Miners branch off only 8 blocks or more below the surface; diggers clear the layers above first | User choice (2026-12-21) |
 | 250 | The NPC pathfinder is reworked to climb ladders and scaffolding and descend again before the builder job is built | User choice (2026-12-21) |
+| 251 | The game's own models are used for now; who makes new ones is decided once the mod is playable | User choice (2026-12-21) |
+| 252 | Support the Cartwright's Caravan mod if its licence allows, otherwise build our own cart | User choice (2026-12-21) |
+| 253 | A full longhouse is extended when there is room beside it, or a second is built when there isn't | User choice (2026-12-21) |
+| 254 | A new town's starting chest has no cooking pot; the town makes its first one | User choice (2026-12-21) |

@@ -1,7 +1,7 @@
 # Art and Sound
 
 > Status: **draft (2026-12-19).** What each release needs to look and sound right, and where it could come
-> from. Nothing here blocks code: every item has a stand-in. Not decided: **who makes the new models.**
+> from. Nothing here blocks code: every item has a stand-in. **[Jess] Use the game's own models for now** (decision 251); who makes new ones is decided once the mod is playable.
 
 **Sizes:** S = an evening · M = a few evenings · L = a project of its own. Rough guesses for someone who knows
 the game's model tool.
@@ -62,6 +62,8 @@ the largest item in 0.1. Children can wear plain built-in clothes to avoid that.
 ### Cart
 Another mod already adds carts (Cartwright's Caravan). Options: make our own; use theirs when it's installed;
 or ask its author. Check its licence before using anything from it.
+
+**[Jess] Support Cartwright's Caravan if its licence allows** (decision 252); build our own cart if it doesn't.
 
 ## 3. Sound
 

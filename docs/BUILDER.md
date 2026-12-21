@@ -15,7 +15,7 @@ How a 0.1 town goes from a camp to a village. [PLANNER.md](PLANNER.md) decides *
 | **Camp** | World generation | 5 people in simple shelters with beds |
 | **Longhouse** | Food and tools secure enough for a few days' work | Everyone moves in; shelters are dismantled |
 | **Huts** | **[Jess]** A couple forms | The couple gets a hut; single people stay in the longhouse |
-| **More beds** | Longhouse full | Extend it or build a second |
+| **More beds** | Longhouse full | **[Jess]** Extend it when there is room beside it, or build a second when there isn't |
 
 - **[Jess] Starting shelters are tiny earth huts:** about 2 × 3 inside with one or two beds, made
   from the same parts as the hut. They're placed finished, so a third design is needed but not a
