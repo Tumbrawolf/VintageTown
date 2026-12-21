@@ -65,6 +65,11 @@ or ask its author. Check its licence before using anything from it.
 
 **[Jess] Support Cartwright's Caravan if its licence allows** (decision 252); build our own cart if it doesn't.
 
+**Checked 2026-12-21 (decision 361):** the mod's page states **no licence** and links no source, so we treat it as all rights reserved.
+**Our own cart is the default.** Cartwright's support is an optional extra only: detect it if installed and let our caravans
+use its carts, **copying none of its code, assets or patches and never bundling it.** It is listed for game 1.22.0 to 1.22.6
+and patches base-game and other mods' data, so check it on 1.22.7 before relying on it. Contacting the author is Jess's call.
+
 ## 3. Sound
 
 | Release | Needed | Could come from |

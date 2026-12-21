@@ -824,3 +824,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 358 | Bells and locusts are tools of the town, not people: no population, food, sleep, mood or family | User choice (2026-12-21) |
 | 359 | A town with a tinker can build or restore the game's mechanical helper as a worker (a tool, not a person) | User choice (2026-12-21) |
 | 360 | The mod stays private until 1.0 | User choice (2026-12-21) |
+| 361 | Cartwright's Caravan states no licence, so we build our own cart and treat its support as an optional extra with no copied code and no bundling (settles 252 and 353) | Checked (2026-12-21) |

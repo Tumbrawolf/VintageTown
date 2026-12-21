@@ -148,7 +148,7 @@ With `PlannerAssignsJobs` true (the default), for each loaded town, about once p
 ## Still undecided
 
 - Decided 2026-12-21 (decisions 251 to 254): game's own models for now; support Cartwright's Caravan if its licence
-  allows (**still to check**); a longhouse is extended or a second built, by site; no pot in a new town's starting chest.
+  allows (**checked: no licence stated, so own cart by default and optional support with no copied code**, decision 361); a longhouse is extended or a second built, by site; no pot in a new town's starting chest.
 - The answers lost on the first PC were re-confirmed 2026-12-21 (decisions 256 to 258). Work now stops at 18:00 in the
   design (decision 255), but the code still works until 20:00: **to change** (`bedtimeHour` in the work tasks' config,
   and a new evening step for cooking and the fire). **[Jess] The code change waits for the evening cooking and fire step** (0.1d, decision 352). Town spacing 1500 is a setting that does not exist in this version
