@@ -817,3 +817,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 351 | Walls follow the town's edge with a gate where each main road crosses; the town may grow past them and adds a new wall layer when it has spread too far | User choice (2026-12-21) |
 | 352 | The work day moves to 18:00 in code with the evening cooking and fire step (0.1d), not before | User choice (2026-12-21) |
 | 353 | Jess checks Cartwright's Caravan's licence; nothing is built on it until then | User choice (2026-12-21) |
+| 354 | An openly cultish town uses the game's bells as its guards | User choice (2026-12-21) |
+| 355 | An openly cultish town uses the game's locusts for digging and farming | User choice (2026-12-21) |

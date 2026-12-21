@@ -60,6 +60,19 @@ food left out at the treeline, people avoiding a newcomer who asks questions.
 - The land heals over about 4 years. People who led it may be forgiven, exiled, or leave to preach
   elsewhere.
 
+**[Jess] Bells and locusts serve an openly cultish town** (decisions 354 and 355). The game's lore has two mechanical creatures,
+the **bell** and the **locust** (bronze and corrupt kinds; `entities/lore/bell.json`, `locust.json`). A town that is openly
+cultish uses them as workers:
+- **Bells are its guards.**
+- **Locusts dig and farm** (they climb anywhere, so they suit digging and field work).
+- They also show a cult from afar, as an early warning for players before the notice-board rumour (decision 340).
+- When the cult ends, they leave or wander off.
+
+Still to decide before building: how they treat players (harmless, hostile to outsiders only, or as the game makes them), how
+many a town has, whether they count as townspeople for jobs and food (they shouldn't eat), and what they do with the land's
+sickness. Still to check in the game: how to spawn them under our control and give them our AI tasks (the game already has a
+`hackedEntityByType` for locusts, a friendly kind).
+
 **Players can be taken in too.** They may stay in a cultish town and share its safety during storms, and
 its sickness. There's no power to gain from it.
 
