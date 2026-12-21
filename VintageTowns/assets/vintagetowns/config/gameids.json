@@ -17,5 +17,12 @@
 	"bedHeads": [ "game:bed-*-head-*" ],
 	"storage": [ "game:chest-*", "game:labeledchest*", "game:trunk*", "game:storagevessel*" ],
 	"troughs": [ "game:trough-*" ],
-	"henboxes": [ "game:henbox*" ]
+	"henboxes": [ "game:henbox*" ],
+	"buildGrass": [ "game:tallgrass-*", "game:drygrass", "game:hay-normal-ud", "game:knife-*", "game:scythe-*" ],
+	"buildThatch": [ "game:thatch", "game:slantedroofing-thatch-*", "game:slantedroofingridge-thatch-*", "game:slantedroofingtip-thatch-*" ],
+	"buildEarth": [ "game:soil-*", "game:packeddirt", "game:drypackeddirt", "game:rammed-light-plain" ],
+	"buildDoorsBeds": [ "game:door-crude", "game:bed-hay-head-*", "game:bed-hay-feet-*" ],
+	"buildTools": [ "game:shovel-*", "game:pickaxe-*", "game:axe-*", "game:hoe-*" ],
+	"buildScaffold": [ "game:ladder-*" ],
+	"buildBaskets": [ "game:stationarybasket*" ]
 }

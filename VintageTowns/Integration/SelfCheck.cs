@@ -43,6 +43,25 @@ public class SelfCheck
         }
     }
 
+    /// <summary>
+    /// Adds a check that each of these things can be crafted: a grid recipe whose output is the block or item.
+    /// Item codes are matched exactly (the first output of a recipe), so a wrong name shows by name.
+    /// </summary>
+    public void AddRecipeChecks(ICoreAPI api, string feature, string name, params string[] outputCodes)
+    {
+        Add(feature, name, () =>
+        {
+            var made = new HashSet<string>();
+            foreach (var r in api.World.GridRecipes)
+            {
+                var code = r.Output?.Code?.ToString();
+                if (code != null) made.Add(code);
+            }
+            var missing = outputCodes.Where(c => !made.Contains(c)).ToList();
+            return missing.Count == 0 ? null : "No grid recipe makes: " + string.Join(", ", missing);
+        });
+    }
+
     public IReadOnlyList<Result> Run(ILogger logger)
     {
         failedFeatures.Clear();

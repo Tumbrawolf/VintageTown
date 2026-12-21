@@ -105,6 +105,10 @@ public class VintageTownsModSystem : ModSystem
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
 
             SelfCheck.AddGameIdChecks(api, GameIds);
+            SelfCheck.AddRecipeChecks(api, "build:recipes", "Building recipes (earth, hay, thatch, door, bed)",
+                "game:packeddirt", "game:rammed-light-plain", "game:hay-normal-ud", "game:drygrass",
+                "game:slantedroofing-thatch-east-free", "game:slantedroofingridge-thatch-ns-free",
+                "game:door-crude", "game:bed-hay-head-north");
             SelfCheck.Add("townsperson", "Townsperson entity types", () =>
                 api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-male")) != null
                 && api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-female")) != null
