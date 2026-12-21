@@ -649,3 +649,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 217 | Machines come from town knowledge and from the tinker's own discoveries | User choice (2026-12-21) |
 | 218 | Inspiration (new events or items, talking with new people or travellers, rarely at random) speeds a tinker's research | User choice (2026-12-21) |
 | 219 | Tinkers improve in repair and craft quality, machine knowledge, invention, and speed and economy; limited by workshop and parts, failed experiments, power and upkeep, and inspiration | User choice (2026-12-21) |
+| 220 | Clothiers tan and cure hides, spin, weave and sew, clothe the town, and make leather goods and bandages | User choice (2026-12-21) |
+| 221 | Clothing gives warmth in winter, morale, visible looks, and trade value | User choice (2026-12-21) |
+| 222 | Clothiers improve in craft quality, tanning and cloth knowledge, speed and economy, and design and fashion; limited by hides, flax and wool, tanning supplies, and tools and workshop | User choice (2026-12-21) |

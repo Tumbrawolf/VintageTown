@@ -371,3 +371,34 @@ which then become knowledge.
 - Not chosen: losing a tinker losing knowledge as a limit (the general knowledge-loss rule in DESIGN.md still holds).
 
 **Not built yet:** the tinker job and all of the above.
+
+## Clothier
+
+Makes clothes and tans hides. Arrives at about 12 people with hides or flax (DEPTH.md); planned for release 0.9. Uses hides
+and flax, plus wool if a wool mod is installed (ANIMALS.md).
+
+**Routine [Jess]: all four.**
+- **Tan and cure hides:** scrapes, soaks and tans hides into leather, using bark, water and time.
+- **Spin, weave and sew:** turns flax (and wool where there is some) into thread and cloth, and sews clothes.
+- **Clothe the town:** makes warm clothes for everyone in the order the planner needs, and replaces worn ones.
+- **Make goods and bandages:** leather goods, bandages and cloth for building and trade.
+
+**What clothing does [Jess]: all four.**
+- **Warmth in winter:** cold work slows less (DEPTH.md); unclothed people suffer more in a hard winter.
+- **Morale:** good clothing lifts mood; ragged clothes or none lower it a little (MORALE.md).
+- **Looks:** townspeople visibly wear what the clothier makes, so a town's wealth shows in what people wear (ART.md).
+- **Trade value:** fine cloth and leather goods sell well to traders and players (TRADE.md).
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Craft quality:** warmer, tougher, better-looking clothes that last longer.
+- **Tanning and cloth knowledge:** finer leather, cloth and dyes.
+- **Speed and economy:** faster work using less hide and flax.
+- **Design and fashion:** distinct styles, so each town looks a little different.
+
+**Limits [Jess]:**
+- **Hides, flax and wool:** hides from hunters and herders, flax from a farmer's plot; raises a need when short.
+- **Tanning supplies:** bark (woodcutters), water, and a tanning rack or pit.
+- **Tools and workshop:** a loom or spinning tools, needles, and a workshop space.
+- Not chosen: a town-size limit (the roughly-12-people arrival in DEPTH.md still sets when the role starts).
+
+**Not built yet:** the clothier job and all of the above.
