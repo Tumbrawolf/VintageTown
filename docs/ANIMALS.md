@@ -54,6 +54,15 @@
   fields.
 - **Raiders and wolves** go for animals too, and a herd makes a town richer in raiders' eyes.
 
+**[Jess] More choices** (decisions 334 to 337):
+- **A herd window and pen signs** (decision 317): a window lists the town's animals by kind, age, health and tameness, the
+  feed stock, and what the herder plans (cull, breed); a sign on each pen shows the animal, the count and the feed days left.
+- **Town animals are the town's:** players can't kill or take them without a standing penalty (theft); members may buy or
+  trade animals from the herder.
+- **Winter:** cull in autumn and shelter in storms, as above.
+- **If the herder dies or leaves,** the planner puts someone on it as an apprentice straight away, and the herd is cared for
+  badly meanwhile.
+
 Which animals a town keeps comes from its land: goats in hills, pigs near woods, sheep on grass.
 
 ## 4. Elk and other mounts

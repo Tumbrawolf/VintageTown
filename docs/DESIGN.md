@@ -795,3 +795,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 331 | A town's knowledge shows in a tech tree window, on the town screen, and on the library shelf | User choice (2026-12-21) |
 | 332 | A written book slows the loss of a craft after its last holder goes | User choice (2026-12-21) |
 | 333 | Anyone can slowly learn from those they work beside, and people go to the library to learn what books hold that they don't know | User choice (2026-12-21) |
+| 334 | Players see a town's animals in a herd window and on signs at each pen | User choice (2026-12-21) |
+| 335 | Town animals belong to the town; taking or killing them costs standing, and members may buy or trade from the herder | User choice (2026-12-21) |
+| 336 | Each autumn the herder culls to what the winter feed allows, and brings animals in for storms and nights | User choice (2026-12-21) |
+| 337 | If the herder is lost, the planner puts an apprentice on the herd straight away | User choice (2026-12-21) |
