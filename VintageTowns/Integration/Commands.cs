@@ -347,6 +347,13 @@ public static class Commands
                     .HandleWith(args => WithTown(args, town => VintageTowns.Integration.Walking.WalkTests.WalkTo(api, mod, args, town, (string)args[1])))
                 .EndSubCommand()
 
+                .BeginSubCommand("all")
+                    .WithDescription("Send everyone in the town to the block you are looking at, all at once (a crowd test)")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("town"))
+                    .HandleWith(args => WithTown(args, town => VintageTowns.Integration.Walking.WalkTests.WalkAll(api, mod, args, town)))
+                .EndSubCommand()
+
                 .BeginSubCommand("course")
                     .WithDescription("Build the obstacle course at your feet, running east")
                     .RequiresPlayer()

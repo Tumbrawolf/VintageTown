@@ -48,6 +48,7 @@ public class GuiDialogTownMenu : GuiDialog
         ("Walking", new[]
         {
             ("Walk person to looked-at", "/vt walk to {town} {person}"),
+            ("Send everyone to looked-at", "/vt walk all {town}"),
             ("Build obstacle course", "/vt walk course"),
             ("Our pathfinder on/off", "/vt walk own"),
             ("Walk log on/off", "/vt walk debug"),

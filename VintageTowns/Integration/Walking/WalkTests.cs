@@ -48,6 +48,31 @@ public static class WalkTests
         return TextCommandResult.Success(sb.ToString());
     }
 
+    /// <summary>Sends everyone in the town to the block the player is looking at, all at once: a crowd test for queues and sidestepping.</summary>
+    public static TextCommandResult WalkAll(ICoreServerAPI api, VintageTownsModSystem mod, TextCommandCallingArgs args, TownData town)
+    {
+        var walkers = mod.Walkers;
+        if (walkers == null) return TextCommandResult.Error("The walker isn't ready yet.");
+        var player = args.Caller.Player as IServerPlayer;
+        var look = player?.CurrentBlockSelection;
+        if (look == null) return TextCommandResult.Error("Look at the block you want everyone to walk to (they stand on or around it).");
+        var goal = new BlockCoord(look.Position.X, look.Position.Y + 1, look.Position.Z);
+        long t0 = api.World.ElapsedMilliseconds;
+        var lines = new List<string>(); int started = 0;
+        foreach (var npc in town.Npcs)
+        {
+            if (api.World.GetEntityById(npc.EntityId) is not EntityAgent entity) { lines.Add($"{npc.Name}: not loaded"); continue; }
+            string name = npc.Name;
+            bool ok = walkers.Start(entity, goal, 1, 0.02f,
+                () => Tell(player, $"{name} arrived in {(api.World.ElapsedMilliseconds - t0) / 1000.0:0.#} s."),
+                () => Tell(player, $"{name} did NOT arrive (see the server log)."),
+                out string why, exclusive: true);
+            if (ok) started++; else lines.Add($"{name}: {why}");
+        }
+        lines.Insert(0, $"{started} of {town.Npcs.Count} walking to {goal}. A line says when each arrives.");
+        return TextCommandResult.Success(string.Join("\n", lines));
+    }
+
     private static void Tell(IServerPlayer? player, string text) =>
         player?.SendMessage(GlobalConstants.GeneralChatGroup, text, EnumChatType.Notification);
 

@@ -23,11 +23,15 @@ public class TownWalkers
     private const double ArriveXz = 0.6, ArriveY = 0.9;
     private const double ClimbPerTick = 0.11;
     private const int StuckMs = 3500, MaxReplans = 2;
+    // Traffic (decision 319)
+    private const int SidestepAfterMs = 1200, PushOnAfterMs = 4000, MaxQueueMs = 12000, MaxSidesteps = 3;
 
     private readonly ICoreServerAPI api;
     private readonly GameWalkWorld world;
     private readonly Dictionary<long, Walk> active = new();
     private readonly WalkProfile profile = new();
+    /// <summary>Ladders and doors in use: ('L' or 'D', x, z) to the entity that has it. One at a time; the rest queue.</summary>
+    private readonly Dictionary<(char, int, int), long> claims = new();
 
     /// <summary>Log each plan, replan and rescue to the server log.</summary>
     public bool Debug;
@@ -44,6 +48,8 @@ public class TownWalkers
         public int IssuedFor = -1; public long Started;
         public List<BlockPos> OpenedDoors = new();
         public List<string>? WalkAnims;
+        public HashSet<(char, int, int)> Claimed = new();
+        public long WaitStart, BlockedSince; public int Sidesteps;
         public AiTaskManager? Held; public ActionBoolReturn<IAiTask>? Veto;
     }
 
@@ -126,9 +132,10 @@ public class TownWalkers
         tm.StopTasks();
     }
 
-    private static void Release(Walk w)
+    private void Release(Walk w)
     {
         StopWalkAnim(w);
+        DropClaims(w);
         if (w.Held != null && w.Veto != null) w.Held.OnShouldExecuteTask -= w.Veto;
         w.Held = null; w.Veto = null;
     }
@@ -202,6 +209,8 @@ public class TownWalkers
         }
 
         OpenAndCloseDoors(w);
+
+        if (TrafficHold(w, step, tx, ty, tz, now)) return;
 
         if (step.Move == Move.Climb) { StopWalkAnim(w); Climb(w, tx, ty, tz); return; }
         StartWalkAnim(w);
@@ -297,6 +306,94 @@ public class TownWalkers
         if (d.Opened == open) return;
         try { d.ToggleDoorState(null!, open); Log($"door at {bp}: now {(d.Opened ? "open" : "closed")}"); }
         catch (Exception e) { api.Logger.Warning("[VintageTowns walk] could not move door at {0}: {1}", bp, e.Message); }
+    }
+
+    // ---- Traffic: queue at ladders and doors, step around people (decision 319)
+
+    private void DropClaims(Walk w)
+    {
+        foreach (var k in w.Claimed) if (claims.TryGetValue(k, out var o) && o == w.Entity.EntityId) claims.Remove(k);
+        w.Claimed.Clear();
+    }
+
+    private bool ClaimedByOther(Walk w, (char, int, int) k) =>
+        claims.TryGetValue(k, out var owner) && owner != w.Entity.EntityId && active.ContainsKey(owner);
+
+    /// <summary>Stops the walker for this tick (and keeps the stuck timer from firing while they wait).</summary>
+    private void HoldStill(Walk w, long now)
+    {
+        Halt(w.Entity);
+        StopWalkAnim(w);
+        w.IssuedFor = -1;
+        w.LastMoveMs = now;
+    }
+
+    /// <summary>True if the person should wait this tick. Ladders and doors take one person at a time; people in the way get a moment, then a sidestep.</summary>
+    private bool TrafficHold(Walk w, WalkStep step, double tx, double ty, double tz, long now)
+    {
+        var e = w.Entity;
+
+        // 1. Queues: the ladder or door this step or the next one uses
+        var needed = new HashSet<(char, int, int)>();
+        for (int i = w.Index; i < Math.Min(w.Path.Steps.Count, w.Index + 2); i++)
+        {
+            var s = w.Path.Steps[i];
+            if (s.Move == Move.Climb) needed.Add(('L', s.Pos.X, s.Pos.Z));
+            else if (s.Move == Move.Door) needed.Add(('D', s.Pos.X, s.Pos.Z));
+        }
+        foreach (var k in w.Claimed.Where(k => !needed.Contains(k)).ToList())
+        {
+            if (claims.TryGetValue(k, out var o) && o == e.EntityId) claims.Remove(k);
+            w.Claimed.Remove(k);
+        }
+        foreach (var k in needed)
+        {
+            if (w.Claimed.Contains(k)) continue;
+            if (ClaimedByOther(w, k))
+            {
+                if (w.WaitStart == 0) { w.WaitStart = now; Log($"#{e.EntityId} waits its turn at {(k.Item1 == 'L' ? "the ladder" : "the door")} {k.Item2},{k.Item3}"); }
+                if (now - w.WaitStart < MaxQueueMs) { HoldStill(w, now); return true; }
+                Log($"#{e.EntityId} waited too long at {k}; going anyway");
+            }
+            claims[k] = e.EntityId;
+            w.Claimed.Add(k);
+        }
+        w.WaitStart = 0;
+
+        // 2. People in the way of the next step (not on a ladder, and not for the very last step: that's their destination)
+        if (step.Move == Move.Climb || w.Index >= w.Path.Steps.Count - 1) { w.BlockedSince = 0; return false; }
+        var blockers = Blockers(w, tx, ty, tz);
+        if (blockers.Count == 0) { w.BlockedSince = 0; return false; }
+        if (w.BlockedSince == 0) { w.BlockedSince = now; Log($"#{e.EntityId} has {blockers.Count} in the way at {step.Pos}"); }
+        long blocked = now - w.BlockedSince;
+        if (blocked > SidestepAfterMs && w.Sidesteps < MaxSidesteps && Sidestep(w, step, blockers))
+        {
+            w.Sidesteps++;
+            w.BlockedSince = 0;
+            return true;
+        }
+        if (blocked > PushOnAfterMs + (e.EntityId % 3) * 1500) return false;   // nobody gave way: carry on and let the game's physics sort it out
+        HoldStill(w, now);
+        return true;
+    }
+
+    private List<Entity> Blockers(Walk w, double tx, double ty, double tz) =>
+        api.World.GetEntitiesAround(new Vec3d(tx, ty + 0.6, tz), 0.75f, 1.2f,
+            o => o != w.Entity && o.Alive && o is EntityAgent).ToList();
+
+    /// <summary>Plans again with the blocked cell (and where the blockers stand) off limits. False if there is no other way round.</summary>
+    private bool Sidestep(Walk w, WalkStep step, List<Entity> blockers)
+    {
+        var start = StartOf(w.Entity);
+        if (start == null) return false;
+        var avoid = new HashSet<BlockCoord>(w.Avoid) { step.Pos };
+        foreach (var b in blockers) avoid.Add(new BlockCoord((int)Math.Floor(b.Pos.X), (int)Math.Floor(b.Pos.Y + 0.05), (int)Math.Floor(b.Pos.Z)));
+        avoid.Remove(start.Value);
+        var path = Plan(start.Value, w.Goal, w.Reach, avoid);
+        if (!path.Found) return false;
+        Log($"#{w.Entity.EntityId} steps round {blockers.Count} in the way: new route of {path.Steps.Count} steps");
+        w.Path = path; w.Index = 1; w.IssuedFor = -1;
+        return true;
     }
 
     // ---- Stuck: retry, reroute, rescue (decision 315)

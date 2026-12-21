@@ -128,8 +128,21 @@ person), standing near them. **Our pathfinder is OFF by default,** so nothing ab
       work for a game day: they should eat, work and sleep as before. Anything odd, switch it off again and tell me what happened.
 - [ ] **The game's pathfinder is back** when you press the button again, with nothing else changed.
 
-Not built yet in this build: people stepping round each other, queueing at ladders, and ladder scaffolding (that comes
-with the builder).
+### 9b. Traffic (0.1b step 6)
+
+Needs a town with 3 or more people near the obstacle course. Turn `Walk log on/off` on. Button: `Send everyone to looked-at`.
+
+- [ ] **Ladder queue.** Look at the top of tower A and press `Send everyone to looked-at`. One person climbs at a time; the
+      rest wait at the foot (the log says `waits its turn at the ladder`) and follow one by one. Nobody climbs on top of another.
+- [ ] **Door queue.** Look at the floor inside the hut and press it. They go through the door one at a time, and it closes
+      when the last one is through.
+- [ ] **Step around.** Look at a block on flat ground and press it: they gather round without walking into one another
+      (the log may say `steps round ... in the way`).
+- [ ] **The beam.** Send everyone to the top of tower B. They cross the one-wide beam in a line; nobody falls off.
+- [ ] **No deadlock.** However crowded, everyone ends up there within about half a minute, or the log says why not.
+
+Not built yet: avoiding danger (waits for the danger rules), making way for carts and herds (none yet), and ladder
+scaffolding (that comes with the builder).
 
 ## What to send back
 
