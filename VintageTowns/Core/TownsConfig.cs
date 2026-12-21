@@ -28,6 +28,12 @@ public class TownsConfig
     /// </summary>
     public bool PlannerAssignsJobs { get; set; } = true;
 
+    /// <summary>
+    /// Townspeople walk with our own pathfinder (docs/PATHFINDER.md, decisions 313 and 323) instead of the game's. Off
+    /// until it has passed the in-game test (TEST-CHECKLIST part 9); the test menu can switch it on for a session.
+    /// </summary>
+    public bool OwnPathfinder { get; set; } = false;
+
     /// <summary>Builders put up their own scaffolding (it costs nothing and is removed afterwards).</summary>
     public bool FreeScaffolding { get; set; } = true;
 }

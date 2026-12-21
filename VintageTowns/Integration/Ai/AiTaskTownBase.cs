@@ -95,6 +95,17 @@ public abstract class AiTaskTownBase : AiTaskBase
     {
         reached = false;
         failed = false;
+        if (Mod?.Config.OwnPathfinder == true && Mod.Walkers is { } walkers && entity is EntityAgent agent)
+        {
+            // Our own walker: it needs a place to stand, so ask for any spot within reach of the target (a chest is not stood in)
+            int reach = System.Math.Max(1, (int)System.Math.Round(targetDistance));
+            bool ok = walkers.Start(agent, target, reach, moveSpeed,
+                () => { reached = true; DebugLog("reached " + target); },
+                () => { failed = true; DebugLog("stuck going to " + target); },
+                out string why);
+            if (!ok) { failed = true; DebugLog($"no path to {target}: {why}"); }
+            return;
+        }
         var targetPos = new Vec3d(target.X + 0.5, target.Y, target.Z + 0.5);
         bool started = pathTraverser.NavigateTo_Async(targetPos, moveSpeed, targetDistance,
             () => { reached = true; DebugLog("reached " + target); },
@@ -107,6 +118,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     public override void FinishExecute(bool cancelled)
     {
         if (failed) retryAfterMs = entity.World.ElapsedMilliseconds + RetryDelayMs;
+        Mod?.Walkers?.Cancel(entity);
         pathTraverser.Stop();
         base.FinishExecute(cancelled);
     }

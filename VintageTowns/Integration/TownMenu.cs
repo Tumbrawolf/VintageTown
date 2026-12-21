@@ -45,6 +45,14 @@ public class GuiDialogTownMenu : GuiDialog
             ("+10 days", "/time add 10 days"),
             ("+20 days", "/time add 20 days"),
         }),
+        ("Walking", new[]
+        {
+            ("Walk person to looked-at", "/vt walk to {town} {person}"),
+            ("Build obstacle course", "/vt walk course"),
+            ("Our pathfinder on/off", "/vt walk own"),
+            ("Walk log on/off", "/vt walk debug"),
+            ("Clear path marks", "/vt walk clear"),
+        }),
         ("Checks", new[]
         {
             ("Self-check", "/vt selfcheck"),

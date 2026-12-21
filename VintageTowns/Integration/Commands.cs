@@ -335,6 +335,40 @@ public static class Commands
                     }))
                 .EndSubCommand()
 
+            .EndSubCommand()
+
+            .BeginSubCommand("walk")
+                .WithDescription("Pathfinder tests (docs/PATHFINDER.md)")
+
+                .BeginSubCommand("to")
+                    .WithDescription("Send a person to the block you are looking at, and show the route")
+                    .RequiresPlayer()
+                    .WithArgs(parsers.Word("town"), parsers.Word("person"))
+                    .HandleWith(args => WithTown(args, town => VintageTowns.Integration.Walking.WalkTests.WalkTo(api, mod, args, town, (string)args[1])))
+                .EndSubCommand()
+
+                .BeginSubCommand("course")
+                    .WithDescription("Build the obstacle course at your feet, running east")
+                    .RequiresPlayer()
+                    .HandleWith(args => VintageTowns.Integration.Walking.WalkTests.BuildCourse(api, mod, args))
+                .EndSubCommand()
+
+                .BeginSubCommand("own")
+                    .WithDescription("Switch townspeople between our pathfinder and the game's, for this session")
+                    .HandleWith(_ => VintageTowns.Integration.Walking.WalkTests.ToggleOwn(mod))
+                .EndSubCommand()
+
+                .BeginSubCommand("debug")
+                    .WithDescription("Toggle logging of routes, replans and rescues")
+                    .HandleWith(_ => VintageTowns.Integration.Walking.WalkTests.ToggleDebug(mod))
+                .EndSubCommand()
+
+                .BeginSubCommand("clear")
+                    .WithDescription("Remove the path marks")
+                    .RequiresPlayer()
+                    .HandleWith(args => VintageTowns.Integration.Walking.WalkTests.ClearPath(api, args))
+                .EndSubCommand()
+
             .EndSubCommand();
     }
 }

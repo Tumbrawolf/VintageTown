@@ -7,6 +7,7 @@ using VintageTowns.Core;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Persistence;
 using VintageTowns.Core.Planning;
+using VintageTowns.Core.Walking;
 
 int failed = 0;
 void Check(string what, bool ok) { Console.WriteLine($"{(ok ? "pass" : "FAIL")}  {what}"); if (!ok) failed++; }
@@ -249,5 +250,112 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("with no duty a person does their own job", Helping.JobToday(new NpcData { Job = "farmer" }, 5) == "farmer");
 }
 
+// ---- Walking (0.1b step 1)
+{
+    BlockCoord C(int x, int y, int z) => new(x, y, z);
+    Grid Flat(int w = 11, int d = 11) { var g = new Grid(); g.Fill(0, -1, 0, w, -1, d, Cell.Solid); return g; }   // ground is y = -1; feet at y = 0
+    WalkPath Go(Grid g, BlockCoord a, BlockCoord b, WalkProfile? pr = null, int reach = 0) => Pathfinder.Find(g, a, b, pr, reach);
+    bool Has(WalkPath pth, Move m) => pth.Steps.Any(s => s.Move == m);
+    bool NoFall(Grid g, WalkPath pth) => pth.Steps.All(s => Pathfinder.Standable(g, s.Pos.X, s.Pos.Y, s.Pos.Z, new WalkProfile()));
+
+    var flat = Flat();
+    var straight = Go(flat, C(0, 0, 0), C(5, 0, 3));
+    Check("flat ground: a route of the right length", straight.Found && straight.Steps.Count == 9);
+    Check("a place you're standing on is a route of one", Go(flat, C(2, 0, 2), C(2, 0, 2)).Steps.Count == 1);
+    Check("starting inside a wall fails with a reason", !Go(flat, C(0, -1, 0), C(3, 0, 3)).Found && Go(flat, C(0, -1, 0), C(3, 0, 3)).Why != "");
+
+    var wall = Flat(); for (int z = 0; z <= 11; z++) { wall.Set(4, 0, z, Cell.Solid); wall.Set(4, 1, z, Cell.Solid); wall.Set(4, 2, z, Cell.Solid); }
+    Check("a full wall (3 high) with no gap cannot be passed", !Go(wall, C(0, 0, 5), C(8, 0, 5)).Found);
+    wall.Set(4, 0, 6, Cell.Air); wall.Set(4, 1, 6, Cell.Air);
+    var gap = Go(wall, C(0, 0, 5), C(8, 0, 5));
+    Check("a gap in the wall is found and used", gap.Found && gap.Steps.Any(s => s.Pos.X == 4 && s.Pos.Z == 6));
+
+    // step up and down
+    var rise = Flat(); rise.Fill(5, 0, 0, 11, 0, 11, Cell.Solid);   // a one-block ledge from x = 5
+    var up1 = Go(rise, C(0, 0, 3), C(8, 1, 3));
+    Check("a one-block rise is stepped up", up1.Found && Has(up1, Move.StepUp));
+    var down1 = Go(rise, C(8, 1, 3), C(0, 0, 3));
+    Check("and stepped down again, with no drop move for one block", down1.Found && !Has(down1, Move.Drop) && NoFall(rise, down1));
+    var cliff = Flat(); cliff.Fill(5, 0, 0, 11, 1, 11, Cell.Solid);   // two blocks high: too high to step
+    Check("a two-block rise with no way up cannot be climbed", !Go(cliff, C(0, 0, 3), C(8, 2, 3)).Found);
+    var drop2 = Go(cliff, C(8, 2, 3), C(0, 0, 3));
+    Check("a two-block drop is a planned drop", drop2.Found && Has(drop2, Move.Drop));
+    var tall = Flat(); tall.Fill(5, 0, 0, 11, 4, 11, Cell.Solid);
+    Check("a five-block drop is never planned", !Go(tall, C(8, 5, 3), C(0, 0, 3)).Found);
+    var noDrop = new WalkProfile { MaxDrop = 1 };
+    Check("when drops are off, an edge is not walked off", !Go(cliff, C(8, 2, 3), C(0, 0, 3), noDrop).Found);
+
+    // stairs
+    var stairs = Flat(); stairs.Set(4, 0, 3, Cell.Step); stairs.Set(5, 0, 3, Cell.Solid); stairs.Set(5, 1, 3, Cell.Step); stairs.Set(6, 0, 3, Cell.Solid); stairs.Set(6, 1, 3, Cell.Solid);
+    var stairsUp = Go(stairs, C(3, 0, 3), C(6, 2, 3));
+    Check("stairs go up with no jump", stairsUp.Found && !Has(stairsUp, Move.StepUp));
+
+    // ladders and scaffolding
+    var ladder = Flat(); ladder.Fill(6, 0, 0, 9, 3, 11, Cell.Solid); ladder.Fill(6, 4, 0, 9, 4, 11, Cell.Solid);   // tall block, top at y = 4
+    for (int y = 0; y <= 4; y++) ladder.Set(5, y, 3, Cell.Ladder);
+    var climb = Go(ladder, C(3, 0, 3), C(7, 5, 3));
+    Check("a ladder up a wall reaches the top", climb.Found && Has(climb, Move.Climb));
+    Check("and down again", Go(ladder, C(7, 5, 3), C(3, 0, 3)).Found);
+    Check("with climbing off there is no way up", !Go(ladder, C(3, 0, 3), C(7, 5, 3), new WalkProfile { CanClimb = false }).Found);
+    Check("every step of a climb is somewhere a person can stand", NoFall(ladder, climb));
+
+    // doors
+    var room = Flat(); for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++) { if (x is 3 or 7 || z is 3 or 7) for (int y = 0; y <= 2; y++) room.Set(x, y, z, Cell.Solid); }
+    for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++) room.Set(x, 3, z, Cell.Solid);
+    Check("a sealed room can't be left", !Go(room, C(5, 0, 5), C(0, 0, 0)).Found);
+    room.Set(5, 0, 3, Cell.Door); room.Set(5, 1, 3, Cell.Door);
+    var out1 = Go(room, C(5, 0, 5), C(0, 0, 0));
+    Check("a door lets people out, and the route says so", out1.Found && Has(out1, Move.Door));
+    Check("people who can't open doors stay in", !Go(room, C(5, 0, 5), C(0, 0, 0), new WalkProfile { OpensDoors = false }).Found);
+
+    // water
+    var pond = Flat(); pond.Fill(4, 0, 0, 7, 0, 11, Cell.Water);   // a shallow wading strip
+    var wade = Go(pond, C(2, 0, 4), C(10, 0, 4));
+    Check("shallow water is waded", wade.Found && Has(wade, Move.Wade));
+    var deep = Flat(); deep.Fill(4, -1, 0, 7, -1, 11, Cell.Water); deep.Fill(4, 0, 0, 7, 0, 11, Cell.Water);
+    Check("deep water is never entered", !Go(deep, C(2, 0, 4), C(10, 0, 4)).Found);
+    var lava = Flat(); lava.Fill(4, 0, 0, 7, 0, 11, Cell.Hazard);
+    Check("lava and fire are never walked through", !Go(lava, C(2, 0, 4), C(10, 0, 4)).Found);
+    var lavaBelow = Flat(); lavaBelow.Fill(4, -1, 0, 7, -1, 11, Cell.Hazard);
+    Check("a hazard under the feet is not somewhere to stand", !Go(lavaBelow, C(2, 0, 4), C(10, 0, 4)).Found);
+
+    // pits and narrow walkways
+    var pit = Flat(); for (int x = 4; x <= 7; x++) for (int z = 0; z <= 11; z++) { pit.Set(x, -1, z, Cell.Air); }
+    Check("a wide pit across the way is not crossed", !Go(pit, C(2, 0, 4), C(10, 0, 4), new WalkProfile { MaxDrop = 1 }).Found);
+    var beam = Flat(); for (int x = 4; x <= 7; x++) for (int z = 0; z <= 11; z++) if (z != 4) beam.Set(x, -1, z, Cell.Air);
+    var across = Go(beam, C(2, 0, 4), C(10, 0, 4), new WalkProfile { MaxDrop = 1 });
+    Check("a one-wide beam over the pit is crossed", across.Found && across.Steps.All(s => s.Pos.Z == 4));
+    Check("and every step stays on the beam", across.Steps.All(s => beam.At(s.Pos.X, s.Pos.Y - 1, s.Pos.Z) == Cell.Solid));
+
+    // roads
+    var roads = Flat(); for (int x = 0; x <= 11; x++) roads.Set(x, -1, 5, Cell.Solid | Cell.Road);
+    var viaRoad = Go(roads, C(0, 0, 4), C(11, 0, 4));
+    Check("a road beside the way is taken, even though it is longer", viaRoad.Steps.Count(s => s.Pos.Z == 5) >= 10);
+    var noRoad = Go(roads, C(0, 0, 4), C(11, 0, 4), new WalkProfile { RoadFactor = 1 });
+    Check("with roads equal to open ground the short way is taken", noRoad.Steps.Count < viaRoad.Steps.Count);
+
+    // goals, reach, avoidance, limits
+    var chest = Go(flat, C(0, 0, 0), C(6, 0, 6), null, 1);
+    Check("a goal with reach stops next to it, not on it", chest.Found && chest.Steps.Last().Pos.X + chest.Steps.Last().Pos.Z == 11);
+    var avoid = new HashSet<BlockCoord> { C(1, 0, 0) };
+    var around = Pathfinder.Find(flat, C(0, 0, 0), C(2, 0, 0), null, 0, avoid);
+    Check("cells to avoid are routed around", around.Found && around.Steps.All(s => !avoid.Contains(s.Pos)));
+    var unloaded = Flat(); unloaded.Fill(4, 0, 0, 4, 1, 11, Cell.Unloaded);
+    Check("unloaded land is never planned through", !Go(unloaded, C(0, 0, 4), C(8, 0, 4)).Found);
+    var limited = Go(Flat(40, 40), C(0, 0, 0), C(35, 0, 35), new WalkProfile { MaxNodes = 50 });
+    Check("a huge search gives up instead of hanging", !limited.Found && limited.Why.StartsWith("gave up"));
+    var cheap = Go(flat, C(0, 0, 0), C(3, 0, 0));
+    Check("the route cost grows with its length", cheap.Cost > 2.9 && cheap.Cost < 3.1);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
+
+class Grid : VintageTowns.Core.Walking.IWalkWorld
+{
+    readonly Dictionary<(int, int, int), VintageTowns.Core.Walking.Cell> cells = new();
+    public void Set(int x, int y, int z, VintageTowns.Core.Walking.Cell c) { if (c == VintageTowns.Core.Walking.Cell.Air) cells.Remove((x, y, z)); else cells[(x, y, z)] = c; }
+    public void Fill(int x0, int y0, int z0, int x1, int y1, int z1, VintageTowns.Core.Walking.Cell c)
+    { for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) Set(x, y, z, c); }
+    public VintageTowns.Core.Walking.Cell At(int x, int y, int z) => cells.TryGetValue((x, y, z), out var c) ? c : VintageTowns.Core.Walking.Cell.Air;
+}

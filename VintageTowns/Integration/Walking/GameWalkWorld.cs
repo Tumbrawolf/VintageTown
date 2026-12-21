@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core.Walking;
+
+namespace VintageTowns.Integration.Walking;
+
+/// <summary>Turns the real blocks into cells the route-finder understands. Cached per search; call <see cref="Clear"/> between searches.</summary>
+public class GameWalkWorld : IWalkWorld
+{
+    private readonly IBlockAccessor blocks;
+    private readonly GameIds ids;
+    private readonly BlockPos pos = new(0, 0, 0);
+    private readonly Dictionary<(int, int, int), Cell> cache = new();
+
+    public GameWalkWorld(IBlockAccessor blocks, GameIds ids) { this.blocks = blocks; this.ids = ids; }
+
+    public void Clear() => cache.Clear();
+
+    public Cell At(int x, int y, int z)
+    {
+        var key = (x, y, z);
+        if (cache.TryGetValue(key, out var known)) return known;
+        var c = Classify(x, y, z);
+        if (cache.Count > 200_000) cache.Clear();
+        cache[key] = c;
+        return c;
+    }
+
+    private Cell Classify(int x, int y, int z)
+    {
+        if (y < 0 || y >= blocks.MapSizeY) return Cell.Unloaded;
+        pos.Set(x, y, z);
+        if (blocks.GetChunkAtBlockPos(pos) == null) return Cell.Unloaded;
+        var block = blocks.GetBlock(pos);
+        if (block == null || block.Id == 0) return Cell.Air;
+
+        string path = block.Code?.Path ?? "";
+
+        // Liquids: water can be waded, anything else (lava) hurts
+        if (block.IsLiquid())
+            return path.Contains("lava") ? Cell.Hazard : Cell.Water;
+        if (path.Contains("fire") || path.Contains("lava")) return Cell.Hazard;
+
+        if (block.Climbable) return Cell.Ladder;
+
+        // Doors and gates. Crude doors can fall off when toggled (decision 92), so they are walls to us.
+        if (path.StartsWith("door-") || path.StartsWith("door") && block.Class.Contains("Door") || path.Contains("fencegate") || path.Contains("gate-"))
+            return path.Contains("crude") ? Cell.Blocked : Cell.Door;
+        if (path.Contains("trapdoor")) return Cell.Blocked;
+
+        var boxes = block.GetCollisionBoxes(blocks, pos);
+        if (boxes == null || boxes.Length == 0) return Cell.Air;   // grass, flowers, an open door, torches
+        float top = 0;
+        foreach (var b in boxes) if (b.Y2 > top) top = b.Y2;
+        if (top > 1.05f) return Cell.Blocked;                      // fences and walls: not stood on, not walked through
+        Cell cell = top >= 0.95f ? Cell.Solid : top > 0.1f ? Cell.Step : Cell.Air;
+        if (cell != Cell.Air && ids.IsBlockIn("roadBlocks", block)) cell |= Cell.Road;
+        return cell;
+    }
+}

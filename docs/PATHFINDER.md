@@ -103,7 +103,25 @@ smooth turns and stops, with no visible jitter at doors or standing stuck.
 | 9 | **Test tools in the menu:** Walk here, the obstacle course, the path debug view, results in a window | Each button works from the test menu |
 | 10 | **One in-game test session** of the whole build (TEST-CHECKLIST part 9) | The checklist passes, and anything odd is logged |
 
-## 12. Still open
+## 12. What is built so far (0.1b, built 2026-12-21, untested in game)
+
+| Step | State |
+|---|---|
+| 1 Core route-finding (`Core/Walking`) | **Built and tested** (about 35 checks in `tools/CoreTests`) |
+| 2 World adapter (`Integration/Walking/GameWalkWorld.cs`) | Built; reads blocks into cells, road blocks from `gameids.json` |
+| 3 Walker (`TownWalkers.cs`) | Built: game's traverser for ground steps, our own climbing, doors opened ahead and closed behind |
+| 4 First proof | Test menu: the hut with a door in the course |
+| 5 Stuck handling | Built: retry, reroute (avoid the failing step), rescue to the nearest safe spot |
+| 6 Traffic | **Not built:** needs the walker proven first |
+| 7 Scaffolding from ladders | **Not built:** waits for the builder |
+| 8 Switch all walking tasks | Built, **off by default** (`OwnPathfinder`, menu toggle); `WalkTo` in `AiTaskTownBase` uses it when on |
+| 9 Test tools | Built: walk, course, path marks, on/off, log (menu section Walking) |
+| 10 In-game test | TEST-CHECKLIST part 9 |
+
+Guesses that the test will confirm or fix: that the game's traverser accepts our waypoints, that moving a person up a ladder by
+setting their position looks right, that the door toggle works for non-players, and how the block shapes are classified.
+
+## 13. Still open
 
 - How a path is scored in detail (turn costs, ladder cost, how much a road discounts), and the chunk-safe way to read blocks
   quickly. Both are for the code, with numbers tuned in the test session.

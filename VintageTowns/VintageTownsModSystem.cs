@@ -27,6 +27,9 @@ public class VintageTownsModSystem : ModSystem
 
     public TownRegistry Towns { get; } = new();
     public TownsConfig Config { get; private set; } = new();
+
+    /// <summary>Our own walker, used by townspeople when <see cref="TownsConfig.OwnPathfinder"/> is on.</summary>
+    public Integration.Walking.TownWalkers? Walkers { get; private set; }
     public SelfCheck SelfCheck { get; } = new();
     public GameIds GameIds { get; private set; } = new();
     public TownScanner? Scanner { get; private set; }
@@ -96,6 +99,7 @@ public class VintageTownsModSystem : ModSystem
                 Fields.FreeFill = api.World.GetBlock(new AssetLocation(Config.FreeFillBlock));
                 if (Fields.FreeFill == null) api.Logger.Warning("[VintageTowns] FreeFillBlock {0} not found; free filling is off", Config.FreeFillBlock);
             }
+            Walkers = new Integration.Walking.TownWalkers(api, GameIds) { };
             Highlighter = new AreaHighlighter(api, Towns);
             Gathering = new GatherFinder(api, GameIds, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);

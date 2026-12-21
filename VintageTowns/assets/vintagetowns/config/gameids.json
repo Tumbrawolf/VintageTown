@@ -5,6 +5,7 @@
 	"resinLogs": [ "game:log-resin-*" ],
 	"harvestedResinLogs": [ "game:log-resinharvested-*" ],
 	"saplings": [ "game:sapling-*" ],
+	"roadBlocks": [ "game:packeddirt*", "game:gravel-*", "game:cobblestone-*" ],
 	"crops": [ "game:crop-*" ],
 	"farmland": [ "game:farmland-*" ],
 	"fruitingBushes": [ "game:fruitingbush-*" ],

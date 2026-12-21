@@ -101,6 +101,36 @@ On by default. Everything below happens only with the setting on (`PlannerAssign
       `/vt npc job Test <name> woodcutter`. In the emergency he stays on his own work.
 - [ ] Nobody stands idle for long. If someone does, send the plan text and `/vt town info`.
 
+## 9. The pathfinder (0.1b, about 30 min)
+
+All from the test menu (Ctrl+Shift+T), section **Walking**. Needs a town with one person (menu: Create town here, Spawn
+person), standing near them. **Our pathfinder is OFF by default,** so nothing about normal play changes until you switch it on.
+
+- [ ] **The course builds.** Stand on flat ground with a clear 35 blocks east and press `Build obstacle course`. You get a
+      ledge, a tower with a ladder on its west face, a one-wide beam along the top, a second tower, a landing, and a small
+      hut with an empty doorway. Place a door in the doorway (any wood door). The ladder may face the wrong way: if you
+      can't climb it yourself, swap it for a ladder that points at the tower.
+- [ ] **Flat walk.** Look at a block on the ground a few steps away and press `Walk person to looked-at`. A window of
+      text isn't used here: the reply says how many steps and what moves; coloured boxes mark the path (blue ground,
+      orange climbs, green doors, red drops). They walk and a chat line says when they arrive, with the time.
+- [ ] **A step up.** Send them to the top of the ledge (x+3). They step up with no odd hopping.
+- [ ] **The ladder.** Send them to the top of tower A. They walk to the ladder, climb it (they glide up; no climbing
+      animation is expected yet) and step onto the tower. Then send them back to the ground: they climb down.
+- [ ] **The beam.** From the top of tower A, send them to the top of tower B. They cross the one-wide beam and never step off.
+- [ ] **Drops.** From tower B, send them to the ground east of the landing. They drop to the landing, then the ground, and
+      the route is marked red where they drop. They shouldn't be hurt.
+- [ ] **A door.** Send them into the hut, then out again. The door opens as they come near and closes after them.
+- [ ] **No route.** Look at a block inside a sealed place (take the door out, or aim at a high roof they can't reach). The
+      reply says `No route` with a reason and they stay put.
+- [ ] **Stuck.** While they walk, wall them in with blocks. After a few seconds they replan; failing that they are moved
+      to the nearest safe spot (never up onto something) and the server log says so (switch `Walk log on/off` on first).
+- [ ] **Everyday work.** Press `Our pathfinder on/off` (it says ON) and leave a town of farmers, gatherers and a woodcutter to
+      work for a game day: they should eat, work and sleep as before. Anything odd, switch it off again and tell me what happened.
+- [ ] **The game's pathfinder is back** when you press the button again, with nothing else changed.
+
+Not built yet in this build: people stepping round each other, queueing at ladders, and ladder scaffolding (that comes
+with the builder).
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one
