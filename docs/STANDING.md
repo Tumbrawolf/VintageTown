@@ -86,7 +86,9 @@ half their best. Bad opinions fade half as fast. Members don't fade.
 
 **[Jess] You ask, and the townspeople decide.**
 
-1. Ask anyone, or use the notice board. You need to be Liked and belong to no other town.
+1. Ask anyone, or use the notice board. You need to be Liked and under the member limit for towns. **[Jess] A player
+   can belong to one town by default; the number of towns is a server setting** (decision 270), with leadership and duties
+   in one only.
 2. The town gathers that evening, around the longhouse fire. You can attend.
 3. **Each adult votes by their own opinion:** yes at 35 or more. Welcoming towns 25, insular 45.
 4. **More than half** must say yes; two thirds in an insular town.
@@ -103,6 +105,9 @@ A yes starts a project for your home, the same hut the town builds for couples, 
   opinions fall daily until it's made up.
 - The town screen shows your balance in words: giving, even, owing, deep in debt.
 
+**[Jess] Duties are optional** (decision 271). The three below are the ways to give back, one a season if you choose; skipping
+them lowers standing only slowly and changes what the town offers you, and never costs you your place.
+
 **Duties, one per season, your choice:**
 - **Goods:** 20 person-days' worth
 - **Work:** 3 jobs from the notice board
@@ -117,6 +122,10 @@ chests. It repairs your home, not your own additions.
 reclaimed. Your items are returned through town storage (decision 46).
 
 **Cast out when** standing drops below Wary: one warning, 5 days to mend it, then a vote.
+
+**Killing a former townsperson [Jess: judged by their record]** (decision 273): an outcast, bandit or exile the town once knew.
+A bandit who raided the town earns standing (a service); a harmless outcast the town still misses costs it. The record
+is what they did, not that they left.
 
 ## 6. Finding out what a town wants
 

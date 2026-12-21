@@ -699,3 +699,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 267 | Claimed towns, the 30-blocks-a-day damage limit, the griefer's mark, and repair at no cost are all on by default, each a server setting | User choice (2026-12-21) |
 | 268 | An absent member keeps their town place for a server setting, default 54 in-game days of online time | User choice (2026-12-21) |
 | 269 | The awake-town load target is set from the release 0.2 load test, not guessed | User choice (2026-12-21) |
+| 270 | A player belongs to one town by default; the number of towns a player can belong to is a server setting | User choice (2026-12-21) |
+| 271 | Member duties are optional; skipping them lowers standing only slowly and never costs a place | User choice (2026-12-21) |
+| 272 | A player can lead a town only once it has 6 people; smaller towns settle things around the fire | User choice (2026-12-21) |
+| 273 | Killing a former townsperson (outcast, bandit, exile) is judged by their record: a raider earns standing, a harmless outcast the town misses costs it | User choice (2026-12-21) |

@@ -14,7 +14,8 @@ The planner still runs the town. A leader **bends** it, and nothing more:
 
 Emergencies always override the leader: food first, beds in winter, defense under attack.
 
-Towns of 5 or fewer have no leader. They settle things around the fire.
+Towns of 5 or fewer have no leader. They settle things around the fire. **[Jess] A player can't lead until the town has 6
+people** (decision 272); in a small town a player's say comes through speaking at the fire and standing.
 
 ## 2. Kinds of leader
 
