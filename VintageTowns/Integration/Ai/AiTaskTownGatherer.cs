@@ -71,7 +71,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var from = entity.Pos.XYZ;
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
-        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason);
+        bool foodFirst = npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
+        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
         if (carried != null && goal == null)

@@ -146,7 +146,7 @@ public class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
         if (areas.Count == 0)
@@ -177,13 +177,14 @@ public class GatherFinder
 
         foreach (var t in candidates.OrderBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
+            if (foodOnly && t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) continue;   // a food emergency: no sticks and stones
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
             if (!IsStillThere(t, gatherer, hand)) { if (t.Kind == GatherKind.Berries) Diagnose(t, gatherer, hand); continue; }
             reservations.TryReserve(KeyOf(t), owner, now, ReserveMs);
             reason = "";
             return t;
         }
-        reason = "nothing ripe or lying around in the gathering area";
+        reason = foodOnly ? "no ripe berries or mushrooms in the gathering area (food comes first)" : "nothing ripe or lying around in the gathering area";
         return null;
     }
 
