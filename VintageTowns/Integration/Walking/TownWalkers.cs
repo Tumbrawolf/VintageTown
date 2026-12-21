@@ -181,12 +181,11 @@ public class TownWalkers
     {
         var e = w.Entity;
         Halt(e);
-        var sp = e.ServerPos;
+        var sp = e.Pos;
         double ny = sp.Y + Math.Clamp(ty - sp.Y, -ClimbPerTick, ClimbPerTick);
         double nx = sp.X + Math.Clamp(tx - sp.X, -0.08, 0.08), nz = sp.Z + Math.Clamp(tz - sp.Z, -0.08, 0.08);
         sp.SetPos(nx, ny, nz);
         sp.Motion.Set(0, 0, 0);
-        e.Pos.SetFrom(sp);
         e.Controls.IsClimbing = true;
         e.Controls.Forward = false;
         e.OnGround = false;
