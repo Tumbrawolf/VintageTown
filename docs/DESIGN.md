@@ -284,7 +284,8 @@ Applied to all of them:
 Towns should look grown, not planned on a grid:
 - **A reserved centre:** **[Jess] a 25 by 25 square** (decision 288), the town's open middle: the well, the market stalls, the
   fire and the meeting spot. **[Jess] The longhouse, town hall and castle move to their own space** (decision 289), the civic
-  site, set beside the square and not in it (where is still to decide). This replaces the earlier "centre kept free for a hall".
+  site, set beside the square and not in it (**[Jess] on higher ground nearby,** within a short walk of the square, decision 292, so the castle later has a natural
+  place). This replaces the earlier "centre kept free for a hall".
 - **Main roads:** from the centre, main roads leave in at least 2, preferably 3, roughly
   cardinal directions. They follow the land, bending around hills, water and big trees rather than
   running dead straight, and become the town's spine. **[Jess] Main roads are 7 to 10 blocks wide** (decision 287), room for
@@ -297,6 +298,12 @@ Towns should look grown, not planned on a grid:
   and open patches.
 - **Growth outward:** new buildings fill along the roads from the centre outward; roads extend
   as the town grows.
+- **[Jess] Loose districts** (decision 293): workshops that make noise or smoke (kiln, forge, tannery) cluster downwind or at the
+  edge; homes sit nearer the square; farms lie outside.
+- **[Jess] Growth by stage and land** (decision 294): the stages (camp, hamlet, village, town; WAR.md) each allow a bigger
+  footprint, and land, food and the planner limit it.
+- **[Jess] Player claims:** where a claim sits in the way, the town offers a trade or a swap for another plot; if refused, it
+  routes around (decision 295).
 - **Job areas at the edges:** fields, forests and dig sites are placed where the land suits them
   (fields flat and near water, forestry where trees already are, dig sites where soil/clay/stone is
   exposed), with homes kept near enough to the work.
@@ -724,3 +731,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 289 | The longhouse, town hall and castle go on their own civic site beside the square, not in it | User choice (2026-12-21) |
 | 290 | Main roads start as packed earth and are upgraded as the town grows and learns | User choice (2026-12-21) |
 | 291 | Towns hug a nearby shore, terrace hillsides, and bridge streams; the edge grows from a fence to a wall | User choice (2026-12-21) |
+| 292 | The civic site sits on higher ground within a short walk of the square | User choice (2026-12-21) |
+| 293 | Towns have loose districts: smoky and noisy workshops cluster downwind or at the edge, homes nearer the square, farms outside | User choice (2026-12-21) |
+| 294 | A town's footprint grows by stage and is limited by land, food and the planner | User choice (2026-12-21) |
+| 295 | Where a player claim is in the way, the town offers a trade or swap, and routes around if refused | User choice (2026-12-21) |
