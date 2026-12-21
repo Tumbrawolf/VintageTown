@@ -55,6 +55,13 @@ settings below default to on** (decision 267), and each can be turned off:
   The earlier guess was 4 awake towns of 25 without noticeable slowdown.
 - **Admins** get commands to look at, pause, move or remove a town, and to clear a player's marks.
 
+## 4b. Difficulty and starting kit (decisions 347 to 350)
+
+- **[Jess] A forgiving first year:** a new town gets spare food, a mild first winter and no raids for a year, then it stands alone.
+- **[Jess] The starting kit is a list in the config** that servers can edit; the default is a small kit (seeds, a few tools,
+  food for a season).
+- **[Jess] Lots cost gears or equivalent goods,** as the town needs (decision 349). The base price is a number to tune in play.
+
 ## 5. Build order
 
 | # | Step | Release |

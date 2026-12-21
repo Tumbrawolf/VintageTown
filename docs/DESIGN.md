@@ -309,6 +309,8 @@ Towns should look grown, not planned on a grid:
   road goes where the plan wants it. Ruins and big water are left alone.
 - **[Jess] Loose districts** (decision 293): workshops that make noise or smoke (kiln, forge, tannery) cluster downwind or at the
   edge; homes sit nearer the square; farms lie outside.
+- **[Jess] Walls follow the edge, with a gate where each main road crosses** (decision 351). The town can grow past its walls,
+  and builds a further wall layer when it has spread too far beyond them.
 - **[Jess] Growth by stage and land** (decision 294): the stages (camp, hamlet, village, town; WAR.md) each allow a bigger
   footprint, and land, food and the planner limit it.
 - **[Jess] Player claims:** where a claim sits in the way, the town offers a trade or a swap for another plot; if refused, it
@@ -808,3 +810,10 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 344 | Only urgent events (danger, deaths) get a short chat line; everything else stays in the UI | User choice (2026-12-21) |
 | 345 | There is no guided tutorial; players learn by exploring, with the handbook available | User choice (2026-12-21) |
 | 346 | The test menu stays as an admin and debug tool, hidden unless the player has the privilege | User choice (2026-12-21) |
+| 347 | A new town has a forgiving first year: spare food, a mild first winter and no raids, then it stands alone | User choice (2026-12-21) |
+| 348 | The starting kit is a list in the config that servers can edit; the default is a small kit | User choice (2026-12-21) |
+| 349 | A lot is paid for in gears or equivalent goods, as the town needs | User choice (2026-12-21) |
+| 350 | Difficulty is not a preset yet; the forgiving first year and the editable kit are the levers | Proposed (2026-12-21) |
+| 351 | Walls follow the town's edge with a gate where each main road crosses; the town may grow past them and adds a new wall layer when it has spread too far | User choice (2026-12-21) |
+| 352 | The work day moves to 18:00 in code with the evening cooking and fire step (0.1d), not before | User choice (2026-12-21) |
+| 353 | Jess checks Cartwright's Caravan's licence; nothing is built on it until then | User choice (2026-12-21) |

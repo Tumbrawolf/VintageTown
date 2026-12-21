@@ -161,4 +161,4 @@ game once and shipped.
 
 ## 10. Still open
 
-1. Can a town extend a longhouse, or only build another?
+1. ~~Can a town extend a longhouse, or only build another?~~ By site (decision 253).
