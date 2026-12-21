@@ -634,6 +634,39 @@ mapped, and reports separately.
 
 **Not built yet:** the prospector job and all of the above.
 
-## Roles not yet gone through
+## Adventurer
 
-Adventurer (DESIGN.md) has not been asked about yet.
+Seeks out ruins that scouts found. Prefers to travel in groups, is better at combat, and can escort other roles outside
+town for a cost (DESIGN.md). Turns scouted ruins into loot and lost knowledge (books).
+
+**Routine [Jess]: all four.**
+- **Explore ruins:** goes to ruins scouts found, clears dangers, and brings back loot and lost knowledge such as books.
+- **Escort for a cost:** escorts other roles (scouts, prospectors, traders) outside town for a fee.
+- **Fight and clear:** takes on bandit camps and dangerous creatures beyond the walls, with a party.
+- **Tell stories:** brings back tales, maps and rumours, which feed knowledge, morale and the notice board.
+
+**Parties [Jess]: in parties, by their own choice.** Groups of two or more decide for themselves from the known sites;
+the town gets what they bring back. (Not planner-assigned, unlike the hunter's urgent trips.)
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Combat:** better in a fight, and better in a group than a guard of equal gear.
+- **Exploring ruins:** spots traps, secret rooms and valuables, and avoids ruins' dangers.
+- **Survival:** longer trips with fewer losses to hunger, cold and injury.
+- **Lore and appraisal:** knows what finds are worth, and can read old books and signs.
+
+**Limits [Jess]:**
+- **Known ruins:** goes only to ruins scouts found; with none known there is nothing to do.
+- **Gear and supplies:** needs arms, armour, food and light from the town, and takes a share of what they find.
+- **Risk of death:** many don't return; losing one costs the town skill, gear and morale.
+- **Must come home:** returns to share the finds; loot and knowledge found are lost if they die.
+
+**Not built yet:** the adventurer job and all of the above.
+
+## Still open
+
+- **Woodcutter:** mark dedicated resin trees to tap?
+- **Doctor:** "convert poisonous items and rotate into usable tinctures": rotten, or something else?
+- **Miner:** the minimum depth below the surface before they branch off.
+- **Builder:** the pathfinder rework for climbing and building (decision 192).
+- Several jobs name needs the planner doesn't have yet: plant more trees, firewood, clay, ore, paper and ink, hides and
+  flax, and pens. Each needs a line in `Adviser.Needs` and in `Helping.RoleJobs` when its job is built.
