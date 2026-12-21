@@ -404,6 +404,31 @@ public class TownWalkers
         if (blockers.Count == 0) { w.BlockedSince = 0; return false; }
         if (w.BlockedSince == 0) { w.BlockedSince = now; Log($"#{e.EntityId} has {blockers.Count} in the way at {step.Pos}"); }
         long blocked = now - w.BlockedSince;
+        // On a narrow way (a beam, a one-wide corridor) two people can't pass: never push, never step round
+        var here = StartOf(e);
+        bool narrow = IsNarrow(step.Pos) || (here != null && IsNarrow(here.Value));
+        if (narrow)
+        {
+            // Everyone in the way is going the same way (a queue): wait behind them. No backing off, no asking, no turning back.
+            bool queue = blockers.All(b => active.TryGetValue(b.EntityId, out var bw) && SameWay(w, bw));
+            if (!queue)
+            {
+                // Someone standing still on it (they have arrived, or are working): ask them to step aside, then wait
+                if (blocked > YieldAfterMs) foreach (var b in blockers.Where(b => !active.ContainsKey(b.EntityId))) AskToMove(w, b, now);
+                // Someone coming the other way: the one who has given way least yields and backs off to a wide spot
+                bool oncoming = blockers.Any(b => active.TryGetValue(b.EntityId, out var bw) && !SameWay(w, bw));
+                if (oncoming && blocked > YieldAfterMs && w.Retreats < MaxRetreats && IsYielder(w, blockers) && Retreat(w, now))
+                {
+                    w.Retreats++;
+                    w.BlockedSince = 0;
+                    return true;
+                }
+            }
+            if (blocked > NarrowPushOnMs) return false;   // a very long standoff: better to try than to stand for ever
+            HoldStill(w, now);
+            return true;
+        }
+
         if (blocked > SidestepAfterMs && w.Sidesteps < MaxSidesteps && Sidestep(w, step, blockers))
         {
             w.Sidesteps++;
@@ -411,28 +436,23 @@ public class TownWalkers
             return true;
         }
 
-        // On a narrow way (a beam, a one-wide corridor) two people can't pass: never push, one of them backs off
-        var here = StartOf(e);
-        bool narrow = IsNarrow(step.Pos) || (here != null && IsNarrow(here.Value));
-        if (narrow)
-        {
-            // Someone standing still on it (they have arrived, or are working): ask them to step aside, then wait
-            if (blocked > YieldAfterMs) foreach (var b in blockers.Where(b => !active.ContainsKey(b.EntityId))) AskToMove(w, b, now);
-            bool walkerAmongThem = blockers.Any(b => active.ContainsKey(b.EntityId));
-            if (walkerAmongThem && blocked > YieldAfterMs && w.Retreats < MaxRetreats && IsYielder(w, blockers) && Retreat(w, now))
-            {
-                w.Retreats++;
-                w.BlockedSince = 0;
-                return true;
-            }
-            if (blocked > NarrowPushOnMs) return false;   // a very long standoff: better to try than to stand for ever
-            HoldStill(w, now);
-            return true;
-        }
-
         if (blocked > PushOnAfterMs + (e.EntityId % 3) * 1500) return false;   // nobody gave way: carry on and let the game's physics sort it out
         HoldStill(w, now);
         return true;
+    }
+
+    /// <summary>Which way (along x or z) this walk is heading right now; (0, 0) if unknown or climbing.</summary>
+    private static (int, int) Heading(Walk w)
+    {
+        if (w.Index < 1 || w.Index >= w.Path.Steps.Count) return (0, 0);
+        var a = w.Path.Steps[w.Index - 1].Pos; var b = w.Path.Steps[w.Index].Pos;
+        return (Math.Sign(b.X - a.X), Math.Sign(b.Z - a.Z));
+    }
+
+    private bool SameWay(Walk a, Walk b)
+    {
+        var (ax, az) = Heading(a); var (bx, bz) = Heading(b);
+        return (ax, az) != (0, 0) && (ax, az) == (bx, bz);
     }
 
     private bool IsNarrow(BlockCoord c) { world.Clear(); return NarrowAt(c); }
