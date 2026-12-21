@@ -142,6 +142,16 @@ People still take on two jobs in smaller towns. No role is ever required for a t
 
 Homes, adventurers and the new roles aren't in the simulation.
 
+## 6b. How it shows (decisions 338 to 341)
+
+- **[Jess] Traits show only in words** ("a militant village"), in dialogue, history and the town screen; never as numbers or
+  sliders.
+- **[Jess] Home happiness shows two ways:** a person window (job, mood, home score, what they like or lack) and a plaque by the
+  door listing who lives there, a comfort rating and what is missing.
+- **[Jess] Cults are flagged by the town:** the doctor or leader posts rumours on the notice board, and players choose to help
+  or ignore.
+- **[Jess] Adventurers are flavour and danger:** they come and go, bring stories and goods, trade, and sometimes die. No quests.
+
 ## 7. Build order for 0.9
 
 | # | Step | Done when |

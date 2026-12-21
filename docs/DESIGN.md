@@ -799,3 +799,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 335 | Town animals belong to the town; taking or killing them costs standing, and members may buy or trade from the herder | User choice (2026-12-21) |
 | 336 | Each autumn the herder culls to what the winter feed allows, and brings animals in for storms and nights | User choice (2026-12-21) |
 | 337 | If the herder is lost, the planner puts an apprentice on the herd straight away | User choice (2026-12-21) |
+| 338 | Town traits show only in words, never as numbers or sliders | User choice (2026-12-21) |
+| 339 | Home happiness shows in a person window and on a plaque by the door | User choice (2026-12-21) |
+| 340 | The town warns of cult rumours on the notice board and players choose to help or ignore | User choice (2026-12-21) |
+| 341 | Adventurers are flavour and danger (stories, goods, trade, sometimes death), with no quests | User choice (2026-12-21) |
