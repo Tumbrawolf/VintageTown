@@ -37,6 +37,8 @@ public class TownWalkers
     private readonly Dictionary<(char, int, int), long> claims = new();
     /// <summary>Times each person has given way since they last got where they were going. More gives way less, so nobody always loses.</summary>
     private readonly Dictionary<long, int> gaveWay = new();
+    /// <summary>Narrow stretches (a beam) in use, with who is on them and which way they go: the same way may follow, the other way waits.</summary>
+    private readonly Dictionary<BlockCoord, List<(long Id, int Dx, int Dz)>> lanes = new();
 
     /// <summary>Log each plan, replan and rescue to the server log.</summary>
     public bool Debug;
@@ -56,6 +58,8 @@ public class TownWalkers
         public HashSet<(char, int, int)> Claimed = new();
         public long WaitStart, BlockedSince, PauseUntil; public int Sidesteps, Retreats;
         public BlockCoord? RetreatCell; public bool ResumePending;
+        public HashSet<BlockCoord> LaneCells = new(); public long LaneWaitStart;
+        public WalkPath? NarrowFor; public bool[] Narrow = Array.Empty<bool>();
         public AiTaskManager? Held; public ActionBoolReturn<IAiTask>? Veto;
     }
 
@@ -334,6 +338,15 @@ public class TownWalkers
     {
         foreach (var k in w.Claimed) if (claims.TryGetValue(k, out var o) && o == w.Entity.EntityId) claims.Remove(k);
         w.Claimed.Clear();
+        foreach (var c in w.LaneCells.ToList()) ReleaseLane(w, c);
+    }
+
+    private void ReleaseLane(Walk w, BlockCoord c)
+    {
+        w.LaneCells.Remove(c);
+        if (!lanes.TryGetValue(c, out var list)) return;
+        list.RemoveAll(o => o.Id == w.Entity.EntityId);
+        if (list.Count == 0) lanes.Remove(c);
     }
 
     private bool ClaimedByOther(Walk w, (char, int, int) k) =>
@@ -380,6 +393,9 @@ public class TownWalkers
         }
         w.WaitStart = 0;
 
+        // 1b. Narrow stretches are used one way at a time
+        if (step.Move != Move.Climb && LaneHold(w, now)) return true;
+
         // 2. People in the way of the next step (not on a ladder, and not for the very last step: that's their destination)
         if (step.Move == Move.Climb || w.Index >= w.Path.Steps.Count - 1) { w.BlockedSince = 0; return false; }
         var blockers = Blockers(w, tx, ty, tz);
@@ -414,9 +430,63 @@ public class TownWalkers
         return true;
     }
 
-    private bool IsNarrow(BlockCoord c)
+    private bool IsNarrow(BlockCoord c) { world.Clear(); return NarrowAt(c); }
+
+    /// <summary>Which steps of the route are on a narrow way. Worked out once per route.</summary>
+    private bool[] NarrowFlags(Walk w)
     {
-        world.Clear();
+        if (!ReferenceEquals(w.NarrowFor, w.Path))
+        {
+            world.Clear();
+            w.Narrow = w.Path.Steps.Select(st => st.Move != Move.Climb && st.Move != Move.Door && NarrowAt(st.Pos)).ToArray();
+            w.NarrowFor = w.Path;
+        }
+        return w.Narrow;
+    }
+
+    /// <summary>A narrow stretch ahead is entered only if nobody is coming the other way on it; the same way may follow in.</summary>
+    private bool LaneHold(Walk w, long now)
+    {
+        if (w.RetreatCell != null) return false;
+        var e = w.Entity;
+        var narrow = NarrowFlags(w);
+        var steps = w.Path.Steps;
+
+        if (w.LaneCells.Count > 0)   // let go of what we have walked off
+        {
+            var ahead = new HashSet<BlockCoord>();
+            for (int i = Math.Max(0, w.Index - 1); i < steps.Count; i++) ahead.Add(steps[i].Pos);
+            foreach (var c in w.LaneCells.Where(c => !ahead.Contains(c)).ToList()) ReleaseLane(w, c);
+        }
+
+        for (int j = Math.Max(w.Index, 1); j < Math.Min(steps.Count, w.Index + 3); j++)
+        {
+            if (j >= narrow.Length || !narrow[j] || w.LaneCells.Contains(steps[j].Pos)) continue;
+            int dx = Math.Sign(steps[j].Pos.X - steps[j - 1].Pos.X), dz = Math.Sign(steps[j].Pos.Z - steps[j - 1].Pos.Z);
+            var run = new List<BlockCoord>();
+            for (int k = j; k < steps.Count && k < narrow.Length && narrow[k] && run.Count < 32; k++) run.Add(steps[k].Pos);
+            bool conflict = run.Any(c => lanes.TryGetValue(c, out var list) &&
+                list.Any(o => o.Id != e.EntityId && active.ContainsKey(o.Id) && (o.Dx != dx || o.Dz != dz)));
+            if (conflict)
+            {
+                if (w.LaneWaitStart == 0) { w.LaneWaitStart = now; Log($"#{e.EntityId} waits for the narrow way at {steps[j].Pos} to clear"); }
+                if (now - w.LaneWaitStart < MaxQueueMs) { HoldStill(w, now); return true; }
+                Log($"#{e.EntityId} waited too long for the narrow way; going anyway");
+            }
+            foreach (var c in run)
+            {
+                if (!lanes.TryGetValue(c, out var list)) lanes[c] = list = new();
+                list.Add((e.EntityId, dx, dz));
+                w.LaneCells.Add(c);
+            }
+            break;
+        }
+        w.LaneWaitStart = 0;
+        return false;
+    }
+
+    private bool NarrowAt(BlockCoord c)
+    {
         bool Open(int dx, int dz)
         {
             foreach (int dy in new[] { 0, -1, 1 })
