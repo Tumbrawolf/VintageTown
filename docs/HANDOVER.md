@@ -87,6 +87,10 @@ With `PlannerAssignsJobs` true (the default), for each loaded town, about once p
 
 ## Practical notes
 
+- **[Jess] Where possible, put things in the UI, not chat text or typed commands** (decision 317). Long answers go in the
+  scrollable window, test actions are buttons in the test menu (`Integration/TownMenu.cs`), and explanations belong in
+  handbook pages. Keep the `/vt` command underneath for scripts and the console.
+
 - `tools/CoreTests` (`dotnet run` in that folder) runs the rules without the game; run it before every commit.
   Files use CRLF line endings; keep them.
 - Commit messages from PowerShell: write them to a file as UTF-8 **without a BOM** and use `git commit -F`, or use

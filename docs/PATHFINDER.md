@@ -40,12 +40,14 @@ Giving up the task is the last step, and it releases their reservations so the p
 
 ## 5. Testing
 
-**[Jess] All four** (decision 316):
-- **A walk command:** `/vt npc walk <town> <name> <x y z>` sends a person to a spot and reports success, time and steps.
-- **A test obstacle course:** a command that builds a course (stairs, ladder, door, drop, scaffold, gap, narrow walkway) to
-  run people through.
+**[Jess] All four** (decision 316), **and through the UI, not typed commands** (decision 317): each is a button in the test menu
+(Ctrl+Shift+T) with its result in a window, and the matching `/vt` command stays underneath for scripts.
+- **A walk test:** the "Walk here" button sends the chosen person to the block you are looking at; a window reports success,
+  time and steps (`/vt npc walk <town> <name> <x y z>` does the same).
+- **A test obstacle course:** a button that builds a course (stairs, ladder, door, drop, scaffold, gap, narrow walkway) at your
+  feet to run people through.
 - **Unit tests on a fake world:** `tools/CoreTests` runs the route-finding on small made-up block grids.
-- **A debug view:** shows the planned path and where it failed (particles or markers), toggled by a command.
+- **A debug view:** shows the planned path and where it failed (particles or markers), toggled by a button in the menu.
 
 Per the build rule, it is tested as a whole in one in-game session once built (decision 311).
 

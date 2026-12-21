@@ -778,3 +778,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 314 | NPCs must be able to climb ladders and scaffolding, use stairs and steps, open doors and gates, handle drops, gaps and water, follow narrow walkways, and never walk off edges or into pits | User choice (2026-12-21) |
 | 315 | A stuck NPC retries, then reroutes, then is rescued to the nearest safe spot (never a roof) | User choice (2026-12-21) |
 | 316 | The pathfinder is tested with a walk command, an obstacle course, unit tests on a fake world, and a debug view | User choice (2026-12-21) |
+| 317 | Where possible, features are put in the UI (windows, menu buttons, handbook pages) instead of chat text and typed commands; commands stay underneath for scripts | User choice (2026-12-21) |
