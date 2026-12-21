@@ -96,7 +96,8 @@ half their best. Bad opinions fade half as fast. Members don't fade.
    after 5 days.
 
 A yes starts a project for your home, the same hut the town builds for couples, on a 12 × 12 plot. **[Jess] You buy the lot**
-(decision 298): the price scales with its size, the town offers a few places, and you pick one.
+(decisions 298 and 301): joining only unlocks buying one; nothing is free. The price scales with its size and is paid in gears or
+goods, the town offers a few places, and you pick one.
 
 ## 5. Membership
 

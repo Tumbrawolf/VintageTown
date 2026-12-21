@@ -305,14 +305,19 @@ Towns should look grown, not planned on a grid:
 - **[Jess] A player buys a lot** (decision 298): the price scales with its size, the town offers several places to choose from,
   and the player picks one.
 - **[Jess] Ruins are landmarks** (decision 299): the town leaves them be and builds around them, and earns gears when
-  travellers visit them. (For trees, gullies and other obstacles the default is to bend around or clear what can be cleared;
-  not yet confirmed.)
+  travellers visit them. **[Jess] Everything clearable is cleared** (decision 300): trees, rocks and rubble are removed, gullies filled or bridged, and the
+  road goes where the plan wants it. Ruins and big water are left alone.
 - **[Jess] Loose districts** (decision 293): workshops that make noise or smoke (kiln, forge, tannery) cluster downwind or at the
   edge; homes sit nearer the square; farms lie outside.
 - **[Jess] Growth by stage and land** (decision 294): the stages (camp, hamlet, village, town; WAR.md) each allow a bigger
   footprint, and land, food and the planner limit it.
 - **[Jess] Player claims:** where a claim sits in the way, the town offers a trade or a swap for another plot; if refused, it
   routes around (decision 295).
+- **[Jess] The square** (decisions 302 and 303): stalls (the town's and members') line its edge, with the well and fire in the
+  middle. It is the gathering place for the yearly leader gathering, feasts and the notice board. Roads open into it so
+  caravans can load, unload and turn. A small shrine or monument stands in it, with remembrance markers (REMEMBRANCE.md).
+- **[Jess] Services** (decision 304): wells in the square and at road junctions so nobody is far from water; lamps or torches at
+  junctions and along main roads; fire pits in the square and at the longhouse as meeting points.
 - **Job areas at the edges:** fields, forests and dig sites are placed where the land suits them
   (fields flat and near water, forestry where trees already are, dig sites where soil/clay/stone is
   exposed), with homes kept near enough to the work.
@@ -748,3 +753,8 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 297 | Lots are marked along roads; a back road opens more lots behind the main road every 2 or 3 buildings; houses prefer side roads without a hard limit | User choice (2026-12-21) |
 | 298 | A player buys a lot whose price scales with its size; the town offers options and the player picks one | User choice (2026-12-21) |
 | 299 | Ruins are landmarks, and a town earns gears when travellers visit them | User choice (2026-12-21) |
+| 300 | The layout clears everything clearable (trees, rocks, rubble), fills or bridges gullies, and leaves ruins and big water alone | User choice (2026-12-21) |
+| 301 | Joining a town only unlocks buying a lot; no lot is free, and the price scales with its size | User choice (2026-12-21) |
+| 302 | The square has stalls around its edge, hosts gatherings and the notice board, opens to roads for caravans, and holds a shrine or monument | User choice (2026-12-21) |
+| 303 | Roads open into the square so caravans can load, unload and turn | User choice (2026-12-21) |
+| 304 | Wells stand in the square and at junctions, lamps along main roads, and fire pits in the square and at the longhouse | User choice (2026-12-21) |
