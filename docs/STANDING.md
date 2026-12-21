@@ -95,7 +95,8 @@ half their best. Bad opinions fade half as fast. Members don't fade.
 5. **If refused,** people tell you why, for example "Marta hasn't forgiven the broken fence". Ask again
    after 5 days.
 
-A yes starts a project for your home, the same hut the town builds for couples, on a 12 × 12 plot.
+A yes starts a project for your home, the same hut the town builds for couples, on a 12 × 12 plot. **[Jess] You buy the lot**
+(decision 298): the price scales with its size, the town offers a few places, and you pick one.
 
 ## 5. Membership
 

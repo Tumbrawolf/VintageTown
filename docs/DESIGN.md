@@ -297,7 +297,16 @@ Towns should look grown, not planned on a grid:
   slightly offset and turned; spacing is uneven (a minimum gap, no fixed grid), giving clusters
   and open patches.
 - **Growth outward:** new buildings fill along the roads from the centre outward; roads extend
-  as the town grows.
+  as the town grows. **[Jess] Roads are planned stretch by stretch, when the town needs them** (decision 296). **Main roads
+  stay as straight as the land allows; side roads may curve and wind.**
+- **[Jess] Lots along the roads** (decision 297): the town marks lots along a road first, so roads and buildings never overlap.
+  **Every 2 or 3 buildings a back road opens up more lots behind the main road.** Houses prefer side roads, a preference
+  and not a hard limit.
+- **[Jess] A player buys a lot** (decision 298): the price scales with its size, the town offers several places to choose from,
+  and the player picks one.
+- **[Jess] Ruins are landmarks** (decision 299): the town leaves them be and builds around them, and earns gears when
+  travellers visit them. (For trees, gullies and other obstacles the default is to bend around or clear what can be cleared;
+  not yet confirmed.)
 - **[Jess] Loose districts** (decision 293): workshops that make noise or smoke (kiln, forge, tannery) cluster downwind or at the
   edge; homes sit nearer the square; farms lie outside.
 - **[Jess] Growth by stage and land** (decision 294): the stages (camp, hamlet, village, town; WAR.md) each allow a bigger
@@ -735,3 +744,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 293 | Towns have loose districts: smoky and noisy workshops cluster downwind or at the edge, homes nearer the square, farms outside | User choice (2026-12-21) |
 | 294 | A town's footprint grows by stage and is limited by land, food and the planner | User choice (2026-12-21) |
 | 295 | Where a player claim is in the way, the town offers a trade or swap, and routes around if refused | User choice (2026-12-21) |
+| 296 | Roads are planned stretch by stretch as needed; main roads stay straight where the land allows, side roads may curve and wind | User choice (2026-12-21) |
+| 297 | Lots are marked along roads; a back road opens more lots behind the main road every 2 or 3 buildings; houses prefer side roads without a hard limit | User choice (2026-12-21) |
+| 298 | A player buys a lot whose price scales with its size; the town offers options and the player picks one | User choice (2026-12-21) |
+| 299 | Ruins are landmarks, and a town earns gears when travellers visit them | User choice (2026-12-21) |
