@@ -112,7 +112,7 @@ smooth turns and stops, with no visible jitter at doors or standing stuck.
 | 3 Walker (`TownWalkers.cs`) | Built: game's traverser for ground steps, our own climbing, doors opened ahead and closed behind |
 | 4 First proof | Test menu: the hut with a door in the course |
 | 5 Stuck handling | Built: retry, reroute (avoid the failing step), rescue to the nearest safe spot |
-| 6 Traffic | Built, untested: one person at a time on a ladder or through a door (the rest wait, up to 12 s); people in the way get 1.2 s, then a sidestep route (up to 3 per walk), then the walker pushes on after 4 to 7 s. **Not built:** avoiding danger (waits for DANGER.md) and making way for carts and herds (no carts or herds yet). Test button: Send everyone to looked-at |
+| 6 Traffic | Built, untested: one person at a time on a ladder or through a door (the rest wait, up to 12 s); people in the way get 1.2 s, then a sidestep route (up to 3 per walk, never dropping off an edge), then the walker pushes on after 4 to 7 s. **On a narrow way** (a beam or one-wide corridor) there is no pushing past and no sidestep: after 1.5 s the lower id backs off to the nearest wide spot, waits 3.5 s and sets off again; the other waits (up to 20 s) **Not built:** avoiding danger (waits for DANGER.md) and making way for carts and herds (no carts or herds yet). Test button: Send everyone to looked-at |
 | 7 Scaffolding from ladders | **Not built:** waits for the builder |
 | 8 Switch all walking tasks | Built; tested in the menu and in everyday work (gathering, tilling); **on by default** (`OwnPathfinder` setting, menu toggle to fall back to the game's); `WalkTo` in `AiTaskTownBase` uses it when on |
 | 9 Test tools | Built: walk, course, path marks, on/off, log (menu section Walking) |

@@ -25,11 +25,14 @@ public class TownWalkers
     private const int StuckMs = 3500, MaxReplans = 2;
     // Traffic (decision 319)
     private const int SidestepAfterMs = 1200, PushOnAfterMs = 4000, MaxQueueMs = 12000, MaxSidesteps = 3;
+    private const int YieldAfterMs = 1500, NarrowPushOnMs = 20000, RetreatPauseMs = 3500, MaxRetreats = 3;
 
     private readonly ICoreServerAPI api;
     private readonly GameWalkWorld world;
     private readonly Dictionary<long, Walk> active = new();
     private readonly WalkProfile profile = new();
+    /// <summary>For routes round people: never drop off an edge to get past someone.</summary>
+    private readonly WalkProfile sidestepProfile = new() { MaxDrop = 0 };
     /// <summary>Ladders and doors in use: ('L' or 'D', x, z) to the entity that has it. One at a time; the rest queue.</summary>
     private readonly Dictionary<(char, int, int), long> claims = new();
 
@@ -49,7 +52,8 @@ public class TownWalkers
         public List<BlockPos> OpenedDoors = new();
         public List<string>? WalkAnims;
         public HashSet<(char, int, int)> Claimed = new();
-        public long WaitStart, BlockedSince; public int Sidesteps;
+        public long WaitStart, BlockedSince, PauseUntil; public int Sidesteps, Retreats;
+        public BlockCoord? RetreatCell; public bool ResumePending;
         public AiTaskManager? Held; public ActionBoolReturn<IAiTask>? Veto;
     }
 
@@ -187,7 +191,18 @@ public class TownWalkers
         var pos = e.Pos;
         long now = api.World.ElapsedMilliseconds;
 
-        if (w.Index >= w.Path.Steps.Count) { Finish(w, true); return; }
+        if (w.ResumePending)
+        {
+            if (now < w.PauseUntil) { HoldStill(w, now); return; }
+            w.ResumePending = false;
+            var back = StartOf(e);
+            var again = back == null ? null : (WalkPath?)Plan(back.Value, w.Goal, w.Reach, w.Avoid);
+            if (again is { Found: true }) { Log($"#{e.EntityId} sets off again after making way"); w.Path = again; w.Index = 1; w.IssuedFor = -1; w.LastMoveMs = now; }
+            else Finish(w, false);
+            return;
+        }
+
+        if (w.Index >= w.Path.Steps.Count) { Reached(w, now); return; }
         var step = w.Path.Steps[w.Index];
         double tx = step.Pos.X + 0.5, tz = step.Pos.Z + 0.5, ty = step.Pos.Y;
         double dx = tx - pos.X, dz = tz - pos.Z, dy = ty - pos.Y;
@@ -205,7 +220,7 @@ public class TownWalkers
             w.Index++;
             w.IssuedFor = -1;
             w.LastMoveMs = now;
-            if (w.Index >= w.Path.Steps.Count) { Finish(w, true); return; }
+            if (w.Index >= w.Path.Steps.Count) { Reached(w, now); return; }
             step = w.Path.Steps[w.Index];
             tx = step.Pos.X + 0.5; tz = step.Pos.Z + 0.5; ty = step.Pos.Y;
         }
@@ -374,9 +389,75 @@ public class TownWalkers
             w.BlockedSince = 0;
             return true;
         }
+
+        // On a narrow way (a beam, a one-wide corridor) two people can't pass: never push, one of them backs off
+        var here = StartOf(e);
+        bool narrow = IsNarrow(step.Pos) || (here != null && IsNarrow(here.Value));
+        if (narrow)
+        {
+            if (blocked > YieldAfterMs && w.Retreats < MaxRetreats && IsYielder(w, blockers) && Retreat(w, now))
+            {
+                w.Retreats++;
+                w.BlockedSince = 0;
+                return true;
+            }
+            if (blocked > NarrowPushOnMs) return false;   // a very long standoff: better to try than to stand for ever
+            HoldStill(w, now);
+            return true;
+        }
+
         if (blocked > PushOnAfterMs + (e.EntityId % 3) * 1500) return false;   // nobody gave way: carry on and let the game's physics sort it out
         HoldStill(w, now);
         return true;
+    }
+
+    private bool IsNarrow(BlockCoord c)
+    {
+        world.Clear();
+        bool Open(int dx, int dz)
+        {
+            foreach (int dy in new[] { 0, -1, 1 })
+                if (Pathfinder.Standable(world, c.X + dx, c.Y + dy, c.Z + dz, profile)) return true;
+            return false;
+        }
+        bool xp = Open(1, 0), xm = Open(-1, 0), zp = Open(0, 1), zm = Open(0, -1);
+        int n = (xp ? 1 : 0) + (xm ? 1 : 0) + (zp ? 1 : 0) + (zm ? 1 : 0);
+        return n <= 2 && (xp || xm) != (zp || zm);   // room along one line only
+    }
+
+    /// <summary>Who gives way: the lower id backs off, and anyone who isn't a walker (a player, an animal, someone working) can't, so we do.</summary>
+    private bool IsYielder(Walk w, List<Entity> blockers) =>
+        blockers.All(b => !active.ContainsKey(b.EntityId) || w.Entity.EntityId < b.EntityId);
+
+    /// <summary>Walks back to the nearest wide spot along the way we came, to let the other person through.</summary>
+    private bool Retreat(Walk w, long now)
+    {
+        var start = StartOf(w.Entity);
+        if (start == null) return false;
+        BlockCoord? safe = null;
+        for (int i = Math.Min(w.Index - 1, w.Path.Steps.Count - 1); i >= 0 && safe == null; i--)
+        {
+            var c = w.Path.Steps[i].Pos;
+            if (!IsNarrow(c)) safe = c;
+        }
+        safe ??= w.Path.Steps[0].Pos;
+        if (safe.Value.Equals(start.Value)) return false;
+        world.Clear();
+        var path = Pathfinder.Find(world, start.Value, safe.Value, sidestepProfile, 0, null);
+        if (!path.Found) return false;
+        Log($"#{w.Entity.EntityId} backs off to {safe} to let someone pass ({path.Steps.Count} steps)");
+        w.Path = path; w.Index = 1; w.IssuedFor = -1; w.RetreatCell = safe;
+        return true;
+    }
+
+    /// <summary>A walk reached its end: the real end, or the wide spot we backed off to (then wait a moment and set off again).</summary>
+    private void Reached(Walk w, long now)
+    {
+        if (w.RetreatCell == null) { Finish(w, true); return; }
+        w.RetreatCell = null;
+        w.ResumePending = true;
+        w.PauseUntil = now + RetreatPauseMs;
+        HoldStill(w, now);
     }
 
     private List<Entity> Blockers(Walk w, double tx, double ty, double tz) =>
@@ -391,7 +472,8 @@ public class TownWalkers
         var avoid = new HashSet<BlockCoord>(w.Avoid) { step.Pos };
         foreach (var b in blockers) avoid.Add(new BlockCoord((int)Math.Floor(b.Pos.X), (int)Math.Floor(b.Pos.Y + 0.05), (int)Math.Floor(b.Pos.Z)));
         avoid.Remove(start.Value);
-        var path = Plan(start.Value, w.Goal, w.Reach, avoid);
+        world.Clear();
+        var path = Pathfinder.Find(world, start.Value, w.Goal, sidestepProfile, w.Reach, avoid);
         if (!path.Found) return false;
         Log($"#{w.Entity.EntityId} steps round {blockers.Count} in the way: new route of {path.Steps.Count} steps");
         w.Path = path; w.Index = 1; w.IssuedFor = -1;
