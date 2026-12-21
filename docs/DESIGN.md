@@ -652,3 +652,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 220 | Clothiers tan and cure hides, spin, weave and sew, clothe the town, and make leather goods and bandages | User choice (2026-12-21) |
 | 221 | Clothing gives warmth in winter, morale, visible looks, and trade value | User choice (2026-12-21) |
 | 222 | Clothiers improve in craft quality, tanning and cloth knowledge, speed and economy, and design and fashion; limited by hides, flax and wool, tanning supplies, and tools and workshop | User choice (2026-12-21) |
+| 223 | Architects plan the town, design buildings, direct builders, and chisel detail | User choice (2026-12-21) |
+| 224 | Each architect leans toward a distinct style, so towns look different from each other | User choice (2026-12-21) |
+| 225 | Architects improve in design quality, planning and layout, chiselling and detail, and speed and economy; limited by town size and iron, knowledge, materials and builders, and land and law | User choice (2026-12-21) |

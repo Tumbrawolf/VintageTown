@@ -402,3 +402,32 @@ and flax, plus wool if a wool mod is installed (ANIMALS.md).
 - Not chosen: a town-size limit (the roughly-12-people arrival in DEPTH.md still sets when the role starts).
 
 **Not built yet:** the clothier job and all of the above.
+
+## Architect
+
+An advanced builder, needed for chiselled detail. Arrives at about 16 people, with iron, and takes planning over from the
+builder: finer buildings, chiselled detail, and the hall at the centre (DEPTH.md). Planned for release 0.9.
+
+**Routine [Jess]: all four.**
+- **Plan the town:** takes over layout planning from the builder: sites, roads, plots, and where the next buildings go.
+- **Design buildings:** draws up finer buildings and the hall, choosing materials and details for each.
+- **Direct builders:** oversees builds, marks out sites and checks the work, while builders do the labour.
+- **Chisel detail:** does the fine stone and wood detailing themselves (chiselled blocks, trim, carvings).
+
+**Look [Jess]: distinct town style.** Each architect leans toward a style (materials, roofs, layout), so towns look
+different from each other.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Design quality:** finer, more efficient and more beautiful buildings.
+- **Planning and layout:** better use of land, roads and defence, and growth that doesn't box the town in.
+- **Chiselling and detail:** more intricate chiselled work and decoration.
+- **Speed and economy:** faster planning with less wasted material.
+
+**Limits [Jess]:**
+- **Town size and iron:** appears only at about 16 people and with iron tools (DEPTH.md).
+- **Knowledge:** can design only what the town has learned; books and travel add new styles.
+- **Materials and builders:** needs materials in storage and skilled builders to carry out the plans.
+- **Land and law:** must fit plots, other towns' claims and players' builds; won't build on claimed land.
+
+**Not built yet:** the architect job and all of the above. There is no town layout code yet (roadmap step 9), so the architect's
+planning waits for that, and for the pathfinder work in the builder's note.
