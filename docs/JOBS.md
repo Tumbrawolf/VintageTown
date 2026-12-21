@@ -339,3 +339,35 @@ Makes anything metal. Planned for release 0.6, "Knowledge and metal" (ROADMAP.md
 - Not chosen: fire and heat danger as a limit (the standing fire rule near thatch still holds).
 
 **Not built yet:** the blacksmith job and all of the above.
+
+## Tinker
+
+Makes technology and machines. Starts with copper and odd repairs (DEPTH.md); planned for release 0.9.
+
+**Routine [Jess]: all four, plus research.**
+- **Odd repairs:** tools, lamps, locks and small mechanisms around town, taken as they come up.
+- **Make gadgets:** useful devices (locks, lamps, simple tools, clockwork) from copper and parts.
+- **Look after machines:** builds and maintains mills, pumps, presses and lifts once the town has the knowledge.
+- **Experiment:** tries new designs, with some failures along the way.
+- **[Jess] Research advancements for other jobs:** the tinker works out better methods and tools for farmers, smiths,
+  builders and the rest, which then become town knowledge (KNOWLEDGE.md).
+
+**Inventions [Jess]: both.** Knowledge unlocks known machines, and the tinker's experiments can discover new ones,
+which then become knowledge.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Repair and craft quality:** better, longer-lasting repairs and finer gadgets.
+- **Machine knowledge:** builds and maintains more complex machines with fewer faults.
+- **Invention:** a higher chance that an experiment succeeds and teaches the town something.
+- **Speed and economy:** faster work using fewer materials.
+
+**Limits [Jess]:**
+- **Workshop and parts:** needs a workshop, tools and metal parts from the smith.
+- **Failed experiments:** can waste materials or cause small accidents.
+- **Power and upkeep:** machines need power (water, wind, people) and regular upkeep, or they break.
+- **[Jess] Inspiration:** new events or items, and talking with new people or travellers, give ideas that speed up work
+  (an inspired tinker researches faster for a while). Inspiration can also strike at random, rarely. Without it
+  research is slow.
+- Not chosen: losing a tinker losing knowledge as a limit (the general knowledge-loss rule in DESIGN.md still holds).
+
+**Not built yet:** the tinker job and all of the above.

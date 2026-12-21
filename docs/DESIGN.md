@@ -645,3 +645,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 213 | Blacksmiths fill orders, smelt and cast, repair and recycle, make goods to sell, and keep surplus ore back for special orders and planner needs | User choice (2026-12-21) |
 | 214 | What a smith can make comes from the town's knowledge, not the smith's own skill | User choice (2026-12-21) |
 | 215 | Smiths improve in quality, smelting yield, speed and fuel use, and new metals and shapes; limited by forge and fuel, ore, and knowledge | User choice (2026-12-21) |
+| 216 | Tinkers do odd repairs, make gadgets, look after machines, experiment, and research advancements for other jobs | User choice (2026-12-21) |
+| 217 | Machines come from town knowledge and from the tinker's own discoveries | User choice (2026-12-21) |
+| 218 | Inspiration (new events or items, talking with new people or travellers, rarely at random) speeds a tinker's research | User choice (2026-12-21) |
+| 219 | Tinkers improve in repair and craft quality, machine knowledge, invention, and speed and economy; limited by workshop and parts, failed experiments, power and upkeep, and inspiration | User choice (2026-12-21) |
