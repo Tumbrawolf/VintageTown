@@ -1,3 +1,4 @@
+using VintageTowns.Core.Layout;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -390,6 +391,58 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var stats = map.Stats();
     Check("the summary counts water, trees and the unloaded column", stats.Wet == 88 && stats.Trees == 66 && stats.Known == 41 * 41 - 1);
     Check("the picture has a row per step and marks water, trees and the building", map.Picture(1).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 41 && map.Picture(1).Contains('~') && map.Picture(1).Contains('T') && map.Picture(1).Contains('#'));
+}
+
+// ---- layout planner (0.1c-1 step 3) ----
+{
+    Console.WriteLine("\nLayout planner");
+    static LandMap Flat(Action<TestLand>? shape = null, int radius = 70)
+    {
+        var l = new TestLand();
+        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) l.Set(x, z, 100);
+        shape?.Invoke(l);
+        var m = new LandMap(0, 0, radius); m.Build(l); return m;
+    }
+    static bool NoOverlap(TownLayout t)
+    {
+        var all = new List<Rect> { t.Square }; all.AddRange(t.RoadArms); if (t.Civic is { } c) all.Add(c); all.AddRange(t.Lots.Select(l => l.Area));
+        for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++) if (all[i].Overlaps(all[j])) return false;
+        return true;
+    }
+
+    var flatMap = Flat();
+    var plan = LayoutPlanner.Plan(flatMap, 0, 0);
+    Check("flat land: a layout is planned", plan.Valid);
+    Check("the square is 25 by 25 and centred on the town", plan.Square.Width == 25 && plan.Square.Depth == 25 && Math.Abs(plan.Square.MidX) <= 2 && Math.Abs(plan.Square.MidZ) <= 2 && plan.SquareClean);
+    Check("the main road runs east to west with two arms", plan.RoadAlongX && plan.RoadArms.Count == 2);
+    Check("each arm is 7 wide and long", plan.RoadArms.All(a => a.Depth == 7 && a.Width >= 30));
+    Check("the arms meet the square's sides", plan.RoadArms.Any(a => a.X == plan.Square.MaxX + 1) && plan.RoadArms.Any(a => a.MaxX == plan.Square.X - 1));
+    Check("there is a civic site beside the square, not in it", plan.Civic is { } cv && !cv.Overlaps(plan.Square) && cv.Width == 20 && cv.Depth == 24);
+    Check("lots are planned on both sides of the road", plan.Lots.Count >= 8 && plan.Lots.Any(l => l.Faces == Facing.South) && plan.Lots.Any(l => l.Faces == Facing.North));
+    Check("all three lot sizes are used", plan.Lots.Select(l => l.Size).Distinct().Count() == 3);
+    Check("nothing overlaps: square, road, civic site, lots", NoOverlap(plan));
+    Check("every lot faces the road it stands beside", plan.Lots.All(l => l.Faces == Facing.South ? l.Area.MaxZ < plan.RoadArms[0].Z : l.Area.Z > plan.RoadArms[0].MaxZ));
+    Check("lot sizes are the decided ones", plan.Lots.All(l => l.Size switch { LotSize.Small => l.Area.Width == 8 && l.Area.Depth == 10, LotSize.Medium => l.Area.Width == 12 && l.Area.Depth == 14, _ => l.Area.Width == 16 && l.Area.Depth == 20 }));
+
+    var lakeMap = Flat(l => { for (int x = 25; x <= 50; x++) for (int z = -30; z <= 30; z++) l.SetWater(x, z, 97, 3); });
+    var lake = LayoutPlanner.Plan(lakeMap, 0, 0);
+    Check("a lake across the road stops that arm short of the water", lake.Valid && lake.RoadArms.All(a => a.MaxX < 25 - 0 || a.X < 0) && NoOverlap(lake));
+    Check("no lot is planned in the water", lake.Lots.All(l => !(l.Area.MaxX >= 25 && l.Area.X <= 50)));
+
+    var hillMap = Flat(l => { for (int x = 20; x <= 60; x++) for (int z = -20; z <= 20; z++) l.Set(x, z, 100 + Math.Min(6, (x - 18) / 3)); });
+    var hill = LayoutPlanner.Plan(hillMap, 0, 0);
+    Check("on a gentle slope the civic site is on higher ground than the square", hill.Valid && hill.Civic is { } && hill.CivicLevel >= hill.SquareLevel);
+
+    var allWater = Flat(l => { for (int x = -70; x <= 70; x++) for (int z = -70; z <= 70; z++) l.SetWater(x, z, 90, 5); });
+    var sea = LayoutPlanner.Plan(allWater, 0, 0);
+    Check("in the sea the least-bad square is still chosen but called poor, with no lots", sea.Valid && !sea.SquareClean && sea.Lots.Count == 0 && sea.Notes.Count > 0);
+
+    var built = Flat(l => { for (int x = -70; x <= 70; x++) for (int z = -70; z <= 70; z++) l.SetCover(x, z, Cover.Built); });
+    Check("when other people's blocks are everywhere nothing is planned", !LayoutPlanner.Plan(built, 0, 0).Valid);
+
+    var wood = Flat(l => { for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) l.SetCover(x, z, Cover.Tree); });
+    var woodPlan = LayoutPlanner.Plan(wood, 0, 0);
+    Check("a wood is no bar: the square goes up and the clearing is counted", woodPlan.Valid && woodPlan.SquareClean);
 }
 
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");

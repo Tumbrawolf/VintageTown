@@ -49,6 +49,20 @@ public static class Commands
         return Present(api, args, "Land map", sb.ToString());
     }
 
+    private static TextCommandResult PlanLayout(ICoreServerAPI api, TextCommandCallingArgs args)
+    {
+        var at = args.Caller.Player.Entity.Pos;
+        int cx = (int)at.X, cz = (int)at.Z;
+        var map = new VintageTowns.Core.Layout.LandMap(cx, cz, 64);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        var layout = VintageTowns.Core.Layout.LayoutPlanner.Plan(map, cx, cz);
+        watch.Stop();
+        var text = $"Layout round {cx}, {cz} (planned in {watch.ElapsedMilliseconds} ms):\n" + layout.Describe();
+        api.Logger.Notification("[VintageTowns] {0}\n{1}\nKey: {2}; {3}", text, layout.Picture(map, 2), VintageTowns.Core.Layout.TownLayout.Key, VintageTowns.Core.Layout.LandMap.Key);
+        return Present(api, args, "Town layout", text);
+    }
+
     private static TextCommandResult ShowLedger(ICoreServerAPI api, TextCommandCallingArgs args, VintageTownsModSystem mod, TownData town)
     {
         if (mod.Books?.Read(town) is not { } ledger) return TextCommandResult.Error(NotLoaded);
@@ -365,6 +379,12 @@ public static class Commands
                 .RequiresPlayer()
                 .WithArgs(parsers.OptionalInt("radius", 48))
                 .HandleWith(args => ReadLand(api, args, (int)args[0]))
+            .EndSubCommand()
+
+            .BeginSubCommand("layout")
+                .WithDescription("Plan a town's layout (square, main road, civic site, lots) round where you stand; nothing is built")
+                .RequiresPlayer()
+                .HandleWith(args => PlanLayout(api, args))
             .EndSubCommand()
 
             .BeginSubCommand("walk")

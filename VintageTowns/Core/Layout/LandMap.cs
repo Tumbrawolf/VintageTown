@@ -194,6 +194,9 @@ public class LandMap
 
     public const string Key = "? unknown, ~ deep water, , shallow water, # built, R ruin, T tree, \" plants, ^ steep, : gentle slope, . flat soil, o stone, s sand, g gravel, c clay, * snow";
 
+    /// <summary>The land map's letter for a column.</summary>
+    public char LetterAt(int x, int z) => Letter(At(x, z), Slope(x, z));
+
     private static char Letter(Column c, int slope)
     {
         if (!c.Known) return '?';

@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace VintageTowns.Core.Layout;
+
+/// <summary>Plans a town's layout on a land map (docs/BUILD-0.1C.md step 3). Pure: no game types.</summary>
+public static class LayoutPlanner
+{
+    public const int SquareSize = 25, RoadWidth = 7, MaxArm = 48, MinArm = 6, MaxRange = 3, Verge = 1, Gap = 2, MaxLots = 20;
+    public const int CivicWidth = 20, CivicDepth = 24, CivicReach = 40;
+    private static readonly (int W, int D)[] LotDims = { (12, 14), (8, 10), (16, 20), (8, 10), (12, 14), (8, 10) };
+    private static readonly LotSize[] LotSizes = { LotSize.Medium, LotSize.Small, LotSize.Large, LotSize.Small, LotSize.Medium, LotSize.Small };
+
+    public static TownLayout Plan(LandMap map, int centerX, int centerZ)
+    {
+        var layout = new TownLayout();
+
+        if (!PlaceSquare(map, centerX, centerZ, layout)) return layout;
+        layout.Valid = true;
+
+        var arms = PlaceRoad(map, layout);
+        PlaceCivic(map, layout);
+        PlaceLots(map, layout, arms);
+        return layout;
+    }
+
+    // ---- the square ----
+
+    private static bool PlaceSquare(LandMap map, int cx, int cz, TownLayout layout)
+    {
+        SiteFit? best = null;
+        double bestScore = double.MaxValue;
+        int reach = Math.Min(30, map.Size / 2 - SquareSize / 2 - 1);
+        void Try(int x, int z)
+        {
+            var fit = map.Fit(x, z, SquareSize, SquareSize);
+            if (!fit.AllKnown || fit.Built > 0 || fit.Ruins > 0) return;
+            double dist = Math.Sqrt(Math.Pow(x + SquareSize / 2 - cx, 2) + Math.Pow(z + SquareSize / 2 - cz, 2));
+            double score = fit.LevelCost + fit.ClearingWork + fit.Wet * 4 + fit.Deep * 8 + dist * 0.5;
+            if (score < bestScore) { bestScore = score; best = fit; }
+        }
+        for (int z = cz - SquareSize / 2 - reach; z <= cz - SquareSize / 2 + reach; z += 2)
+            for (int x = cx - SquareSize / 2 - reach; x <= cx - SquareSize / 2 + reach; x += 2)
+                Try(x, z);
+        if (best is { } b)   // look at the neighbours of the winner
+            for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if (dx != 0 || dz != 0) Try(b.X + dx, b.Z + dz);
+
+        if (best is not { } s)
+        {
+            layout.Notes.Add("No ground near here is known and free of other people's blocks: nothing to plan on.");
+            return false;
+        }
+        layout.Square = new Rect(s.X, s.Z, SquareSize, SquareSize);
+        layout.SquareLevel = s.Level;
+        layout.SquareClean = s.Usable(MaxRange);
+        if (!layout.SquareClean)
+            layout.Notes.Add($"The square is a poor site: height {s.MinHeight} to {s.MaxHeight}, levelling {s.LevelCost} blocks, {s.Wet} wet columns ({s.Deep} deep).");
+        else if (s.LevelCost > 60)
+            layout.Notes.Add($"The square needs {s.LevelCost} blocks of levelling.");
+        return true;
+    }
+
+    // ---- the main road ----
+
+    private static List<Arm> PlaceRoad(LandMap map, TownLayout layout)
+    {
+        var sq = layout.Square;
+        var armsX = ArmsFor(map, sq, true);
+        var armsZ = ArmsFor(map, sq, false);
+        int lenX = armsX.Sum(a => a.Length), lenZ = armsZ.Sum(a => a.Length);
+        // Straight east to west unless the land stops it (decision 296)
+        bool alongX = lenX >= lenZ;
+        layout.RoadAlongX = alongX;
+        foreach (var arm in alongX ? armsX : armsZ) layout.RoadArms.Add(arm.Rect);
+        var chosen = alongX ? armsX : armsZ;
+        if (layout.RoadArms.Count == 0)
+            layout.Notes.Add("No road can leave the square: water, slopes or other people's blocks stop it every way.");
+        else if (layout.RoadArms.Count == 1)
+            layout.Notes.Add("The main road leaves the square one way only; the land stops it the other.");
+        return chosen;
+    }
+
+    private record Arm(Rect Rect, bool AlongX, int Sign, int Length, int Across, int Start);
+
+    /// <summary>The two arms (before and after the square) along an axis, each as far as a straight 7-wide road goes.</summary>
+    private static List<Arm> ArmsFor(LandMap map, Rect sq, bool alongX)
+    {
+        int across = alongX ? sq.MidZ : sq.MidX;
+        int half = RoadWidth / 2;
+        var arms = new List<Arm>();
+        foreach (int sign in new[] { 1, -1 })
+        {
+            int edge = alongX ? (sign > 0 ? sq.MaxX : sq.X) : (sign > 0 ? sq.MaxZ : sq.Z);
+            int len = 0, lastHeight = int.MinValue;
+            for (int i = 1; i <= MaxArm; i++)
+            {
+                int along = edge + sign * i;
+                int lo = int.MaxValue, hi = int.MinValue;
+                bool blocked = false;
+                for (int a = across - half; a <= across + half && !blocked; a++)
+                {
+                    var col = alongX ? map.At(along, a) : map.At(a, along);
+                    if (!col.Known || col.Wet || (col.Cover & (Cover.Built | Cover.Ruin)) != 0) { blocked = true; break; }
+                    lo = Math.Min(lo, col.Height); hi = Math.Max(hi, col.Height);
+                }
+                if (blocked || hi - lo > 2) break;
+                var centre = alongX ? map.At(along, across) : map.At(across, along);
+                if (lastHeight != int.MinValue && Math.Abs(centre.Height - lastHeight) > 1) break;
+                lastHeight = centre.Height;
+                len = i;
+            }
+            if (len < MinArm) continue;
+            int near = edge + sign;                 // the cell beside the square
+            int far = edge + sign * len;
+            int lowAlong = Math.Min(near, far), span = len;
+            var rect = alongX ? new Rect(lowAlong, across - half, span, RoadWidth) : new Rect(across - half, lowAlong, RoadWidth, span);
+            arms.Add(new Arm(rect, alongX, sign, len, across, edge));
+        }
+        return arms;
+    }
+
+    // ---- the civic site ----
+
+    private static void PlaceCivic(LandMap map, TownLayout layout)
+    {
+        var sq = layout.Square;
+        SiteFit? best = null;
+        double bestScore = double.MaxValue;
+        int cx = sq.MidX, cz = sq.MidZ;
+        for (int z = cz - CivicReach; z <= cz + CivicReach; z += 2)
+            for (int x = cx - CivicReach; x <= cx + CivicReach; x += 2)
+            {
+                var area = new Rect(x, z, CivicWidth, CivicDepth);
+                if (area.Overlaps(sq, 3) || layout.RoadArms.Any(a => area.Overlaps(a, 2))) continue;
+                // Beside the square: a short walk, not out in the fields
+                double dist = Math.Sqrt(Math.Pow(area.MidX - cx, 2) + Math.Pow(area.MidZ - cz, 2));
+                if (dist > CivicReach) continue;
+                var fit = map.Fit(x, z, CivicWidth, CivicDepth);
+                if (!fit.Usable(MaxRange)) continue;
+                double above = Math.Clamp(fit.Level - layout.SquareLevel, -6, 6);   // higher ground is better (decision 292)
+                double score = fit.LevelCost + fit.ClearingWork + dist * 0.4 - above * 2.5;
+                if (score < bestScore) { bestScore = score; best = fit; }
+            }
+        if (best is not { } c)
+        {
+            layout.Notes.Add("No site for the longhouse: nothing near the square is dry, level and free.");
+            return;
+        }
+        layout.Civic = new Rect(c.X, c.Z, CivicWidth, CivicDepth);
+        layout.CivicLevel = c.Level;
+        layout.CivicLevelCost = c.LevelCost;
+        int dx = layout.Civic.Value.MidX - cx, dz = layout.Civic.Value.MidZ - cz;
+        // Its door faces the square
+        layout.CivicFaces = Math.Abs(dx) > Math.Abs(dz) ? (dx > 0 ? Facing.West : Facing.East) : (dz > 0 ? Facing.North : Facing.South);
+        if (c.Level < layout.SquareLevel)
+            layout.Notes.Add("The civic site is lower than the square: no higher ground was level enough nearby.");
+    }
+
+    // ---- lots ----
+
+    private static void PlaceLots(LandMap map, TownLayout layout, List<Arm> arms)
+    {
+        var sq = layout.Square;
+        int armNo = 0;
+        foreach (var arm in arms)
+        {
+            foreach (int side in new[] { -1, 1 })
+            {
+                int cursor = 1, pick = 0;
+                while (layout.Lots.Count < MaxLots)
+                {
+                    var (w, d) = LotDims[pick % LotDims.Length];
+                    if (cursor + w - 1 > arm.Length) break;
+                    var area = LotRect(arm, side, cursor, w, d);
+                    var fit = map.Fit(area.X, area.Z, area.Width, area.Depth);
+                    bool free = fit.Usable(MaxRange) && !area.Overlaps(sq) && !(layout.Civic is { } c && area.Overlaps(c, 1))
+                                && !layout.Lots.Any(l => l.Area.Overlaps(area, 1));
+                    if (free)
+                    {
+                        layout.Lots.Add(new Lot
+                        {
+                            Area = area, Size = LotSizes[pick % LotSizes.Length], Arm = armNo,
+                            Faces = arm.AlongX ? (side < 0 ? Facing.South : Facing.North) : (side < 0 ? Facing.East : Facing.West),
+                            Level = fit.Level, LevelCost = fit.LevelCost, Trees = fit.Trees, Plants = fit.Plants, Rubble = fit.Rubble,
+                        });
+                        cursor += w + Gap;
+                        pick++;
+                    }
+                    else cursor += 4;
+                }
+            }
+            armNo++;
+        }
+        if (layout.Lots.Count == 0 && arms.Count > 0) layout.Notes.Add("No lot fits along the road: the ground beside it is wet, uneven or taken.");
+    }
+
+    private static Rect LotRect(Arm arm, int side, int cursor, int frontage, int depth)
+    {
+        int half = RoadWidth / 2;
+        // along the road: frontage cells starting at the cursor, counted outward from the square
+        int alongMin = arm.Sign > 0 ? arm.Start + cursor : arm.Start - cursor - (frontage - 1);
+        int acrossMin = side < 0 ? arm.Across - half - Verge - depth : arm.Across + half + Verge + 1;
+        return arm.AlongX ? new Rect(alongMin, acrossMin, frontage, depth) : new Rect(acrossMin, alongMin, depth, frontage);
+    }
+}
