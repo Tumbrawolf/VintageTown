@@ -87,6 +87,16 @@ public class TownWalkers
 
     public bool IsWalking(Entity e) => active.ContainsKey(e.EntityId);
 
+    /// <summary>One line on what a person's walk is doing, for the log.</summary>
+    public string Describe(Entity e)
+    {
+        if (!active.TryGetValue(e.EntityId, out var w)) return "not walking";
+        if (w.Index >= w.Path.Steps.Count) return "walk at its end";
+        var step = w.Path.Steps[w.Index];
+        var prev = w.Index > 0 ? w.Path.Steps[w.Index - 1] : step;
+        return $"walking to {w.Goal}: step {w.Index}/{w.Path.Steps.Count - 1} {step.Move} to {step.Pos}, came from {prev.Pos} ({prev.Move})";
+    }
+
     public BlockCoord? StartOf(Entity e)
     {
         var p = e.Pos;

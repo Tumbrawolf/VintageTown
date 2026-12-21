@@ -278,8 +278,9 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("and stepped down again, with no drop move for one block", down1.Found && !Has(down1, Move.Drop) && NoFall(rise, down1));
     var cliff = Flat(); cliff.Fill(5, 0, 0, 11, 1, 11, Cell.Solid);   // two blocks high: too high to step
     Check("a two-block rise with no way up cannot be climbed", !Go(cliff, C(0, 0, 3), C(8, 2, 3)).Found);
-    var drop2 = Go(cliff, C(8, 2, 3), C(0, 0, 3));
+    var drop2 = Go(cliff, C(8, 2, 3), C(0, 0, 3), new WalkProfile { MaxDrop = 2 });
     Check("a two-block drop is a planned drop", drop2.Found && Has(drop2, Move.Drop));
+    Check("by default no drop of two blocks is planned (they hurt)", !Go(cliff, C(8, 2, 3), C(0, 0, 3)).Found);
     var tall = Flat(); tall.Fill(5, 0, 0, 11, 4, 11, Cell.Solid);
     Check("a five-block drop is never planned", !Go(tall, C(8, 5, 3), C(0, 0, 3)).Found);
     var noDrop = new WalkProfile { MaxDrop = 1 };

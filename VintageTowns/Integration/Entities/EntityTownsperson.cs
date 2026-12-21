@@ -73,6 +73,13 @@ public class EntityTownsperson : EntityVillager
     /// </summary>
     public override void OnHurt(DamageSource dmgSource, float damage)
     {
+        if (Api?.Side == EnumAppSide.Server && damage > 0)
+        {
+            // Seen in play: townspeople walking off edges. Say what they were doing when they were hurt.
+            var walkers = Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Walkers;
+            Api.Logger.Notification("[VintageTowns] {0} took {1:0.0} damage ({2}) at {3:0.0},{4:0.0},{5:0.0}; {6}",
+                GetName(), damage, dmgSource?.Type, Pos.X, Pos.Y, Pos.Z, walkers?.Describe(this) ?? "no walker");
+        }
         if (GetBehavior<EntityBehaviorActivityDriven>() == null) return;
         base.OnHurt(dmgSource, damage);
     }
