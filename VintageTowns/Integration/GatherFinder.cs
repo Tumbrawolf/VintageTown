@@ -62,6 +62,44 @@ public class GatherFinder
         return be as IHarvestable ?? be.Behaviors?.OfType<IHarvestable>().FirstOrDefault();
     }
 
+    /// <summary>
+    /// Whether a berry bush has ripe fruit. The game's own <c>IsHarvestable</c> says no to townspeople for wild bushes that are
+    /// plainly ripe (seen in play), so we also read the bush's growth state directly.
+    /// </summary>
+    public static bool BushIsRipe(IBlockAccessor ba, BlockPos pos, ItemSlot hand, Entity gatherer)
+    {
+        try
+        {
+            var be = ba.GetBlockEntity(pos);
+            if (be?.GetBehavior<BEBehaviorFruitingBush>()?.BState?.Growthstate == EnumFruitingBushGrowthState.Ripe) return true;
+            return Harvestable(ba, pos)?.IsHarvestable(hand, gatherer) == true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Picks a bush ourselves: the game's own harvest call crashes for wild bushes when no player is involved.
+    /// The ripe drops land at the bush, and the bush goes back to its unripe state so it regrows.
+    /// </summary>
+    public static void HarvestBerries(IWorldAccessor world, IBlockAccessor ba, BlockPos pos)
+    {
+        var be = ba.GetBlockEntity(pos);
+        var bh = be?.GetBehavior<BEBehaviorFruitingBush>() ?? throw new InvalidOperationException("no fruiting bush here");
+        ItemStack[]? drops = null;
+        try { drops = bh.GetRipeDrops(null!); } catch { /* fall back below */ }
+        if (drops == null || drops.Length == 0)
+        {
+            string type = ba.GetBlock(pos).Variant?["type"] ?? bh.Type ?? "blueberry";
+            var fruit = world.GetItem(new AssetLocation("game:fruit-" + type));
+            if (fruit != null) drops = new[] { new ItemStack(fruit, 3) };
+        }
+        var at = new Vec3d(pos.X + 0.5, pos.Y + 0.5, pos.Z + 0.5);
+        foreach (var stack in drops ?? Array.Empty<ItemStack>()) world.SpawnItemEntity(stack, at);
+        typeof(BEBehaviorFruitingBush).GetMethod("setGrowthState", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            ?.Invoke(bh, new object[] { EnumFruitingBushGrowthState.Mature });
+        be!.MarkDirty(true);
+    }
+
     /// <summary>Whether the target is still worth going for (ripe, not yet taken).</summary>
     public bool IsStillThere(GatherTarget t, Entity gatherer, ItemSlot hand)
     {
@@ -71,8 +109,7 @@ public class GatherFinder
             case GatherKind.Item:
                 return api.World.GetEntityById(t.EntityId) is EntityItem { Alive: true };
             case GatherKind.Berries:
-                try { return Harvestable(ba, t.Pos)?.IsHarvestable(hand, gatherer) == true; }
-                catch { return false; }
+                return BushIsRipe(ba, t.Pos, hand, gatherer);
             default:
                 return Kind(ba.GetBlock(t.Pos)) == t.Kind;
         }
@@ -85,6 +122,27 @@ public class GatherFinder
         if (ids.IsBlockIn("gatherMushrooms", b)) return GatherKind.Mushroom;
         if (ids.IsBlockIn("gatherLoose", b)) return GatherKind.Loose;
         return null;
+    }
+
+    private long lastDiagnosed;
+
+    /// <summary>Why a berry bush was passed over (logged at most every 10 seconds, so the log stays readable).</summary>
+    private void Diagnose(GatherTarget t, Entity gatherer, ItemSlot hand)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        if (now - lastDiagnosed < 10_000) return;
+        lastDiagnosed = now;
+        var ba = api.World.BlockAccessor;
+        var be = ba.GetBlockEntity(t.Pos);
+        string behaviours = be?.Behaviors == null ? "none" : string.Join(",", be.Behaviors.Select(b => b.GetType().Name));
+        var harv = Harvestable(ba, t.Pos);
+        string answer;
+        try { answer = harv == null ? "no harvest behaviour" : harv.IsHarvestable(hand, gatherer).ToString(); }
+        catch (Exception e) { answer = "threw " + e.Message; }
+        string growth = "?";
+        try { growth = be?.GetBehavior<BEBehaviorFruitingBush>()?.BState?.Growthstate.ToString() ?? "no state"; } catch (Exception e) { growth = "threw " + e.Message; }
+        api.Logger.Notification("[VintageTowns] Berry bush at {0} passed over: block {1}, growth {5}, behaviours [{3}], IsHarvestable: {4}",
+            t.Pos, ba.GetBlock(t.Pos).Code, be?.GetType().Name ?? "none", behaviours, answer, growth);
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
@@ -120,7 +178,7 @@ public class GatherFinder
         foreach (var t in candidates.OrderBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
-            if (!IsStillThere(t, gatherer, hand)) continue;
+            if (!IsStillThere(t, gatherer, hand)) { if (t.Kind == GatherKind.Berries) Diagnose(t, gatherer, hand); continue; }
             reservations.TryReserve(KeyOf(t), owner, now, ReserveMs);
             reason = "";
             return t;

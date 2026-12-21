@@ -79,6 +79,16 @@ data, entity attributes.
   inventory fallback, so other mods' blocks can be supported.
 - **Looks:** humanoids render held items; animations, particles and sounds sell the work.
 
+## The game's own calls assume a player
+
+Found in play (0.1b tests): when a townsperson does what a player normally does, the game's own code often says no or crashes, even when the action is plainly fine. **Treat every game interaction as unproven for NPCs until tested.**
+
+- **Berry bushes:** `IsHarvestable` said no to a ripe wild bush, and `SetHarvested(null, ...)` threw a null reference, so gatherers stood at the bush retrying for ever. We read the bush's growth state and do the harvest ourselves (spawn the drops, reset the growth state, mark dirty).
+- **Doors:** `Block.Activate` does nothing without a player. A door's open state lives in the block entity (`BEBehaviorDoor.Opened`, `ToggleDoorState`), not in the block code, and the upper half is a separate multiblock block.
+- **Walking:** the person's own AI tasks drive the game's traverser too and override ours, so a free walk holds them.
+
+Rules for new jobs and interactions: look at the game's behaviour class first (reflection), read state directly, write our own version, **log why a task fails** (one line, rate-limited), and back off after a failure instead of retrying every tick.
+
 ## Performance rules
 
 - Scan small areas a little per tick; keep lists of known targets.

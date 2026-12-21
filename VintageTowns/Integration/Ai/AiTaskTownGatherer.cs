@@ -152,7 +152,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             case GatherKind.Berries:
                 try
                 {
-                    GatherFinder.Harvestable(ba, g.Pos)?.SetHarvested(null, 1f);
+                    GatherFinder.HarvestBerries(world, ba, g.Pos);
                 }
                 catch (Exception e)
                 {

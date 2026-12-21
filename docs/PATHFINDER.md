@@ -114,7 +114,7 @@ smooth turns and stops, with no visible jitter at doors or standing stuck.
 | 5 Stuck handling | Built: retry, reroute (avoid the failing step), rescue to the nearest safe spot |
 | 6 Traffic | **Not built:** needs the walker proven first |
 | 7 Scaffolding from ladders | **Not built:** waits for the builder |
-| 8 Switch all walking tasks | Built and tested; **on by default** (`OwnPathfinder` setting, menu toggle to fall back to the game's); `WalkTo` in `AiTaskTownBase` uses it when on |
+| 8 Switch all walking tasks | Built; menu walks tested, a full everyday game day not yet confirmed; **on by default** (`OwnPathfinder` setting, menu toggle to fall back to the game's); `WalkTo` in `AiTaskTownBase` uses it when on |
 | 9 Test tools | Built: walk, course, path marks, on/off, log (menu section Walking) |
 | 10 In-game test | TEST-CHECKLIST part 9 |
 
