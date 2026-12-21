@@ -840,3 +840,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 374 | The first longhouse design is **written by hand as data** (JSON with material roles) and adjusted by Jess after seeing it built | User choice (2026-12-22) |
 | 375 | **Players can add their own designs** to the mod as data files; the town only builds a design that passes the mod's checks (how they are loaded is open) | User choice (2026-12-22) |
 | 376 | **Three lot sizes:** small (about 8 by 10) for huts, medium (about 12 by 14) for houses and workshops, large (about 16 by 20) for farms and halls; a back road after every 2 or 3 buildings (297) | User choice (2026-12-22) |
+| 377 | Designs are added **both ways**: as data files in a **designs folder**, and **built in the game and saved by a tool** (the blueprint tool of decision 61) | User choice (2026-12-22) |
+| 378 | A design is built only if it has **a door and a bed** (and the room check passes) and **fits one of the three lot sizes**; a size limit and a safe-blocks list were not chosen; **custom lot sizes come later** | User choice (2026-12-22) |
+| 379 | Building-site stakes are **markers the town owns**, the same kind as the farm and gathering markers (changes how 372's stakes are made: real blocks, but our marker, not a new block) | User choice (2026-12-22) |
+| 380 | **Only admins add designs** to a server | User choice (2026-12-22) |

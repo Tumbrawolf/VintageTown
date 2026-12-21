@@ -49,9 +49,13 @@
 - **Lots:** small (about 8 by 10) for huts, medium (about 12 by 14) for houses and workshops, large (about 16 by 20) for
   farms and halls; a back road after every 2 or 3 buildings.
 
+**Settled 2026-12-22 (decisions 377 to 380):**
+- **Adding designs:** a designs folder of data files **and** a tool that saves a design built in the game (decision 61's blueprint tool). Only admins add designs.
+- **Checks:** a design needs a door and a bed (the room check passes) and must fit one of the three lot sizes. No size limit or safe-blocks list was chosen. Custom lot sizes come later.
+- **Stakes:** markers the town owns, the same kind as the farm and gathering markers.
+
 **Still open:**
-1. How players' designs are loaded (a folder in the mod's data folder, a pack, or both) and what the checks are (size
-   limit, required door and bed, safe materials, no hazards).
-2. Which stake block to use (a placed item, a custom block, or an existing one) and how it is made safe from being taken.
+1. How the blueprint tool works for 0.1c: which blocks it reads, how it maps blocks to material roles (wall, roof, door), and where it saves.
+2. How the stake markers differ from the farm and gathering ones (a colour or a code), and who removes them.
 3. Exact lot dimensions once the layout is tried on real land.
-4. Whether players are charged or limited for adding designs on a server (SERVERS.md).
+4. What happens to a saved design that no longer passes the checks (a changed door or bed rule).

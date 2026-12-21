@@ -141,9 +141,10 @@ because the builder checks real blocks. A wrong block is removed and put on the 
 
 ## 8. Designs as data
 
-**[Jess] Players can add their own designs** as data files (decision 375): the first longhouse is written by hand (374), and the
-format is open to anyone. The town only builds a design that passes the mod's checks; how designs are loaded is still open
-([BUILD-0.1C.md](BUILD-0.1C.md) section 4).
+**[Jess] Players can add their own designs** (decisions 375 to 380): the first longhouse is written by hand (374), then designs come from a
+designs folder and from a tool that saves what an admin built in the game. Only admins add designs. A design is built only if it has a
+door and a bed (the room check passes) and fits one of the three lot sizes; custom lots come later. Details open in
+[BUILD-0.1C.md](BUILD-0.1C.md) section 4.
 
 A design is a JSON file with its size, entrance side, purpose, number of beds and blocks. Blocks use
 **material roles** (wall, roof, door) rather than fixed codes, so one design can later be built in
