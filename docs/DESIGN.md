@@ -635,3 +635,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 203 | Hunters improve in tracking, marksmanship, butchering and speed; limited by weapons and ammunition, danger, carrying, and spoilage | User choice (2026-12-21) |
 | 204 | Herders feed and water, collect and milk, mend and move, and tend bees and breeding; the herd grows while there is room | User choice (2026-12-21) |
 | 205 | Herders improve in animal handling, husbandry knowledge, speed and animal trust (animals don't avoid them); limited by pens and pasture, feed, danger, and disease and weather | User choice (2026-12-21) |
+| 206 | Miners work steadily and the planner can redirect them to a scarce ore; mines start shallow, with shafts and supports, ventilation checks, and the digger's help | User choice (2026-12-21) |
+| 207 | Diggers clear the upper layers first; a miner branches off only once deep enough below the surface | User choice (2026-12-21) |
+| 208 | Miners improve in speed and tool care, reading rock, ore knowledge and bigger yields; limited by tools, known deposits, danger, depth and haul distance, and light | User choice (2026-12-21) |
+| 209 | Miners build crude torch holders that only NPCs can use, to light mines | User choice (2026-12-21) |

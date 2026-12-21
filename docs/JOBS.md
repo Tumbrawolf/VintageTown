@@ -247,3 +247,35 @@ when it's full. (This replaces ANIMALS.md's "match winter feed" culling as the r
 - **Disease and weather:** cold, heat and disease can cost animals; winter shelter helps.
 
 **Not built yet:** the herder job and all of the above.
+
+## Miner
+
+A separate miner role comes later (decision 97). Prospectors mine only when a town has no miner.
+
+**Routine [Jess]: both.** Steady work keeping stocks of stone and common ores up, but the planner can redirect them to
+a scarce ore. They haul it out and store it sorted.
+
+**Mine design [Jess]:**
+- **Shafts and tunnels with supports:** planned shafts and side tunnels, with roofs propped and the way lit.
+- **Surface and shallow first:** open pits and outcrops first; underground only as the town learns how.
+- **Ventilation and water:** watches for gas, flooding and cave-ins, and backs out when unsafe.
+- **Works with the digger:** the digger moves spoil and makes access ramps; the miner does the ore itself.
+- **[Jess] Minimum height below the surface:** diggers must clear the upper layers first, and the miner may branch off
+  into tunnels only once the shaft is deep enough. The digger's depth limit (today 6 blocks) is the starting point;
+  the miner's minimum depth is a number to settle when mines are built.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Mining speed and tool care:** faster, with less pick wear.
+- **Reading rock:** spots veins, avoids cave-ins and unstable ground, wastes little effort on poor rock.
+- **Ore knowledge:** which ores are worth working and how rich a deposit is, tied to prospector reports (KNOWLEDGE.md).
+- **Bigger yields:** more ore from each deposit.
+
+**Limits [Jess]:**
+- **Pick and tools:** needs a pick and light from storage; asks the planner for more.
+- **Known deposits:** mines only where a prospector, or the town's knowledge, has reported ore.
+- **Danger underground:** cave-ins, gas, flooding and monsters in the dark; stops and leaves when unsafe.
+- **Depth and haul distance:** digs only to a set depth and carries limited loads, so deep mines need a closer store or a cart.
+- **[Jess] Lighting:** miners build **crude torch holders that only NPCs can use**, so mines are lit without using
+  the player's own torches or blocks. (A new block: usable by townspeople, not by players.)
+
+**Not built yet:** the miner job and all of the above.
