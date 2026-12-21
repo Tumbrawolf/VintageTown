@@ -14,6 +14,8 @@
 | **For** | Life, mood, hints | Requests, news, opinions, joining, trade |
 | **Costs you** | Nothing | Nothing; the person pauses work for a moment |
 
+- **[Jess] If text above heads can't be drawn, remarks wait** (decision 282): only the conversation window is used until it
+  works. Talk is never moved into chat.
 - **Everything said is true.** Lines are drawn from the town's real state: stores, projects, weather, history,
   who died and who's in love. If someone says the granary's low, it is.
 - **Remarks are often the first warning** of hunger, unrest, a raid or a cult, before the notice board says so.

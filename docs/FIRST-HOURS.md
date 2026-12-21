@@ -68,6 +68,13 @@ Something should always be half finished when you leave: a wall, a birth, a miss
 - A town is no safer than it looks. Staying in one doesn't switch off hunger, cold, storms or raids.
 - A server setting moves every row up or down a step, for harder or gentler worlds.
 
+**[Jess] The board is open to players with approval** (decision 283): members and Liked players can post requests (wanted
+goods, escorts, help), which appear once the town (the leader, or the fire in a small town) approves, so the board stays
+tidy. Townspeople and players can take them up.
+
+**[Jess] An in-game guide in the game's handbook** (decision 284): pages on towns, jobs, standing and settings, unlocked as you
+meet things. **[Jess] All text is in lang files, so it can be translated; English is written first** (decision 285).
+
 ## 5. If you never find one, or don't care
 
 The game plays as it always did. Towns don't raise its difficulty, nag, or come looking for you, except that

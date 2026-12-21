@@ -711,3 +711,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 279 | Hunger raids, opportunity raids, brutal raids and raid size each have a server setting | User choice (2026-12-21) |
 | 280 | Raid size can optionally scale with the number of players online (a server setting, off by default) | User choice (2026-12-21) |
 | 281 | A player leader can't declare war; players influence a war by fighting, supplying, mending walls and brokering peace | User choice (2026-12-21) |
+| 282 | If floating text above heads can't be drawn, passing remarks wait; talk stays in the conversation window | User choice (2026-12-21) |
+| 283 | Players can post requests on the notice board, which appear once the town approves them | User choice (2026-12-21) |
+| 284 | The mod adds handbook pages explaining towns, jobs, standing and settings | User choice (2026-12-21) |
+| 285 | All text lives in lang files so it can be translated; English is written first | User choice (2026-12-21) |
