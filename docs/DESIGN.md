@@ -692,3 +692,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 260 | After a messenger warns a member, the town can't fall for 10 in-game days | User choice (2026-12-21) |
 | 261 | Protection for a member who never returns ends after a server setting, default one in-game year | User choice (2026-12-21) |
 | 262 | At most one household leaves a struggling town per day, a server setting | User choice (2026-12-21) |
+| 263 | If villagers have recently starved, others are more likely to leave | User choice (2026-12-21) |
+| 264 | Every person has a background trait (resolve) for how likely they are to tough it out | User choice (2026-12-21) |
+| 265 | Families try to stick together in choices: they leave or stay as a household, led by their most resolute adult | User choice (2026-12-21) |

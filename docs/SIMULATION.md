@@ -162,6 +162,20 @@ use. They outgrew the land, then one winter emptied them.
    bad harvest does the rest, which is decision 69.
 3. **[Jess] At most one household leaves per day by default (a server setting).** Spacing them 5 days apart made people starve in turn
    instead of leaving.
+4. **[Jess] Recent starvation makes others more likely to leave.** When people in a town have lately starved (a death
+   from hunger, or someone gone a day or more without food), everyone else's chance of leaving rises, and it fades
+   back over the following weeks as the town eats well again. Seeing it happen is what tips the doubtful.
+5. **[Jess] Everyone has a background trait for how likely they are to tough it out** (call it *resolve*): set once
+   when a person is created or born, from low (leaves at the first bad winter) to high (stays until the end). It sets
+   how much hardship, including recent starvation, it takes to make that person want to leave. It is separate from
+   steadiness (how hard bad news hits their mood, MORALE.md): a person can be shaken and still stay.
+6. **[Jess] Families try to stick together in choices.** A household decides as a group: they leave together or stay
+   together, and the household's choice follows its most resolute adult, pulled by the rest (a very low-resolve member can
+   still tip it). Children go with their parents. Single people decide on their own. The one-household-a-day limit
+   (rule 3) counts a family as one household.
+7. *(To check)* None of rules 4 to 6 was in the simulation that produced the survival numbers above (`tools/TownSim`),
+   so re-run it with them before trusting those numbers; expect a little more leaving in bad years and less of it in
+   families.
 
 **Other findings**
 - **The starting field matters.** Without it, 14% of towns fail in year one and about 40% by year three.

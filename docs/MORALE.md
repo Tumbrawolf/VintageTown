@@ -17,6 +17,9 @@ where they're heading = 41 + their nature + how life is now + memories + a littl
 Players see words, as with standing: **miserable** (under 20), **low**, **steady** (35 to 65),
 **cheerful**, **joyful** (80 and up). It shows first in how people walk, stand and talk.
 
+**[Jess] Everyone also has a background trait for how likely they are to tough it out** (*resolve*, decision 264; see
+SIMULATION.md section 8, rules 4 to 6): it sets how much hardship makes them want to leave, apart from their mood.
+
 **[Jess] Everyone has a natural mood.** Nature leans from −20 (gloomy) to +20 (cheerful), and some people are
 steadier than others, taking the same news up to twice as hard or as lightly. Both are set at birth, and
 children lean toward their parents.
