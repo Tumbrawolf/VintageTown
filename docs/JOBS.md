@@ -460,3 +460,35 @@ town decides what it shares (STANDING.md).
 - **Literacy:** only those who can read benefit, so teaching matters.
 
 **Not built yet:** the librarian job and all of the above.
+
+## Doctor
+
+Makes bandages and heals townsfolk. Recovery takes 3 days in bed, or 1 with a doctor; of those who go down while the town
+sleeps, about 3 in 10 die, or 1 in 10 with a doctor (DANGER.md). Planned for release 0.4.
+
+**Routine [Jess]: all five.**
+- **Treat the injured and sick:** tends the fallen after attacks, bandages wounds, and speeds recovery.
+- **Make remedies:** bandages, salves and tinctures from herbs, cloth and honey.
+- **Look after health:** checks on the hungry, cold and elderly, spots illness early, and keeps the sick away from others.
+- **Gather herbs:** collects medicinal plants and mushrooms, or asks gatherers to, and keeps a stock.
+- **[Jess] Convert poisonous items and rotten ones ("rotate", probably meant rotten) into usable tinctures:** turns what
+  would otherwise be poisonous or spoiled (fly agaric, rotten food) into medicine, which is also how the town safely uses
+  poisonous finds (see Gatherer: poison and safety, and Cook). To confirm the wording.
+
+**Players [Jess]: yes, for a cost.** Heals players for a price (DESIGN.md); standing with the town can lower it
+(STANDING.md).
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Healing and survival:** faster recovery and fewer deaths among the badly hurt.
+- **Herb and remedy knowledge:** which herbs treat what, and stronger remedies.
+- **Diagnosis:** spots illness and injury quickly, so treatment starts sooner.
+- **Speed and economy:** treats more people, using fewer bandages and herbs.
+
+**Limits [Jess]:**
+- **Supplies:** bandages, herbs and clean water; raises a need when short.
+- **A place to treat:** a sick house or beds with room to work.
+- **Danger:** waits for a threat to pass before going for the fallen, unless a guard covers them (DANGER.md).
+- **Knowledge:** only treats what the town has learned; losing a doctor can lose that knowledge.
+
+**Not built yet:** the doctor job and all of the above. Today resting indoors while fed slowly restores health, and there is
+no doctor (TOWN-LIFE.md).

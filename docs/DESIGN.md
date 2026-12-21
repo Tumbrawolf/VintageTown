@@ -658,3 +658,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 226 | Librarians keep the library, copy books, record the town's knowledge, and teach | User choice (2026-12-21) |
 | 227 | Players can read, borrow, buy copies of and donate books, with standing deciding what a town shares | User choice (2026-12-21) |
 | 228 | Librarians improve in copying, knowledge of books, teaching, and care and restoration; limited by the library building, paper and ink, fire and loss, and literacy | User choice (2026-12-21) |
+| 229 | Doctors treat the injured and sick, make remedies, look after health, gather herbs, and turn poisonous and spoiled items into usable tinctures | User choice (2026-12-21) |
+| 230 | Doctors heal players for a cost | User choice (2026-12-21) |
+| 231 | Doctors improve in healing and survival, herb and remedy knowledge, diagnosis, and speed and economy; limited by supplies, a place to treat, danger, and knowledge | User choice (2026-12-21) |
