@@ -664,3 +664,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 232 | Traders run caravans, keep a shop or market stall, take and place orders, and carry news and offers | User choice (2026-12-21) |
 | 233 | Traders buy essentials first, in the planner's order of need, then trade for profit with what is left | User choice (2026-12-21) |
 | 234 | Traders improve in bargaining, judging goods and markets, travel and safety, and reputation and contacts; limited by goods to trade, road danger, carrying capacity, and standing and trust | User choice (2026-12-21) |
+| 235 | Diplomats visit neighbours, calm tensions, carry offers, and speak for the town | User choice (2026-12-21) |
+| 236 | Diplomats have some room to bargain within limits the leader sets; treaties and ceasefires stay with the leader | User choice (2026-12-21) |
+| 237 | Diplomats improve in persuasion, reading people, travel and safety, and reputation and contacts; limited by standing and trust, road danger, knowing the neighbours, and the leader's priorities | User choice (2026-12-21) |

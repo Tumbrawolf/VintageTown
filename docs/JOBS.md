@@ -521,3 +521,35 @@ Travels between towns, or runs a shop in town (DESIGN.md). The caravans, markets
 - **Standing and trust:** towns trade freely only if standing is good; war closes routes (STANDING.md, WAR.md).
 
 **Not built yet:** the trader job and all of the above.
+
+## Diplomat
+
+An envoy, not a ruler: someone well liked and well travelled who visits neighbours, calms tension and carries offers.
+Leaders run the town (WAR.md, LEADERS.md). Planned for release 0.4 or later (WAR.md step 8).
+
+**Routine [Jess]: all four.**
+- **Visit neighbours:** travels to nearby towns on a round, meeting their leaders and learning how they feel about us.
+- **Calm tensions:** eases rising tension, settles disputes, and can end or avoid a war through talks.
+- **Carry offers:** takes treaty, trade and alliance offers to other towns and brings back replies.
+- **Speak for the town:** receives visitors and players on the town's behalf, and relays what players ask of the leader.
+
+**Authority [Jess]: some room to bargain.** Can settle small matters (gifts, small trades) within limits the leader
+sets; treaties and ceasefires stay with the leader.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Persuasion:** calms tensions and wins better terms.
+- **Reading people:** knows what other towns want and fear, and spots a lie or a trap.
+- **Travel and safety:** safer, faster journeys, with fewer ambushes.
+- **Reputation and contacts:** liked and known across towns, so doors open and offers are taken seriously.
+
+**Limits [Jess]:**
+- **Standing and trust:** other towns listen only if standing allows; an enemy may refuse an envoy or harm them.
+- **Danger on the road:** bandits and storms; envoys may travel with an escort.
+- **Knowing the neighbours:** can visit only towns the town has found and mapped (KNOWLEDGE.md).
+- **Leader's priorities:** works within what the leader and the town's traits allow; an Insular town sends fewer envoys.
+
+**Not built yet:** the diplomat job and all of the above.
+
+## Roles not yet gone through
+
+Knight, scout, prospector and adventurer (DESIGN.md) have not been asked about yet.
