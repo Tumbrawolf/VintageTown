@@ -51,6 +51,32 @@ Giving up the task is the last step, and it releases their reservations so the p
 
 Per the build rule, it is tested as a whole in one in-game session once built (decision 311).
 
-## 6. Open
+## 6. Routes and roads
 
-- Long trips, loaded chunks and speed; preferring roads; other creatures using it; what it does on very large routes.
+**[Jess] Roads are strongly preferred** (decision 318): people take a road even if it is a long way round, when one is near, so
+a town looks alive along its streets. Roads cost much less than open ground in the route search. Long trips are planned in
+segments of loaded land and replanned as chunks load (the walker never plans through unloaded land).
+
+## 7. Traffic
+
+**[Jess] All four** (decision 319):
+- **Step around people:** avoid walking through other townspeople, players and animals; wait or sidestep on narrow paths.
+- **Queue at ladders and doors:** one at a time on a ladder or through a 1-wide door, the rest wait.
+- **Avoid danger:** route around known monsters, fire, lava and unlit pits; stop and flee when a threat appears (DANGER.md).
+- **Make way for carts and herds:** move to the side of a road for caravans and animals (the wide roads, decision 287).
+
+## 8. Who uses it
+
+**[Jess] All townspeople, all jobs** (decision 320). Every walking task (work, eating, sleeping, builders) goes through it, so
+behaviour is consistent. The game's pathfinder is no longer used for townspeople.
+
+## 9. How it looks
+
+**[Jess] All four** (decision 321): natural speed and gait, with proper climbing and door animations; no corner cutting
+(walk around corners and fences); a little sideways variation on wide roads so people don't all take the same line; and
+smooth turns and stops, with no visible jitter at doors or standing stuck.
+
+## 10. Still open
+
+- A setting to fall back to the game's pathfinder (not chosen), how a path is scored in detail, and animation assets for
+  climbing and doors (ART.md; stand-ins first, decision 251).

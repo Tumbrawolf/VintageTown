@@ -779,3 +779,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 315 | A stuck NPC retries, then reroutes, then is rescued to the nearest safe spot (never a roof) | User choice (2026-12-21) |
 | 316 | The pathfinder is tested with a walk command, an obstacle course, unit tests on a fake world, and a debug view | User choice (2026-12-21) |
 | 317 | Where possible, features are put in the UI (windows, menu buttons, handbook pages) instead of chat text and typed commands; commands stay underneath for scripts | User choice (2026-12-21) |
+| 318 | Townspeople strongly prefer roads, even when it is a long way round | User choice (2026-12-21) |
+| 319 | The walker steps around people, queues at ladders and doors, avoids danger, and makes way for carts and herds | User choice (2026-12-21) |
+| 320 | All townspeople and all jobs use the new pathfinder | User choice (2026-12-21) |
+| 321 | Movement looks natural: believable speed and gait, no corner cutting, small sideways variation, and no sliding or jitter | User choice (2026-12-21) |
