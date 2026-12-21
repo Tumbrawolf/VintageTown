@@ -835,3 +835,8 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 369 | In 0.1c-1 **diggers and helpers lay the first road** in packed earth (soil dug, packed-earth blocks placed along the planned road), with no builder needed | User choice (2026-12-22) |
 | 370 | The land map in 0.1c-1 records **slope and height, water and shore, trees and plants, and ground type** | User choice (2026-12-22) |
 | 371 | 0.1c-1 is done when a town **plans a sensible layout on real land, its workers lay the road and they stockpile materials for the longhouse**, and the overlay looks right | User choice (2026-12-22) |
+| 372 | Building-site stakes are **real stake blocks at the corners**, visible to everyone, removed when the building is done | User choice (2026-12-22) |
+| 373 | Building parts (planks, thatch, doors, beds, packed earth) are made by **the builder when idle**; no crafter jobs in 0.1, and specialists (carpenter, thatcher) can be added later | User choice (2026-12-22) |
+| 374 | The first longhouse design is **written by hand as data** (JSON with material roles) and adjusted by Jess after seeing it built | User choice (2026-12-22) |
+| 375 | **Players can add their own designs** to the mod as data files; the town only builds a design that passes the mod's checks (how they are loaded is open) | User choice (2026-12-22) |
+| 376 | **Three lot sizes:** small (about 8 by 10) for huts, medium (about 12 by 14) for houses and workshops, large (about 16 by 20) for farms and halls; a back road after every 2 or 3 buildings (297) | User choice (2026-12-22) |

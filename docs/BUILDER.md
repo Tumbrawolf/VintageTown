@@ -141,6 +141,10 @@ because the builder checks real blocks. A wrong block is removed and put on the 
 
 ## 8. Designs as data
 
+**[Jess] Players can add their own designs** as data files (decision 375): the first longhouse is written by hand (374), and the
+format is open to anyone. The town only builds a design that passes the mod's checks; how designs are loaded is still open
+([BUILD-0.1C.md](BUILD-0.1C.md) section 4).
+
 A design is a JSON file with its size, entrance side, purpose, number of beds and blocks. Blocks use
 **material roles** (wall, roof, door) rather than fixed codes, so one design can later be built in
 logs or stone. The blueprint tool from decision 61 can wait: two designs can be exported from the

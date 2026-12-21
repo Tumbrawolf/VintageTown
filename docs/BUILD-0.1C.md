@@ -41,7 +41,17 @@
 
 ## 4. Still open
 
-1. How the stakes look (a placed block, or only an overlay) and whether they stay once building starts.
-2. Which building parts are made by whom (crafter jobs) when no one holds the skill (TECHNOLOGY and JOBS).
-3. How the longhouse design is stored (BUILDER section 8, designs as data) and who exports it from the game.
-4. Layout details still decided in the code: lot sizes and how many back roads (decisions 297, 304).
+**Settled 2026-12-22 (decisions 372 to 376):**
+- **Stakes:** real stake blocks at the corners, removed when the building is done.
+- **Building parts:** the builder makes them when idle; no crafter jobs in 0.1 (specialists later).
+- **The longhouse design:** written by hand as data (JSON with material roles), then adjusted after you see it built.
+- **Players' own designs:** players can add designs as data files; the town builds only designs that pass the mod's checks.
+- **Lots:** small (about 8 by 10) for huts, medium (about 12 by 14) for houses and workshops, large (about 16 by 20) for
+  farms and halls; a back road after every 2 or 3 buildings.
+
+**Still open:**
+1. How players' designs are loaded (a folder in the mod's data folder, a pack, or both) and what the checks are (size
+   limit, required door and bed, safe materials, no hazards).
+2. Which stake block to use (a placed item, a custom block, or an existing one) and how it is made safe from being taken.
+3. Exact lot dimensions once the layout is tried on real land.
+4. Whether players are charged or limited for adding designs on a server (SERVERS.md).
