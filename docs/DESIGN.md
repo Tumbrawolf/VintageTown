@@ -655,3 +655,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 223 | Architects plan the town, design buildings, direct builders, and chisel detail | User choice (2026-12-21) |
 | 224 | Each architect leans toward a distinct style, so towns look different from each other | User choice (2026-12-21) |
 | 225 | Architects improve in design quality, planning and layout, chiselling and detail, and speed and economy; limited by town size and iron, knowledge, materials and builders, and land and law | User choice (2026-12-21) |
+| 226 | Librarians keep the library, copy books, record the town's knowledge, and teach | User choice (2026-12-21) |
+| 227 | Players can read, borrow, buy copies of and donate books, with standing deciding what a town shares | User choice (2026-12-21) |
+| 228 | Librarians improve in copying, knowledge of books, teaching, and care and restoration; limited by the library building, paper and ink, fire and loss, and literacy | User choice (2026-12-21) |

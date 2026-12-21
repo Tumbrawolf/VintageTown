@@ -431,3 +431,32 @@ different from each other.
 
 **Not built yet:** the architect job and all of the above. There is no town layout code yet (roadmap step 9), so the architect's
 planning waits for that, and for the pathfinder work in the builder's note.
+
+## Librarian
+
+Manages the town's knowledge and copies important books for storage or sale (DESIGN.md, KNOWLEDGE.md). Planned for
+release 0.6, "Knowledge and metal" (ROADMAP.md); arrives with the architect and the hall in the 0.9 depth order (DEPTH.md).
+
+**Routine [Jess]: all four.**
+- **Keep the library:** shelves, sorts and catalogues books, and keeps them safe from fire, damp and theft.
+- **Copy books:** important books, for storage, as a backup against loss, or for sale to traders and players.
+- **Record the town's knowledge:** writes down what scouts, prospectors and craftspeople learn, so it isn't lost when
+  someone dies.
+- **Teach:** lessons that pass skills and knowledge to townspeople and children (KNOWLEDGE.md).
+
+**Players [Jess]: lend, copy and sell.** Players can read, borrow, buy copies and donate books, and standing with the
+town decides what it shares (STANDING.md).
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Copying speed and quality:** faster copies with fewer errors and better-looking books.
+- **Knowledge of books:** finds the right book faster and knows what each is worth.
+- **Teaching:** lessons pass more knowledge, faster.
+- **Care and restoration:** restores damaged or old books and keeps the collection in good order.
+
+**Limits [Jess]:**
+- **Library building:** needs a library with shelves, desks and safe storage; the planner raises a need for one.
+- **Paper, ink and tools:** parchment or paper, ink and quills; asks for more when low.
+- **Fire and loss:** a burned library loses its books and knowledge (DESIGN.md); copies are the defence.
+- **Literacy:** only those who can read benefit, so teaching matters.
+
+**Not built yet:** the librarian job and all of the above.
