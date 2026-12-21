@@ -90,12 +90,14 @@ public class TownWalkers
         if (start == null) { why = "not standing anywhere a route can start from"; return false; }
         var path = Plan(start.Value, goal, reach);
         if (!path.Found) { why = path.Why; Log($"#{entity.EntityId} no route to {goal}: {path.Why}"); return false; }
-        active[entity.EntityId] = new Walk
+        var walk = new Walk
         {
             Entity = entity, Goal = goal, Reach = reach, Speed = speed, Path = path, OnReached = reached, OnFailed = failed,
             LastPos = entity.Pos.XYZ.Clone(), LastMoveMs = api.World.ElapsedMilliseconds, Started = api.World.ElapsedMilliseconds,
         };
-        if (exclusive) Hold(active[entity.EntityId]);
+        // Take over before registering the walk: stopping their running task calls Cancel for this person, which would end the walk
+        if (exclusive) Hold(walk);
+        active[entity.EntityId] = walk;
         Log($"#{entity.EntityId} route to {goal}: {path.Steps.Count} steps, cost {path.Cost:0.#}, {Summary(path)}");
         return true;
     }
