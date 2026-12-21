@@ -661,3 +661,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 229 | Doctors treat the injured and sick, make remedies, look after health, gather herbs, and turn poisonous and spoiled items into usable tinctures | User choice (2026-12-21) |
 | 230 | Doctors heal players for a cost | User choice (2026-12-21) |
 | 231 | Doctors improve in healing and survival, herb and remedy knowledge, diagnosis, and speed and economy; limited by supplies, a place to treat, danger, and knowledge | User choice (2026-12-21) |
+| 232 | Traders run caravans, keep a shop or market stall, take and place orders, and carry news and offers | User choice (2026-12-21) |
+| 233 | Traders buy essentials first, in the planner's order of need, then trade for profit with what is left | User choice (2026-12-21) |
+| 234 | Traders improve in bargaining, judging goods and markets, travel and safety, and reputation and contacts; limited by goods to trade, road danger, carrying capacity, and standing and trust | User choice (2026-12-21) |

@@ -492,3 +492,32 @@ sleeps, about 3 in 10 die, or 1 in 10 with a doctor (DANGER.md). Planned for rel
 
 **Not built yet:** the doctor job and all of the above. Today resting indoors while fed slowly restores health, and there is
 no doctor (TOWN-LIFE.md).
+
+## Trader
+
+Travels between towns, or runs a shop in town (DESIGN.md). The caravans, markets and price rules are in
+[TRADE.md](TRADE.md). This is the person doing the job.
+
+**Routine [Jess]: all four.**
+- **Run caravans:** travels between towns along trade paths with goods and returns with others, buying low and selling high.
+- **Keep a shop or market stall:** stays in town and sells to townspeople and players, with prices from supply and demand.
+- **Take and place orders:** takes orders from crafters (potters, smiths) and places them for goods the town lacks.
+- **Carry news and offers:** brings word of other towns, prices and rumours back, which feeds knowledge and tinker
+  inspiration.
+
+**What to buy and sell [Jess]: both.** Essentials first, in the planner's order of need, then profit with what is left.
+
+**Skill [Jess]: improves with practice in four ways:**
+- **Bargaining:** buys cheaper and sells dearer.
+- **Judging goods and markets:** knows what things are worth and where they sell best; avoids bad deals.
+- **Travel and safety:** safer routes, fewer losses to bandits, faster trips.
+- **Reputation and contacts:** known in other towns, so trade is easier and standing grows.
+
+**Limits [Jess]:**
+- **Goods to trade:** only what the town has to spare; never sells essentials the town needs.
+- **Danger on the road:** bandits and storms; needs escorts or knights on dangerous routes, and players can rob or escort
+  a caravan (DESIGN.md).
+- **Carrying capacity:** loads are limited by what they carry; a cart or pack animal helps.
+- **Standing and trust:** towns trade freely only if standing is good; war closes routes (STANDING.md, WAR.md).
+
+**Not built yet:** the trader job and all of the above.
