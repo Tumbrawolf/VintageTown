@@ -282,8 +282,9 @@ Applied to all of them:
 ### Town layout *(decided 2026-12-17)*
 
 Towns should look grown, not planned on a grid:
-- **A reserved centre:** an open space kept free for a future central hall or castle (later
-  versions expand this). The well or meeting spot sits at its edge.
+- **A reserved centre:** **[Jess] a 25 by 25 square** (decision 288), the town's open middle: the well, the market stalls, the
+  fire and the meeting spot. **[Jess] The longhouse, town hall and castle move to their own space** (decision 289), the civic
+  site, set beside the square and not in it (where is still to decide). This replaces the earlier "centre kept free for a hall".
 - **Main roads:** from the centre, main roads leave in at least 2, preferably 3, roughly
   cardinal directions. They follow the land, bending around hills, water and big trees rather than
   running dead straight, and become the town's spine. **[Jess] Main roads are 7 to 10 blocks wide** (decision 287), room for
@@ -719,3 +720,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 285 | All text lives in lang files so it can be translated; English is written first | User choice (2026-12-21) |
 | 286 | Only town members may keep a stall in the market | User choice (2026-12-21) |
 | 287 | Inside a town, main roads are 7 to 10 blocks wide and back or side roads 3 to 5 wide by their purpose (wider where caravans or animals pass) | User choice (2026-12-21) |
+| 288 | The town's centre is a 25 by 25 square: well, market stalls, fire and meeting spot | User choice (2026-12-21) |
+| 289 | The longhouse, town hall and castle go on their own civic site beside the square, not in it | User choice (2026-12-21) |
+| 290 | Main roads start as packed earth and are upgraded as the town grows and learns | User choice (2026-12-21) |
+| 291 | Towns hug a nearby shore, terrace hillsides, and bridge streams; the edge grows from a fence to a wall | User choice (2026-12-21) |

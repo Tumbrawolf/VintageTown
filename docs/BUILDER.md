@@ -74,7 +74,8 @@ built.
 
 ## 3. Choosing a site
 
-- **[Jess] The longhouse stands beside the reserved centre,** which stays open for a later hall.
+- **[Jess] The longhouse stands on the civic site, beside the 25 by 25 central square, not in it** (decisions 288 and 289).
+  The square stays open for the market, well and fire; the hall and castle later go on the civic site too.
 - **Huts** go along the roads from the centre outward, facing the road, as in DESIGN.md.
 - **Score for a site:** flat ground, close to the road, close to work, away from fields, dig sites
   and water's edge, with uneven gaps between neighbours.

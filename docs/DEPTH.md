@@ -114,7 +114,7 @@ themselves:
 | **Cook** | 10 people, a pot | Cooking by whoever tends the fire | Meals and preserving, so food lasts longer. An evening meal together |
 | **Clothier** | 12 people, hides or flax | Nothing before | Warm clothes, so cold work slows less; leather, bandages |
 | **Tinker** | Copper | Odd repairs | Mends tools, lamps, locks; later looks after machines |
-| **Architect** | 16 people, iron | Planning by the builder | Finer buildings, chiselled detail, and the hall at the centre |
+| **Architect** | 16 people, iron | Planning by the builder | Finer buildings, chiselled detail, and the hall on the civic site beside the square |
 | **Librarian** | Books, 14 people | Book-keeping | Copies books, teaches, keeps the history |
 
 People still take on two jobs in smaller towns. No role is ever required for a town to survive.
@@ -151,6 +151,6 @@ Homes, adventurers and the new roles aren't in the simulation.
 | 3 | Cook, clothier, tinker | Each visibly changes daily life |
 | 4 | Adventuring parties, joining, hiring | A party can be followed there and back |
 | 5 | Leading, maps, rescue | A lost party can really be found |
-| 6 | Librarian, architect, the hall | The centre is finally used |
+| 6 | Librarian, architect, the hall | The civic site is finally used |
 | 7 | Shrines and remembrance | The names on the stones are right |
 | 8 | Cults | A careful player sees one coming |
