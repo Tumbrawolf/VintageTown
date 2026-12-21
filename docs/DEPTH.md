@@ -68,8 +68,10 @@ cultish uses them as workers:
 - They also show a cult from afar, as an early warning for players before the notice-board rumour (decision 340).
 - When the cult ends, they leave or wander off.
 
-Still to decide before building: how they treat players (harmless, hostile to outsiders only, or as the game makes them), how
-many a town has, whether they count as townspeople for jobs and food (they shouldn't eat), and what they do with the land's
+**[Jess] They are harmless to players** (decision 356), unless the town planner says otherwise (for instance when the town is
+at war with that player or defending itself) or the player attacks them; then they fight back.
+
+Still to decide before building: how many a town has, whether they count as townspeople for jobs and food (they shouldn't eat), and what they do with the land's
 sickness. Still to check in the game: how to spawn them under our control and give them our AI tasks (the game already has a
 `hackedEntityByType` for locusts, a friendly kind).
 

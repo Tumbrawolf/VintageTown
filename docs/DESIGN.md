@@ -819,3 +819,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 353 | Jess checks Cartwright's Caravan's licence; nothing is built on it until then | User choice (2026-12-21) |
 | 354 | An openly cultish town uses the game's bells as its guards | User choice (2026-12-21) |
 | 355 | An openly cultish town uses the game's locusts for digging and farming | User choice (2026-12-21) |
+| 356 | A cult town's bells and locusts are harmless to players unless the town planner says otherwise or the player attacks them | User choice (2026-12-21) |
