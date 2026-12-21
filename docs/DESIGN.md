@@ -820,3 +820,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 354 | An openly cultish town uses the game's bells as its guards | User choice (2026-12-21) |
 | 355 | An openly cultish town uses the game's locusts for digging and farming | User choice (2026-12-21) |
 | 356 | A cult town's bells and locusts are harmless to players unless the town planner says otherwise or the player attacks them | User choice (2026-12-21) |
+| 357 | A cult gets its bells and locusts from nearby lore ruins and by pulling them out of storms | User choice (2026-12-21) |
+| 358 | Bells and locusts are tools of the town, not people: no population, food, sleep, mood or family | User choice (2026-12-21) |
+| 359 | A town with a tinker can build or restore the game's mechanical helper as a worker (a tool, not a person) | User choice (2026-12-21) |
+| 360 | The mod stays private until 1.0 | User choice (2026-12-21) |

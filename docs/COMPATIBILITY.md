@@ -65,6 +65,12 @@ targets, patch targets) register with `SelfCheck.Add(feature, name, check)`, and
 - No upper bound, so the mod isn't blocked from loading on a newer game version for no
   reason. Breakage is caught by the self-check instead.
 
+## 6b. Releases
+
+**[Jess] Private until 1.0** (decision 360): the mod stays private while it grows and is published only at the finish. Until
+then builds go to the testers by `deploy.ps1` and the GitHub repository. Publishing needs the 1.0 work: balance, performance,
+settings, translations and the compatibility check.
+
 ## 7. Testing new game versions
 
 - Try each new **pre-release** early, on a copy of a test world: build, run `/vt selfcheck`,

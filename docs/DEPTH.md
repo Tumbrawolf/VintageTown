@@ -71,7 +71,12 @@ cultish uses them as workers:
 **[Jess] They are harmless to players** (decision 356), unless the town planner says otherwise (for instance when the town is
 at war with that player or defending itself) or the player attacks them; then they fight back.
 
-Still to decide before building: how many a town has, whether they count as townspeople for jobs and food (they shouldn't eat), and what they do with the land's
+**[Jess] Where they come from** (decision 357): the cult brings them **from nearby lore ruins and also pulls them out of
+storms**, so a town with no ruins near it can still gather a few when storms pass. **[Jess] They are tools of the town**
+(decision 358): owned by the town like animals, not people, so they don't count in the population, don't eat or sleep, and have
+no mood or family.
+
+Still to decide before building: how many a town can hold, and what they do with the land's
 sickness. Still to check in the game: how to spawn them under our control and give them our AI tasks (the game already has a
 `hackedEntityByType` for locusts, a friendly kind).
 

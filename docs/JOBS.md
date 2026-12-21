@@ -345,6 +345,9 @@ Makes anything metal. Planned for release 0.6, "Knowledge and metal" (ROADMAP.md
 
 Makes technology and machines. Starts with copper and odd repairs (DEPTH.md); planned for release 0.9.
 
+**[Jess] Mechanical helpers** (decision 359): a town with a tinker can build or restore the game's mechanical helper
+(`entities/lore/mechhelper.json`) to work for it. Like the cult's bells and locusts, it is a tool of the town, not a person.
+
 **Routine [Jess]: all four, plus research.**
 - **Odd repairs:** tools, lamps, locks and small mechanisms around town, taken as they come up.
 - **Make gadgets:** useful devices (locks, lamps, simple tools, clockwork) from copper and parts.
