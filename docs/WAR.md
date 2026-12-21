@@ -35,6 +35,9 @@ play). Both towns need at least 8 adults.
 - **War costs both sides** hands, food and trade, so it often ends early by treaty.
 - **Children, the old and the hurt** are never targets. Claimed player land is left alone.
 
+**[Jess] A player leader can't declare war** (decision 281); players influence a war by fighting, carrying supplies, mending
+walls and brokering peace.
+
 **[Jess] Close trading partners may send help or goods:** food, gear, or a few fighters, to at most
 one side. Nobody is forced to join.
 
@@ -53,8 +56,8 @@ one side. Nobody is forced to join.
 | **Annexed** | Keeps its people, pays the winner each year, and is **capped one stage below it** |
 | **Emptied** | People flee to other towns and camps, carrying the grudge |
 | **Burned** | The same, but the town is left as ruins |
-| **Enslaved** *(dark setting)* | Some adults are taken to work |
-| **Sacrificed** *(dark setting)* | A cultish town takes captives for the creatures |
+| **Enslaved** *(dark setting)* | Some adults are taken to work. **[Jess] A server setting of its own, default off** (decision 278) |
+| **Sacrificed** *(dark setting)* | A cultish town takes captives for the creatures. **[Jess] A server setting of its own, default off**; so are captives (decision 278) |
 
 ### Annexed towns
 

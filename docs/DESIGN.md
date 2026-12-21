@@ -707,3 +707,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 275 | Players can keep a stall in a town's market, but the town sets the prices | User choice (2026-12-21) |
 | 276 | Stolen goods have no special rule: they are just goods | User choice (2026-12-21) |
 | 277 | Prices move as players trade, so one route can't be milked | User choice (2026-12-21) |
+| 278 | Captives, enslaving and sacrifice are each a separate server setting, default off | User choice (2026-12-21) |
+| 279 | Hunger raids, opportunity raids, brutal raids and raid size each have a server setting | User choice (2026-12-21) |
+| 280 | Raid size can optionally scale with the number of players online (a server setting, off by default) | User choice (2026-12-21) |
+| 281 | A player leader can't declare war; players influence a war by fighting, supplying, mending walls and brokering peace | User choice (2026-12-21) |

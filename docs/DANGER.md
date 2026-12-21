@@ -34,6 +34,10 @@ While a town is asleep, about 3 in 10 who go down die, or 1 in 10 with a doctor.
 
 ## 3. Raids
 
+**[Jess] Server settings for danger** (decisions 278 to 280): separate settings for hunger raids, opportunity raids, brutal
+raids and raid size (default: the numbers below); raid size can optionally scale with the players online (off by default);
+and the dark outcomes (captives, enslaved, sacrificed) are each their own setting, default off.
+
 **[Jess] Raiders come for goods, and sometimes take a captive to ransom.** They flee once loaded, or
 when losing.
 
