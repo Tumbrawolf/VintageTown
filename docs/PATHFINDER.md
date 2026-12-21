@@ -76,7 +76,34 @@ behaviour is consistent. The game's pathfinder is no longer used for townspeople
 (walk around corners and fences); a little sideways variation on wide roads so people don't all take the same line; and
 smooth turns and stops, with no visible jitter at doors or standing stuck.
 
-## 10. Still open
+## 10. Choices made for the build
 
-- A setting to fall back to the game's pathfinder (not chosen), how a path is scored in detail, and animation assets for
-  climbing and doors (ART.md; stand-ins first, decision 251).
+- **[Jess] Scaffolding uses the game's own ladders** (decision 322): the builder places the game's crude ladders (and planks)
+  as scaffolding, free (`FreeScaffolding`) and removed afterwards. No new block is needed, so `Core` only has to know the
+  game's ladder codes (`gameids.json`; crude, rope and wooden ladders).
+- **[Jess] A setting falls back to the game's pathfinder** (decision 323), default off: owners can switch townspeople back
+  to it if there are problems on their server.
+- **[Jess] The game's own animations** (decision 324): reuse the villager's walk and the player's climb and use animations
+  where the model allows; add new ones later (ART.md).
+- **[Jess] The first proof in game** (decision 325): a person leaves a room through a closed door, walks to a chest, then
+  back to bed.
+
+## 11. Build order for 0.1b
+
+| # | Step | Done when |
+|---|---|---|
+| 1 | **Core route-finding** on a fake world (`IWalkWorld`): walk, step up and down, drop, ladder, door, water; edge and pit safety; road costs. Unit tests in `tools/CoreTests` | Tests cover each move, narrow walkways and refusing edges and pits |
+| 2 | **World adapter:** read real blocks (ladders, stairs, slabs, doors, gates, roads, water) using codes from `gameids.json`; self-check lines for them | `/vt selfcheck` passes for the new codes |
+| 3 | **The walker:** drive the NPC along the route, with gait, climbing, opening and closing doors, no corner cutting | A person walks a flat route, climbs a ladder and uses stairs |
+| 4 | **First proof:** through a closed door to a chest, and back to bed | The person gets out, fetches and returns, with the door closed behind them |
+| 5 | **Stuck handling:** retry, reroute, rescue to the nearest safe spot, never onto a roof | A person boxed in by a pit is rescued and the log says so |
+| 6 | **Traffic:** step around people, queue at ladders and doors, avoid danger, make way for carts and herds | Two people on a narrow walkway or ladder wait and pass without falling |
+| 7 | **Scaffolding from the game's ladders:** place, climb, work, remove | A person builds a wall section from a ladder scaffold and comes down |
+| 8 | **Switch all walking tasks** to the walker, roads preferred, with the fallback setting | The existing jobs (farmer, gatherer, woodcutter, eat, sleep) all run through it |
+| 9 | **Test tools in the menu:** Walk here, the obstacle course, the path debug view, results in a window | Each button works from the test menu |
+| 10 | **One in-game test session** of the whole build (TEST-CHECKLIST part 9) | The checklist passes, and anything odd is logged |
+
+## 12. Still open
+
+- How a path is scored in detail (turn costs, ladder cost, how much a road discounts), and the chunk-safe way to read blocks
+  quickly. Both are for the code, with numbers tuned in the test session.

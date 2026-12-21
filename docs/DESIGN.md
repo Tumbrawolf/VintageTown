@@ -783,3 +783,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 319 | The walker steps around people, queues at ladders and doors, avoids danger, and makes way for carts and herds | User choice (2026-12-21) |
 | 320 | All townspeople and all jobs use the new pathfinder | User choice (2026-12-21) |
 | 321 | Movement looks natural: believable speed and gait, no corner cutting, small sideways variation, and no sliding or jitter | User choice (2026-12-21) |
+| 322 | Scaffolding uses the game's own ladders, placed free and removed afterwards; no new block | User choice (2026-12-21) |
+| 323 | A server setting, default off, switches townspeople back to the game's pathfinder | User choice (2026-12-21) |
+| 324 | The pathfinder reuses the game's own animations for walking, climbing and doors | User choice (2026-12-21) |
+| 325 | The first in-game proof is a person leaving a room through a closed door, fetching from a chest and returning to bed | User choice (2026-12-21) |
