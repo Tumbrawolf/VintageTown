@@ -37,6 +37,8 @@ public class TownWalkers
     private readonly Dictionary<(char, int, int), long> claims = new();
     /// <summary>Times each person has given way since they last got where they were going. More gives way less, so nobody always loses.</summary>
     private readonly Dictionary<long, int> gaveWay = new();
+    /// <summary>When each standing person was last asked to step aside, so we don't keep asking.</summary>
+    private readonly Dictionary<long, long> askedToMove = new();
     /// <summary>Narrow stretches (a beam) in use, with who is on them and which way they go: the same way may follow, the other way waits.</summary>
     private readonly Dictionary<BlockCoord, List<(long Id, int Dx, int Dz)>> lanes = new();
 
@@ -414,7 +416,10 @@ public class TownWalkers
         bool narrow = IsNarrow(step.Pos) || (here != null && IsNarrow(here.Value));
         if (narrow)
         {
-            if (blocked > YieldAfterMs && w.Retreats < MaxRetreats && IsYielder(w, blockers) && Retreat(w, now))
+            // Someone standing still on it (they have arrived, or are working): ask them to step aside, then wait
+            if (blocked > YieldAfterMs) foreach (var b in blockers.Where(b => !active.ContainsKey(b.EntityId))) AskToMove(w, b, now);
+            bool walkerAmongThem = blockers.Any(b => active.ContainsKey(b.EntityId));
+            if (walkerAmongThem && blocked > YieldAfterMs && w.Retreats < MaxRetreats && IsYielder(w, blockers) && Retreat(w, now))
             {
                 w.Retreats++;
                 w.BlockedSince = 0;
@@ -431,6 +436,35 @@ public class TownWalkers
     }
 
     private bool IsNarrow(BlockCoord c) { world.Clear(); return NarrowAt(c); }
+
+    /// <summary>Asks a standing townsperson to walk to a nearby wide spot that is off this route. Only townspeople can be asked.</summary>
+    private void AskToMove(Walk w, Entity blocker, long now)
+    {
+        if (blocker is not Entities.EntityTownsperson || blocker is not EntityAgent agent) return;
+        if (askedToMove.TryGetValue(blocker.EntityId, out var last) && now - last < 8000) return;
+        askedToMove[blocker.EntityId] = now;
+        var route = new HashSet<BlockCoord>(w.Path.Steps.Select(st => st.Pos));
+        var from = StartOf(blocker);
+        if (from == null) return;
+        world.Clear();
+        BlockCoord? aside = null;
+        for (int r = 2; r <= 5 && aside == null; r++)
+            for (int ox = -r; ox <= r && aside == null; ox++)
+                for (int oz = -r; oz <= r && aside == null; oz++)
+                {
+                    if (Math.Max(Math.Abs(ox), Math.Abs(oz)) != r) continue;
+                    foreach (int dy in new[] { 0, -1, 1 })
+                    {
+                        var c = new BlockCoord(from.Value.X + ox, from.Value.Y + dy, from.Value.Z + oz);
+                        if (!Pathfinder.Standable(world, c.X, c.Y, c.Z, profile) || NarrowAt(c)) continue;
+                        if (route.Any(rc => Math.Abs(rc.X - c.X) <= 1 && Math.Abs(rc.Z - c.Z) <= 1 && Math.Abs(rc.Y - c.Y) <= 1)) continue;
+                        aside = c; break;
+                    }
+                }
+        if (aside == null) { Log($"#{blocker.EntityId} is in the way on a narrow way and there is nowhere to ask them to stand"); return; }
+        Log($"#{w.Entity.EntityId} asks #{blocker.EntityId} to step aside to {aside}");
+        Start(agent, aside.Value, 0, 0.02f, null, null, out _, exclusive: true);
+    }
 
     /// <summary>Which steps of the route are on a narrow way. Worked out once per route.</summary>
     private bool[] NarrowFlags(Walk w)
