@@ -53,7 +53,7 @@ every 3,000, it could hold around 100,000 towns. So towns go in three rings:
 | **Awake** | Close by | Real people and blocks |
 
 One player's living ring holds roughly 60 to 80 towns at that spacing. Once a town is living it stays
-living, so a server needs a limit (proposed: 300), after which the longest-unvisited towns update
+living, so a server needs a limit (**[Jess] a server setting, default 300**), after which the longest-unvisited towns update
 weekly.
 
 **[Jess] Towns get their past by simulating years.** When a town's region first becomes living, the
@@ -94,10 +94,10 @@ Towns can decline, be abandoned, fall into ruin, be resettled or be taken over (
 - **The warning comes early:** at about 10 days of trouble, not on the last day.
 - **A messenger** walks up to the player, says what's wrong and what would help, and asks for an
   answer. If the player is offline, they come at the next login.
-- **The town can't finally fall until the message is delivered,** plus time to respond (proposed: 10
-  days). Until then losses slow down and stop short of collapse.
-- **Players who never return:** that protection ends after a server-set time (proposed: one in-game
-  year), so abandoned members don't freeze a town forever.
+- **The town can't finally fall until the message is delivered,** plus time to respond (**[Jess] 10
+  in-game days**). Until then losses slow down and stop short of collapse.
+- **Players who never return:** that protection ends after a server-set time (**[Jess] a server setting, default one in-game
+  year**), so abandoned members don't freeze a town forever.
 - With several members, each gets a messenger; the first delivery starts the clock.
 - Other towns get no protection. You hear about them by rumour, or find the ruins.
 
@@ -160,7 +160,7 @@ use. They outgrew the land, then one winter emptied them.
    (With harvests that vary more from year to year, and three times the first guess at farmland.)
    It's a natural place for **leaders and traits** to act: a reckless leader lowers the margin, and a
    bad harvest does the rest, which is decision 69.
-3. *(Proposed)* **At most one household leaves per day.** Spacing them 5 days apart made people starve in turn
+3. **[Jess] At most one household leaves per day by default (a server setting).** Spacing them 5 days apart made people starve in turn
    instead of leaving.
 
 **Other findings**

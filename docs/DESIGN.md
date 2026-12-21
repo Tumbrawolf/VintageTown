@@ -688,3 +688,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 256 | Children take 2 game years to grow up (re-confirms 77) | User choice (2026-12-21) |
 | 257 | Generated towns are 1500 blocks apart by default, a server setting | User choice (2026-12-21) |
 | 258 | A cultish town's price stays offerings of goods and slow decay of land and health (re-confirms 94) | User choice (2026-12-21) |
+| 259 | The number of living towns a server simulates daily is a setting, default 300; the longest-unvisited towns beyond it update weekly | User choice (2026-12-21) |
+| 260 | After a messenger warns a member, the town can't fall for 10 in-game days | User choice (2026-12-21) |
+| 261 | Protection for a member who never returns ends after a server setting, default one in-game year | User choice (2026-12-21) |
+| 262 | At most one household leaves a struggling town per day, a server setting | User choice (2026-12-21) |
