@@ -655,9 +655,31 @@ public class TownWalkers
 
     // ---- Stuck: retry, reroute, rescue (decision 315)
 
+    /// <summary>What the walker and the game each say about the blocks round a place, for a stuck report.</summary>
+    private string Surroundings(int x, int z, int y)
+    {
+        world.Clear();
+        var ba = api.World.BlockAccessor;
+        var sb = new System.Text.StringBuilder();
+        for (int dy = -1; dy <= 2; dy++)
+        {
+            var b = ba.GetBlock(new BlockPos(x, y + dy, z));
+            sb.Append($"y{y + dy}: {b?.Code?.Path ?? "air"} [{world.At(x, y + dy, z)}]; ");
+        }
+        return sb.ToString();
+    }
+
     private void Stuck(Walk w, WalkStep step)
     {
         var e = w.Entity;
+        if (Debug)
+        {
+            var p = e.Pos;
+            int px = (int)Math.Floor(p.X), py = (int)Math.Floor(p.Y + 0.05), pz = (int)Math.Floor(p.Z);
+            Log($"#{e.EntityId} STUCK REPORT: at {p.X:0.00},{p.Y:0.00},{p.Z:0.00} (cell {px},{py},{pz}), onGround {e.OnGround}, heading for {step.Pos} ({step.Move}), step {w.Index}/{w.Path.Steps.Count - 1}");
+            Log($"   here  {Surroundings(px, pz, py)}");
+            Log($"   target {Surroundings(step.Pos.X, step.Pos.Z, step.Pos.Y)}");
+        }
         w.LastMoveMs = api.World.ElapsedMilliseconds;
         w.LastPos = e.Pos.XYZ.Clone();
 
