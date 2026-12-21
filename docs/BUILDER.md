@@ -95,6 +95,14 @@ built.
 6. **Check** that the beds count as enclosed, with our own room check. If not, look for wrong or missing blocks and fix
    them; after 3 tries, mark the project blocked with the reason.
 
+**[Jess] Work order, crew, speed and interruptions** (decisions 326 to 329):
+- **Layer by layer:** floor, then walls from the bottom up, then roof, so the shape rises visibly.
+- **One builder plus apprentices:** a head builder places the blocks; helpers who are not builders can place simple blocks
+  (earth, thatch) at a slower pace, and the rest carry materials to the pile.
+- **Speed is a server setting:** a build-speed multiplier, on top of the builder's skill.
+- **Secure first:** at night or in danger the builder finishes the safe part (a roof over what exists, the door closed) and
+  leaves; work carries on the next day.
+
 **Rules**
 - Work starts once a quarter of the materials are on site, so a site isn't left half-built for
   long.

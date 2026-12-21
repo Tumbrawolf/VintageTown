@@ -787,3 +787,7 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 323 | A server setting, default off, switches townspeople back to the game's pathfinder | User choice (2026-12-21) |
 | 324 | The pathfinder reuses the game's own animations for walking, climbing and doors | User choice (2026-12-21) |
 | 325 | The first in-game proof is a person leaving a room through a closed door, fetching from a chest and returning to bed | User choice (2026-12-21) |
+| 326 | Buildings go up layer by layer: floor, walls from the bottom, then roof | User choice (2026-12-21) |
+| 327 | One head builder places blocks, with apprentices placing simple blocks slowly and others hauling | User choice (2026-12-21) |
+| 328 | Build speed is a server setting (a multiplier on top of skill) | User choice (2026-12-21) |
+| 329 | An interrupted build is secured first (roof and door on what exists), then resumed the next day | User choice (2026-12-21) |
