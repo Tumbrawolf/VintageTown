@@ -31,6 +31,10 @@ public class ClutterFinder
     private readonly GameIds ids;
     private readonly Reservations reservations;
     private readonly Dictionary<string, (long atMs, List<Clutter> list)> cache = new();
+    private readonly Dictionary<string, HashSet<long>> floatingSets = new();
+
+    /// <summary>Leaves this far outside a forestry area still count: crowns hang over the edge.</summary>
+    private const int Margin = 6;
     private const long RescanMs = 60_000, ReserveMs = 60_000;
 
     /// <summary>Leaves with no log or branch within this many blocks are floating: the crown they hung on is gone.</summary>
@@ -95,6 +99,7 @@ public class ClutterFinder
         }
 
         bool Inside(int x, int z) => bounds.Any(b => x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ);
+        bool Near(int x, int z) => bounds.Any(b => x >= b.minX - Margin && x <= b.maxX + Margin && z >= b.minZ - Margin && z <= b.maxZ + Margin);
 
         // Leaves held up by wood nearby are fine: mark them by walking out from each log, then what is left is floating
         var supported = new HashSet<long>();
@@ -103,8 +108,10 @@ public class ClutterFinder
                 for (int dy = -SupportRadius; dy <= SupportRadius; dy++)
                     for (int dz = -SupportRadius; dz <= SupportRadius; dz++)
                         supported.Add(Pack(w.X + dx, w.Y + dy, w.Z + dz));
+        var floating = new HashSet<long>();
         foreach (var l in leaves)
-            if (Inside(l.X, l.Z) && !supported.Contains(Pack(l.X, l.Y, l.Z))) result.Add(new Clutter(ClutterKind.Leaves, l));
+            if (Near(l.X, l.Z) && !supported.Contains(Pack(l.X, l.Y, l.Z))) { result.Add(new Clutter(ClutterKind.Leaves, l)); floating.Add(Pack(l.X, l.Y, l.Z)); }
+        floatingSets[town.Id] = floating;
 
         // Logs with nothing under them (not on the ground, not on another log), and bushes
         foreach (var w in woodList)
@@ -168,6 +175,33 @@ public class ClutterFinder
                 }
             }
         return leaves.Where(l => !supported.Contains(Pack(l.X, l.Y, l.Z))).ToList();
+    }
+
+    /// <summary>Every floating leaf joined to this one (touching, also diagonally): a whole hanging clump comes down in one go.</summary>
+    public List<BlockPos> Clump(TownData town, BlockPos start)
+    {
+        var ba = api.World.BlockAccessor;
+        var clump = new List<BlockPos>();
+        if (!floatingSets.TryGetValue(town.Id, out var floating)) return new List<BlockPos> { start };
+        var seen = new HashSet<long> { Pack(start.X, start.Y, start.Z) };
+        var queue = new Queue<BlockPos>();
+        queue.Enqueue(start);
+        while (queue.Count > 0 && clump.Count < 2000)
+        {
+            var p = queue.Dequeue();
+            clump.Add(p);
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        var n = new BlockPos(p.X + dx, p.Y + dy, p.Z + dz);
+                        long key = Pack(n.X, n.Y, n.Z);
+                        if (!floating.Contains(key) || !seen.Add(key)) continue;
+                        if (ba.GetBlock(n).BlockMaterial != EnumBlockMaterial.Leaves) continue;
+                        queue.Enqueue(n);
+                    }
+        }
+        return clump;
     }
 
     /// <summary>The nearest thing to clear, reserved for <paramref name="owner"/>. Bushes and logs first, then leaves; nearest first within each.</summary>

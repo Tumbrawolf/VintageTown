@@ -170,7 +170,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         {
             // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)
             clutter = mod.Clutter?.Find(town, npc.Id, from);
-            if (clutter == null) return Doing(reason, false);
+            if (clutter == null) return Doing(reason + "; nothing left to clear either (bushes, floating leaves, leftover logs)", false);
             step = Step.Clear;
             target = mod.Clutter!.StandNear(clutter);
             return Doing($"going to clear {clutter}", true);
@@ -264,15 +264,29 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         var ba = world.BlockAccessor;
         var block = ba.GetBlock(clutter.Pos);
         string name = block.Code?.Path ?? "?";
-        if (block.Id != 0) ba.BreakBlock(clutter.Pos, null, 1f);
-        int got = PickUpAround(tp, new Vec3d(clutter.Pos.X + 0.5, clutter.Pos.Y + 0.5, clutter.Pos.Z + 0.5), 6, 8, clutterSince);
+        int broken = 0;
+        var town = Membership()!.Value.town;
+        if (clutter.Kind == ClutterKind.Leaves)
+        {
+            // The whole hanging clump comes down at once, top first, with fewer drops from each further leaf
+            float mul = 0.6f;
+            foreach (var p in mod.Clutter.Clump(town, clutter.Pos).OrderByDescending(p => p.Y))
+            {
+                if (ba.GetBlock(p).Id == 0) continue;
+                ba.BreakBlock(p, null, mul);
+                if (mul > 0.03f) mul *= 0.97f;
+                broken++;
+            }
+        }
+        else if (block.Id != 0) { ba.BreakBlock(clutter.Pos, null, 1f); broken = 1; }
+        int got = PickUpAround(tp, new Vec3d(clutter.Pos.X + 0.5, clutter.Pos.Y + 0.5, clutter.Pos.Z + 0.5), 14, 20, clutterSince);
         tp.SaveCarry();
         mod.Clutter.Release(clutter, npcId);
         mod.Clutter.Invalidate(Membership()!.Value.town);
         lastFell = clutter.Pos.Copy();
         lastFellSince = clutterSince;
         collectUntil = clutterSince + CollectForMs;
-        entity.Api.Logger.Notification("[VintageTowns] {0} cleared {1} ({2}); picked up {3} item(s)", entity.GetName(), clutter, name, got);
+        entity.Api.Logger.Notification("[VintageTowns] {0} cleared {1} ({2}): {4} block(s) in all; picked up {3} item(s)", entity.GetName(), clutter, name, got, broken);
         Doing($"cleared {clutter}", false);
         return false;
     }
