@@ -18,7 +18,16 @@ public class AiTaskTownDigger : AiTaskTownBase
 {
     public const string Code = "vintagetowns-digger";
 
-    private enum Step { Deliver, Dig, FetchShovel }
+    private enum Step { Deliver, Dig, FetchShovel, FetchLadders }
+
+    /// <summary>Ladders the digger carries to hang in its pit (decision 395); they are not put back in storage with the soil.</summary>
+    private const int LaddersCarried = 9;
+
+    private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp) =>
+        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack));
+
+    private bool spotLadder;
+    private int spotWall = -1;
 
     private readonly double bedtimeHour, wakeHour;
     private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
@@ -80,7 +89,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         var from = entity.Pos.XYZ;
         if (WindingDown)
         {
-            var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
+            var leftover = Deliverable(tp).FirstOrDefault();
             if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, from, leftover) is { } shelf)
             {
                 step = Step.Deliver;
@@ -91,7 +100,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         }
 
         bool full = tp.Carry.All(s => !s.Empty);
-        var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
+        var carried = Deliverable(tp).FirstOrDefault();
         bool enough = SoilInStore(town) >= Digging.SoilCap;
 
         // 1. Take the load home: when the bag is full, or there is nothing more to dig.
@@ -125,8 +134,11 @@ public class AiTaskTownDigger : AiTaskTownBase
         }
 
         // 3. Dig
-        spot = mod.Digging.Find(town, npc.Id, from, out string reason);
-        if (spot == null)
+        bool inBag = tp.Carry.Any(s => DigFinder.IsLadder(s.Itemstack));
+        var ladderStore = inBag ? null : TownStorage.FindNearest(world, town, from, DigFinder.IsLadder);
+        var dig = mod.Digging.Find(town, npc.Id, from, inBag || ladderStore != null, out string reason);
+        spot = dig?.Pos;
+        if (dig == null)
         {
             if (carried != null && TownStorage.FindNearestWithRoomFor(world, town, from, carried) is { } dest)
             {
@@ -136,8 +148,19 @@ public class AiTaskTownDigger : AiTaskTownBase
             }
             return Doing(reason, false);
         }
+        spotLadder = dig.Ladder;
+        spotWall = dig.Wall;
+        if (dig.Ladder && !inBag && ladderStore != null)
+        {
+            // This spot gets a ladder: pick some up first
+            mod.Digging.Release(spot!, npc.Id);
+            spot = null;
+            step = Step.FetchLadders;
+            target = ladderStore.Value.storage;
+            return Doing($"fetching ladders from storage at {target}", true);
+        }
         step = Step.Dig;
-        target = new BlockCoord(spot.X, spot.Y, spot.Z);
+        target = new BlockCoord(spot!.X, spot.Y, spot.Z);
         return Doing($"going to dig at {target}", true);
     }
 
@@ -166,10 +189,20 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             if (!Arrived(2.5)) return true;
             int moved = Membership()?.town is { } own
-                ? TownStorage.DepositWhereItBelongs(world, own, target, tp.Carry, entity.Pos.XYZ)
+                ? TownStorage.DepositWhereItBelongs(world, own, target, Deliverable(tp).ToList(), entity.Pos.XYZ)
                 : TownStorage.Deposit(world, target, tp.Carry);
             tp.SaveCarry();
             Doing($"delivered {moved} item(s) to storage at {target}", false);
+            return false;
+        }
+
+        if (step == Step.FetchLadders)
+        {
+            if (!Arrived(2.5)) return true;
+            int have = tp.Carry.Where(s => DigFinder.IsLadder(s.Itemstack)).Sum(s => s.StackSize);
+            int got = TownStorage.Take(world, target, tp.Carry, DigFinder.IsLadder, Math.Max(0, LaddersCarried - have));
+            tp.SaveCarry();
+            Doing($"took {got} ladder(s) from storage", false);
             return false;
         }
 
@@ -218,8 +251,22 @@ public class AiTaskTownDigger : AiTaskTownBase
         // Never dig out the ground under someone's feet
         if (Math.Abs(pos.X + 0.5 - entity.Pos.X) < 0.6 && Math.Abs(pos.Z + 0.5 - entity.Pos.Z) < 0.6 && entity.Pos.Y >= pos.Y) return "was standing on it; moving on";
 
+        ItemSlot? ladderSlot = null;
+        if (spotLadder)
+        {
+            ladderSlot = tp.Carry!.FirstOrDefault(s => DigFinder.IsLadder(s.Itemstack));
+            if (ladderSlot == null) return "had no ladder for the ladder spot; moving on";
+            if (!mod.Digging.WallHolds(pos, spotWall)) return "nothing to hang a ladder on there; moving on";
+        }
+
         var drops = mod.Digging.DropsOf(pos);
         ba.SetBlock(0, pos);
+        string laddered = "";
+        if (ladderSlot != null)
+        {
+            if (mod.Digging.PlaceLadder(pos, spotWall, ladderSlot.Itemstack)) { ladderSlot.TakeOut(1); ladderSlot.MarkDirty(); laddered = ", ladder hung"; }
+            else entity.Api.Logger.Warning("[VintageTowns] {0} could not hang a ladder at {1} (wall side {2})", entity.GetName(), new BlockCoord(pos.X, pos.Y, pos.Z), spotWall);
+        }
         ba.TriggerNeighbourBlockUpdate(pos);
         var hand = Hand;
         hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
@@ -230,6 +277,6 @@ public class AiTaskTownDigger : AiTaskTownBase
             count += drop.StackSize;
             TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
         }
-        return $"dug {count} soil at {new BlockCoord(pos.X, pos.Y, pos.Z)}";
+        return $"dug {count} soil at {new BlockCoord(pos.X, pos.Y, pos.Z)}{laddered}";
     }
 }

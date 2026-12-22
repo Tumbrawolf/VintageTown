@@ -52,6 +52,9 @@ public static class Recipes
         new("tip", "Thatch roof tip", "block:game:slantedroofingtip-thatch-free", 4, new[] { Ingredient.Of(4, "game:hay-normal-ud") }),
         new("bed", "Hay bed", "block:game:bed-hay-head-north", 1, new[] { Ingredient.Of(3, "game:hay-normal-ud") }),
 
+        // Ladders for climbing out of dig pits: seven sticks make three
+        new("ladder", "Stick ladders", "block:game:ladder-stick-north", 3, new[] { Ingredient.Of(7, "game:stick") }),
+
         // A crude door: two logs and three sticks, worked with an axe
         new("door", "Crude door", "block:game:door-crude", 1,
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),

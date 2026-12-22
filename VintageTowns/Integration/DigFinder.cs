@@ -8,6 +8,8 @@ using VintageTowns.Core.Data;
 namespace VintageTowns.Integration;
 
 /// <summary>Finds soil to dig in a town's digging areas (decision 389): the top soil block of each column, never next to water or under anything.</summary>
+public record DigSpot(BlockPos Pos, bool Ladder, int Wall);
+
 public class DigFinder
 {
     private readonly IWorldAccessor world;
@@ -42,34 +44,38 @@ public class DigFinder
     }
 
     /// <summary>Every column of the town's digging areas that has diggable soil on top, with the height of that soil.</summary>
-    public List<(DigColumn col, int floorY)> Columns(TownData town)
+    /// <param name="ladders">Whether ladders are at hand: without them the site goes only one deep (a pit that can be stepped out of) and the ladder spots are left alone.</param>
+    public List<(DigColumn col, int floorY)> Columns(TownData town, bool ladders)
     {
         var ba = world.BlockAccessor;
         var result = new List<(DigColumn, int)>();
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
         {
             int low = System.Math.Min(area.CornerA.Y, area.CornerB.Y);
+            int floor = Digging.FloorY(low, ladders ? Digging.MaxDepth : Digging.DepthWithoutLadder);
 
-            // The exit stair runs in from the side facing the town, along the middle of that side
+            // The ladders go along the edge facing the town (decision 395): inside the pit, against the soil outside the area
             double cx = (area.MinX + area.MaxX + 1) / 2.0, cz = (area.MinZ + area.MaxZ + 1) / 2.0;
-            bool alongX = System.Math.Abs(town.Center.X - cx) >= System.Math.Abs(town.Center.Z - cz);
-            int depth = Digging.DepthFor(alongX ? area.Width : area.Depth);
+            bool alongX = System.Math.Abs(town.Center.X - cx) >= System.Math.Abs(town.Center.Z - cz);   // the pit's edge faces east or west
             int edgeX = town.Center.X < cx ? area.MinX : area.MaxX, edgeZ = town.Center.Z < cz ? area.MinZ : area.MaxZ;
-            int stairZ = (area.MinZ + area.MaxZ) / 2, stairX = (area.MinX + area.MaxX) / 2;
-            int floor = Digging.FloorY(low, depth);
+            int wall = alongX ? (town.Center.X < cx ? 3 : 1) : (town.Center.Z < cz ? 0 : 2);
+            var ladderSpots = new HashSet<(int, int)>();
+            if (alongX) foreach (int o in Digging.LadderOffsets(area.Depth)) ladderSpots.Add((edgeX, area.MinZ + o));
+            else foreach (int o in Digging.LadderOffsets(area.Width)) ladderSpots.Add((area.MinX + o, edgeZ));
 
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)
                 {
-                    int columnFloor = alongX
-                        ? (z == stairZ ? Digging.StairFloorY(low, depth, System.Math.Abs(x - edgeX)) : floor)
-                        : (x == stairX ? Digging.StairFloorY(low, depth, System.Math.Abs(z - edgeZ)) : floor);
+                    bool ladder = ladderSpots.Contains((x, z));
+                    if (ladder && !ladders) continue;
                     int top = ba.GetRainMapHeightAt(x, z);
                     for (int y = top; y >= top - 1; y--)
                     {
-                        if (y < columnFloor) break;
-                        if (!CanDig(new BlockPos(x, y, z))) continue;
-                        result.Add((new DigColumn(x, z, y, columnFloor), floor));
+                        if (y < floor) break;
+                        var pos = new BlockPos(x, y, z);
+                        if (!CanDig(pos)) continue;
+                        if (ladder && !WallHolds(pos, wall)) break;   // nothing to hang a ladder on here
+                        result.Add((new DigColumn(x, z, y, floor, ladder, ladder ? wall : -1), floor));
                         break;
                     }
                 }
@@ -77,12 +83,27 @@ public class DigFinder
         return result;
     }
 
-    /// <summary>The next soil block for this digger, reserved for them. Null if the site is done, or none is marked.</summary>
-    public BlockPos? Find(TownData town, string owner, Vec3d from, out string reason)
+    private static readonly BlockFacing[] Sides = { BlockFacing.NORTH, BlockFacing.EAST, BlockFacing.SOUTH, BlockFacing.WEST };
+
+    /// <summary>Whether the block on the given side (0 north, 1 east, 2 south, 3 west) is solid, so a ladder can hang on it.</summary>
+    public bool WallHolds(BlockPos pos, int side)
     {
-        var cols = Columns(town);
+        var ba = world.BlockAccessor;
+        var wall = ba.GetBlock(pos.AddCopy(Sides[side]));
+        return wall.Id != 0 && wall.SideSolid[Sides[side].Opposite.Index] && ba.GetBlock(pos.AddCopy(Sides[side]), BlockLayersAccess.Fluid).Id == 0;
+    }
+
+    /// <summary>The next dig spot for this digger, reserved for them. Null if the site is done, or none is marked.</summary>
+    public DigSpot? Find(TownData town, string owner, Vec3d from, bool ladders, out string reason)
+    {
         if (WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas.Count == 0) { reason = "no digging area: mark one with two digging markers"; return null; }
-        if (cols.Count == 0) { reason = "nothing left to dig in the digging area (soil is gone, or down to the depth limit, or next to water)"; return null; }
+        var cols = Columns(town, ladders);
+        if (cols.Count == 0)
+        {
+            reason = ladders ? "nothing left to dig in the digging area (soil is gone, or down to the depth limit, or next to water)"
+                : "nothing more to dig one deep; deeper needs ladders (order ladder: seven sticks make three)";
+            return null;
+        }
         long now = world.ElapsedMilliseconds;
         int floor = cols.Min(c => c.floorY);
         var pick = Digging.Next(cols.Select(c => c.col), floor, from.X, from.Z,
@@ -91,7 +112,31 @@ public class DigFinder
         var pos = new BlockPos(pick.X, pick.TopY, pick.Z);
         reservations.TryReserve(KeyOf(pos), owner, now, ReserveMs);
         reason = "";
-        return pos;
+        return new DigSpot(pos, pick.Ladder, pick.Wall);
+    }
+
+    /// <summary>Whether the bag or storage holds a ladder.</summary>
+    public static bool IsLadder(ItemStack? s) => s?.Block != null && s.Collectible.Code.Path.StartsWith("ladder-");
+
+    /// <summary>
+    /// Hangs a ladder from the stack in the cell just dug, on the wall at the given side. The variant is picked from the ladder's own
+    /// collision box, which lies against the wall it is on. Returns whether it was placed.
+    /// </summary>
+    public bool PlaceLadder(BlockPos pos, int wallSide, ItemStack ladder)
+    {
+        var ba = world.BlockAccessor;
+        if (ba.GetBlock(pos).Id != 0 || !WallHolds(pos, wallSide)) return false;
+        foreach (var side in new[] { "north", "east", "south", "west" })
+        {
+            var variant = world.GetBlock(ladder.Block.CodeWithVariant("side", side));
+            var box = variant?.CollisionBoxes?.FirstOrDefault();
+            if (box == null) continue;
+            int face = box.Z1 <= 0.01 && box.Z2 < 0.5 ? 0 : box.Z2 >= 0.99 && box.Z1 > 0.5 ? 2 : box.X1 <= 0.01 && box.X2 < 0.5 ? 3 : box.X1 >= 0.99 && box.X2 > 0.5 ? 1 : -1;
+            if (face != wallSide) continue;
+            ba.SetBlock(variant!.BlockId, pos);
+            return true;
+        }
+        return false;
     }
 
     public void Release(BlockPos pos, string owner) => reservations.Release(KeyOf(pos), owner);
