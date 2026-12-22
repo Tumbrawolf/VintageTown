@@ -191,6 +191,8 @@ scaffolding (that comes with the builder).
 - [ ] **Clearing.** In a forestry area with no tree ready, the woodcutter goes after bushes, leftover logs and floating leaves (`going to clear ...`), clears them and picks up the drops; log line `cleared ...; picked up N item(s)`. Floating leaves are cleared from about 10 blocks away.
 - [ ] **Healthy crowns stay.** Leaves of standing trees (within 4 blocks of a log or branch) are not cut.
 
+- [ ] **Exit stair.** A digging site at least 6 blocks along the side facing the town keeps a one-wide stair of soil along the middle of that side, one block lower per step down to the pit floor. The digger can walk out at every layer; nobody is left trapped in the pit.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

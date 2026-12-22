@@ -521,6 +521,9 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("taken blocks are skipped", Digging.Next(cols, 7, 0.5, 3.5, c => c.X == 0 || c.X == 1) is { X: 5 });
     Check("nothing is dug below the floor", Digging.Next(new[] { new DigColumn(0, 0, 6) }, 7, 9, 9) == null && Digging.Next(new[] { new DigColumn(0, 0, 7) }, 7, 9, 9) != null);
     Check("a pit goes down three below the markers' ground", Digging.FloorY(70) == 67);
+    Check("a wide site goes three deep, a narrow one only one", Digging.DepthFor(8) == 3 && Digging.DepthFor(6) == 3 && Digging.DepthFor(5) == 1);
+    Check("the exit stair keeps a step more soil per block towards the edge", Enumerable.Range(0, 5).Select(d => Digging.StairFloorY(70, 3, d)).SequenceEqual(new[] { 70, 69, 68, 67, 67 }));
+    Check("a column on the stair is not dug below its step", Digging.Next(new[] { new DigColumn(0, 0, 69, 70) }, 67, 9, 9) == null && Digging.Next(new[] { new DigColumn(0, 0, 70, 70) }, 67, 9, 9) != null);
     var site = new List<DigColumn> { new(0, 0, 10), new(1, 0, 10) };
     int dug = 0;
     for (int guard = 0; guard < 20; guard++)

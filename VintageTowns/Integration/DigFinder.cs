@@ -48,16 +48,28 @@ public class DigFinder
         var result = new List<(DigColumn, int)>();
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
         {
-            int floor = Digging.FloorY(System.Math.Min(area.CornerA.Y, area.CornerB.Y));
+            int low = System.Math.Min(area.CornerA.Y, area.CornerB.Y);
+
+            // The exit stair runs in from the side facing the town, along the middle of that side
+            double cx = (area.MinX + area.MaxX + 1) / 2.0, cz = (area.MinZ + area.MaxZ + 1) / 2.0;
+            bool alongX = System.Math.Abs(town.Center.X - cx) >= System.Math.Abs(town.Center.Z - cz);
+            int depth = Digging.DepthFor(alongX ? area.Width : area.Depth);
+            int edgeX = town.Center.X < cx ? area.MinX : area.MaxX, edgeZ = town.Center.Z < cz ? area.MinZ : area.MaxZ;
+            int stairZ = (area.MinZ + area.MaxZ) / 2, stairX = (area.MinX + area.MaxX) / 2;
+            int floor = Digging.FloorY(low, depth);
+
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)
                 {
+                    int columnFloor = alongX
+                        ? (z == stairZ ? Digging.StairFloorY(low, depth, System.Math.Abs(x - edgeX)) : floor)
+                        : (x == stairX ? Digging.StairFloorY(low, depth, System.Math.Abs(z - edgeZ)) : floor);
                     int top = ba.GetRainMapHeightAt(x, z);
                     for (int y = top; y >= top - 1; y--)
                     {
-                        if (y < floor) break;
+                        if (y < columnFloor) break;
                         if (!CanDig(new BlockPos(x, y, z))) continue;
-                        result.Add((new DigColumn(x, z, y), floor));
+                        result.Add((new DigColumn(x, z, y, columnFloor), floor));
                         break;
                     }
                 }
