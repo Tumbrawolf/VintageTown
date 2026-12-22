@@ -168,6 +168,8 @@ scaffolding (that comes with the builder).
 - [ ] **The door.** Put 2 placed logs, 3 sticks and an axe in the chest and order `door`: a crude door is made and the axe stays (a little worn).
 - [ ] **The planner.** In a town with farmers but no hoe, and flint and sticks in the chest, a gatherer makes the hoe by itself within a day or so (the plan says `Make a hoe`).
 
+- [ ] **Bags emptied for the night.** In the last hour before bedtime, workers carrying goods walk to a chest (log: `emptying its bag for the night`), put it all away and stop working; their tool stays in hand. Chests fill evenly rather than one by one.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

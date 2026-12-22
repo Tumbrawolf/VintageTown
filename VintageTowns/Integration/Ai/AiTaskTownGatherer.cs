@@ -24,6 +24,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft }
 
     private readonly double bedtimeHour, wakeHour;
+    /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
+    private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
     private readonly float workSeconds;
     private readonly string workAnimation;
 
@@ -73,7 +75,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var tp = Person;
         if (mod?.Gathering == null || tp?.Carry == null) return Why("not ready");
         if (!mod.SelfCheck.IsAvailable("gatherer")) return Doing("can't work: gathering is disabled (see /vt selfcheck)", false);
-        if (Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour)) return Doing("done working for the day", false);
+        if (WindingDown)
+        {
+            var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
+            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
+            {
+                step = Step.Deliver;
+                target = shelf;
+                return Doing($"emptying its bag for the night at {target}", true);
+            }
+            return Doing("done working for the day", false);
+        }
 
         var from = entity.Pos.XYZ;
         bool full = tp.Carry.All(s => !s.Empty);

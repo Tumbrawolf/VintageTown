@@ -24,6 +24,8 @@ public class AiTaskTownFarmer : AiTaskTownBase
     private enum Step { Deliver, FetchHoe, FetchSeeds, FetchSoil, FetchCan, Refill, FetchFertiliser, Work }
 
     private readonly double bedtimeHour, wakeHour;
+    /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
+    private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
     private readonly float workSeconds;
     private readonly int seedsToCarry, soilToCarry;
     private readonly string workAnimation;
@@ -99,7 +101,17 @@ public class AiTaskTownFarmer : AiTaskTownBase
         var tp = Person;
         if (mod?.Fields == null || tp?.Carry == null) return Why("not ready");
         if (!mod.SelfCheck.IsAvailable("farmer")) return Doing("can't work: farming is disabled (see /vt selfcheck)", false);
-        if (Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour)) return Doing("done working for the day", false);
+        if (WindingDown)
+        {
+            var leftover = Deliverable(tp).FirstOrDefault();
+            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
+            {
+                step = Step.Deliver;
+                target = shelf;
+                return Doing($"emptying its bag for the night at {target}", true);
+            }
+            return Doing("done working for the day", false);
+        }
 
         var from = entity.Pos.XYZ;
         var supplies = Supplies(town, tp);
