@@ -88,6 +88,7 @@ public static class Commands
         double perDay = System.Math.Max(1, town.Npcs.Count * mod.Config.SatietyPerDay);
         sb.AppendLine($"{town.Name}: {town.Storage.Count} storage container(s), {ledger.FreeSlots} of {ledger.Slots} slots free");
         sb.AppendLine($"Food: {ledger.FoodDays(town.Npcs.Count, mod.Config.SatietyPerDay):0.#} days for {town.Npcs.Count} people");
+        if (mod.FoodStock != null) foreach (var line in mod.FoodStock.Describe(town)) sb.AppendLine("  " + line);
         double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
         if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
         foreach (var (kind, satiety) in ledger.FoodKinds.OrderByDescending(k => k.Value)) sb.AppendLine($"  {kind}: {satiety / perDay:0.#} days");

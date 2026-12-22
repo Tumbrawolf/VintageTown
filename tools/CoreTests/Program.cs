@@ -496,6 +496,18 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("everything here is basic: metal waits for a blacksmith", Recipes.All.All(r => r.Tier == Tier.Basic));
 }
 
+// ---- food targets (decision 388) ----
+{
+    Console.WriteLine("\nFood targets");
+    Check("food that never spoils is stocked for the whole wanted time", FoodTargets.TargetDays(0, 25) == 25);
+    Check("fast-spoiling food is stocked for half its fresh life", FoodTargets.TargetDays(8, 25) == 4);
+    Check("very fast-spoiling food still gets a day", FoodTargets.TargetDays(0.5, 25) == 1);
+    Check("long-keeping food is capped at the wanted time", FoodTargets.TargetDays(200, 25) == 25);
+    Check("a stock at target is no longer wanted", !FoodTargets.Wanted(4 * 10 * 500, 8, 25, 10, 500) && FoodTargets.Wanted(4 * 10 * 500 - 1, 8, 25, 10, 500));
+    Check("longer-lasting food ranks first", FoodTargets.Tier(0) == 0 && FoodTargets.Tier(30) == 0 && FoodTargets.Tier(10) == 1 && FoodTargets.Tier(3) == 2);
+    Check("the target scales with the number of people", FoodTargets.TargetSatiety(8, 25, 20, 500) == 2 * FoodTargets.TargetSatiety(8, 25, 10, 500));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

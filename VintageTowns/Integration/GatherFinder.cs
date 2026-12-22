@@ -185,7 +185,7 @@ public class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
         if (areas.Count == 0)
@@ -214,9 +214,21 @@ public class GatherFinder
             }
         }
 
-        bool? grassOk = null;   // asked once, and only if grass is the next best thing to do
-        foreach (var t in candidates.OrderBy(t => t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        // Food is gathered by what the town wants (decision 388): not once it holds enough of that food, and the foods that keep best first
+        var foodRule = new Dictionary<string, (bool wanted, int tier)>();
+        (bool wanted, int tier) RuleFor(GatherTarget t)
         {
+            if (stock == null || t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) return (true, 0);
+            string? code = TownFoodStock.ItemOf(api.World.BlockAccessor.GetBlock(t.Pos), t.Kind);
+            string key = code ?? "";
+            if (!foodRule.TryGetValue(key, out var r)) foodRule[key] = r = stock.Rule(town, code);
+            return r;
+        }
+        int skippedFull = 0;
+        bool? grassOk = null;   // asked once, and only if grass is the next best thing to do
+        foreach (var t in candidates.OrderBy(t => t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        {
+            if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
             if (t.Kind == GatherKind.Grass)
             {
                 grassOk ??= allowGrass?.Invoke() ?? false;
@@ -230,6 +242,7 @@ public class GatherFinder
             return t;
         }
         reason = foodOnly ? "no ripe berries or mushrooms in the gathering area (food comes first)" : "nothing ripe or lying around in the gathering area";
+        if (skippedFull > 0) reason += $" ({skippedFull} food spot(s) left alone: the town already holds enough of that food)";
         return null;
     }
 

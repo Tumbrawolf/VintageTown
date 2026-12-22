@@ -170,6 +170,8 @@ scaffolding (that comes with the builder).
 
 - [ ] **Bags emptied for the night.** In the last hour before bedtime, workers carrying goods walk to a chest (log: `emptying its bag for the night`), put it all away and stop working; their tool stays in hand. Chests fill evenly rather than one by one.
 
+- [ ] **Food targets.** `Town info` lists each food in store with `x of y days` and how long it stays fresh. A fast-spoiling food (berries) stops being gathered once it reaches its target; the gatherer log then says `food spot(s) left alone: the town already holds enough of that food`. Chests no longer fill with one food.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

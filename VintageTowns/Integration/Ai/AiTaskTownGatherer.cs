@@ -103,7 +103,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             }
         }
         if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
-        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from));
+        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
         if (carried != null && goal == null)

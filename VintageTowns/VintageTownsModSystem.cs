@@ -34,6 +34,7 @@ public class VintageTownsModSystem : ModSystem
     public GameIds GameIds { get; private set; } = new();
     public TownScanner? Scanner { get; private set; }
     public TownBooks? Books { get; private set; }
+    public TownFoodStock? FoodStock { get; private set; }
     public TownPlanner? Planner { get; private set; }
     public Reservations Reservations { get; } = new();
     public TreeFinder? Trees { get; private set; }
@@ -93,6 +94,7 @@ public class VintageTownsModSystem : ModSystem
             GameIds = GameIds.Load(api);
             Scanner = new TownScanner(api, GameIds);
             Books = new TownBooks(api, Config);
+            FoodStock = new TownFoodStock(api.World, Books, Config);
             Books.AddChecks(SelfCheck);
             Planner = new TownPlanner(api, this);
             Spawner = new NpcSpawner(api, Towns);
