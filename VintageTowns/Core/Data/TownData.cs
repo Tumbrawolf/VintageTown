@@ -149,5 +149,11 @@ public struct BlockCoord
         return dx * dx + dy * dy + dz * dz;
     }
 
-    public override string ToString() => $"{X}, {Y}, {Z}";
+    /// <summary>
+    /// The in-game map counts east and south from the world's spawn point, not from the world's corner. Text meant for
+    /// people shows places that way (set once at start); saved data and keys keep the real coordinates.
+    /// </summary>
+    public static int MapOffsetX, MapOffsetZ;
+
+    public override string ToString() => $"{X - MapOffsetX}, {Y}, {Z - MapOffsetZ}";
 }

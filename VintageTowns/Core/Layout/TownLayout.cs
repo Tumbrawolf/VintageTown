@@ -15,7 +15,7 @@ public readonly record struct Rect(int X, int Z, int Width, int Depth)
     public int MidZ => Z + Depth / 2;
     public bool Contains(int x, int z) => x >= X && x <= MaxX && z >= Z && z <= MaxZ;
     public bool Overlaps(Rect o, int margin = 0) => X - margin <= o.MaxX && o.X <= MaxX + margin && Z - margin <= o.MaxZ && o.Z <= MaxZ + margin;
-    public override string ToString() => $"{X}, {Z} to {MaxX}, {MaxZ}";
+    public override string ToString() => $"{X - BlockCoord.MapOffsetX}, {Z - BlockCoord.MapOffsetZ} to {MaxX - BlockCoord.MapOffsetX}, {MaxZ - BlockCoord.MapOffsetZ}";
 }
 
 /// <summary>The way a building's door faces: north is towards lower Z, east towards higher X.</summary>

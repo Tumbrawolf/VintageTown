@@ -86,6 +86,9 @@ public class VintageTownsModSystem : ModSystem
         // Blocks, items and entity types are only all registered once the game is about to run.
         api.Event.ServerRunPhase(EnumServerRunPhase.RunGame, () =>
         {
+            var spawn = api.World.DefaultSpawnPosition.AsBlockPos;
+            VintageTowns.Core.Data.BlockCoord.MapOffsetX = spawn.X;
+            VintageTowns.Core.Data.BlockCoord.MapOffsetZ = spawn.Z;
             GameIds = GameIds.Load(api);
             Scanner = new TownScanner(api, GameIds);
             Books = new TownBooks(api, Config);

@@ -36,13 +36,13 @@ public static class Commands
         watch.Stop();
 
         var sb = new StringBuilder();
-        sb.AppendLine($"Land within {radius} blocks of {(int)at.X}, {(int)at.Z} (read in {watch.ElapsedMilliseconds} ms):");
+        sb.AppendLine($"Land within {radius} blocks of {(int)at.X - VintageTowns.Core.Data.BlockCoord.MapOffsetX}, {(int)at.Z - VintageTowns.Core.Data.BlockCoord.MapOffsetZ} (read in {watch.ElapsedMilliseconds} ms):");
         sb.Append(map.Stats().Describe());
         foreach (var (w, d, label) in new[] { (25, 25, "the town square (25 by 25)"), (8, 10, "a small lot (8 by 10)"), (12, 14, "a medium lot (12 by 14)"), (16, 20, "a large lot (16 by 20)") })
         {
             var best = map.BestSite(w, d, maxRange: 3);
             sb.AppendLine(best is { } b
-                ? $"Best place for {label}: {b.X}, {b.Z}; height {b.MinHeight} to {b.MaxHeight}, levelling {b.LevelCost} blocks, clearing {b.Trees} trees, {b.Plants} grass and plants, {b.Rubble} loose stones."
+                ? $"Best place for {label}: {b.X - VintageTowns.Core.Data.BlockCoord.MapOffsetX}, {b.Z - VintageTowns.Core.Data.BlockCoord.MapOffsetZ}; height {b.MinHeight} to {b.MaxHeight}, levelling {b.LevelCost} blocks, clearing {b.Trees} trees, {b.Plants} grass and plants, {b.Rubble} loose stones."
                 : $"No place for {label} (needs dry, free ground within 3 blocks of height).");
         }
         api.Logger.Notification("[VintageTowns] Land map round {0}, {1}:\n{2}\nKey: {3}", (int)at.X, (int)at.Z, map.Picture(2), VintageTowns.Core.Layout.LandMap.Key);
@@ -70,7 +70,7 @@ public static class Commands
             save.Layout = layout.ToData(api.World.Calendar.TotalDays);
             TownRegistry.Record(save, api.World.Calendar.TotalDays, "The town's layout was planned: a square, a main road and lots.");
         }
-        var text = $"Layout round {cx}, {cz} (planned in {ms} ms){(save != null ? $" and saved for {save.Name}" : ", not saved")}:\n" + layout.Describe()
+        var text = $"Layout round {cx - VintageTowns.Core.Data.BlockCoord.MapOffsetX}, {cz - VintageTowns.Core.Data.BlockCoord.MapOffsetZ} (planned in {ms} ms){(save != null ? $" and saved for {save.Name}" : ", not saved")}:\n" + layout.Describe()
                    + (layout.Valid ? "\n" + LayoutOverlay.Legend : "");
         api.Logger.Notification("[VintageTowns] {0}\n{1}\nKey: {2}; {3}", text, layout.Picture(map, 2), VintageTowns.Core.Layout.TownLayout.Key, VintageTowns.Core.Layout.LandMap.Key);
         if (args.Caller.Player is IServerPlayer p) mod.Overlay?.Show(p, layout);
