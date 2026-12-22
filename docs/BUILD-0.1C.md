@@ -16,11 +16,11 @@
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | **(Written 2026-12-22, not yet run in game)** **Codes in self-check:** every item, block and recipe 0.1c needs (BUILDER section 2 warnings), in `/vt selfcheck` | The self-check passes, or lists each wrong name |
-| 2 | **(Written 2026-12-22, test: button "Read the land here")** **Land map** (370): slope and height, water and shore, trees and plants, ground type, read from the real world around the town | A map of the land round a town, checked on flat, hilly, shore and wooded ground |
+| 1 | **(Done and tested 2026-12-22)** **Codes in self-check:** every item, block and recipe 0.1c needs (BUILDER section 2 warnings), in `/vt selfcheck` | The self-check passes, or lists each wrong name |
+| 2 | **(Done and tested 2026-12-22)** **Land map** (370): slope and height, water and shore, trees and plants, ground type, read from the real world around the town | A map of the land round a town, checked on flat, hilly, shore and wooded ground |
 | 3 | **(Written 2026-12-22, test: button "Plan layout here")** **Layout planner** (DESIGN.md decisions 287 to 308): the 25 by 25 square, one main road (7 to 10 wide), lots along it, the civic site for the longhouse on higher ground | A plan that respects the land: no lots in water or on cliffs, the civic site on higher ground nearby |
-| 4 | **(Written 2026-12-22, test: Layout buttons)** **Overlay and menu** (366, 368): a button shows lots, roads and the square as coloured boxes and clears again; a layout is planned automatically for a new town, and by a button | The overlay matches the plan on varied land |
-| 5 | **(Written 2026-12-22, TEST-CHECKLIST part 10)** **Grass cutting** | Dry grass reaches storage |
+| 4 | **(Done and tested 2026-12-22)** **Overlay and menu** (366, 368): a button shows lots, roads and the square as coloured boxes and clears again; a layout is planned automatically for a new town, and by a button | The overlay matches the plan on varied land |
+| 5 | **(Done and tested 2026-12-22)** **Grass cutting** | Dry grass reaches storage |
 | 6 | **Digger and dig sites** | Soil reaches storage |
 | 7 | **Simple crafting:** stone tools, packed earth, thatch, door, beds | A design's full parts list can be made from raw goods |
 | 8 | **Road laying** (369): diggers and helpers dig soil and place packed-earth blocks along the planned road, using the pathfinder's road costs | A road appears along the plan, built by workers |
