@@ -39,8 +39,8 @@ public static class TownStorage
     }
 
     /// <summary>
-    /// The best storage for a stack (decision 386): one that already holds the same thing and has room, so like goods stay
-    /// together; otherwise the one with the most empty slots, so the chests fill evenly and not one after another; then the nearest.
+    /// The best storage for a stack (decision 386): the one with the most empty slots, so the chests fill evenly; then one that already
+    /// holds the same thing; then the nearest. A chest with no empty slot is used only to top up stacks.
     /// </summary>
     public static BlockCoord? FindNearestWithRoomFor(IWorldAccessor world, TownData town, Vec3d from, ItemSlot source)
     {
@@ -54,7 +54,8 @@ public static class TownStorage
             bool room = inv.GetBestSuitedSlot(source, null, null)?.slot != null || inv.Any(s => s.Empty);
             if (!room) continue;
             bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code == code && s.StackSize < s.Itemstack.Collectible.MaxStackSize);
-            var key = (same: holdsSame ? 0 : 1, free: -inv.Count(s => s.Empty), dist: storage.DistanceSq(from.X, from.Y, from.Z));
+            int emptySlots = inv.Count(s => s.Empty);
+            var key = (same: -emptySlots, free: holdsSame ? 0 : 1, dist: storage.DistanceSq(from.X, from.Y, from.Z));
             if (best == null || key.CompareTo(bestKey) < 0) { best = storage; bestKey = (key.same, key.free, key.dist); }
         }
         return best;
