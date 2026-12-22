@@ -172,6 +172,17 @@ scaffolding (that comes with the builder).
 
 - [ ] **Food targets.** `Town info` lists each food in store with `x of y days` and how long it stays fresh. A fast-spoiling food (berries) stops being gathered once it reaches its target; the gatherer log then says `food spot(s) left alone: the town already holds enough of that food`. Chests no longer fill with one food.
 
+**Digger** (step 7). Needs a town with a chest and one person to be the digger.
+- [ ] **Self-check** passes with the new `Digging marker block` line.
+- [ ] **Marker.** The creative inventory has an orange `Digging marker`. Place two at opposite corners of a patch of plain soil (not near water), about 5 x 5, standing on the ground. Holding one shows the area as an orange outline.
+- [ ] **No shovel.** Give someone the job `digger`. With no shovel in the chests, the log says they need a shovel, and `Town info` shows `digging: 5 x 5`.
+- [ ] **A shovel.** Put 1 flint and 1 stick in a chest and order `shovel` (a gatherer makes it), or put a shovel in a chest. The digger takes it from storage.
+- [ ] **Digging.** They dig the highest soil first, one layer at a time across the site, never the block they stand on. Soil appears in their bag, and goes to a chest when the bag is full.
+- [ ] **Depth.** They stop three blocks below the ground at the markers, leaving an even pit; the log says nothing is left to dig.
+- [ ] **Water.** Put a marker area next to water: they never dig a block beside or under water.
+- [ ] **Cap.** Fill a chest with 400+ soil: they stop and say the town holds enough.
+- [ ] **Night.** At bedtime they empty their bag and stop.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

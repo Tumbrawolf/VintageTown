@@ -134,6 +134,8 @@ digging were not chosen.)
 - **Depth limit:** digs only to a set depth (today `MaxDigDepth` 6 blocks), and refills pits left open.
 - **Danger nearby:** climbs out and runs indoors from wolves or storm monsters.
 
+**Built first version (decision 389, 0.1c-1 step 7):** soil only, in hand-marked dig areas (digging markers), layer by layer, depth limit 3 below the markers, shovel from storage, stops at water and at 400 soil in store. The "dig sites, terracing and fences" described here were never built.
+
 **Not built yet:** the planner choosing a layer by need, selling spoil, the warehouse or open yard, tool care, and
 running indoors. Dig sites, terracing and fences exist in `DigPlanner`.
 

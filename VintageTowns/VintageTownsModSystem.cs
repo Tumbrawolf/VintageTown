@@ -43,6 +43,7 @@ public class VintageTownsModSystem : ModSystem
     public AreaHighlighter? Highlighter { get; private set; }
     public LayoutOverlay? Overlay { get; private set; }
     public GatherFinder? Gathering { get; private set; }
+    public DigFinder? Digging { get; private set; }
     public VintageTowns.Integration.Crafting.CraftOrders CraftOrders { get; } = new();
 
     /// <summary>Crops farmers don't plant: they need more than a farm plot (pumpkin vines, rice paddies).</summary>
@@ -61,6 +62,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
         AiTaskRegistry.Register<AiTaskTownSleep>(AiTaskTownSleep.Code);
         AiTaskRegistry.Register<AiTaskTownWoodcutter>(AiTaskTownWoodcutter.Code);
+        AiTaskRegistry.Register<AiTaskTownDigger>(AiTaskTownDigger.Code);
         AiTaskRegistry.Register<AiTaskTownFarmer>(AiTaskTownFarmer.Code);
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
     }
@@ -110,6 +112,7 @@ public class VintageTownsModSystem : ModSystem
             Highlighter = new AreaHighlighter(api, Towns);
             Overlay = new LayoutOverlay(api);
             Gathering = new GatherFinder(api, GameIds, Reservations);
+            Digging = new DigFinder(api.World, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
 
             SelfCheck.AddGameIdChecks(api, GameIds);
@@ -158,6 +161,9 @@ public class VintageTownsModSystem : ModSystem
             SelfCheck.Add("gatherer", "Berry bushes can be harvested (IHarvestable)", () =>
                 typeof(Vintagestory.GameContent.IHarvestable).IsAssignableFrom(typeof(Vintagestory.GameContent.BEBehaviorFruitingBush))
                     ? null : "berry bush harvest interface changed");
+            SelfCheck.Add("markers", "Digging marker block", () =>
+                api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-digging")) is Integration.Blocks.BlockWorkMarker
+                    ? null : "vintagetowns:workmarker-digging missing or wrong class");
             SelfCheck.Add("markers", "Gathering marker block", () =>
                 api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-gathering")) is Integration.Blocks.BlockWorkMarker
                     ? null : "vintagetowns:workmarker-gathering missing or wrong class");

@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration.Ai;
+
+/// <summary>
+/// The digger's day (decision 389): take a shovel from storage, dig the soil in the town's digging areas a layer at a time
+/// (never under their own feet, never beside water, never below the depth limit), and take full loads to storage.
+/// </summary>
+public class AiTaskTownDigger : AiTaskTownBase
+{
+    public const string Code = "vintagetowns-digger";
+
+    private enum Step { Deliver, Dig, FetchShovel }
+
+    private readonly double bedtimeHour, wakeHour;
+    private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
+    private readonly float workSeconds;
+    private readonly string workAnimation;
+
+    private Step step;
+    private BlockCoord target;
+    private BlockPos? spot;
+    private bool working;
+    private float workTime;
+    private List<string> workAnims = new();
+
+    public AiTaskTownDigger(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
+        : base(entity, taskConfig, aiConfig)
+    {
+        bedtimeHour = taskConfig["bedtimeHour"].AsDouble(20);
+        wakeHour = taskConfig["wakeHour"].AsDouble(6);
+        workSeconds = taskConfig["workSeconds"].AsFloat(2f);
+        workAnimation = taskConfig["workAnimation"].AsString("hit");
+    }
+
+    private EntityTownsperson? Person => entity as EntityTownsperson;
+    private ItemSlot Hand => Person?.RightHandItemSlot ?? new DummySlot();
+
+    private bool Doing(string activity, bool result)
+    {
+        if (Person != null) Person.Activity = activity;
+        return Why(activity, result);
+    }
+
+    private static bool IsShovel(ItemStack? s) => s?.Collectible?.Tool == EnumTool.Shovel;
+
+    private int SoilInStore(TownData town)
+    {
+        int soil = 0;
+        foreach (var storage in town.Storage)
+            if (TownStorage.Inventory(world, storage) is { } inv)
+                foreach (var slot in inv)
+                    if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("soil-")) soil += slot.StackSize;
+        return soil;
+    }
+
+    public override bool ShouldExecute()
+    {
+        if (WaitingToRetry) return Why("waiting to retry after a failed walk");
+        if (!PreconditionsSatisfied()) return Why("preconditions not met");
+        var m = Membership();
+        if (m == null) return Why("not linked to a town");
+        var (town, npc) = m.Value;
+        if (JobToday(npc) != Jobs.Digger) return Why("not a digger");
+        if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
+        pace = PaceOf(npc);
+
+        var mod = Mod;
+        var tp = Person;
+        if (mod?.Digging == null || tp?.Carry == null) return Why("not ready");
+
+        var from = entity.Pos.XYZ;
+        if (WindingDown)
+        {
+            var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
+            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, from, leftover) is { } shelf)
+            {
+                step = Step.Deliver;
+                target = shelf;
+                return Doing($"emptying its bag for the night at {target}", true);
+            }
+            return Doing("done working for the day", false);
+        }
+
+        bool full = tp.Carry.All(s => !s.Empty);
+        var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
+        bool enough = SoilInStore(town) >= Digging.SoilCap;
+
+        // 1. Take the load home: when the bag is full, or there is nothing more to dig.
+        if (carried != null && (full || enough))
+        {
+            var dest = TownStorage.FindNearestWithRoomFor(world, town, from, carried);
+            if (dest == null) return Doing("carrying soil, but town storage is full", false);
+            step = Step.Deliver;
+            target = dest.Value;
+            return Doing($"bringing soil to storage at {target}", true);
+        }
+        if (enough) return Doing($"the town already holds {Digging.SoilCap} soil", false);
+
+        // 2. A shovel in hand
+        if (!IsShovel(Hand.Itemstack))
+        {
+            var found = TownStorage.FindNearest(world, town, from, IsShovel);
+            if (found == null)
+            {
+                if (carried != null && TownStorage.FindNearestWithRoomFor(world, town, from, carried) is { } home)
+                {
+                    step = Step.Deliver;
+                    target = home;
+                    return Doing($"bringing soil to storage at {target}", true);
+                }
+                return Doing("needs a shovel from storage to dig, but there is none (a gatherer can make one: order shovel)", false);
+            }
+            step = Step.FetchShovel;
+            target = found.Value.storage;
+            return Doing($"fetching a shovel from storage at {target}", true);
+        }
+
+        // 3. Dig
+        spot = mod.Digging.Find(town, npc.Id, from, out string reason);
+        if (spot == null)
+        {
+            if (carried != null && TownStorage.FindNearestWithRoomFor(world, town, from, carried) is { } dest)
+            {
+                step = Step.Deliver;
+                target = dest;
+                return Doing($"bringing soil to storage at {target}", true);
+            }
+            return Doing(reason, false);
+        }
+        step = Step.Dig;
+        target = new BlockCoord(spot.X, spot.Y, spot.Z);
+        return Doing($"going to dig at {target}", true);
+    }
+
+    public override void StartExecute()
+    {
+        base.StartExecute();
+        working = false;
+        workTime = 0;
+        WalkTo(target, 1.6f);
+    }
+
+    private bool Arrived(double within) =>
+        reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
+
+    public override bool ContinueExecute(float dt)
+    {
+        var tp = Person;
+        var npcId = Membership()?.npc.Id;
+        if (failed || tp?.Carry == null)
+        {
+            if (spot != null && npcId != null) Mod?.Digging?.Release(spot, npcId);
+            return false;
+        }
+
+        if (step == Step.Deliver)
+        {
+            if (!Arrived(2.5)) return true;
+            int moved = Membership()?.town is { } own
+                ? TownStorage.DepositWhereItBelongs(world, own, target, tp.Carry, entity.Pos.XYZ)
+                : TownStorage.Deposit(world, target, tp.Carry);
+            tp.SaveCarry();
+            Doing($"delivered {moved} item(s) to storage at {target}", false);
+            return false;
+        }
+
+        if (step == Step.FetchShovel)
+        {
+            if (!Arrived(2.5)) return true;
+            var inv = TownStorage.Inventory(world, target);
+            var slot = inv?.FirstOrDefault(s => IsShovel(s.Itemstack));
+            var hand = tp.RightHandItemSlot;
+            if (slot == null || hand == null) { Doing("the shovel was gone from storage", false); return false; }
+            if (!hand.Empty) TownStorage.GiveOrDrop(world, tp.Carry, hand.TakeOutWhole(), entity.Pos.XYZ);
+            hand.Itemstack = slot.TakeOutWhole();
+            slot.MarkDirty();
+            hand.MarkDirty();
+            tp.SaveCarry();
+            Doing("took a shovel from storage", false);
+            return false;
+        }
+
+        if (spot == null) return false;
+        if (!working)
+        {
+            if (!Arrived(2.4)) return true;
+            pathTraverser.Stop();
+            if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+            workAnims = AnimationUtil.Start(entity, workAnimation);
+            working = true;
+            double dx = spot.X + 0.5 - entity.Pos.X, dz = spot.Z + 0.5 - entity.Pos.Z;
+            entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
+        }
+
+        workTime += dt * pace;
+        if (workTime < workSeconds) return true;
+
+        Doing(Dig(tp, spot), false);
+        if (npcId != null) Mod?.Digging?.Release(spot, npcId);
+        tp.SaveCarry();
+        return false;
+    }
+
+    private string Dig(EntityTownsperson tp, BlockPos pos)
+    {
+        var mod = Mod!;
+        var ba = world.BlockAccessor;
+        if (!mod.Digging!.CanDig(pos)) return "that spot could not be dug any more; moving on";
+        // Never dig out the ground under someone's feet
+        if (Math.Abs(pos.X + 0.5 - entity.Pos.X) < 0.6 && Math.Abs(pos.Z + 0.5 - entity.Pos.Z) < 0.6 && entity.Pos.Y >= pos.Y) return "was standing on it; moving on";
+
+        var drops = mod.Digging.DropsOf(pos);
+        ba.SetBlock(0, pos);
+        ba.TriggerNeighbourBlockUpdate(pos);
+        var hand = Hand;
+        hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
+        hand.MarkDirty();
+        int count = 0;
+        foreach (var drop in drops)
+        {
+            count += drop.StackSize;
+            TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
+        }
+        return $"dug {count} soil at {new BlockCoord(pos.X, pos.Y, pos.Z)}";
+    }
+}

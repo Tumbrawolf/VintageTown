@@ -22,7 +22,7 @@
 | 4 | **(Done and tested 2026-12-22)** **Overlay and menu** (366, 368): a button shows lots, roads and the square as coloured boxes and clears again; a layout is planned automatically for a new town, and by a button | The overlay matches the plan on varied land |
 | 5 | **(Done and tested 2026-12-22)** **Grass cutting** | Dry grass reaches storage |
 | 6 | **(Written 2026-12-22, TEST-CHECKLIST part 10)** **Simple crafting (before the digger):** stone tools, packed earth, thatch, door, beds | A design's full parts list can be made from raw goods |
-| 7 | **Digger and dig sites** (needs a shovel, which crafting now supplies) | Soil reaches storage |
+| 7 | **Digger and dig sites** (decision 389; written, awaiting test; needs a shovel, which crafting now supplies) | Soil reaches storage |
 | 8 | **Road laying** (369): diggers and helpers dig soil and place packed-earth blocks along the planned road, using the pathfinder's road costs | A road appears along the plan, built by workers |
 | 9 | **Stockpile:** materials for the longhouse are gathered ahead into a pile at the civic site | The pile fills toward the longhouse's parts list |
 | 10 | **One in-game test** of the half, with a checklist part | Done when (371): a sensible layout on real land, a road laid by workers, materials stockpiled, the overlay looks right |

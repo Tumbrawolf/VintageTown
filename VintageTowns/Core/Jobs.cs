@@ -10,9 +10,10 @@ public static class Jobs
     public const string Woodcutter = "woodcutter";
     public const string Farmer = "farmer";
     public const string Gatherer = "gatherer";
+    public const string Digger = "digger";
 
     /// <summary>Jobs that can be assigned right now.</summary>
-    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer };
+    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Digger };
 
     public static string? Parse(string text)
     {

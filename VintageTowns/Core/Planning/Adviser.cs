@@ -54,6 +54,7 @@ public static class Adviser
     {
         (Jobs.Woodcutter, "tool:axe", "axe"),
         (Jobs.Farmer, "tool:hoe", "hoe"),
+        (Jobs.Digger, "tool:shovel", "shovel"),
     };
 
     public static List<Need> Needs(TownView v)

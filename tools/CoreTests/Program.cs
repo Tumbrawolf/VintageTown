@@ -508,6 +508,27 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the target scales with the number of people", FoodTargets.TargetSatiety(8, 25, 20, 500) == 2 * FoodTargets.TargetSatiety(8, 25, 10, 500));
 }
 
+// ---- digging (0.1c-1 step 7) ----
+{
+    Console.WriteLine("\nDigging");
+    var cols = new List<DigColumn> { new(0, 0, 10), new(1, 0, 10), new(2, 0, 9), new(5, 5, 10) };
+    Check("the highest layer is dug first, even if a lower block is nearer", Digging.Next(cols, 7, 4.5, 0.5) is { TopY: 10, X: 1 });
+    Check("the nearest of the top layer is chosen", Digging.Next(cols, 7, 6.5, 6.5) is { X: 5, Z: 5 });
+    Check("nothing is dug under the digger's feet", Digging.Next(new[] { new DigColumn(3, 3, 10) }, 7, 3.5, 3.5) == null);
+    Check("taken blocks are skipped", Digging.Next(cols, 7, 0.5, 3.5, c => c.X == 0 || c.X == 1) is { X: 5 });
+    Check("nothing is dug below the floor", Digging.Next(new[] { new DigColumn(0, 0, 6) }, 7, 9, 9) == null && Digging.Next(new[] { new DigColumn(0, 0, 7) }, 7, 9, 9) != null);
+    Check("a pit goes down three below the markers' ground", Digging.FloorY(70) == 67);
+    var site = new List<DigColumn> { new(0, 0, 10), new(1, 0, 10) };
+    int dug = 0;
+    for (int guard = 0; guard < 20; guard++)
+    {
+        var next = Digging.Next(site, 8, 5.5, 5.5);
+        if (next == null) break;
+        site.Remove(next); site.Add(next with { TopY = next.TopY - 1 }); dug++;
+    }
+    Check("a site is dug layer by layer down to the floor and then stops", dug == 6 && site.All(c => c.TopY == 7));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

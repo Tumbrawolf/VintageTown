@@ -28,6 +28,7 @@ public class MarkerService
         WorkAreas.Forestry => "Forestry",
         WorkAreas.Farm => "Farm",
         WorkAreas.Gathering => "Gathering",
+        WorkAreas.Digging => "Digging",
         _ => job,
     };
 
