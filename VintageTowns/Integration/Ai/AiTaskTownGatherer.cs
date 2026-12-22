@@ -19,7 +19,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather }
+    private enum Step { Deliver, Gather, FetchCutter }
 
     private readonly double bedtimeHour, wakeHour;
     private readonly float workSeconds;
@@ -72,7 +72,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
         bool foodFirst = npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
-        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst);
+        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from));
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
         if (carried != null && goal == null)
@@ -85,9 +85,49 @@ public class AiTaskTownGatherer : AiTaskTownBase
         }
         if (goal == null) return Doing(reason, false);
 
+        if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
+        {
+            var cutter = TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s));
+            Mod.Gathering.Release(goal, npc.Id);
+            goal = null;
+            if (cutter == null) return Doing("needs a knife or scythe from storage to cut grass, but there is none", false);
+            step = Step.FetchCutter;
+            target = cutter.Value.storage;
+            return Doing($"fetching a knife from storage at {target}", true);
+        }
+
         step = Step.Gather;
         target = new BlockCoord(goal.Pos.X, goal.Pos.Y, goal.Pos.Z);
         return Doing("going to gather " + goal, true);
+    }
+
+    /// <summary>Cut grass only with a knife or scythe at hand, and only while the town's store of dry grass is under its cap.</summary>
+    private bool GrassAllowed(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        bool cutter = GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
+                      || TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s)) != null;
+        if (!cutter) return false;
+        int dry = 0;
+        foreach (var storage in town.Storage)
+            if (TownStorage.Inventory(world, storage) is { } inv)
+                foreach (var slot in inv)
+                    if (slot.Itemstack?.Collectible?.Code?.Path == "drygrass") dry += slot.StackSize;
+        return dry < GatherFinder.DryGrassCap;
+    }
+
+    private void TakeCutter(EntityTownsperson tp)
+    {
+        var hand = tp.RightHandItemSlot;
+        var inv = TownStorage.Inventory(world, target);
+        if (hand == null || inv == null || GatherFinder.IsCutter(hand.Itemstack)) return;
+        var slot = inv.FirstOrDefault(s => GatherFinder.IsCutter(s.Itemstack));
+        if (slot == null) return;
+        if (!hand.Empty) TownStorage.GiveOrDrop(world, tp.Carry!, hand.TakeOutWhole(), entity.Pos.XYZ);
+        hand.Itemstack = slot.TakeOutWhole();
+        slot.MarkDirty();
+        hand.MarkDirty();
+        tp.SaveCarry();
+        Doing("took a knife from storage", false);
     }
 
     public override void StartExecute()
@@ -117,6 +157,13 @@ public class AiTaskTownGatherer : AiTaskTownBase
             int moved = TownStorage.Deposit(world, target, tp.Carry);
             tp.SaveCarry();
             Doing($"delivered {moved} item(s) to storage at {target}", false);
+            return false;
+        }
+
+        if (step == Step.FetchCutter)
+        {
+            if (!Arrived(2.5)) return true;
+            TakeCutter(tp);
             return false;
         }
 
@@ -168,6 +215,16 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 var cut = world.GetBlock(reeds.CodeWithVariant("state", "harvested"));
                 ba.BreakBlock(g.Pos, null, 1f);
                 if (cut != null && ba.GetBlock(g.Pos).Id == 0) ba.SetBlock(cut.BlockId, g.Pos); // the root stays and regrows
+                break;
+            }
+
+            case GatherKind.Grass:
+            {
+                var hand = HandOrDummy;
+                if (!GatherFinder.IsCutter(hand.Itemstack)) return "had no knife in hand; skipped the grass";
+                GatherFinder.CutGrass(world, ba, g.Pos);
+                hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
+                hand.MarkDirty();
                 break;
             }
 

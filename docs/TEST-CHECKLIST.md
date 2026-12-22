@@ -144,6 +144,20 @@ Needs a town with 3 or more people near the obstacle course. Turn `Walk log on/o
 Not built yet: avoiding danger (waits for the danger rules), making way for carts and herds (none yet), and ladder
 scaffolding (that comes with the builder).
 
+## 10. 0.1c-1 so far (layout and grass, about 20 min)
+
+**Land map and layout** (steps 2 to 4). Buttons are in the menu's `Layout` section. Coordinates are as the in-game map shows them.
+- [ ] **Read the land here** in four places (flat, hill, shore, wood). The shares of slope, water, trees and ground match what you see.
+- [ ] **Try layout here** shows coloured boxes: gold square, grey road, blue civic site, green, teal and orange lots. The civic site is on higher ground where there is some.
+- [ ] **Water.** In pond country the plan crosses small shallow ponds (the summary says how much it fills) and stops at big water.
+- [ ] **Create town here**, reload the world, then **Show town layout**: the boxes come back. **Hide layout** clears them.
+
+**Grass cutting** (step 5). Needs a town with a gatherer, a gathering area marked over tall grass (grass at least medium height), and a chest.
+- [ ] **No knife.** With no knife or scythe in town storage, a gatherer with nothing else to gather says it needs a knife and cuts nothing.
+- [ ] **With a knife.** Put a knife (or scythe) in a town chest. The gatherer fetches it, cuts grass in the area (it drops to very short and grows back), and dry grass reaches the chest.
+- [ ] **Berries first.** With ripe berries in the area, the gatherer picks those before grass; in a food emergency it ignores grass entirely.
+- [ ] **A limit.** Once the chests hold 400 dry grass, no more is cut.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

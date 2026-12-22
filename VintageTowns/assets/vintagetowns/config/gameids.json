@@ -18,6 +18,7 @@
 	"storage": [ "game:chest-*", "game:labeledchest*", "game:trunk*", "game:storagevessel*" ],
 	"troughs": [ "game:trough-*" ],
 	"henboxes": [ "game:henbox*" ],
+	"gatherGrass": [ "game:tallgrass-*-free" ],
 	"buildGrass": [ "game:tallgrass-*", "game:drygrass", "game:hay-normal-ud", "game:knife-*", "game:scythe-*" ],
 	"buildThatch": [ "game:thatch", "game:slantedroofing-thatch-*", "game:slantedroofingridge-thatch-*", "game:slantedroofingtip-thatch-*" ],
 	"buildEarth": [ "game:soil-*", "game:packeddirt", "game:drypackeddirt", "game:rammed-light-plain" ],

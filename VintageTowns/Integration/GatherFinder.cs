@@ -11,7 +11,7 @@ using VintageTowns.Core.Data;
 
 namespace VintageTowns.Integration;
 
-public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item }
+public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass }
 
 /// <summary>Something to gather: a block at <see cref="Pos"/>, or (Item) an item entity lying there.</summary>
 public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
@@ -22,6 +22,7 @@ public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
         GatherKind.Reeds => $"reeds at {Pos}",
         GatherKind.Mushroom => $"a mushroom at {Pos}",
         GatherKind.Loose => $"loose sticks/stones at {Pos}",
+        GatherKind.Grass => $"tall grass at {Pos}",
         _ => $"an item lying at {Pos}",
     };
 }
@@ -121,7 +122,42 @@ public class GatherFinder
         if (ids.IsBlockIn("gatherReeds", b)) return GatherKind.Reeds;
         if (ids.IsBlockIn("gatherMushrooms", b)) return GatherKind.Mushroom;
         if (ids.IsBlockIn("gatherLoose", b)) return GatherKind.Loose;
+        if (ids.IsBlockIn("gatherGrass", b) && IsCuttableGrass(b)) return GatherKind.Grass;
         return null;
+    }
+
+    /// <summary>Grass worth cutting is at least medium high: the game gives dry grass for medium, tall and very tall.</summary>
+    public static bool IsCuttableGrass(Block b)
+    {
+        var parts = (b.Code?.Path ?? "").Split('-');
+        return parts.Length >= 3 && parts[0] == "tallgrass" && parts[1] is "medium" or "tall" or "verytall";
+    }
+
+    /// <summary>The game's chance of dry grass from a cut, by how tall it is (worldproperties/block/tallgrass.json).</summary>
+    private static double DryGrassChance(string height) => height switch { "verytall" => 1.0, "tall" => 0.8, "medium" => 0.4, _ => 0.2 };
+
+    public static bool IsCutter(ItemStack? s) => s?.Collectible?.Tool is EnumTool.Knife or EnumTool.Scythe;
+
+    /// <summary>Don't cut more once the town has this much dry grass in store: it keeps for building, but there is no use in a flood.</summary>
+    public const int DryGrassCap = 400;
+
+    /// <summary>
+    /// Cuts the grass ourselves (the game's cut needs a player). The grass is cut right down and grows back; the dry grass lands
+    /// at the plant. Returns whether any dry grass came.
+    /// </summary>
+    public static bool CutGrass(IWorldAccessor world, IBlockAccessor ba, BlockPos pos)
+    {
+        var block = ba.GetBlock(pos);
+        if (!IsCuttableGrass(block)) return false;
+        string height = block.Code.Path.Split('-')[1];
+        var short1 = world.GetBlock(new AssetLocation("game:tallgrass-veryshort-free"));
+        if (short1 != null) ba.SetBlock(short1.BlockId, pos);
+        else ba.BreakBlock(pos, null, 0f);
+        if (world.Rand.NextDouble() > DryGrassChance(height)) return false;
+        var dry = world.GetItem(new AssetLocation("game:drygrass"));
+        if (dry == null) return false;
+        world.SpawnItemEntity(new ItemStack(dry, 1 + (height == "verytall" ? world.Rand.Next(2) : 0)), new Vec3d(pos.X + 0.5, pos.Y + 0.3, pos.Z + 0.5));
+        return true;
     }
 
     private long lastDiagnosed;
@@ -146,7 +182,7 @@ public class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
         if (areas.Count == 0)
@@ -175,8 +211,14 @@ public class GatherFinder
             }
         }
 
-        foreach (var t in candidates.OrderBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        bool? grassOk = null;   // asked once, and only if grass is the next best thing to do
+        foreach (var t in candidates.OrderBy(t => t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
+            if (t.Kind == GatherKind.Grass)
+            {
+                grassOk ??= allowGrass?.Invoke() ?? false;
+                if (grassOk != true) continue;
+            }
             if (foodOnly && t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) continue;   // a food emergency: no sticks and stones
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
             if (!IsStillThere(t, gatherer, hand)) { if (t.Kind == GatherKind.Berries) Diagnose(t, gatherer, hand); continue; }
