@@ -35,6 +35,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private List<string> workAnims = new();
     private Recipe? crafting;          // what is being made now (may be a step towards the wanted thing)
     private string craftingOrder = "";  // the standing order it counts towards, if any
+    private int toolMadeDay = -1;       // the day this gatherer made a tool for the planner: one tool per day
+    private bool craftingForDuty;
     private bool deliverNext;           // something was just made: take it to storage before anything else
 
     public AiTaskTownGatherer(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -130,13 +132,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
         string orderId = "";
         var order = orders.For(town).FirstOrDefault();
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
-        if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays) wanted = Recipes.ForTool(npc.DutyNeed);
+        if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
         if (wanted == null) return null;
 
         var doable = TownCrafting.Doable(world, town, tp, wanted);
         if (doable == null) return null;
         crafting = doable;
         craftingOrder = doable.Id == orderId ? orderId : "";
+        craftingForDuty = orderId == "" && wanted.Id == doable.Id;
 
         if (TownCrafting.Ready(tp, doable))
         {
@@ -249,6 +252,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             {
                 if (craftingOrder != "" && Membership()?.town is { } own) Mod?.CraftOrders?.Made(own, craftingOrder);
                 deliverNext = true;
+                if (craftingForDuty) toolMadeDay = (int)world.Calendar.TotalDays;
             }
             else entity.Api.Logger.Notification("[VintageTowns] {0}: {1}", entity.GetName(), message);
             Doing(message, false);
