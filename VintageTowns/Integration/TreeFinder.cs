@@ -206,10 +206,10 @@ public class TreeFinder
     }
 
     /// <summary>How far apart (blocks, horizontally) trunk legs on the ground may be and still be one tree.</summary>
-    private const int LegGap = 5;
+    private const int LegGap = 2;   // was 5: clumps of trees 3 to 5 apart were cut as one (2026-12-22 log: 4 trunks, 56 logs)
 
     /// <summary>Legs of one tree join within this many blocks above the ground.</summary>
-    private const int LowJoinHeight = 8;
+    private const int LowJoinHeight = 4;   // was 8
 
     /// <summary>
     /// Neighbouring trees of the same kind can touch branches, joining their wood. Finds the
