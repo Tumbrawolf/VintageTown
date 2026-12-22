@@ -238,8 +238,22 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 break;
         }
 
-        int got = TownStorage.PickUp(world, tp.Carry!, g.Kind == GatherKind.Item ? entity.Pos.XYZ : around, 3, 3, since);
+        // An item is taken from where it lies, not from where the gatherer stands: it may be a few blocks in, among bushes
+        var itemEntity = g.Kind == GatherKind.Item ? world.GetEntityById(g.EntityId) : null;
+        var centre = g.Kind == GatherKind.Item ? itemEntity?.Pos.XYZ ?? entity.Pos.XYZ : around;
+        int got = TownStorage.PickUp(world, tp.Carry!, centre, g.Kind == GatherKind.Item ? 1.5f : 3f, g.Kind == GatherKind.Item ? 2f : 3f, since);
         Mod.Gathering.Invalidate(Membership()!.Value.town);
+        if (g.Kind == GatherKind.Item && got == 0)
+        {
+            // It could not be picked up: say why in the log, and leave it alone for a while rather than trying again every second
+            string what = itemEntity is EntityItem ei ? $"{ei.Itemstack?.StackSize}x {ei.Itemstack?.Collectible?.Code}" : "gone";
+            string bag = string.Join(", ", tp.Carry!.Where(s => !s.Empty).Select(s => $"{s.StackSize}x {s.Itemstack.Collectible.Code}"));
+            double dist = itemEntity == null ? -1 : itemEntity.Pos.XYZ.DistanceTo(entity.Pos.XYZ);
+            entity.Api.Logger.Notification("[VintageTowns] {0} could not pick up {1} at {2} (item {3}, {4:0.0} blocks away; bag: {5}). Leaving it for 5 minutes.",
+                entity.GetName(), g, g.Pos, what, dist, bag.Length == 0 ? "empty" : bag);
+            Mod.Gathering.Shun(g, 300_000);
+            return $"could not pick up {what}; leaving it alone";
+        }
         return $"gathered {g} ({got} item(s))";
     }
 

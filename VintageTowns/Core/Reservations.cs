@@ -22,6 +22,9 @@ public class Reservations
         return true;
     }
 
+    /// <summary>Takes the claim over whoever holds it, for a set time (to keep everyone off a target for a while).</summary>
+    public void Force(string key, string owner, long nowMs, long durationMs) => claims[key] = (owner, nowMs + durationMs);
+
     public void Release(string key, string owner)
     {
         if (claims.TryGetValue(key, out var c) && c.owner == owner) claims.Remove(key);

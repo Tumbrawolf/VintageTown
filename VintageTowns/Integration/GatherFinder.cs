@@ -53,6 +53,9 @@ public class GatherFinder
 
     public void Release(GatherTarget t, string owner) => reservations.Release(KeyOf(t), owner);
 
+    /// <summary>Leaves a target alone for a while (something we cannot pick up, say), so gatherers don't keep going back to it.</summary>
+    public void Shun(GatherTarget t, long forMs) => reservations.Force(KeyOf(t), "shunned", api.World.ElapsedMilliseconds, forMs);
+
     public void Invalidate(TownData town) => cache.Remove(town.Id);
 
     /// <summary>The harvestable part of a block (berry bushes), if any.</summary>
