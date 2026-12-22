@@ -187,6 +187,10 @@ scaffolding (that comes with the builder).
 
 - [ ] **Mood buttons.** The menu section `Mood` sets one person (name in the person field) or the whole town to 10, 30, 50, 70 or 90 and holds it there; `Town info` shows the new mood word. At 10 they sometimes stay home and work slower; at 90 they work faster. `free` lets it drift again.
 
+- [ ] **Always replant.** Fell a tree where the woodcutter's bag has no tree seeds: a sapling is still planted (log says `replanted`), also when tall grass has grown on the spot. With seeds in the bag, one is used up.
+- [ ] **Clearing.** In a forestry area with no tree ready, the woodcutter goes after bushes, leftover logs and floating leaves (`going to clear ...`), clears them and picks up the drops; log line `cleared ...; picked up N item(s)`. Floating leaves are cleared from about 10 blocks away.
+- [ ] **Healthy crowns stay.** Leaves of standing trees (within 4 blocks of a log or branch) are not cut.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

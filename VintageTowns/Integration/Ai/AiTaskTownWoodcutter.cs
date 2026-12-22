@@ -20,7 +20,12 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-woodcutter";
 
-    private enum Step { Deliver, FetchAxe, Chop, Collect }
+    private enum Step { Deliver, FetchAxe, Chop, Collect, Clear }
+
+    /// <summary>How far a woodcutter can clear floating leaves from, in blocks (decision 391): they reach up into the crown with the axe.</summary>
+    private const double LeafReach = 10.5;
+    private Clutter? clutter;
+    private long clutterSince;
 
     /// <summary>Tree seeds the woodcutter keeps for replanting, however long the day or night (decision 390).</summary>
     private const int SeedsKept = 24;
@@ -160,7 +165,15 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         long now = world.ElapsedMilliseconds;
         var tree = mod.Trees.FindTreeFor(town, npc.Id, from, workRadius, spareResinTrees,
             b => unreachableUntil.TryGetValue(TreeFinder.KeyOf(b), out long until) && until > now, out string reason);
-        if (tree == null) return Doing(reason, false);
+        if (tree == null)
+        {
+            // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)
+            clutter = mod.Clutter?.Find(town, npc.Id, from);
+            if (clutter == null) return Doing(reason, false);
+            step = Step.Clear;
+            target = mod.Clutter!.StandNear(clutter);
+            return Doing($"going to clear {clutter}", true);
+        }
         step = Step.Chop;
         treeBase = tree;
         target = new BlockCoord(tree.X, tree.Y, tree.Z);
@@ -173,7 +186,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         chopping = false;
         chopTime = 0;
         soundTime = 0;
-        WalkTo(target, step == Step.Chop ? 2.0f : 1.8f);
+        WalkTo(target, step == Step.Chop ? 2.0f : step == Step.Clear && clutter?.Kind == ClutterKind.Leaves ? 9f : 1.8f);
     }
 
     private bool Arrived(double within) =>
@@ -214,9 +227,53 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
                 TakeAxe();
                 return false;
 
+            case Step.Clear:
+                return ContinueClearing(dt);
+
             default:
                 return ContinueChopping(dt);
         }
+    }
+
+    private bool ContinueClearing(float dt)
+    {
+        var mod = Mod;
+        var tp = Person;
+        var npcId = Membership()?.npc.Id;
+        if (mod?.Clutter == null || clutter == null || tp?.Carry == null || npcId == null) return false;
+
+        double reach = clutter.Kind == ClutterKind.Leaves ? LeafReach : 2.6;
+        double dx = clutter.Pos.X + 0.5 - entity.Pos.X, dy = clutter.Pos.Y - entity.Pos.Y, dz = clutter.Pos.Z + 0.5 - entity.Pos.Z;
+        if (!chopping)
+        {
+            if (!reached && dx * dx + dy * dy + dz * dz > reach * reach) return true;
+            if (world.BlockAccessor.GetBlock(clutter.Pos).Id == 0) { mod.Clutter.Release(clutter, npcId); Doing("it was already gone", false); return false; }
+            pathTraverser.Stop();
+            if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+            chopAnims = AnimationUtil.Start(entity, chopAnimation);
+            chopping = true;
+            chopTime = 0;
+            clutterSince = world.ElapsedMilliseconds;
+            Doing($"clearing {clutter}", true);
+        }
+        entity.Pos.Yaw = (float)Math.Atan2(dx, dz);
+        chopTime += dt * pace;
+        if (chopTime < 2f) return true;
+
+        var ba = world.BlockAccessor;
+        var block = ba.GetBlock(clutter.Pos);
+        string name = block.Code?.Path ?? "?";
+        if (block.Id != 0) ba.BreakBlock(clutter.Pos, null, 1f);
+        int got = PickUpAround(tp, new Vec3d(clutter.Pos.X + 0.5, clutter.Pos.Y + 0.5, clutter.Pos.Z + 0.5), 6, 8, clutterSince);
+        tp.SaveCarry();
+        mod.Clutter.Release(clutter, npcId);
+        mod.Clutter.Invalidate(Membership()!.Value.town);
+        lastFell = clutter.Pos.Copy();
+        lastFellSince = clutterSince;
+        collectUntil = clutterSince + CollectForMs;
+        entity.Api.Logger.Notification("[VintageTowns] {0} cleared {1} ({2}); picked up {3} item(s)", entity.GetName(), clutter, name, got);
+        Doing($"cleared {clutter}", false);
+        return false;
     }
 
     private bool ContinueChopping(float dt)
@@ -423,19 +480,20 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     private bool Replant(EntityTownsperson tp, BlockPos pos, string wood)
     {
         var ba = world.BlockAccessor;
-        if (ba.GetBlock(pos).Id != 0) return false;
+        // Always replant (decision 391): the spot may hold something replaceable, like tall grass, and a seed is used up only if there is one
+        var here = ba.GetBlock(pos);
+        if (here.Id != 0 && here.Replaceable < 6000) return false;
         var ground = ba.GetBlock(pos.DownCopy());
         if (ground.Fertility <= 0) return false;
 
         var sapling = world.GetBlock(new AssetLocation("game", $"sapling-{wood}-free"));
+        if (sapling == null || sapling.BlockId == 0) return false;
         var seedCode = new AssetLocation("game", $"treeseed-{wood}");
         var seedSlot = tp.Carry!.FirstOrDefault(s => s.Itemstack?.Collectible.Code.Equals(seedCode) == true);
-        if (sapling == null || seedSlot == null) return false;
 
         ba.SetBlock(sapling.BlockId, pos);
         if (sapling.EntityClass != null && ba.GetBlockEntity(pos) == null) ba.SpawnBlockEntity(sapling.EntityClass, pos);
-        seedSlot.TakeOut(1);
-        seedSlot.MarkDirty();
+        if (seedSlot != null) { seedSlot.TakeOut(1); seedSlot.MarkDirty(); }
         return true;
     }
 
