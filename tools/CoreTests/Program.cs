@@ -320,6 +320,9 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var pond = Flat(); pond.Fill(4, 0, 0, 7, 0, 11, Cell.Water);   // a shallow wading strip
     var wade = Go(pond, C(2, 0, 4), C(10, 0, 4));
     Check("shallow water is waded", wade.Found && Has(wade, Move.Wade));
+    var smallPond = Flat(); smallPond.Fill(4, 0, 3, 7, 0, 5, Cell.Water);   // three wide: a short way round
+    var aroundPond = Go(smallPond, C(2, 0, 4), C(10, 0, 4));
+    Check("a small pond is walked around, not waded", aroundPond.Found && !Has(aroundPond, Move.Wade));
     var deep = Flat(); deep.Fill(4, -1, 0, 7, -1, 11, Cell.Water); deep.Fill(4, 0, 0, 7, 0, 11, Cell.Water);
     Check("deep water is never entered", !Go(deep, C(2, 0, 4), C(10, 0, 4)).Found);
     var lava = Flat(); lava.Fill(4, 0, 0, 7, 0, 11, Cell.Hazard);

@@ -13,7 +13,7 @@ public static class Pathfinder
 {
     /// <summary>Extra cost of climbing from tilled soil (a little under full height) onto a full block: just over a block, so the walker has to help.</summary>
     const double LowStepExtra = 8.0;
-    const double WalkCost = 1.0, StepUpCost = 1.5, DropCost = 1.0, ClimbCost = 2.0, DoorCost = 3.0, WadeCost = 2.0;
+    const double WalkCost = 1.0, StepUpCost = 1.5, DropCost = 1.0, ClimbCost = 2.0, DoorCost = 3.0, WadeCost = 12.0;   // wading is a last resort: a detour of up to ~11 blocks per wet step is preferred to getting wet
 
     static readonly (int dx, int dz)[] Sides = { (1, 0), (-1, 0), (0, 1), (0, -1) };
 

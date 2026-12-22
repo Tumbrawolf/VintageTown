@@ -26,7 +26,7 @@ so it can be tested with no game; the `Integration` layer reads the real blocks 
 | **Ladders and scaffolding** | Climb up and down; right hand-over at the top and bottom; scaffolding is our own block |
 | **Stairs, slabs and steps** | Up and down stairs, half blocks and one-block steps without hopping oddly |
 | **Doors and gates** | Open and close on the way; never get shut in or out. `Block.Activate` works for non-players |
-| **Drops, gaps and water** | Step down a few blocks safely, cross short gaps by plank, wade shallow water, avoid deep water and lava |
+| **Drops, gaps and water** | Step down a few blocks safely, cross short gaps by plank, wade shallow water only as a last resort (a wet step costs 12, a dry one 1, so detours of about a dozen blocks per wet step are preferred), avoid deep water and lava |
 | **Narrow walkways** | Follow a 1-wide path or beam without stepping off |
 | **Edges and pits** | **[Jess] Never walk off edges or into pits** unless the move is a planned safe drop |
 
