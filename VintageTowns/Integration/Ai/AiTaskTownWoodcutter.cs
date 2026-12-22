@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -20,6 +21,23 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     public const string Code = "vintagetowns-woodcutter";
 
     private enum Step { Deliver, FetchAxe, Chop, Collect }
+
+    /// <summary>Tree seeds the woodcutter keeps for replanting, however long the day or night (decision 390).</summary>
+    private const int SeedsKept = 24;
+
+    private static bool IsTreeSeed(ItemStack? s) => s?.Collectible?.Code?.Path.StartsWith("treeseed-") == true;
+
+    /// <summary>What goes to storage: everything in the bag except the tree seeds kept for replanting (more than <see cref="SeedsKept"/> go too).</summary>
+    private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp)
+    {
+        int kept = 0;
+        foreach (var slot in tp.Carry!)
+        {
+            if (slot.Empty) continue;
+            if (IsTreeSeed(slot.Itemstack) && kept + slot.StackSize <= SeedsKept) { kept += slot.StackSize; continue; }
+            yield return slot;
+        }
+    }
 
     private readonly int workRadius;
     private readonly bool spareResinTrees;
@@ -94,7 +112,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (!mod.SelfCheck.IsAvailable("woodcutter")) return Doing("can't work: woodcutting is disabled (see /vt selfcheck)", false);
         if (WindingDown)
         {
-            var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
+            var leftover = Deliverable(tp).FirstOrDefault();
             if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
@@ -107,7 +125,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         var from = entity.Pos.XYZ;
 
         // 1. Bring home what's being carried: when the bag is full, or nothing is left to pick up.
-        var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
+        var carried = Deliverable(tp).FirstOrDefault();
         var loose = FindLooseDrop();
         if (carried != null && (loose == null || tp.Carry.All(s => !s.Empty)))
         {
@@ -382,7 +400,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         var tp = Person;
         if (tp?.Carry == null) return;
         int moved = Membership()?.town is { } own
-            ? TownStorage.DepositWhereItBelongs(world, own, target, tp.Carry, entity.Pos.XYZ)
+            ? TownStorage.DepositWhereItBelongs(world, own, target, Deliverable(tp).ToList(), entity.Pos.XYZ)
             : TownStorage.Deposit(world, target, tp.Carry);
         tp.SaveCarry();
         Doing($"delivered {moved} item(s) to storage at {target}", false);
