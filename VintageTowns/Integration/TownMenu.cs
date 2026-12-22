@@ -62,6 +62,13 @@ public class GuiDialogTownMenu : GuiDialog
             ("Show town layout", "/vt layout show {town}"),
             ("Hide layout", "/vt layout hide"),
         }),
+        ("Crafting", new[]
+        {
+            ("What can be made", "/vt craft list"),
+            ("Order craft (job field)", "/vt craft order {town} {job} 1"),
+            ("Show orders", "/vt craft orders {town}"),
+            ("Clear orders", "/vt craft clear {town}"),
+        }),
         ("Checks", new[]
         {
             ("Self-check", "/vt selfcheck"),

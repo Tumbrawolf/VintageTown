@@ -42,6 +42,7 @@ public class VintageTownsModSystem : ModSystem
     public AreaHighlighter? Highlighter { get; private set; }
     public LayoutOverlay? Overlay { get; private set; }
     public GatherFinder? Gathering { get; private set; }
+    public VintageTowns.Integration.Crafting.CraftOrders CraftOrders { get; } = new();
 
     /// <summary>Crops farmers don't plant: they need more than a farm plot (pumpkin vines, rice paddies).</summary>
     public static readonly string[] CropsFarmersSkip = { "pumpkin", "rice" };
@@ -114,6 +115,19 @@ public class VintageTownsModSystem : ModSystem
                 "game:packeddirt", "game:rammed-light-plain", "game:hay-normal-ud", "game:drygrass",
                 "game:slantedroofing-thatch-east-free", "game:slantedroofingridge-thatch-ns-free",
                 "game:door-crude", "game:bed-hay-head-north");
+            SelfCheck.Add("crafting", "Crafting recipes: every product and ingredient exists", () =>
+            {
+                var problems = new System.Collections.Generic.List<string>();
+                foreach (var r in VintageTowns.Core.Crafting.Recipes.All)
+                {
+                    var loc = new AssetLocation(r.Code);
+                    if (r.IsItem ? api.World.GetItem(loc) == null : api.World.GetBlock(loc) == null) problems.Add($"{r.Id}: no {r.Code}");
+                    foreach (var ing in r.Inputs)
+                        if (!ing.Patterns.Any(p => api.World.SearchBlocks(new AssetLocation(p)).Length > 0 || api.World.SearchItems(new AssetLocation(p)).Length > 0))
+                            problems.Add($"{r.Id}: nothing matches {string.Join("|", ing.Patterns)}");
+                }
+                return problems.Count == 0 ? null : string.Join("; ", problems);
+            });
             SelfCheck.Add("townsperson", "Townsperson entity types", () =>
                 api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-male")) != null
                 && api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-female")) != null

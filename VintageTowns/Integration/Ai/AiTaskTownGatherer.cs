@@ -5,7 +5,9 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using VintageTowns.Core;
+using VintageTowns.Core.Crafting;
 using VintageTowns.Core.Data;
+using VintageTowns.Integration.Crafting;
 using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration.Ai;
@@ -19,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft }
 
     private readonly double bedtimeHour, wakeHour;
     private readonly float workSeconds;
@@ -31,6 +33,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private bool working;
     private float workTime;
     private List<string> workAnims = new();
+    private Recipe? crafting;          // what is being made now (may be a step towards the wanted thing)
+    private string craftingOrder = "";  // the standing order it counts towards, if any
+    private bool deliverNext;           // something was just made: take it to storage before anything else
 
     public AiTaskTownGatherer(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -72,6 +77,18 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
         bool foodFirst = npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
+        if (deliverNext && tp.Carry.Any(s => !s.Empty))
+        {
+            deliverNext = false;
+            var shelf = TownStorage.FindNearestWithRoomFor(world, town, from, tp.Carry.First(s => !s.Empty));
+            if (shelf != null)
+            {
+                step = Step.Deliver;
+                target = shelf.Value;
+                return Doing($"bringing what it made to storage at {target}", true);
+            }
+        }
+        if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
         goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from));
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
@@ -99,6 +116,39 @@ public class AiTaskTownGatherer : AiTaskTownBase
         step = Step.Gather;
         target = new BlockCoord(goal.Pos.X, goal.Pos.Y, goal.Pos.Z);
         return Doing("going to gather " + goal, true);
+    }
+
+    /// <summary>
+    /// Whether there is something to make that the town can make now (an order, or a tool the planner wants), and the first move
+    /// towards it. Null when there is nothing to make, or something is still missing that gathering must supply first.
+    /// </summary>
+    private bool? PlanCraft(TownData town, NpcData npc, EntityTownsperson tp, Vec3d from)
+    {
+        var orders = Mod?.CraftOrders;
+        if (orders == null) return null;
+        Recipe? wanted = null;
+        string orderId = "";
+        var order = orders.For(town).FirstOrDefault();
+        if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
+        if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays) wanted = Recipes.ForTool(npc.DutyNeed);
+        if (wanted == null) return null;
+
+        var doable = TownCrafting.Doable(world, town, tp, wanted);
+        if (doable == null) return null;
+        crafting = doable;
+        craftingOrder = doable.Id == orderId ? orderId : "";
+
+        if (TownCrafting.Ready(tp, doable))
+        {
+            step = Step.Craft;
+            target = new BlockCoord((int)System.Math.Floor(entity.Pos.X), (int)System.Math.Floor(entity.Pos.Y), (int)System.Math.Floor(entity.Pos.Z));
+            return Doing($"making {doable.Name}", true);
+        }
+        var fetch = TownCrafting.NextFetch(world, town, tp, doable);
+        if (fetch == null) return null;
+        step = Step.FetchInputs;
+        target = fetch.Value;
+        return Doing($"fetching what it needs for {doable.Name} from storage at {target}", true);
     }
 
     /// <summary>Cut grass only with a knife or scythe at hand, and only while the town's store of dry grass is under its cap.</summary>
@@ -135,6 +185,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
+        if (step == Step.Craft) { reached = true; failed = false; return; }   // made where it stands
         WalkTo(target, 1.6f);
     }
 
@@ -164,6 +215,41 @@ public class AiTaskTownGatherer : AiTaskTownBase
         {
             if (!Arrived(2.5)) return true;
             TakeCutter(tp);
+            return false;
+        }
+
+        if (step == Step.FetchInputs)
+        {
+            if (!Arrived(2.5)) return true;
+            if (crafting != null)
+            {
+                int moved = TownCrafting.FetchInto(world, target, tp, crafting);
+                tp.SaveCarry();
+                Doing(moved > 0 ? $"took {moved} item(s) from storage for {crafting.Name}" : $"found nothing to take for {crafting.Name}", false);
+            }
+            return false;
+        }
+
+        if (step == Step.Craft && crafting != null)
+        {
+            if (!working)
+            {
+                pathTraverser.Stop();
+                if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+                workAnims = AnimationUtil.Start(entity, workAnimation);
+                working = true;
+            }
+            workTime += dt * pace;
+            if (workTime < workSeconds * 2.5f) return true;
+
+            var (ok, message) = TownCrafting.Craft(world, tp, crafting);
+            if (ok)
+            {
+                if (craftingOrder != "" && Membership()?.town is { } own) Mod?.CraftOrders?.Made(own, craftingOrder);
+                deliverNext = true;
+            }
+            else entity.Api.Logger.Notification("[VintageTowns] {0}: {1}", entity.GetName(), message);
+            Doing(message, false);
             return false;
         }
 

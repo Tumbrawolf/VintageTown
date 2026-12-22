@@ -111,9 +111,15 @@ public static class TownStorage
             while (!slot.Empty && taken < max)
             {
                 var target = into.GetBestSuitedSlot(slot, null, null)?.slot;
-                if (target == null) return taken;
-                int n = slot.TryPutInto(world, target, max - taken);
-                if (n <= 0) return taken;
+                int n = target == null ? 0 : slot.TryPutInto(world, target, max - taken);
+                if (n <= 0)
+                {
+                    var empty = into.FirstOrDefault(sl => sl.Empty);
+                    if (empty == null) return taken;
+                    n = slot.TryPutInto(world, empty, max - taken);
+                    if (n <= 0) return taken;
+                    target = empty;
+                }
                 taken += n;
                 target.MarkDirty();
             }

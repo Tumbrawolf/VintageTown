@@ -158,6 +158,16 @@ scaffolding (that comes with the builder).
 - [ ] **Berries first.** With ripe berries in the area, the gatherer picks those before grass; in a food emergency it ignores grass entirely.
 - [ ] **A limit.** Once the chests hold 400 dry grass, no more is cut.
 
+**Crafting** (step 6; menu section `Crafting`). Needs a town with a gatherer and a chest. Put what is needed in the chest first.
+- [ ] **Self-check.** `Self-check` still passes and now includes `Crafting recipes: every product and ingredient exists`.
+- [ ] **What can be made.** `What can be made` lists axe, knife, shovel, hoe, packed earth, rammed earth, hay, roofing, ridge, tip, bed and door, with what each takes.
+- [ ] **A stone tool.** Put 1 flint and 1 stick in the chest. Type `knife` in the job field and press `Order craft`. A gatherer fetches them, works a moment, and a flint knife goes into the chest; the order is gone from `Show orders`.
+- [ ] **Not enough.** Order a hoe with no flint in the chest. Nobody makes one; the gatherer carries on gathering, and once flint reaches the chest, the hoe is made.
+- [ ] **A chain.** Put 8 dry grass and nothing else in the chest, order `roof`. Hay is made first, then roofing (4 pieces).
+- [ ] **Earth.** Put 6 low-fertility soil in the chest (soil with no fertility) and order `packeddirt`, then `rammed`: 6 packed earth, then 6 rammed earth.
+- [ ] **The door.** Put 2 placed logs, 3 sticks and an axe in the chest and order `door`: a crude door is made and the axe stays (a little worn).
+- [ ] **The planner.** In a town with farmers but no hoe, and flint and sticks in the chest, a gatherer makes the hoe by itself within a day or so (the plan says `Make a hoe`).
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

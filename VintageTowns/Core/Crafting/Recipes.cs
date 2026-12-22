@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace VintageTowns.Core.Crafting;
+
+/// <summary>Something a recipe uses up: one or more code patterns (a trailing * matches anything), and how many.</summary>
+public record Ingredient(string[] Patterns, int Quantity)
+{
+    public static Ingredient Of(int quantity, params string[] patterns) => new(patterns, quantity);
+
+    public bool Matches(string code) => Patterns.Any(p => Recipes.Match(p, code));
+}
+
+/// <summary>Material tiers (decision 385): basic goods can be made by anyone; metal needs a blacksmith or smelter.</summary>
+public enum Tier { Basic, Metal }
+
+/// <summary>
+/// One thing a townsperson can make. The numbers come from the game's own recipes (knapping, then the tool grid), so the
+/// mini-games are skipped but the real goods are spent. <see cref="Tool"/> is something held and worn, not used up.
+/// </summary>
+public record Recipe(string Id, string Name, string Output, int Quantity, Ingredient[] Inputs, string? Tool = null, Tier Tier = Tier.Basic)
+{
+    public bool IsItem => Output.StartsWith("item:");
+
+    /// <summary>The game code of the product, without the item: or block: prefix.</summary>
+    public string Code => Output.Substring(Output.IndexOf(':') + 1);
+}
+
+/// <summary>The recipes the town knows. Checked against the game by the self-check (SelfCheck.AddRecipeChecks).</summary>
+public static class Recipes
+{
+    // Soil that makes packed earth: poor soils with no fertility (the game's recipe)
+    private static readonly string[] PackableSoil = { "game:soil-verylow-none", "game:soil-low-none", "game:soil-medium-none" };
+
+    public static readonly IReadOnlyList<Recipe> All = new List<Recipe>
+    {
+        // Stone tools: a flint knapped to a head, then bound to a stick
+        new("axe", "Flint axe", "item:game:axe-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
+        new("knife", "Flint knife", "item:game:knife-generic-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
+        new("shovel", "Flint shovel", "item:game:shovel-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
+        new("hoe", "Flint hoe", "item:game:hoe-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
+
+        // Earth: soil, packed, then rammed
+        new("packeddirt", "Packed earth", "block:game:packeddirt", 6, new[] { Ingredient.Of(6, PackableSoil) }),
+        new("rammed", "Rammed earth", "block:game:rammed-light-plain", 6, new[] { Ingredient.Of(6, "game:packeddirt") }),
+
+        // Grass: dry grass pressed into hay, then hay into roofing and beds
+        new("hay", "Hay", "block:game:hay-normal-ud", 1, new[] { Ingredient.Of(8, "game:drygrass") }),
+        new("roof", "Thatch roofing", "block:game:slantedroofing-thatch-east-free", 4, new[] { Ingredient.Of(2, "game:hay-normal-ud") }),
+        new("ridge", "Thatch roof ridge", "block:game:slantedroofingridge-thatch-ns-free", 4, new[] { Ingredient.Of(3, "game:hay-normal-ud") }),
+        new("tip", "Thatch roof tip", "block:game:slantedroofingtip-thatch-free", 4, new[] { Ingredient.Of(4, "game:hay-normal-ud") }),
+        new("bed", "Hay bed", "block:game:bed-hay-head-north", 1, new[] { Ingredient.Of(3, "game:hay-normal-ud") }),
+
+        // A crude door: two logs and three sticks, worked with an axe
+        new("door", "Crude door", "block:game:door-crude", 1,
+            new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),
+    };
+
+    public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
+
+    /// <summary>The recipe that makes a tool the planner asked for ("tool:axe"), if the town can make it.</summary>
+    public static Recipe? ForTool(string need) => need.StartsWith("tool:") ? Find(need.Substring(5)) : null;
+
+    /// <summary>Wildcard match: a * stands for any run of characters.</summary>
+    public static bool Match(string pattern, string code)
+    {
+        if (!pattern.Contains('*')) return pattern == code;
+        var parts = pattern.Split('*');
+        int at = 0;
+        for (int i = 0; i < parts.Length; i++)
+        {
+            string part = parts[i];
+            if (i == 0) { if (!code.StartsWith(part, StringComparison.Ordinal)) return false; at = part.Length; continue; }
+            int found = code.IndexOf(part, at, StringComparison.Ordinal);
+            if (found < 0) return false;
+            at = found + part.Length;
+            if (i == parts.Length - 1 && part.Length > 0 && !code.EndsWith(part, StringComparison.Ordinal)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// How many of each input is still missing for one batch, given what the town (and the maker) holds, by code.
+    /// Empty means everything is there. Each ingredient is counted from the first of its patterns that has any.
+    /// </summary>
+    public static List<(Ingredient need, int missing)> Missing(Recipe recipe, IReadOnlyDictionary<string, int> held)
+    {
+        var result = new List<(Ingredient, int)>();
+        foreach (var ing in recipe.Inputs)
+        {
+            int have = held.Where(kv => ing.Matches(kv.Key)).Sum(kv => kv.Value);
+            if (have < ing.Quantity) result.Add((ing, ing.Quantity - have));
+        }
+        return result;
+    }
+
+    /// <summary>The longest chain from raw goods, for an order: what to make first. Orders for goods made from other goods say so.</summary>
+    public static IEnumerable<Recipe> MadeFrom(Recipe recipe) =>
+        All.Where(r => r.Id != recipe.Id && recipe.Inputs.Any(i => i.Patterns.Any(p => Match(p, r.Code))));
+}

@@ -1,0 +1,187 @@
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using VintageTowns.Core.Crafting;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration.Crafting;
+
+/// <summary>A standing order to make things (from the test menu now; from the planner's stockpiling later).</summary>
+public class CraftOrder
+{
+    public string RecipeId = "";
+    public int Remaining;
+}
+
+/// <summary>What the town has been told to make, kept in memory (after a restart, orders are given again).</summary>
+public class CraftOrders
+{
+    private readonly Dictionary<string, List<CraftOrder>> byTown = new();
+
+    public IReadOnlyList<CraftOrder> For(TownData town) => byTown.TryGetValue(town.Id, out var l) ? l : new List<CraftOrder>();
+
+    public void Add(TownData town, string recipeId, int count)
+    {
+        if (!byTown.TryGetValue(town.Id, out var list)) byTown[town.Id] = list = new List<CraftOrder>();
+        var existing = list.FirstOrDefault(o => o.RecipeId == recipeId);
+        if (existing != null) existing.Remaining += count; else list.Add(new CraftOrder { RecipeId = recipeId, Remaining = count });
+    }
+
+    public void Made(TownData town, string recipeId)
+    {
+        if (!byTown.TryGetValue(town.Id, out var list)) return;
+        var o = list.FirstOrDefault(x => x.RecipeId == recipeId);
+        if (o != null && --o.Remaining <= 0) list.Remove(o);
+    }
+
+    public void Clear(TownData town) => byTown.Remove(town.Id);
+}
+
+/// <summary>
+/// Making things from the town's goods by recipe, with no mini-game (decision 385). The maker fetches what is missing from
+/// storage into the bag, then works for a moment, and the product lands in the bag to be taken to storage.
+/// </summary>
+public static class TownCrafting
+{
+    public static string CodeOf(ItemStack s) => s.Collectible.Code.ToString();
+
+    /// <summary>Everything the town holds (storage and the maker's bag) by code.</summary>
+    public static Dictionary<string, int> Held(IWorldAccessor world, TownData town, EntityTownsperson tp)
+    {
+        var held = new Dictionary<string, int>();
+        void Count(ItemStack? s) { if (s != null) held[CodeOf(s)] = held.GetValueOrDefault(CodeOf(s)) + s.StackSize; }
+        foreach (var slot in tp.Carry!) Count(slot.Itemstack);
+        Count(tp.RightHandItemSlot?.Itemstack);
+        foreach (var storage in town.Storage)
+            if (TownStorage.Inventory(world, storage) is { } inv)
+                foreach (var slot in inv) Count(slot.Itemstack);
+        return held;
+    }
+
+    /// <summary>What the maker holds in the bag and hand alone.</summary>
+    public static Dictionary<string, int> InBag(EntityTownsperson tp)
+    {
+        var held = new Dictionary<string, int>();
+        void Count(ItemStack? s) { if (s != null) held[CodeOf(s)] = held.GetValueOrDefault(CodeOf(s)) + s.StackSize; }
+        foreach (var slot in tp.Carry!) Count(slot.Itemstack);
+        Count(tp.RightHandItemSlot?.Itemstack);
+        return held;
+    }
+
+    public static bool IsTool(ItemStack? s, string tool) => tool switch
+    {
+        "axe" => s?.Collectible?.Tool == EnumTool.Axe,
+        "knife" => s?.Collectible?.Tool == EnumTool.Knife,
+        "shovel" => s?.Collectible?.Tool == EnumTool.Shovel,
+        "hoe" => s?.Collectible?.Tool == EnumTool.Hoe,
+        _ => false,
+    };
+
+    private static bool HasTool(string tool, IEnumerable<ItemStack?> stacks) => stacks.Any(s => IsTool(s, tool));
+
+    /// <summary>Whether the town holds the tool a recipe needs (or the recipe needs none).</summary>
+    public static bool ToolAvailable(IWorldAccessor world, TownData town, EntityTownsperson tp, Recipe r)
+    {
+        if (r.Tool == null) return true;
+        if (HasTool(r.Tool, tp.Carry!.Select(s => s.Itemstack).Append(tp.RightHandItemSlot?.Itemstack))) return true;
+        return TownStorage.FindNearest(world, town, tp.Pos.XYZ, s => IsTool(s, r.Tool)) != null;
+    }
+
+    /// <summary>
+    /// What to make now for a wanted recipe: the recipe itself if the town has all it needs, otherwise the first thing that
+    /// has to be made for it (hay for a roof) and can be made now. Null when something is still missing that cannot be made yet.
+    /// </summary>
+    public static Recipe? Doable(IWorldAccessor world, TownData town, EntityTownsperson tp, Recipe wanted, int depth = 0)
+    {
+        if (depth > 3) return null;
+        var missing = Recipes.Missing(wanted, Held(world, town, tp));
+        bool toolOk = ToolAvailable(world, town, tp, wanted);
+        if (missing.Count == 0 && toolOk) return wanted;
+        if (!toolOk && wanted.Tool != null)
+        {
+            var toolRecipe = Recipes.Find(wanted.Tool);
+            if (toolRecipe != null && Doable(world, town, tp, toolRecipe, depth + 1) is { } t) return t;
+        }
+        foreach (var (need, _) in missing)
+            foreach (var sub in Recipes.MadeFrom(wanted).Where(r => need.Matches(r.Code)))
+                if (Doable(world, town, tp, sub, depth + 1) is { } d) return d;
+        return null;
+    }
+
+    /// <summary>The storage that holds something still missing from the bag for this recipe, nearest first.</summary>
+    public static BlockCoord? NextFetch(IWorldAccessor world, TownData town, EntityTownsperson tp, Recipe r)
+    {
+        var inBag = InBag(tp);
+        foreach (var (need, _) in Recipes.Missing(r, inBag))
+        {
+            var found = TownStorage.FindNearest(world, town, tp.Pos.XYZ, s => need.Matches(CodeOf(s)));
+            if (found != null) return found.Value.storage;
+        }
+        if (r.Tool != null && !HasTool(r.Tool, tp.Carry!.Select(s => s.Itemstack).Append(tp.RightHandItemSlot?.Itemstack)))
+            return TownStorage.FindNearest(world, town, tp.Pos.XYZ, s => IsTool(s, r.Tool))?.storage;
+        return null;
+    }
+
+    /// <summary>Whether everything for one batch is now in the bag.</summary>
+    public static bool Ready(EntityTownsperson tp, Recipe r) =>
+        Recipes.Missing(r, InBag(tp)).Count == 0
+        && (r.Tool == null || HasTool(r.Tool, tp.Carry!.Select(s => s.Itemstack).Append(tp.RightHandItemSlot?.Itemstack)));
+
+    /// <summary>Takes what is missing from this storage into the bag. Returns how many items moved.</summary>
+    public static int FetchInto(IWorldAccessor world, BlockCoord storage, EntityTownsperson tp, Recipe r)
+    {
+        int moved = 0;
+        foreach (var (need, missing) in Recipes.Missing(r, InBag(tp)))
+            moved += TownStorage.Take(world, storage, tp.Carry!, s => need.Matches(CodeOf(s)), missing);
+        if (r.Tool != null && !HasTool(r.Tool, tp.Carry!.Select(s => s.Itemstack).Append(tp.RightHandItemSlot?.Itemstack)))
+            moved += TownStorage.Take(world, storage, tp.Carry!, s => IsTool(s, r.Tool), 1);
+        return moved;
+    }
+
+    public static ItemStack? MakeStack(IWorldAccessor world, Recipe r)
+    {
+        var loc = new AssetLocation(r.Code);
+        if (r.IsItem) { var item = world.GetItem(loc); return item == null ? null : new ItemStack(item, r.Quantity); }
+        var block = world.GetBlock(loc);
+        return block == null ? null : new ItemStack(block, r.Quantity);
+    }
+
+    /// <summary>Uses up the inputs from the bag and puts the product in it. Says what happened.</summary>
+    public static (bool ok, string message) Craft(IWorldAccessor world, EntityTownsperson tp, Recipe r)
+    {
+        if (!Ready(tp, r)) return (false, $"was missing something for {r.Name}");
+        var product = MakeStack(world, r);
+        if (product == null) return (false, $"could not make {r.Name}: the game has no {r.Code}");
+
+        foreach (var ing in r.Inputs)
+        {
+            int need = ing.Quantity;
+            foreach (var slot in tp.Carry!)
+            {
+                if (need <= 0) break;
+                if (slot.Empty || !ing.Matches(CodeOf(slot.Itemstack))) continue;
+                int take = System.Math.Min(need, slot.StackSize);
+                slot.TakeOut(take);
+                slot.MarkDirty();
+                need -= take;
+            }
+            var hand = tp.RightHandItemSlot;
+            if (need > 0 && hand is { Empty: false } && ing.Matches(CodeOf(hand.Itemstack)))
+            {
+                int take = System.Math.Min(need, hand.StackSize);
+                hand.TakeOut(take);
+                hand.MarkDirty();
+            }
+        }
+        if (r.Tool != null)
+        {
+            // the tool is worn, not used up
+            var holder = tp.Carry!.FirstOrDefault(s => IsTool(s.Itemstack, r.Tool)) ?? tp.RightHandItemSlot;
+            if (holder is { Empty: false } && IsTool(holder.Itemstack, r.Tool)) { holder.Itemstack.Collectible.DamageItem(world, tp, holder, 1, true); holder.MarkDirty(); }
+        }
+        TownStorage.GiveOrDrop(world, tp.Carry!, product, tp.Pos.XYZ);
+        tp.SaveCarry();
+        return (true, $"made {product.StackSize}x {r.Name}");
+    }
+}

@@ -406,6 +406,46 @@ public static class Commands
                 .HandleWith(args => ReadLand(api, args, (int)args[0]))
             .EndSubCommand()
 
+            .BeginSubCommand("craft")
+                .WithDescription("Crafting by townspeople: what can be made, and standing orders (docs/BUILD-0.1C.md step 6)")
+
+                .BeginSubCommand("list")
+                    .WithDescription("List what the town can make, and from what")
+                    .HandleWith(args => Present(api, args, "What can be made", VintageTowns.Integration.Crafting.CraftingText.RecipeList()))
+                .EndSubCommand()
+
+                .BeginSubCommand("order")
+                    .WithDescription("Order a town to make some of something (see /vt craft list for the names)")
+                    .WithArgs(parsers.Word("town"), parsers.Word("recipe"), parsers.OptionalInt("count", 1))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        string id = (string)args[1];
+                        if (VintageTowns.Core.Crafting.Recipes.Find(id) is not { } recipe) return TextCommandResult.Error($"No recipe '{id}'. Names: {string.Join(", ", VintageTowns.Core.Crafting.Recipes.All.Select(r => r.Id))}.");
+                        int count = System.Math.Clamp((int)args[2], 1, 50);
+                        mod.CraftOrders.Add(town, id, count);
+                        return TextCommandResult.Success($"{town.Name} is ordered to make {count} x {recipe.Name}. A gatherer does it when the goods are in storage.");
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("orders")
+                    .WithDescription("Show a town's standing orders")
+                    .WithArgs(parsers.Word("town"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        var orders = mod.CraftOrders.For(town);
+                        return TextCommandResult.Success(orders.Count == 0 ? $"{town.Name} has no orders."
+                            : string.Join("\n", orders.Select(o => $"{o.Remaining} x {VintageTowns.Core.Crafting.Recipes.Find(o.RecipeId)?.Name ?? o.RecipeId}")));
+                    }))
+                .EndSubCommand()
+
+                .BeginSubCommand("clear")
+                    .WithDescription("Cancel a town's standing orders")
+                    .WithArgs(parsers.Word("town"))
+                    .HandleWith(args => WithTown(args, town => { mod.CraftOrders.Clear(town); return TextCommandResult.Success("Orders cleared."); }))
+                .EndSubCommand()
+
+            .EndSubCommand()
+
             .BeginSubCommand("layout")
                 .WithDescription("Town layouts (square, main road, civic site, lots): planned on paper and shown as coloured boxes; nothing is built")
 

@@ -1,3 +1,4 @@
+using VintageTowns.Core.Crafting;
 using VintageTowns.Core.Layout;
 using System;
 using System.Collections.Generic;
@@ -470,6 +471,29 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var wood = Flat(l => { for (int x = -10; x <= 10; x++) for (int z = -10; z <= 10; z++) l.SetCover(x, z, Cover.Tree); });
     var woodPlan = LayoutPlanner.Plan(wood, 0, 0);
     Check("a wood is no bar: the square goes up and the clearing is counted", woodPlan.Valid && woodPlan.SquareClean);
+}
+
+// ---- crafting recipes (0.1c-1 step 6) ----
+{
+    Console.WriteLine("\nCrafting");
+    Check("a wildcard matches any run of characters", Recipes.Match("game:log-placed-*-ud", "game:log-placed-oak-ud") && !Recipes.Match("game:log-placed-*-ud", "game:log-grown-oak-ud") && Recipes.Match("game:soil-*", "game:soil-low-none"));
+    Check("a plain code matches only itself", Recipes.Match("game:stick", "game:stick") && !Recipes.Match("game:stick", "game:sticks"));
+    Check("every recipe has an id, inputs and a product", Recipes.All.All(r => r.Id.Length > 0 && r.Inputs.Length > 0 && r.Quantity > 0 && (r.Output.StartsWith("item:") || r.Output.StartsWith("block:"))));
+    Check("recipe ids are unique", Recipes.All.Select(r => r.Id).Distinct().Count() == Recipes.All.Count);
+    Check("the planner's tool needs find their recipes", Recipes.ForTool("tool:axe")?.Id == "axe" && Recipes.ForTool("tool:hoe")?.Id == "hoe" && Recipes.ForTool("tool:zeppelin") == null && Recipes.ForTool("food") == null);
+
+    var flintAndSticks = new Dictionary<string, int> { ["game:flint"] = 2, ["game:stick"] = 5, ["game:stone-granite"] = 9 };
+    Check("a stone axe can be made from flint and a stick", Recipes.Missing(Recipes.Find("axe")!, flintAndSticks).Count == 0);
+    var noFlint = new Dictionary<string, int> { ["game:stick"] = 5 };
+    var gap = Recipes.Missing(Recipes.Find("axe")!, noFlint);
+    Check("without flint it says flint is missing", gap.Count == 1 && gap[0].missing == 1 && gap[0].need.Matches("game:flint"));
+    var someSoil = new Dictionary<string, int> { ["game:soil-low-none"] = 4, ["game:soil-verylow-none"] = 2 };
+    Check("soil of the allowed kinds adds up for packed earth", Recipes.Missing(Recipes.Find("packeddirt")!, someSoil).Count == 0);
+    Check("rich soil is not packed earth", Recipes.Missing(Recipes.Find("packeddirt")!, new Dictionary<string, int> { ["game:soil-high-none"] = 20 }).Count == 1);
+    var logs = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 1, ["game:log-placed-pine-ud"] = 1, ["game:stick"] = 3 };
+    Check("logs of different woods add up for a door", Recipes.Missing(Recipes.Find("door")!, logs).Count == 0 && Recipes.Find("door")!.Tool == "axe");
+    Check("a roof is made from hay, and hay from dry grass", Recipes.MadeFrom(Recipes.Find("roof")!).Any(r => r.Id == "hay") && Recipes.MadeFrom(Recipes.Find("hay")!).All(r => r.Id != "roof"));
+    Check("everything here is basic: metal waits for a blacksmith", Recipes.All.All(r => r.Tier == Tier.Basic));
 }
 
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
