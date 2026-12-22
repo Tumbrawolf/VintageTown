@@ -432,6 +432,25 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
         && again.CivicFaces == plan.CivicFaces && again.ArmHigh.SequenceEqual(plan.ArmHigh));
     Check("a town starts with no layout", new TownData().Layout == null);
 
+    // ponds: a small shallow one is filled, a big or deep one is not
+    var pondMap = Flat(l =>
+    {
+        for (int x = -6; x <= -1; x++) for (int z = -6; z <= -1; z++) l.SetWater(x, z, 98, 2);        // 36 columns, 2 deep, small
+        for (int x = 30; x <= 41; x++) for (int z = 30; z <= 41; z++) l.SetWater(x, z, 98, 2);        // 144 columns: too big
+        for (int x = -40; x <= -36; x++) for (int z = 30; z <= 34; z++) l.SetWater(x, z, 97, 3);      // 3 deep: too deep
+    });
+    Check("a small shallow pond is filled, not avoided", pondMap.Fillable(-3, -3) && !pondMap.Fit(-8, -8, 10, 10).Usable(1) == false);
+    var pondFit = pondMap.Fit(-8, -8, 10, 10);
+    Check("filling a pond is counted as levelling and the columns are reported", pondFit.Filled == 36 && pondFit.FillBlocks == 72 && pondFit.LevelCost >= 72 && pondFit.Wet == 0);
+    Check("a big pond is not filled", !pondMap.Fillable(35, 35) && !pondMap.Fit(31, 31, 5, 5).Usable(5));
+    Check("a deep pond is not filled", !pondMap.Fillable(-38, 32));
+    Check("the surface of a filled pond is where people would stand", pondMap.SurfaceHeight(-3, -3) == 100 && pondMap.SurfaceHeight(0, 0) == 100);
+    var dotted = Flat(l => { for (int x = -60; x <= 60; x += 6) for (int z = -60; z <= 60; z += 6) { l.SetWater(x, z, 99, 1); l.SetWater(x + 1, z, 99, 1); } });
+    var pondPlan = LayoutPlanner.Plan(dotted, 0, 0);
+    Check("a layout may cross a small pond and says it fills it", pondPlan.Valid && pondPlan.Notes.Any(n => n.Contains("filled")) && NoOverlap(pondPlan));
+    var edgePond = Flat(l => { for (int x = -70; x <= -60; x++) for (int z = 0; z <= 3; z++) l.SetWater(x, z, 98, 1); });
+    Check("water running off the edge of the map might be a lake: not filled", !edgePond.Fillable(-70, 1));
+
     var lakeMap = Flat(l => { for (int x = 25; x <= 50; x++) for (int z = -30; z <= 30; z++) l.SetWater(x, z, 97, 3); });
     var lake = LayoutPlanner.Plan(lakeMap, 0, 0);
     Check("a lake across the road stops that arm short of the water", lake.Valid && lake.RoadArms.All(a => a.MaxX < 25 - 0 || a.X < 0) && NoOverlap(lake));

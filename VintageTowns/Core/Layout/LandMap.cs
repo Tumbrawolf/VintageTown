@@ -48,6 +48,8 @@ public struct SiteFit
     public int Level;            // the height the site would be levelled to (the middle value)
     public int LevelCost;        // blocks to dig or fill to get there
     public int Wet, Deep, Trees, Plants, Rubble, Built, Ruins;
+    /// <summary>Columns of a small shallow pond that would be filled, and the blocks of soil that takes (already part of LevelCost).</summary>
+    public int Filled, FillBlocks;
 
     public int Range => MaxHeight - MinHeight;
     public int Cells => Width * Depth;
@@ -86,6 +88,55 @@ public class LandMap
         for (int z = 0; z < Size; z++)
             for (int x = 0; x < Size; x++)
                 cols[z * Size + x] = source.Sample(MinX + x, MinZ + z);
+        FindFillable();
+    }
+
+    /// <summary>A pond up to this deep and this many columns, away from the map's edge and unloaded land, is filled rather than avoided.</summary>
+    public const int MaxFillDepth = 2, MaxFillArea = 60;
+    private bool[] fillable = Array.Empty<bool>();
+
+    private void FindFillable()
+    {
+        fillable = new bool[cols.Length];
+        var seen = new bool[cols.Length];
+        var stack = new Stack<int>();
+        var body = new List<int>();
+        for (int start = 0; start < cols.Length; start++)
+        {
+            if (seen[start] || !cols[start].Known || !cols[start].Wet) continue;
+            body.Clear();
+            bool open = false;
+            int deepest = 0;
+            seen[start] = true; stack.Push(start);
+            while (stack.Count > 0)
+            {
+                int i = stack.Pop();
+                body.Add(i);
+                deepest = Math.Max(deepest, cols[i].WaterDepth);
+                int x = i % Size, z = i / Size;
+                foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    int nx = x + dx, nz = z + dz;
+                    if (nx < 0 || nz < 0 || nx >= Size || nz >= Size) { open = true; continue; }   // runs off the map: could be a lake
+                    int n = nz * Size + nx;
+                    if (!cols[n].Known) { open = true; continue; }
+                    if (!cols[n].Wet || seen[n]) continue;
+                    seen[n] = true; stack.Push(n);
+                }
+            }
+            if (open || deepest > MaxFillDepth || body.Count > MaxFillArea) continue;
+            foreach (int i in body) fillable[i] = true;
+        }
+    }
+
+    /// <summary>True for water that would be filled: a small shallow pond (decision 382).</summary>
+    public bool Fillable(int x, int z) => Contains(x, z) && fillable.Length > 0 && fillable[(z - MinZ) * Size + (x - MinX)];
+
+    /// <summary>The height people would stand on: the pond's surface where a pond would be filled, else the ground.</summary>
+    public int SurfaceHeight(int x, int z)
+    {
+        var c = At(x, z);
+        return Fillable(x, z) ? c.Height + c.WaterDepth : c.Height;
     }
 
     public bool Contains(int x, int z) => x >= MinX && x <= MaxX && z >= MinZ && z <= MaxZ;
@@ -116,10 +167,13 @@ public class LandMap
             {
                 var c = At(x + dx, z + dz);
                 if (!c.Known) { fit.AllKnown = false; continue; }
-                heights.Add(c.Height);
-                fit.MinHeight = Math.Min(fit.MinHeight, c.Height);
-                fit.MaxHeight = Math.Max(fit.MaxHeight, c.Height);
-                if (c.Wet) { fit.Wet++; if (c.WaterDepth > 2) fit.Deep++; }
+                bool fill = c.Wet && Fillable(x + dx, z + dz);
+                int h = fill ? c.Height + c.WaterDepth : c.Height;
+                heights.Add(h);
+                fit.MinHeight = Math.Min(fit.MinHeight, h);
+                fit.MaxHeight = Math.Max(fit.MaxHeight, h);
+                if (fill) { fit.Filled++; fit.FillBlocks += c.WaterDepth; }
+                else if (c.Wet) { fit.Wet++; if (c.WaterDepth > 2) fit.Deep++; }
                 if ((c.Cover & Cover.Tree) != 0) fit.Trees++;
                 if ((c.Cover & Cover.Plant) != 0) fit.Plants++;
                 if ((c.Cover & Cover.Rubble) != 0) fit.Rubble++;
@@ -130,6 +184,7 @@ public class LandMap
         heights.Sort();
         fit.Level = heights[heights.Count / 2];
         foreach (var h in heights) fit.LevelCost += Math.Abs(h - fit.Level);
+        fit.LevelCost += fit.FillBlocks;
         return fit;
     }
 

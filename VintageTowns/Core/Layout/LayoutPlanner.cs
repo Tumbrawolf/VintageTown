@@ -22,7 +22,20 @@ public static class LayoutPlanner
         var arms = PlaceRoad(map, layout);
         PlaceCivic(map, layout);
         PlaceLots(map, layout, arms);
+        NoteFilling(map, layout);
         return layout;
+    }
+
+    /// <summary>Says how much pond filling the whole plan takes.</summary>
+    private static void NoteFilling(LandMap map, TownLayout layout)
+    {
+        var rects = new List<Rect> { layout.Square };
+        rects.AddRange(layout.RoadArms);
+        if (layout.Civic is { } c) rects.Add(c);
+        rects.AddRange(layout.Lots.Select(l => l.Area));
+        int blocks = 0, columns = 0;
+        foreach (var r in rects) { var fit = map.Fit(r.X, r.Z, r.Width, r.Depth); blocks += fit.FillBlocks; columns += fit.Filled; }
+        if (columns > 0) layout.Notes.Add($"Small shallow ponds are filled: {columns} columns, {blocks} blocks of soil.");
     }
 
     // ---- the square ----
@@ -101,14 +114,16 @@ public static class LayoutPlanner
                 for (int a = across - half; a <= across + half && !blocked; a++)
                 {
                     var col = alongX ? map.At(along, a) : map.At(a, along);
-                    if (!col.Known || col.Wet || (col.Cover & (Cover.Built | Cover.Ruin)) != 0) { blocked = true; break; }
-                    lo = Math.Min(lo, col.Height); hi = Math.Max(hi, col.Height);
+                    int ax = alongX ? along : a, az = alongX ? a : along;
+                    if (!col.Known || (col.Wet && !map.Fillable(ax, az)) || (col.Cover & (Cover.Built | Cover.Ruin)) != 0) { blocked = true; break; }
+                    int surface = map.SurfaceHeight(ax, az);
+                    lo = Math.Min(lo, surface); hi = Math.Max(hi, surface);
                 }
                 if (blocked || hi - lo > 2) break;
-                var centre = alongX ? map.At(along, across) : map.At(across, along);
-                if (lastHeight != int.MinValue && Math.Abs(centre.Height - lastHeight) > 1) break;
-                lastHeight = centre.Height;
-                cLo = Math.Min(cLo, centre.Height); cHi = Math.Max(cHi, centre.Height);
+                int centre = alongX ? map.SurfaceHeight(along, across) : map.SurfaceHeight(across, along);
+                if (lastHeight != int.MinValue && Math.Abs(centre - lastHeight) > 1) break;
+                lastHeight = centre;
+                cLo = Math.Min(cLo, centre); cHi = Math.Max(cHi, centre);
                 len = i;
             }
             if (len < MinArm) continue;
