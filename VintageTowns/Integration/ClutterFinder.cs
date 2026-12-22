@@ -33,6 +33,12 @@ public class ClutterFinder
     private readonly Dictionary<string, (long atMs, List<Clutter> list)> cache = new();
     private readonly Dictionary<string, HashSet<long>> floatingSets = new();
 
+    /// <summary>A leaf this close to wood (in blocks, any direction) belongs to a tree; with none that close, and near the ground, it is part of a shrub.</summary>
+    private const int ShrubGap = 2;
+
+    /// <summary>A shrub starts with leaves up to this many blocks above the ground, and grows to leaves up to <see cref="ShrubTopHeight"/> above it.</summary>
+    private const int ShrubSeedHeight = 3, ShrubTopHeight = 7;
+
     /// <summary>Leaves this far outside a forestry area still count: crowns hang over the edge.</summary>
     private const int Margin = 6;
     private const long RescanMs = 60_000, ReserveMs = 60_000;
@@ -111,6 +117,47 @@ public class ClutterFinder
         var floating = new HashSet<long>();
         foreach (var l in leaves)
             if (Near(l.X, l.Z) && !supported.Contains(Pack(l.X, l.Y, l.Z))) { result.Add(new Clutter(ClutterKind.Leaves, l)); floating.Add(Pack(l.X, l.Y, l.Z)); }
+
+        // Shrubs (decision 393): leaf clumps close to the ground with no trunk or branch beside them. They are not held up by nothing
+        // (a tree may stand nearby), but they are not a tree either, and the town wants the forestry area clear.
+        var near2 = new HashSet<long>();
+        foreach (var w in woodList)
+            for (int dx = -ShrubGap; dx <= ShrubGap; dx++)
+                for (int dy = -ShrubGap; dy <= ShrubGap; dy++)
+                    for (int dz = -ShrubGap; dz <= ShrubGap; dz++)
+                        near2.Add(Pack(w.X + dx, w.Y + dy, w.Z + dz));
+        var leafSet = new HashSet<long>(leaves.Where(l => Near(l.X, l.Z)).Select(l => Pack(l.X, l.Y, l.Z)));
+        int GroundY(BlockPos p) => ba.GetTerrainMapheightAt(p);
+        var shrub = new HashSet<long>();
+        var shrubQueue = new Queue<BlockPos>();
+        foreach (var l in leaves)
+        {
+            long key = Pack(l.X, l.Y, l.Z);
+            if (!Near(l.X, l.Z) || floating.Contains(key) || near2.Contains(key) || l.Y - GroundY(l) > ShrubSeedHeight) continue;
+            shrub.Add(key);
+            shrubQueue.Enqueue(l);
+        }
+        while (shrubQueue.Count > 0 && shrub.Count < 4000)
+        {
+            var p = shrubQueue.Dequeue();
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                    {
+                        var n = new BlockPos(p.X + dx, p.Y + dy, p.Z + dz);
+                        long key = Pack(n.X, n.Y, n.Z);
+                        if (!leafSet.Contains(key) || floating.Contains(key) || near2.Contains(key) || shrub.Contains(key) || n.Y - GroundY(n) > ShrubTopHeight) continue;
+                        shrub.Add(key);
+                        shrubQueue.Enqueue(n);
+                    }
+        }
+        foreach (var l in leaves)
+        {
+            long key = Pack(l.X, l.Y, l.Z);
+            if (!shrub.Contains(key)) continue;
+            floating.Add(key);
+            result.Add(new Clutter(ClutterKind.Leaves, l));
+        }
         floatingSets[town.Id] = floating;
 
         // Logs with nothing under them (not on the ground, not on another log), and bushes
