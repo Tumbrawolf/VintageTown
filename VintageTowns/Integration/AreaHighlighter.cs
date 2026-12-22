@@ -15,7 +15,17 @@ namespace VintageTowns.Integration;
 /// </summary>
 public class AreaHighlighter
 {
-    private const int FirstSlot = 4710, MaxBoxes = 24, ShowWithin = 160;
+    private const int FirstSlot = 4710, MaxBoxes = 24, MaxBoxesAll = 80, ShowWithin = 160;
+    private readonly HashSet<string> showAll = new();
+
+    /// <summary>Shows or hides every job's areas for this player, whatever they hold (the menu's zone buttons).</summary>
+    public void SetShowAll(IServerPlayer player, bool on)
+    {
+        if (on) showAll.Add(player.PlayerUID); else showAll.Remove(player.PlayerUID);
+        Tick();
+    }
+
+    public bool ShowsAll(IServerPlayer player) => showAll.Contains(player.PlayerUID);
 
     private readonly ICoreServerAPI api;
     private readonly TownRegistry towns;
@@ -32,8 +42,10 @@ public class AreaHighlighter
         foreach (var player in api.World.AllOnlinePlayers.OfType<IServerPlayer>())
         {
             var held = player.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Block as BlockWorkMarker;
-            var boxes = held == null ? new List<(BlockPos min, BlockPos max, int color)>() : Boxes(held.Job, player);
-            string signature = held == null ? "" : held.Job + ":" + string.Join(";", boxes.Select(b => $"{b.min}-{b.max}"));
+            bool all = showAll.Contains(player.PlayerUID);
+            var boxes = all ? WorkAreas.AllJobs.SelectMany(j => Boxes(j, player)).Take(MaxBoxesAll).ToList()
+                : held == null ? new List<(BlockPos min, BlockPos max, int color)>() : Boxes(held.Job, player);
+            string signature = all ? "all:" + string.Join(";", boxes.Select(b => $"{b.min}-{b.max}")) : held == null ? "" : held.Job + ":" + string.Join(";", boxes.Select(b => $"{b.min}-{b.max}"));
             shown.TryGetValue(player.PlayerUID, out var before);
             if (before.signature == signature) continue;
 

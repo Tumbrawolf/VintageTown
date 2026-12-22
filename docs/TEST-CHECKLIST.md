@@ -183,6 +183,8 @@ scaffolding (that comes with the builder).
 - [ ] **Cap.** Fill a chest with 400+ soil: they stop and say the town holds enough.
 - [ ] **Night.** At bedtime they empty their bag and stop.
 
+- [ ] **Zones.** Menu `Show all zones` outlines every work area near you with nothing in hand (forestry green, farm yellow, gathering purple, digging orange, unpaired markers red); `Hide all zones` clears them.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

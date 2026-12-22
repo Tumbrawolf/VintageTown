@@ -54,6 +54,11 @@ public class GuiDialogTownMenu : GuiDialog
             ("Walk log on/off", "/vt walk debug"),
             ("Clear path marks", "/vt walk clear"),
         }),
+        ("Zones", new[]
+        {
+            ("Show all zones", "/vt zones show"),
+            ("Hide all zones", "/vt zones hide"),
+        }),
         ("Layout", new[]
         {
             ("Read the land here", "/vt land"),

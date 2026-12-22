@@ -484,6 +484,23 @@ public static class Commands
 
             .EndSubCommand()
 
+            .BeginSubCommand("zones")
+                .WithDescription("Show or hide every work area (forestry, farm, gathering, digging) near you, without holding a marker")
+
+                .BeginSubCommand("show")
+                    .WithDescription("Outline all work areas near you")
+                    .RequiresPlayer()
+                    .HandleWith(args => { mod.Highlighter?.SetShowAll((IServerPlayer)args.Caller.Player, true); return TextCommandResult.Success("Showing all zones. Forestry green, farm yellow, gathering purple, digging orange; a red box is a marker with no partner."); })
+                .EndSubCommand()
+
+                .BeginSubCommand("hide")
+                    .WithDescription("Stop outlining all work areas (holding a marker still shows that job's)")
+                    .RequiresPlayer()
+                    .HandleWith(args => { mod.Highlighter?.SetShowAll((IServerPlayer)args.Caller.Player, false); return TextCommandResult.Success("Zones hidden."); })
+                .EndSubCommand()
+
+            .EndSubCommand()
+
             .BeginSubCommand("walk")
                 .WithDescription("Pathfinder tests (docs/PATHFINDER.md)")
 
