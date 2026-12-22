@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 
 using Vintagestory.API.Common;
@@ -37,23 +38,40 @@ public static class TownStorage
         return best;
     }
 
-    /// <summary>The nearest storage with room for at least part of <paramref name="source"/>.</summary>
+    /// <summary>
+    /// The best storage for a stack (decision 386): one that already holds the same thing and has room, so like goods stay
+    /// together; otherwise the one with the most empty slots, so the chests fill evenly and not one after another; then the nearest.
+    /// </summary>
     public static BlockCoord? FindNearestWithRoomFor(IWorldAccessor world, TownData town, Vec3d from, ItemSlot source)
     {
+        var code = source.Itemstack?.Collectible?.Code;
         BlockCoord? best = null;
-        double bestDist = double.MaxValue;
+        (int same, int free, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
         foreach (var storage in town.Storage)
         {
-            double d = storage.DistanceSq(from.X, from.Y, from.Z);
-            if (d >= bestDist) continue;
             var inv = Inventory(world, storage);
-            if (inv?.GetBestSuitedSlot(source, null, null)?.slot != null)
-            {
-                best = storage;
-                bestDist = d;
-            }
+            if (inv == null) continue;
+            bool room = inv.GetBestSuitedSlot(source, null, null)?.slot != null || inv.Any(s => s.Empty);
+            if (!room) continue;
+            bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code == code && s.StackSize < s.Itemstack.Collectible.MaxStackSize);
+            var key = (same: holdsSame ? 0 : 1, free: -inv.Count(s => s.Empty), dist: storage.DistanceSq(from.X, from.Y, from.Z));
+            if (best == null || key.CompareTo(bestKey) < 0) { best = storage; bestKey = (key.same, key.free, key.dist); }
         }
         return best;
+    }
+
+    /// <summary>
+    /// Puts away what belongs in this storage: each stack whose best storage is this one. If nothing belongs here, everything
+    /// that fits goes in anyway, so a person is never left walking between chests with a full bag.
+    /// </summary>
+    public static int DepositWhereItBelongs(IWorldAccessor world, TownData town, BlockCoord here, IEnumerable<ItemSlot> slots, Vec3d from)
+    {
+        var list = slots.Where(s => !s.Empty).ToList();
+        int moved = 0;
+        foreach (var slot in list)
+            if (FindNearestWithRoomFor(world, town, from, slot) is { } best && best.Equals(here)) moved += DepositSlot(world, here, slot);
+        if (moved == 0) foreach (var slot in list) moved += DepositSlot(world, here, slot);
+        return moved;
     }
 
     /// <summary>Moves as much of <paramref name="from"/> as fits into the storage. Returns the number of items moved.</summary>

@@ -205,7 +205,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (step == Step.Deliver)
         {
             if (!Arrived(2.5)) return true;
-            int moved = TownStorage.Deposit(world, target, tp.Carry);
+            int moved = Membership()?.town is { } own
+                ? TownStorage.DepositWhereItBelongs(world, own, target, tp.Carry, entity.Pos.XYZ)
+                : TownStorage.Deposit(world, target, tp.Carry);
             tp.SaveCarry();
             Doing($"delivered {moved} item(s) to storage at {target}", false);
             return false;

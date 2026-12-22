@@ -248,7 +248,9 @@ public class AiTaskTownFarmer : AiTaskTownBase
         {
             case Step.Deliver:
                 if (!Arrived(2.5)) return true;
-                int moved = Deliverable(tp).ToList().Sum(s => TownStorage.DepositSlot(world, target, s));
+                int moved = Membership()?.town is { } own
+                    ? TownStorage.DepositWhereItBelongs(world, own, target, Deliverable(tp).ToList(), entity.Pos.XYZ)
+                    : Deliverable(tp).ToList().Sum(s => TownStorage.DepositSlot(world, target, s));
                 tp.SaveCarry();
                 Doing($"delivered {moved} item(s) to storage at {target}", false);
                 return false;
