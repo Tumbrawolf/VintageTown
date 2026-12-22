@@ -54,6 +54,8 @@
 - **Checks:** a design needs a door and a bed (the room check passes) and must fit one of the three lot sizes. No size limit or safe-blocks list was chosen. Custom lot sizes come later.
 - **Stakes:** markers the town owns, the same kind as the farm and gathering markers.
 
+**Later (decision 381):** stilt lots on shallow water (pillars to the bed, a deck at lot level, a pier road). Not in 0.1c: the layout keeps treating water as unusable, though the land map already records water depth for it.
+
 **Still open:**
 1. How the blueprint tool works for 0.1c: which blocks it reads, how it maps blocks to material roles (wall, roof, door), and where it saves.
 2. How the stake markers differ from the farm and gathering ones (a colour or a code), and who removes them.
