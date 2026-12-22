@@ -46,7 +46,7 @@ public class TownWalkers
     private readonly Dictionary<BlockCoord, List<(long Id, int Dx, int Dz)>> lanes = new();
 
     /// <summary>Log each plan, replan and rescue to the server log.</summary>
-    public bool Debug;
+    public bool Debug = true;
     public int Active => active.Count;
 
     private class Walk

@@ -48,7 +48,7 @@ public class VintageTownsModSystem : ModSystem
     public static readonly string[] CropsFarmersSkip = { "pumpkin", "rice" };
 
     /// <summary>Logs AI task decisions. On during dev tests; toggle with /vt debug ai.</summary>
-    public bool DebugAi { get; set; } = System.Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST") == "1";
+    public bool DebugAi { get; set; } = true;   // on by default so logs are there without toggling (toggle with the debug command)
     public NpcSpawner? Spawner { get; private set; }
 
     // Entity and AI task classes must be known on both sides.
