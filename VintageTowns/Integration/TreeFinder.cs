@@ -164,11 +164,16 @@ public class TreeFinder
         // Leaves come from the game's own tree search, which may also reach into a neighbour's crown.
         var found = AxeLogic.FindTree(api.World, treeBase, out _, out _);
         var leaves = found.Where(p => !wood.Contains(p) && ba.GetBlock(p).BlockMaterial == EnumBlockMaterial.Leaves).ToList();
+        int leavesFound = leaves.Count;
         if (trimToThisTree) leaves = KeepOwnLeaves(leaves, wood);
+        if (trimToThisTree) LastTrim = (leavesFound, leavesFound - leaves.Count, wood.Count);
 
         problem = "";
         return wood.Concat(leaves).ToList();
     }
+
+    /// <summary>For the felling log: the last felled tree's leaves found by the game's search, how many were left out as another tree's, and its wood blocks.</summary>
+    public (int leavesFound, int leavesLeftOut, int woodBlocks) LastTrim { get; private set; }
 
     public static bool InForestryArea(TownData town, BlockPos pos) =>
         WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas.Any(a => a.Contains(pos.X, pos.Z));

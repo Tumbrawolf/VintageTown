@@ -290,6 +290,11 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         var ba = world.BlockAccessor;
         string? wood = ba.GetBlock(treeBase).Variant["wood"];
         long fellStart = world.ElapsedMilliseconds;
+        var trim = mod.Trees.LastTrim;
+        var set = new HashSet<BlockPos>(tree);
+        int trunks = tree.Count(p => mod.Trees.IsLog(ba.GetBlock(p)) && !mod.Trees.IsLog(ba.GetBlock(p.DownCopy())));   // logs with no log under them: trunk bottoms and branch ends
+        int bottoms = tree.Count(p => mod.Trees.IsLog(ba.GetBlock(p)) && !set.Contains(p.DownCopy()) && ba.GetBlock(p.DownCopy()).Id != 0 && !mod.Trees.IsLog(ba.GetBlock(p.DownCopy())));
+        int minX = tree.Min(p => p.X), maxX = tree.Max(p => p.X), minY = tree.Min(p => p.Y), maxY = tree.Max(p => p.Y), minZ = tree.Min(p => p.Z), maxZ = tree.Max(p => p.Z);
         int logs = 0, top = treeBase.Y;
 
         // Break blocks the way the game's axe does: through BreakBlock (so leaves around get
@@ -311,6 +316,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         }
 
         PickUpDrops(tp, treeBase, top, fellStart);
+        LogFelling(tp, wood, tree, trim, trunks, bottoms, (minX, maxX, minY, maxY, minZ, maxZ), logs);
         lastFell = treeBase.Copy();
         lastFellSince = fellStart;
         collectUntil = fellStart + CollectForMs;
@@ -329,6 +335,44 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         ReleaseTree();
         Doing($"felled a tree at {target}: {logs} logs{(replanted ? ", replanted" : "")}", false);
         DebugLog($"felling took {watch.ElapsedMilliseconds} ms for {tree.Count} blocks");
+    }
+
+    /// <summary>
+    /// One log line per felling, always on (decision 390): what went, what was left, and what was picked up, so floating leaves,
+    /// trees cut as one and missing seeds can be traced. Leaves "left" are leaves of the same kind still standing around the felled
+    /// tree, and "unsupported" are those with no log within 4 blocks in any direction (they should decay by themselves).
+    /// </summary>
+    private void LogFelling(EntityTownsperson tp, string? wood, List<BlockPos> tree, (int leavesFound, int leavesLeftOut, int woodBlocks) trim,
+        int trunkEnds, int groundedLogs, (int minX, int maxX, int minY, int maxY, int minZ, int maxZ) box, int logs)
+    {
+        var ba = world.BlockAccessor;
+        var mod = Mod!;
+        int leavesCut = tree.Count - trim.woodBlocks, floating = 0, standing = 0;
+        var near = new BlockPos(0, 0, 0);
+        const int pad = 3;
+        for (int x = box.minX - pad; x <= box.maxX + pad; x++)
+            for (int y = box.minY - 1; y <= box.maxY + pad; y++)
+                for (int z = box.minZ - pad; z <= box.maxZ + pad; z++)
+                {
+                    near.Set(x, y, z);
+                    var b = ba.GetBlock(near);
+                    if (b.BlockMaterial != EnumBlockMaterial.Leaves || b.Variant?["wood"] != wood && b.Code.Path.IndexOf(wood ?? "?", StringComparison.Ordinal) < 0) continue;
+                    standing++;
+                    if (standing > 600) continue;   // big crowns: count only, the support check is for ordinary trees
+                    bool supported = false;
+                    for (int dx = -4; dx <= 4 && !supported; dx++)
+                        for (int dy = -4; dy <= 4 && !supported; dy++)
+                            for (int dz = -4; dz <= 4 && !supported; dz++)
+                                if (mod.Trees.IsLog(ba.GetBlock(x + dx, y + dy, z + dz))) supported = true;
+                    if (!supported) floating++;
+                }
+        int seeds = tp.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path.StartsWith("treeseed-") == true).Sum(s => s.StackSize);
+        int sticks = tp.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path == "stick").Sum(s => s.StackSize);
+        entity.Api.Logger.Notification(
+            "[VintageTowns] Felled {0} at {1}: {2} logs, {3} leaves cut, {4} leaves of another tree left out of {5} the game found; area {6}x{7}x{8}; log ends without a log below {9}, of which on the ground {10}; " +
+            "after: {11} {0} leaves still standing nearby, {12} of them with no log within 4 blocks; bag now has {13} tree seeds, {14} sticks",
+            wood, new BlockCoord(treeBase!.X, treeBase.Y, treeBase.Z), logs, leavesCut, trim.leavesLeftOut, trim.leavesFound,
+            box.maxX - box.minX + 1, box.maxY - box.minY + 1, box.maxZ - box.minZ + 1, trunkEnds, groundedLogs, standing, floating, seeds, sticks);
     }
 
     /// <summary>Collects what the felled tree dropped (items spawned since <paramref name="since"/>) into the carry bag.</summary>
