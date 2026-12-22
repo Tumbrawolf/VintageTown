@@ -88,6 +88,10 @@ public class NpcData
     [ProtoMember(19)]
     public int DutyDay { get; set; }
 
+    /// <summary>Test aid: the mood was set by hand and stays where it is (no daily drift) until freed.</summary>
+    [ProtoMember(21)]
+    public bool MoodPinned { get; set; }
+
     /// <summary>The need that work answers, for display.</summary>
     [ProtoMember(20)]
     public string DutyNeed { get; set; } = "";

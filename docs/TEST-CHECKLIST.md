@@ -185,6 +185,8 @@ scaffolding (that comes with the builder).
 
 - [ ] **Zones.** Menu `Show all zones` outlines every work area near you with nothing in hand (forestry green, farm yellow, gathering purple, digging orange, unpaired markers red); `Hide all zones` clears them.
 
+- [ ] **Mood buttons.** The menu section `Mood` sets one person (name in the person field) or the whole town to 10, 30, 50, 70 or 90 and holds it there; `Town info` shows the new mood word. At 10 they sometimes stay home and work slower; at 90 they work faster. `free` lets it drift again.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

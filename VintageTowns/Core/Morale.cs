@@ -65,7 +65,7 @@ public static class Morale
             var others = town.Npcs.Where(o => o != p).ToList();
             double company = others.Count == 0 ? Moods.Middle : others.Average(o => before[o]);
             p.DaysShort = hungerNow(p) >= 1 ? p.DaysShort + 1 : 0;
-            p.Mood = Moods.NextDay(p.Mood, p.Nature, Life(p, day), company, p.Steadiness);
+            if (!p.MoodPinned) p.Mood = Moods.NextDay(p.Mood, p.Nature, Life(p, day), company, p.Steadiness);
             p.Memories.RemoveAll(m => Math.Abs(Faded(m, day)) < ForgetBelow);
             // Decided each morning; whether they actually stay home also depends on rallying (IsOff)
             p.OffOnDayPlusOne = rng.NextDouble() < Moods.SkipChance(p.Mood, emergency: false) ? day + 1 : 0;

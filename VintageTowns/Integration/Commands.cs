@@ -387,6 +387,33 @@ public static class Commands
                     }))
                 .EndSubCommand()
 
+                .BeginSubCommand("mood")
+                    .WithDescription("Test aid: set a person's mood (0 to 100) and hold it there; person 'all' for the whole town; value 'free' lets it drift again")
+                    .WithArgs(parsers.Word("town"), parsers.Word("person"), parsers.Word("value"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        string who = (string)args[1], value = (string)args[2];
+                        var people = string.Equals(who, "all", System.StringComparison.OrdinalIgnoreCase)
+                            ? town.Npcs.ToList()
+                            : town.Npcs.Where(n => string.Equals(n.Name, who, System.StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (people.Count == 0) return TextCommandResult.Error($"Nobody named '{who}' in {town.Name}. People: " + string.Join(", ", town.Npcs.Select(n => n.Name)) + ", or all.");
+                        bool free = string.Equals(value, "free", System.StringComparison.OrdinalIgnoreCase);
+                        double mood = 0;
+                        if (!free && !double.TryParse(value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out mood))
+                            return TextCommandResult.Error($"'{value}' is not a mood: give 0 to 100, or free.");
+                        foreach (var p in people)
+                        {
+                            if (free) { p.MoodPinned = false; continue; }
+                            if (p.Steadiness <= 0) p.Steadiness = 1;
+                            p.Mood = System.Math.Clamp(mood, 0, 100);
+                            p.MoodPinned = true;
+                        }
+                        return TextCommandResult.Success(free
+                            ? $"{(people.Count == 1 ? people[0].Name : town.Name)}: mood drifts again."
+                            : $"{(people.Count == 1 ? people[0].Name : "Everyone in " + town.Name)}: mood set to {System.Math.Clamp(mood, 0, 100):0} ({Moods.Word(mood)}) and held there. Use free to release it.");
+                    }))
+                .EndSubCommand()
+
                 .BeginSubCommand("hungry")
                     .WithDescription("Debug: make everyone in a town hungry")
                     .WithArgs(parsers.Word("town"))

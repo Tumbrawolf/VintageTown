@@ -54,6 +54,21 @@ public class GuiDialogTownMenu : GuiDialog
             ("Walk log on/off", "/vt walk debug"),
             ("Clear path marks", "/vt walk clear"),
         }),
+        ("Mood (test aid: held until freed)", new[]
+        {
+            ("Person: miserable (10)", "/vt npc mood {town} {person} 10"),
+            ("Person: low (30)", "/vt npc mood {town} {person} 30"),
+            ("Person: steady (50)", "/vt npc mood {town} {person} 50"),
+            ("Person: cheerful (70)", "/vt npc mood {town} {person} 70"),
+            ("Person: joyful (90)", "/vt npc mood {town} {person} 90"),
+            ("Person: free", "/vt npc mood {town} {person} free"),
+            ("Town: miserable (10)", "/vt npc mood {town} all 10"),
+            ("Town: low (30)", "/vt npc mood {town} all 30"),
+            ("Town: steady (50)", "/vt npc mood {town} all 50"),
+            ("Town: cheerful (70)", "/vt npc mood {town} all 70"),
+            ("Town: joyful (90)", "/vt npc mood {town} all 90"),
+            ("Town: free", "/vt npc mood {town} all free"),
+        }),
         ("Zones", new[]
         {
             ("Show all zones", "/vt zones show"),
