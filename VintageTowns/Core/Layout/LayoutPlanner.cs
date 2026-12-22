@@ -31,7 +31,7 @@ public static class LayoutPlanner
     {
         SiteFit? best = null;
         double bestScore = double.MaxValue;
-        int reach = Math.Min(30, map.Size / 2 - SquareSize / 2 - 1);
+        int reach = Math.Min(50, map.Size / 2 - SquareSize / 2 - 1);
         void Try(int x, int z)
         {
             var fit = map.Fit(x, z, SquareSize, SquareSize);
@@ -129,6 +129,8 @@ public static class LayoutPlanner
         SiteFit? best = null;
         double bestScore = double.MaxValue;
         int cx = sq.MidX, cz = sq.MidZ;
+        int range = MaxRange;
+        for (int attempt = 0; attempt < 2 && best == null; attempt++, range = 6)
         for (int z = cz - CivicReach; z <= cz + CivicReach; z += 2)
             for (int x = cx - CivicReach; x <= cx + CivicReach; x += 2)
             {
@@ -138,7 +140,7 @@ public static class LayoutPlanner
                 double dist = Math.Sqrt(Math.Pow(area.MidX - cx, 2) + Math.Pow(area.MidZ - cz, 2));
                 if (dist > CivicReach) continue;
                 var fit = map.Fit(x, z, CivicWidth, CivicDepth);
-                if (!fit.Usable(MaxRange)) continue;
+                if (!fit.Usable(range)) continue;
                 double above = Math.Clamp(fit.Level - layout.SquareLevel, -6, 6);   // higher ground is better (decision 292)
                 double score = fit.LevelCost + fit.ClearingWork + dist * 0.4 - above * 2.5;
                 if (score < bestScore) { bestScore = score; best = fit; }
@@ -154,6 +156,7 @@ public static class LayoutPlanner
         int dx = layout.Civic.Value.MidX - cx, dz = layout.Civic.Value.MidZ - cz;
         // Its door faces the square
         layout.CivicFaces = Math.Abs(dx) > Math.Abs(dz) ? (dx > 0 ? Facing.West : Facing.East) : (dz > 0 ? Facing.North : Facing.South);
+        if (range > MaxRange) layout.Notes.Add($"The civic site is on uneven ground (height range up to {range}): it needs {c.LevelCost} blocks of levelling.");
         if (c.Level < layout.SquareLevel)
             layout.Notes.Add("The civic site is lower than the square: no higher ground was level enough nearby.");
     }
