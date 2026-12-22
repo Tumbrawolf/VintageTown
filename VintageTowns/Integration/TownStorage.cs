@@ -1,3 +1,4 @@
+using System.Linq;
 
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -121,6 +122,23 @@ public static class TownStorage
         return taken;
     }
 
+    /// <summary>
+    /// Puts a stack into an inventory as far as it goes. The best-suited slot can refuse (a stack that will not merge, because
+    /// its freshness differs, say): then any empty slot is tried, so room in the bag is never left unused.
+    /// </summary>
+    private static void PutAll(IWorldAccessor world, IInventory into, ItemSlot source)
+    {
+        while (!source.Empty)
+        {
+            var target = into.GetBestSuitedSlot(source, null, null)?.slot;
+            if (target == null || source.TryPutInto(world, target, source.StackSize) <= 0)
+            {
+                var empty = into.FirstOrDefault(sl => sl.Empty);
+                if (empty == null || source.TryPutInto(world, empty, source.StackSize) <= 0) break;
+            }
+        }
+    }
+
     /// <summary>Picks items lying around (spawned since <paramref name="since"/>) up into the bag. Returns how many.</summary>
     public static int PickUp(IWorldAccessor world, IInventory into, Vec3d center, float horRange, float vertRange, long since)
     {
@@ -131,11 +149,7 @@ public static class TownStorage
         {
             var source = new DummySlot(item.Itemstack);
             int before = source.StackSize;
-            while (!source.Empty)
-            {
-                var target = into.GetBestSuitedSlot(source, null, null)?.slot;
-                if (target == null || source.TryPutInto(world, target, source.StackSize) <= 0) break;
-            }
+            PutAll(world, into, source);
             taken += before - source.StackSize;
             if (source.Empty) item.Die(EnumDespawnReason.PickedUp);
             else item.Itemstack = source.Itemstack;
@@ -147,11 +161,7 @@ public static class TownStorage
     public static void GiveOrDrop(IWorldAccessor world, IInventory into, ItemStack stack, Vec3d dropAt)
     {
         var source = new DummySlot(stack);
-        while (!source.Empty)
-        {
-            var target = into.GetBestSuitedSlot(source, null, null)?.slot;
-            if (target == null || source.TryPutInto(world, target, source.StackSize) <= 0) break;
-        }
+        PutAll(world, into, source);
         if (!source.Empty) world.SpawnItemEntity(source.Itemstack, dropAt);
     }
 }
