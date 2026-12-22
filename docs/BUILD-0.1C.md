@@ -54,7 +54,7 @@
 - **Checks:** a design needs a door and a bed (the room check passes) and must fit one of the three lot sizes. No size limit or safe-blocks list was chosen. Custom lot sizes come later.
 - **Stakes:** markers the town owns, the same kind as the farm and gathering markers.
 
-**Ponds (decisions 381 to 383):** in 0.1c the planner fills small shallow ponds (up to 2 deep, 60 columns, not touching the map's edge or unloaded land) and counts the soil as levelling. Larger shallow water gets a pillared deck later (0.1d): pillars at the corners, every 4 blocks along the edges and one in the middle of a big deck, the rest hollow; the planner chooses fill or deck by cost. Deeper than 3, or moving water, stays off-limits.
+**Ponds and deeper water (decisions 381 to 384):** in 0.1c the planner fills small shallow ponds (up to 2 deep, 60 columns, not touching the map's edge or unloaded land) and counts the soil as levelling. Larger shallow water gets a pillared deck later (0.1d): pillars at the corners, every 4 blocks along the edges and one in the middle of a big deck, the rest hollow; the planner chooses fill or deck by cost. Decks work in water up to 5 to 6 deep (cost grows with depth); deeper than 6, or moving water, stays off-limits.
 
 **Still open:**
 1. How the blueprint tool works for 0.1c: which blocks it reads, how it maps blocks to material roles (wall, roof, door), and where it saves.
