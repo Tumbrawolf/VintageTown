@@ -137,6 +137,39 @@ public class ClutterFinder
         return result;
     }
 
+    /// <summary>
+    /// Leaves in a box that no log or branch holds up (none within <see cref="SupportRadius"/> blocks): what a felled tree's neighbour
+    /// leaves hanging in the air. The box is widened so wood just outside it still counts as support.
+    /// </summary>
+    public List<BlockPos> FloatingLeavesIn(BlockPos min, BlockPos max)
+    {
+        var ba = api.World.BlockAccessor;
+        int r = SupportRadius;
+        var leaves = new List<BlockPos>();
+        var supported = new HashSet<long>();
+        for (int x = min.X - r; x <= max.X + r; x++)
+            for (int z = min.Z - r; z <= max.Z + r; z++)
+            {
+                if (ba.GetChunkAtBlockPos(new BlockPos(x, min.Y, z)) == null) continue;
+                for (int y = Math.Max(0, min.Y - r); y <= max.Y + r; y++)
+                {
+                    var pos = new BlockPos(x, y, z);
+                    var block = ba.GetBlock(pos);
+                    if (block.Id == 0) continue;
+                    if (IsWood(block))
+                    {
+                        for (int dx = -r; dx <= r; dx++)
+                            for (int dy = -r; dy <= r; dy++)
+                                for (int dz = -r; dz <= r; dz++)
+                                    supported.Add(Pack(x + dx, y + dy, z + dz));
+                    }
+                    else if (block.BlockMaterial == EnumBlockMaterial.Leaves && x >= min.X && x <= max.X && z >= min.Z && z <= max.Z && y >= min.Y && y <= max.Y)
+                        leaves.Add(pos);
+                }
+            }
+        return leaves.Where(l => !supported.Contains(Pack(l.X, l.Y, l.Z))).ToList();
+    }
+
     /// <summary>The nearest thing to clear, reserved for <paramref name="owner"/>. Bushes and logs first, then leaves; nearest first within each.</summary>
     public Clutter? Find(TownData town, string owner, Vec3d from)
     {

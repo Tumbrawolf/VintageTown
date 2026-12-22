@@ -25,6 +25,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     /// <summary>How far a woodcutter can clear floating leaves from, in blocks (decision 391): they reach up into the crown with the axe.</summary>
     private const double LeafReach = 10.5;
     private Clutter? clutter;
+    private int floatersCleared;
     private long clutterSince;
 
     /// <summary>Tree seeds the woodcutter keeps for replanting, however long the day or night (decision 390).</summary>
@@ -372,6 +373,15 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             if (isBranchy && branchyMul > 0.015f) branchyMul *= 0.7f;
         }
 
+        // Leaves of the felled tree that a neighbour's crown had joined to are held up by nothing now: take them down with it
+        var floaters = mod.Clutter?.FloatingLeavesIn(new BlockPos(minX - 6, minY - 1, minZ - 6), new BlockPos(maxX + 6, maxY + 6, maxZ + 6)) ?? new List<BlockPos>();
+        float floaterMul = 0.4f;
+        foreach (var p in floaters.OrderByDescending(p => p.Y))
+        {
+            ba.BreakBlock(p, null, floaterMul);
+            if (floaterMul > 0.03f) floaterMul *= 0.97f;
+        }
+        floatersCleared = floaters.Count;
         PickUpDrops(tp, treeBase, top, fellStart);
         LogFelling(tp, wood, tree, trim, trunks, bottoms, (minX, maxX, minY, maxY, minZ, maxZ), logs);
         lastFell = treeBase.Copy();
@@ -427,9 +437,9 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         int sticks = tp.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path == "stick").Sum(s => s.StackSize);
         entity.Api.Logger.Notification(
             "[VintageTowns] Felled {0} at {1}: {2} logs, {3} leaves cut, {4} leaves of another tree left out of {5} the game found; area {6}x{7}x{8}; log ends without a log below {9}, of which on the ground {10}; " +
-            "after: {11} {0} leaves still standing nearby, {12} of them with no log within 4 blocks; bag now has {13} tree seeds, {14} sticks",
+            "after: {11} {0} leaves still standing nearby, {12} of them with no log within 4 blocks; {15} floating leaves taken down with it; bag now has {13} tree seeds, {14} sticks",
             wood, new BlockCoord(treeBase!.X, treeBase.Y, treeBase.Z), logs, leavesCut, trim.leavesLeftOut, trim.leavesFound,
-            box.maxX - box.minX + 1, box.maxY - box.minY + 1, box.maxZ - box.minZ + 1, trunkEnds, groundedLogs, standing, floating, seeds, sticks);
+            box.maxX - box.minX + 1, box.maxY - box.minY + 1, box.maxZ - box.minZ + 1, trunkEnds, groundedLogs, standing, floating, seeds, sticks, floatersCleared);
     }
 
     /// <summary>Collects what the felled tree dropped (items spawned since <paramref name="since"/>) into the carry bag.</summary>
