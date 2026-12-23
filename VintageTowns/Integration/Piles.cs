@@ -203,6 +203,14 @@ public class Piles
 
     public void Unclaim(string npcId) => claims.Remove(npcId);
 
+    /// <summary>The load was fetched: the claim shrinks to what was really taken (the chest held less than asked), 0 drops it.</summary>
+    public void Took(string npcId, int got)
+    {
+        if (got <= 0 || !claims.TryGetValue(npcId, out var list) || list.Count == 0) { claims.Remove(npcId); return; }
+        var (code, _, until) = list[0];
+        claims[npcId] = new() { (code, got, until) };
+    }
+
     /// <summary>Whether this person was sent to carry something to the pile and still has it in the bag.</summary>
     public bool Carrying(string npcId, EntityTownsperson tp)
     {

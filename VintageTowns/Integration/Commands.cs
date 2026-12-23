@@ -151,7 +151,7 @@ public static class Commands
 
             .BeginSubCommand("selfcheck")
                 .WithDescription("Check the mod's assumptions about the game")
-                .HandleWith(_ =>
+                .HandleWith(args =>
                 {
                     var results = mod.SelfCheck.Run(api.Logger);
                     var sb = new StringBuilder();
@@ -160,7 +160,7 @@ public static class Commands
                     {
                         sb.AppendLine($"{(r.Ok ? "OK  " : "FAIL")} {r.Name}{(r.Ok ? "" : ": " + r.Detail)}");
                     }
-                    return TextCommandResult.Success(sb.ToString());
+                    return Present(api, args, "Self-check", sb.ToString());
                 })
             .EndSubCommand()
 
@@ -534,7 +534,7 @@ public static class Commands
                             : town.Npcs.Where(n => string.Equals(n.Name, who, System.StringComparison.OrdinalIgnoreCase)).ToList();
                         if (people.Count == 0) return TextCommandResult.Error($"Nobody named '{who}' in {town.Name}. People: " + string.Join(", ", town.Npcs.Select(n => n.Name)) + ", or all.");
                         mod.Beacons?.Show(player, people);
-                        return TextCommandResult.Success("Beacons on for 3 minutes (a tall coloured column over each person).\n" + mod.Beacons?.Describe(player, people));
+                        return Present(api, args, "Find people", "Beacons on for 3 minutes (a tall coloured column over each person).\n" + mod.Beacons?.Describe(player, people));
                     });
                 })
             .EndSubCommand()
@@ -552,7 +552,7 @@ public static class Commands
                     {
                         "start" or "here" => TextCommandResult.Success(mod.Piles.Start(town, player.Entity.Pos.AsBlockPos, what == "here")),
                         "remove" => TextCommandResult.Success(mod.Piles.Remove(town)),
-                        _ => TextCommandResult.Success(town.Pile == null ? $"{town.Name} has no pile. Use start." : mod.Piles.Describe(town)),
+                        _ => town.Pile == null ? TextCommandResult.Success($"{town.Name} has no pile. Use start.") : Present(api, args, $"{town.Name}: the building pile", mod.Piles.Describe(town)),
                     };
                 }))
             .EndSubCommand()

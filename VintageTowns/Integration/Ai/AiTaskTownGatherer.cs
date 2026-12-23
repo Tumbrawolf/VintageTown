@@ -240,7 +240,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (!Arrived(2.5)) return true;
             int got = TownStorage.Take(world, target, tp.Carry, s => s.Collectible.Code.ToString() == haulCode, haulCount);
             tp.SaveCarry();
-            if (got == 0 && npcId != null) Mod?.Piles?.Unclaim(npcId);
+            if (npcId != null) Mod?.Piles?.Took(npcId, got);
             Doing(got > 0 ? $"took {got} {haulCode} from storage for the building pile" : $"found no {haulCode} to take", false);
             return false;
         }
