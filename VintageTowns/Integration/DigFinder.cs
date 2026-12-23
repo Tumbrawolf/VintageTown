@@ -29,7 +29,7 @@ public class DigFinder
     private bool IsOpenAbove(IBlockAccessor ba, BlockPos pos)
     {
         var up = ba.GetBlock(pos.UpCopy());
-        return up.Id == 0 || up.BlockMaterial is EnumBlockMaterial.Plant or EnumBlockMaterial.Leaves || up.CollisionBoxes == null || up.CollisionBoxes.Length == 0;
+        return up.Id == 0 || up.Climbable || up.BlockMaterial is EnumBlockMaterial.Plant or EnumBlockMaterial.Leaves || up.CollisionBoxes == null || up.CollisionBoxes.Length == 0;   // a ladder above is our own, from the layer before
     }
 
     /// <summary>Whether this block can be dug now: soil with open air over it, and no water in it or beside it (it would flood the pit).</summary>
