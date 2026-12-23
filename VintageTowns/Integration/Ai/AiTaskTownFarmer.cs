@@ -130,7 +130,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
             }
             if (job == null) return Doing("carrying produce, but town storage is full", false);
         }
-        if (job == null) return Doing(reason, false);
+        if (job == null) return Doing(NoWork(reason, Jobs.Farmer), false);
 
         // 2. Get what the job needs.
         if (job.Task == FieldTask.Till && !IsHoe(Hand?.Itemstack))

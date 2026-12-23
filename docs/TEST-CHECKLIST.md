@@ -204,6 +204,8 @@ scaffolding (that comes with the builder).
 - [ ] **Walking.** People walk on the finished road, and keep to it when it is the shorter way.
 - [ ] **Night.** The digger puts leftover packed earth back at bedtime.
 
+- [ ] **Idle workers help.** A farmer with nothing to do in the fields (log: `has nothing to do as farmer, helps as ...`) goes and gathers, fells or lays road for a couple of minutes, then goes back to farming when a field needs them. A town with nothing to do anywhere leaves them waiting.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

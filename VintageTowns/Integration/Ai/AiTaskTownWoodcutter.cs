@@ -170,7 +170,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         {
             // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)
             clutter = mod.Clutter?.Find(town, npc.Id, from);
-            if (clutter == null) return Doing(reason + "; nothing left to clear either (bushes, floating leaves, leftover logs)", false);
+            if (clutter == null) return Doing(NoWork(reason + "; nothing left to clear either (bushes, floating leaves, leftover logs)", Jobs.Woodcutter), false);
             step = Step.Clear;
             target = mod.Clutter!.StandNear(clutter);
             return Doing($"going to clear {clutter}", true);

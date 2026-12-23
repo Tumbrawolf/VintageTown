@@ -114,7 +114,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             target = dest.Value;
             return Doing($"bringing what it gathered to storage at {target}", true);
         }
-        if (goal == null) return Doing(reason, false);
+        if (goal == null) return Doing(NoWork(reason, Jobs.Gatherer), false);
 
         if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
         {

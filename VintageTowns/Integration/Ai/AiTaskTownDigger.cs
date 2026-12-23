@@ -173,7 +173,7 @@ public class AiTaskTownDigger : AiTaskTownBase
                 target = dest;
                 return Doing($"bringing soil to storage at {target}", true);
             }
-            return Doing(reason, false);
+            return Doing(NoWork(reason, Jobs.Digger), false);
         }
         spotLadder = dig.Ladder;
         spotWall = dig.Wall;

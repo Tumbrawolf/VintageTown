@@ -55,7 +55,15 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// when the planner is off.
     /// </summary>
     protected string JobToday(NpcData npc) =>
-        Mod?.Config.PlannerAssignsJobs == true ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+        Mod?.Config.PlannerAssignsJobs == true ? Mod.Cover?.Override(npc.Id) ?? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+
+    /// <summary>The person's own work found nothing to do: other work takes over for a while (decision 401). Returns the reason, for the log.</summary>
+    protected string NoWork(string reason, string myJob)
+    {
+        if (Membership() is { } m && Mod?.Cover?.Idle(m.town, m.npc, myJob) is { Length: > 0 } cover)
+            return reason + $"; helping as {cover}";
+        return reason;
+    }
 
     /// <summary>
     /// Work speed from mood: 0.8 when miserable to 1.1 when joyful; 1 when the planner is off. Helping with work that
