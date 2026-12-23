@@ -568,6 +568,30 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a road running along Z is paved down its middle too", vc.Count == 40 * 3 && vc.All(c => c.x >= 111 && c.x <= 113));
 }
 
+// ---- stockpile (0.1c-1 step 9) ----
+{
+    Console.WriteLine("\nStockpile");
+    var none = new Dictionary<string, int>();
+    var parts = new List<VintageTowns.Core.Building.Part> { new("game:bed-hay-head-north", 2, false), new("game:rammed-light-plain", 6, true) };
+    var empty = VintageTowns.Core.Building.Stockpile.Plan(parts, none, none, none);
+    Check("with nothing anywhere, raw goods are asked for: dry grass for beds, soil for rammed earth",
+        empty.Gather.Any(g => g.pattern == "game:drygrass" && g.count == 48) && empty.Gather.Any(g => g.pattern.StartsWith("game:soil") && g.count == 6));
+    Check("beds and rammed earth are made on site", empty.Make.Any(m => m.recipe == "bed" && m.batches == 2) && empty.Make.Any(m => m.recipe == "rammed" && m.batches == 1));
+
+    var stocked = VintageTowns.Core.Building.Stockpile.Plan(parts, new Dictionary<string, int> { ["game:bed-hay-head-north"] = 2, ["game:rammed-light-plain"] = 6 }, none, none);
+    Check("a full pile asks for nothing", stocked.Done);
+
+    var onWay = VintageTowns.Core.Building.Stockpile.Plan(parts, none, new Dictionary<string, int> { ["game:bed-hay-head-north"] = 2, ["game:packeddirt"] = 6 }, none);
+    Check("goods on the way are not asked for again", !onWay.Gather.Any(g => g.pattern == "game:drygrass") && onWay.Gather.Count == 0);
+
+    var chest = VintageTowns.Core.Building.Stockpile.Plan(parts, none, none, new Dictionary<string, int> { ["game:hay-normal-ud"] = 6, ["game:drygrass"] = 100 });
+    Check("hay in the chests is carried over, and only the rest is made from dry grass",
+        chest.Haul.Any(h => h.code == "game:hay-normal-ud" && h.count == 6) && !chest.Gather.Any(g => g.pattern == "game:drygrass"));
+
+    var inputs = VintageTowns.Core.Building.Stockpile.Plan(parts, new Dictionary<string, int> { ["game:hay-normal-ud"] = 6 }, none, none);
+    Check("hay already in the pile means beds are made there, not hay asked for", !inputs.Gather.Any(g => g.pattern == "game:drygrass") && inputs.Make.Any(m => m.recipe == "bed"));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
