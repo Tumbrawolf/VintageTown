@@ -33,7 +33,7 @@ public static class Stockpile
     /// </summary>
     public static readonly IReadOnlyList<Part> Longhouse = new List<Part>
     {
-        new("game:rammed-light-plain", 96, true),      // walls
+        new("game:rammed-light-plain", 96, false),     // walls (whether a part lies in a ground stack is read from the game, not set here)
         new("game:slantedroofing-thatch-east-free", 56, false),
         new("game:slantedroofingridge-thatch-ns-free", 12, false),
         new("game:slantedroofingtip-thatch-free", 2, false),

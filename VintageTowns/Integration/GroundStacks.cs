@@ -6,8 +6,8 @@ namespace VintageTowns.Integration;
 
 /// <summary>
 /// Stacks of goods lying on the ground at a building's pile (decision 404), using the game's own ground storage block. What may lie in
-/// a stack is set by assets/vintagetowns/patches/groundstacks.json, which gives rammed earth, packed earth and hay the game's
-/// "GroundStorable" behaviour with our own pile model. Everything here reads and writes the stack directly: the game's own way in
+/// a stack is the game's own business: only goods that already stack on the ground (sticks, planks, thatch, shingles, firewood,
+/// bricks, stone and the like, those with the "GroundStorable" behaviour) can lie here; nothing is changed in the game. Everything here reads and writes the stack directly: the game's own way in
 /// (TryPutItem and TryTakeItem) assumes a player.
 /// </summary>
 public static class GroundStacks
@@ -51,7 +51,7 @@ public static class GroundStacks
             slot.Itemstack = before == 0 ? null : slot.Itemstack;
             if (before > 0) slot.Itemstack.StackSize = before;
             if (created) ba.SetBlock(0, pos);
-            why = $"{goods.Collectible.Code} cannot lie in a ground stack (is the groundstacks patch loaded?)";
+            why = $"{goods.Collectible.Code} cannot lie in a ground stack (the game only stacks sticks, planks, thatch, shingles and the like on the ground)";
             return 0;
         }
         int room = be.Capacity - before;
