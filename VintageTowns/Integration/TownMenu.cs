@@ -75,6 +75,11 @@ public class GuiDialogTownMenu : GuiDialog
             ("Find everyone (beacons)", "/vt find {town} all"),
             ("Clear beacons", "/vt find stop"),
         }),
+        ("Ground stacks (test aid)", new[]
+        {
+            ("Lay test stacks beside me", "/vt pile test"),
+            ("Take the test stacks away", "/vt pile clear"),
+        }),
         ("Zones", new[]
         {
             ("Show all zones", "/vt zones show"),

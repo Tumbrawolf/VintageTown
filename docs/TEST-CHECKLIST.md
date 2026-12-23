@@ -206,6 +206,11 @@ scaffolding (that comes with the builder).
 
 - [ ] **Idle workers help.** A farmer with nothing to do in the fields (log: `has nothing to do as farmer, helps as ...`) goes and gathers, fells or lays road for a couple of minutes, then goes back to farming when a field needs them. A town with nothing to do anywhere leaves them waiting.
 
+**Ground stacks** (step 9, first piece). Menu `Ground stacks (test aid)`.
+- [ ] `Lay test stacks beside me` puts three stacks of 20 on the ground 2, 3 and 4 blocks east of you: rammed earth, packed earth, hay. Each shows as a small pile of cubes in the right colour, and the reply says what went where. If it says a kind cannot lie in a ground stack, tell me (the patch file is not loaded).
+- [ ] Look at a pile: it grows with the count; you can walk beside it and it does not block you.
+- [ ] `Take the test stacks away` clears them.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

@@ -538,6 +538,35 @@ public static class Commands
                 })
             .EndSubCommand()
 
+            .BeginSubCommand("pile")
+                .WithDescription("Test aid: 'pile test' lays a ground stack of rammed earth, packed earth and hay beside you; 'pile clear' takes them away again")
+                .RequiresPlayer()
+                .WithArgs(parsers.Word("what"))
+                .HandleWith(args =>
+                {
+                    var player = (IServerPlayer)args.Caller.Player;
+                    var world = player.Entity.World;
+                    var at = player.Entity.Pos.AsBlockPos;
+                    var codes = new[] { "game:rammed-light-plain", "game:packeddirt", "game:hay-normal-ud" };
+                    var sb = new System.Text.StringBuilder();
+                    for (int i = 0; i < codes.Length; i++)
+                    {
+                        var cell = new Vintagestory.API.MathTools.BlockPos(at.X + 2 + i, at.Y, at.Z, at.dimension);
+                        if (string.Equals((string)args[0], "clear", System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            var got = GroundStacks.Take(world, cell, 99);
+                            sb.AppendLine(got == null ? $"nothing at {new BlockCoord(cell.X, cell.Y, cell.Z)}" : $"took {got.StackSize} {codes[i]} from {new BlockCoord(cell.X, cell.Y, cell.Z)}");
+                            continue;
+                        }
+                        var block = world.GetBlock(new AssetLocation(codes[i]));
+                        if (block == null) { sb.AppendLine($"{codes[i]}: no such block"); continue; }
+                        int n = GroundStacks.Add(world, cell, new ItemStack(block, 20), out string why);
+                        sb.AppendLine(n > 0 ? $"laid {n} {codes[i]} at {new BlockCoord(cell.X, cell.Y, cell.Z)}" : $"{codes[i]}: {why}");
+                    }
+                    return TextCommandResult.Success(sb.ToString());
+                })
+            .EndSubCommand()
+
             .BeginSubCommand("zones")
                 .WithDescription("Show or hide every work area (forestry, farm, gathering, digging) near you, without holding a marker")
 
