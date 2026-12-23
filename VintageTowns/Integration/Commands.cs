@@ -511,6 +511,28 @@ public static class Commands
 
             .EndSubCommand()
 
+            .BeginSubCommand("find")
+                .WithDescription("Find townspeople: a coloured beacon over each, and where they are. Person 'all' for everyone in the town; 'stop' clears the beacons")
+                .RequiresPlayer()
+                .WithArgs(parsers.Word("town"), parsers.OptionalWord("person"))
+                .HandleWith(args =>
+                {
+                    var player = (IServerPlayer)args.Caller.Player;
+                    string who = args.Parsers[1].IsMissing ? "all" : (string)args[1];
+                    if (string.Equals((string)args[0], "stop", System.StringComparison.OrdinalIgnoreCase)) { mod.Beacons?.Stop(player); return TextCommandResult.Success("Beacons cleared."); }
+                    return WithTown(args, town =>
+                    {
+                        if (string.Equals(who, "stop", System.StringComparison.OrdinalIgnoreCase)) { mod.Beacons?.Stop(player); return TextCommandResult.Success("Beacons cleared."); }
+                        var people = string.Equals(who, "all", System.StringComparison.OrdinalIgnoreCase)
+                            ? town.Npcs.ToList()
+                            : town.Npcs.Where(n => string.Equals(n.Name, who, System.StringComparison.OrdinalIgnoreCase)).ToList();
+                        if (people.Count == 0) return TextCommandResult.Error($"Nobody named '{who}' in {town.Name}. People: " + string.Join(", ", town.Npcs.Select(n => n.Name)) + ", or all.");
+                        mod.Beacons?.Show(player, people);
+                        return TextCommandResult.Success("Beacons on for 3 minutes (a tall coloured column over each person).\n" + mod.Beacons?.Describe(player, people));
+                    });
+                })
+            .EndSubCommand()
+
             .BeginSubCommand("zones")
                 .WithDescription("Show or hide every work area (forestry, farm, gathering, digging) near you, without holding a marker")
 

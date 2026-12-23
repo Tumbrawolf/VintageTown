@@ -193,6 +193,8 @@ scaffolding (that comes with the builder).
 
 - [ ] **Ladders.** With no ladder in storage the digger digs the area one deep only and leaves the ladder spots. Put ladders in a chest (or order `ladder` with 7 sticks in the chest): the digger takes some and digs deeper, hanging a ladder in each cell of the ladder columns along the edge facing the town (1 to 3 of them, spaced apart), so a ladder always runs from the surface to the pit floor. Nobody is left trapped; they climb out by the ladder.
 
+- [ ] **Find people.** Menu `Find person (beacon)` with a name in the person field puts a tall coloured column over them that follows them, and the reply gives their map coordinates, distance, direction and activity. `Find everyone` shows a column in a different colour over each. `Clear beacons` removes them; they also go out after 3 minutes. Someone far away says they are not in loaded land.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one

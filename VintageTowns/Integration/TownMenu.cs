@@ -69,6 +69,12 @@ public class GuiDialogTownMenu : GuiDialog
             ("Town: joyful (90)", "/vt npc mood {town} all 90"),
             ("Town: free", "/vt npc mood {town} all free"),
         }),
+        ("Find people", new[]
+        {
+            ("Find person (beacon)", "/vt find {town} {person}"),
+            ("Find everyone (beacons)", "/vt find {town} all"),
+            ("Clear beacons", "/vt find stop"),
+        }),
         ("Zones", new[]
         {
             ("Show all zones", "/vt zones show"),

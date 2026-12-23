@@ -41,6 +41,7 @@ public class VintageTownsModSystem : ModSystem
     public MarkerService? Markers { get; private set; }
     public FieldPlanner? Fields { get; private set; }
     public AreaHighlighter? Highlighter { get; private set; }
+    public NpcBeacons? Beacons { get; private set; }
     public LayoutOverlay? Overlay { get; private set; }
     public GatherFinder? Gathering { get; private set; }
     public DigFinder? Digging { get; private set; }
@@ -111,11 +112,13 @@ public class VintageTownsModSystem : ModSystem
             }
             Walkers = new Integration.Walking.TownWalkers(api, GameIds) { };
             Highlighter = new AreaHighlighter(api, Towns);
+            Beacons = new NpcBeacons(api);
             Overlay = new LayoutOverlay(api);
             Gathering = new GatherFinder(api, GameIds, Reservations);
             Digging = new DigFinder(api.World, Reservations);
             Clutter = new ClutterFinder(api, GameIds, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
+            api.Event.RegisterGameTickListener(_ => Beacons.Tick(), 500);
 
             SelfCheck.AddGameIdChecks(api, GameIds);
             SelfCheck.AddRecipeChecks(api, "build:recipes", "Building recipes (earth, hay, thatch, door, bed)",
