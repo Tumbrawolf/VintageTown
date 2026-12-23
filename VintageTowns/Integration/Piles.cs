@@ -153,6 +153,9 @@ public class Piles
         return way;
     }
 
+    /// <summary>Whether there are goods in the chests that the plan wants carried to the pile and nobody is already fetching.</summary>
+    public bool HasHaul(TownData town) => town.Pile != null && Plan(town)!.Haul.Count > 0;
+
     public StockPlan? Plan(TownData town) =>
         town.Pile == null ? null : Stockpile.Plan(PartsOf(town), Held(town), OnTheWay(), Stored(town), HasSaw(town) ? new HashSet<string> { "saw" } : null);
 
