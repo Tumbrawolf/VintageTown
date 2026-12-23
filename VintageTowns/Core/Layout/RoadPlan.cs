@@ -4,41 +4,75 @@ using System.Linq;
 
 namespace VintageTowns.Core.Layout;
 
+/// <summary>One cross-section of the paved strip: the cells side by side across the road, at one distance from the square.</summary>
+public record RoadRow(int Arm, int FromSquare, List<(int x, int z)> Cells);
+
 /// <summary>
-/// The cells of the main road that get paved (decision 398): a strip down the middle of each road arm, nearest the square first,
-/// so the road grows outward from the square, one arm after the other (never hopping between the two ends). The arm itself is wider (7), with grass verges either side.
+/// The cells of the main road that get paved (decisions 398, 399): a strip down the middle of each road arm, taken in rows from the
+/// square outward, one arm after the other. The arm itself is wider (7), with grass verges either side. <see cref="Profile"/> gives
+/// the height each row is levelled to.
 /// </summary>
 public static class RoadPlan
 {
     /// <summary>How wide the paved strip is: wide enough to pass a cart.</summary>
     public const int PavedWidth = 3;
 
-    public static List<(int x, int z)> Cells(TownLayout layout, int paved = PavedWidth)
+    /// <summary>The most a cell is cut down or filled up to reach the road's height; steeper ground is left alone.</summary>
+    public const int MaxLevelling = 3;
+
+    public static List<RoadRow> Rows(TownLayout layout, int paved = PavedWidth)
     {
-        var cells = new List<((int x, int z) cell, int arm, int fromSquare)>();
-        int armIndex = -1;
+        var rows = new List<RoadRow>();
         var sq = layout.Square;
+        int armIndex = -1;
         foreach (var arm in layout.RoadArms)
         {
             armIndex++;
             bool along = arm.Width >= arm.Depth;   // runs along X when it is the longer way
             int midAcross = along ? arm.Z + arm.Depth / 2 : arm.X + arm.Width / 2;
             int low = midAcross - paved / 2, high = low + paved - 1;
-            if (along)
+            var armRows = new List<RoadRow>();
+            int from = along ? arm.X : arm.Z, to = along ? arm.MaxX : arm.MaxZ;
+            for (int a = from; a <= to; a++)
             {
-                for (int x = arm.X; x <= arm.MaxX; x++)
-                    for (int z = low; z <= high; z++)
-                        cells.Add(((x, z), armIndex, Math.Max(Math.Max(sq.X - x, x - sq.MaxX), 0)));
+                var cells = new List<(int x, int z)>();
+                for (int c = low; c <= high; c++)
+                {
+                    var cell = along ? (a, c) : (c, a);
+                    if (!sq.Contains(cell.Item1, cell.Item2)) cells.Add(cell);   // the square stays unpaved for now
+                }
+                if (cells.Count == 0) continue;
+                int dist = along ? Math.Max(Math.Max(sq.X - a, a - sq.MaxX), 0) : Math.Max(Math.Max(sq.Z - a, a - sq.MaxZ), 0);
+                armRows.Add(new RoadRow(armIndex, dist, cells));
             }
-            else
-            {
-                for (int z = arm.Z; z <= arm.MaxZ; z++)
-                    for (int x = low; x <= high; x++)
-                        cells.Add(((x, z), armIndex, Math.Max(Math.Max(sq.Z - z, z - sq.MaxZ), 0)));
-            }
+            rows.AddRange(armRows.OrderBy(r => r.FromSquare));
         }
-        // A cell lying in two arms or in the square itself is paved once; the square stays unpaved for now
-        return cells.Where(c => !sq.Contains(c.cell.x, c.cell.z)).GroupBy(c => c.cell).Select(g => g.First())
-            .OrderBy(c => c.arm).ThenBy(c => c.fromSquare).ThenBy(c => c.cell.x).ThenBy(c => c.cell.z).Select(c => c.cell).ToList();
+        return rows;
+    }
+
+    public static List<(int x, int z)> Cells(TownLayout layout, int paved = PavedWidth)
+    {
+        var seen = new HashSet<(int, int)>();
+        var cells = new List<(int x, int z)>();
+        foreach (var row in Rows(layout, paved))
+            foreach (var cell in row.Cells)
+                if (seen.Add(cell)) cells.Add(cell);
+        return cells;
+    }
+
+    /// <summary>
+    /// The height of each row, walking outward from the square: the row's average ground, but never more than one block from the
+    /// row before, so the road is a gentle slope people can walk. A row already paved keeps the height it has.
+    /// </summary>
+    public static int[] Profile(IReadOnlyList<double> ground, IReadOnlyList<bool> paved)
+    {
+        var target = new int[ground.Count];
+        for (int i = 0; i < ground.Count; i++)
+        {
+            int g = (int)Math.Round(ground[i]);
+            if (i == 0 || paved[i]) target[i] = g;
+            else target[i] = Math.Clamp(g, target[i - 1] - 1, target[i - 1] + 1);
+        }
+        return target;
     }
 }

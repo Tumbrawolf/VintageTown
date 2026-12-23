@@ -120,9 +120,11 @@ public class AiTaskTownDigger : AiTaskTownBase
         // 1b. Lay the town's road (decision 398): packed earth from the chests, outward from the square
         if (roadWork)
         {
-            if (tp.Carry.Any(s => RoadWork.IsEarth(s.Itemstack)))
+            int earthHave = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).Sum(s => s.StackSize);
+            var earthInStore = earthHave < 3 ? TownStorage.FindNearest(world, town, from, RoadWork.IsEarth) : null;
+            if (earthHave > 0 && earthInStore == null)
             {
-                paveCell = mod.Roads!.Next(town, npc.Id, from);
+                paveCell = mod.Roads!.Next(town, npc.Id, from, earthHave);
                 if (paveCell != null)
                 {
                     step = Step.Pave;
@@ -130,7 +132,7 @@ public class AiTaskTownDigger : AiTaskTownBase
                     return Doing($"going to lay road at {target}", true);
                 }
             }
-            else if (TownStorage.FindNearest(world, town, from, RoadWork.IsEarth) is { } earth)
+            else if (earthInStore is { } earth)
             {
                 step = Step.FetchEarth;
                 target = earth.storage;
@@ -233,8 +235,10 @@ public class AiTaskTownDigger : AiTaskTownBase
             }
             workTime += dt * pace;
             if (workTime < workSeconds * 0.6f) return true;
-            var earthSlot = tp.Carry.FirstOrDefault(s => RoadWork.IsEarth(s.Itemstack));
-            bool laid = earthSlot != null && Membership()?.town is { } own && Mod?.Roads?.Pave(own, paveCell, earthSlot) == true;
+            var earthSlots = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).ToList();
+            var dug = new List<ItemStack>();
+            bool laid = Membership()?.town is { } own && Mod?.Roads?.Pave(own, paveCell, earthSlots, dug, Mod.Digging!.DropsOf) == true;
+            foreach (var d in dug) TownStorage.GiveOrDrop(world, tp.Carry, d, entity.Pos.XYZ);
             if (npcId != null) Mod?.Roads?.Release(paveCell, npcId);
             tp.SaveCarry();
             Doing(laid ? $"laid road at {new BlockCoord(paveCell.X, paveCell.Y, paveCell.Z)}" : "could not lay road there; moving on", false);

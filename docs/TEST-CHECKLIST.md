@@ -199,6 +199,7 @@ scaffolding (that comes with the builder).
 - [ ] **Town info** shows a `Road:` line: cells paved, to pave, left alone.
 - [ ] **Soil to earth.** With soil (from the digger) in a chest, the gatherer orders packed earth by itself (log `Road: ... ordered N batches of packed earth`) and packed earth appears in a chest.
 - [ ] **Laying.** The digger fetches packed earth (log `fetching packed earth for the road`), walks out from the square, and lays packed earth on the road strip (`laid road at ...`), 3 wide down the middle of each arm, nearest the square first.
+- [ ] **Levelling.** On a slope the road is cut and filled to a gentle slope of at most one block per row: high cells are dug down (soil appears in the bag, then a chest), low cells are filled with packed earth, with no gaps or 2-block jumps. Cells too steep (over 3 blocks) are left alone and counted.
 - [ ] **Left alone.** Cells with water or a tree on them are skipped and counted, not stuck on.
 - [ ] **Walking.** People walk on the finished road, and keep to it when it is the shorter way.
 - [ ] **Night.** The digger puts leftover packed earth back at bedtime.

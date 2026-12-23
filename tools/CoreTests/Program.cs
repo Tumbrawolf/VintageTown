@@ -557,6 +557,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("nothing is paved inside the square", cells.All(c => !lay.Square.Contains(c.x, c.z)));
     Check("the road grows outward from the square, one arm after the other", cells.Take(3).All(c => c.x == 99) && cells.Skip(3).Take(3).All(c => c.x == 98) && cells.Take(120).All(c => c.x < 100) && cells.Skip(120).All(c => c.x > 124));
     Check("cells are unique", cells.Distinct().Count() == cells.Count);
+    var prof = RoadPlan.Profile(new double[] { 10, 10.4, 13, 13, 12, 9 }, new bool[6]);
+    Check("the road height moves at most one block per row", prof.SequenceEqual(new[] { 10, 10, 11, 12, 12, 11 }));
+    var prof2 = RoadPlan.Profile(new double[] { 10, 15, 11 }, new[] { false, true, false });
+    Check("a paved row keeps its height", prof2[1] == 15 && prof2[2] == 14);
+    Check("rows come in order outward", RoadPlan.Rows(lay).Take(2).All(r => r.Arm == 0) && RoadPlan.Rows(lay).First().FromSquare == 1);
     var vert = new TownLayout { Valid = true, Square = new Rect(100, 100, 25, 25), RoadAlongX = false };
     vert.RoadArms.Add(new Rect(109, 60, 7, 40));
     var vc = RoadPlan.Cells(vert);

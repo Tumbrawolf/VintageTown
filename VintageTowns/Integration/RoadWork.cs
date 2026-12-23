@@ -20,6 +20,8 @@ public class RoadWork
     private readonly GameIds ids;
     private readonly Reservations reservations;
     private readonly Dictionary<string, (long atMs, List<BlockPos> cells, int blocked, int total)> cache = new();
+    /// <summary>The height each pending cell is levelled to (decision 399), by cell key.</summary>
+    private readonly Dictionary<string, int> targets = new();
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -57,30 +59,78 @@ public class RoadWork
         if (town.Layout is { Valid: true } data)
         {
             var ba = api.World.BlockAccessor;
-            foreach (var (x, z) in RoadPlan.Cells(TownLayout.FromData(data)))
+            var seen = new HashSet<(int, int)>();
+            foreach (var arm in RoadPlan.Rows(TownLayout.FromData(data)).GroupBy(r => r.Arm))
             {
-                var probe = new BlockPos(x, 1, z);
-                if (ba.GetChunkAtBlockPos(probe) == null) continue;   // not loaded: not counted either way
-                total++;
-                var surface = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
-                var block = ba.GetBlock(surface);
-                if (ids.IsBlockIn("roadBlocks", block)) continue;
-                if (CanPave(surface)) cells.Add(surface); else blocked++;
+                var rows = arm.ToList();
+                // Each row's ground, and whether it is all paved already; then the height the road runs at along the arm
+                var grounds = new List<double>();
+                var paved = new List<bool>();
+                var surfaces = new List<List<BlockPos?>>();
+                foreach (var row in rows)
+                {
+                    var line = new List<BlockPos?>();
+                    foreach (var (x, z) in row.Cells)
+                    {
+                        var probe = new BlockPos(x, 1, z);
+                        line.Add(ba.GetChunkAtBlockPos(probe) == null ? null : new BlockPos(x, ba.GetTerrainMapheightAt(probe), z));
+                    }
+                    var known = line.Where(p => p != null).ToList();
+                    grounds.Add(known.Count == 0 ? (grounds.Count > 0 ? grounds[^1] : 0) : known.Average(p => p!.Y));
+                    paved.Add(known.Count > 0 && known.All(p => ids.IsBlockIn("roadBlocks", ba.GetBlock(p!))));
+                    surfaces.Add(line);
+                }
+                var height = RoadPlan.Profile(grounds, paved);
+                for (int r = 0; r < rows.Count; r++)
+                    for (int ci = 0; ci < rows[r].Cells.Count; ci++)
+                    {
+                        var surface = surfaces[r][ci];
+                        if (surface == null || !seen.Add((surface.X, surface.Z))) continue;   // not loaded: not counted either way
+                        total++;
+                        if (ids.IsBlockIn("roadBlocks", ba.GetBlock(surface))) continue;
+                        if (Plan(surface, height[r]) != null) { cells.Add(surface); targets[KeyOf(surface)] = height[r]; }
+                        else blocked++;
+                    }
             }
         }
         cache[town.Id] = (now, cells, blocked, total);
         return (cells, blocked, total);
     }
 
+    /// <summary>
+    /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
+    /// or null when it can't be done (wet, built on, too steep, or rock in the way of a cut).
+    /// </summary>
+    private int? Plan(BlockPos surface, int target)
+    {
+        var ba = api.World.BlockAccessor;
+        int delta = target - surface.Y;
+        if (System.Math.Abs(delta) > RoadPlan.MaxLevelling) return null;
+        if (delta >= 0) return CanPave(surface) ? System.Math.Max(1, delta) : null;
+        // A cut: every block from the surface down to the road's height must be soil that a shovel takes
+        var p = surface.Copy();
+        for (int y = surface.Y; y >= target; y--)
+        {
+            p.Y = y;
+            if (!Paveable(ba.GetBlock(p)) || ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0) return null;
+        }
+        return CanPave(surface) ? 1 : null;
+    }
+
+    /// <summary>Packed earth this cell takes; 1 when unknown.</summary>
+    public int NeedOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
+
+    public int TargetOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? t : surface.Y;
+
     public bool HasWork(TownData town) => Remaining(town).cells.Count > 0;
 
     /// <summary>The next cell to pave, reserved for <paramref name="owner"/>: the first one outward from the square that nobody else has.</summary>
-    public BlockPos? Next(TownData town, string owner, Vec3d from)
+    public BlockPos? Next(TownData town, string owner, Vec3d from, int earthHave)
     {
         // The cells come arm by arm, outward from the square. Of the first few free ones, take the nearest to the worker, so a section
         // is finished in one go and nobody crosses the town between cells.
         long now = api.World.ElapsedMilliseconds;
-        var free = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now)).Take(Frontier).ToList();
+        var free = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now) && NeedOf(c) <= earthHave).Take(Frontier).ToList();
         var cell = free.OrderBy(c => from.SquareDistanceTo(c.X + 0.5, c.Y, c.Z + 0.5)).FirstOrDefault();
         if (cell != null) reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs);
         return cell;
@@ -91,17 +141,46 @@ public class RoadWork
 
     public void Release(BlockPos cell, string owner) => reservations.Release(KeyOf(cell), owner);
 
-    /// <summary>Lays one packed-earth block on the cell, clearing a plant over it. The stack gives up one block.</summary>
-    public bool Pave(TownData town, BlockPos surface, ItemSlot earth)
+    /// <summary>
+    /// Brings the cell to the road's height and lays packed earth on it (decision 399): a high cell is cut down (the soil comes back as
+    /// <paramref name="dug"/>), a low one is filled with packed earth. The earth slots give up what is laid; false when it can't be done.
+    /// </summary>
+    public bool Pave(TownData town, BlockPos surface, IReadOnlyList<ItemSlot> earth, List<ItemStack> dug, System.Func<BlockPos, ItemStack[]> dropsOf)
     {
         var ba = api.World.BlockAccessor;
-        if (!CanPave(surface) || earth.Empty || earth.Itemstack.Block == null) return false;
-        var up = surface.UpCopy();
-        if (ba.GetBlock(up).Id != 0) ba.SetBlock(0, up);
-        ba.SetBlock(earth.Itemstack.Block.BlockId, surface);
-        earth.TakeOut(1);
-        earth.MarkDirty();
-        if (cache.TryGetValue(town.Id, out var c)) c.cells.RemoveAll(p => p.Equals(surface));
+        int target = TargetOf(surface), need = NeedOf(surface);
+        if (earth.Sum(s => s.Empty ? 0 : s.StackSize) < need) return false;
+        var block = earth.First(s => !s.Empty).Itemstack.Block;
+        if (block == null || Plan(surface, target) == null) return false;
+
+        var p = surface.Copy();
+        if (target < surface.Y)
+            for (int y = surface.Y; y >= target; y--)
+            {
+                p.Y = y;
+                dug.AddRange(dropsOf(p));
+                ba.SetBlock(0, p);
+            }
+        // Earth goes on at the road's height; a low cell is filled up to it, a level one has its top block replaced
+        for (int y = target > surface.Y ? surface.Y + 1 : target; y <= target; y++)
+        {
+            p.Y = y;
+            ba.SetBlock(block.BlockId, p);
+        }
+        p.Y = target + 1;
+        if (ba.GetBlock(p).Id != 0 && ba.GetBlock(p).Replaceable >= 6000) ba.SetBlock(0, p);   // a plant over the road
+        int left = need;
+        foreach (var slot in earth)
+        {
+            if (left == 0) break;
+            if (slot.Empty) continue;
+            int take = System.Math.Min(left, slot.StackSize);
+            slot.TakeOut(take);
+            slot.MarkDirty();
+            left -= take;
+        }
+        if (cache.TryGetValue(town.Id, out var c)) c.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
+        targets.Remove(KeyOf(surface));
         return true;
     }
 
@@ -124,7 +203,7 @@ public class RoadWork
                     if (code == "game:packeddirt") packed += slot.StackSize;
                     else if (soilRule.Matches(code)) soil += slot.StackSize;
                 }
-        int need = cells.Count - packed;
+        int need = cells.Sum(NeedOf) - packed;
         int crafts = System.Math.Min(System.Math.Min((need + 5) / 6, soil / 6), 10);
         if (need <= 0 || crafts <= 0) return;
         orders.Add(town, "packeddirt", crafts);
