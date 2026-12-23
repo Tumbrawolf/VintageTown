@@ -18,6 +18,12 @@ public class TownsConfig
     /// <summary>Food one townsperson eats in a day, in the game's satiety (a player holds 1500).</summary>
     public double SatietyPerDay { get; set; } = 500;
 
+    /// <summary>How fast townspeople walk compared with the base speed in their definition (decision 396). 1 = as before.</summary>
+    public double WalkSpeedFactor { get; set; } = 1.25;
+
+    /// <summary>Each person walks a little faster or slower than the others, by up to this share either way (0 for everyone alike).</summary>
+    public double WalkSpeedVariety { get; set; } = 0.15;
+
     /// <summary>Days of food left untouched when a town eats from its stores for time no player was near.</summary>
     public double DaysOfFoodKeptWhileAway { get; set; } = 3;
 

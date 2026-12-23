@@ -9,6 +9,14 @@ namespace VintageTowns.Core;
 /// </summary>
 public static class Needs
 {
+    /// <summary>A steady personal walking pace, from 1 - variety to 1 + variety, worked out from their id so it never changes.</summary>
+    public static double WalkPace(string npcId, double variety)
+    {
+        uint h = 2166136261;
+        foreach (char c in npcId) h = (h ^ c) * 16777619;
+        return 1 + variety * (h % 2001 / 1000.0 - 1);
+    }
+
     /// <summary>Hours from fully fed to hunger 1.0.</summary>
     public const double HoursUntilHungry = 24;
 

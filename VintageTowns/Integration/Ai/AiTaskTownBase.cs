@@ -91,15 +91,25 @@ public abstract class AiTaskTownBase : AiTaskBase
         return result;
     }
 
+    /// <summary>The walking speed for this person: the task's base speed, the town's speed setting and their own pace (decision 396).</summary>
+    protected float WalkSpeed()
+    {
+        var mod = Mod;
+        double factor = mod?.Config.WalkSpeedFactor ?? 1;
+        double own = Membership() is { } m ? Needs.WalkPace(m.npc.Id, mod?.Config.WalkSpeedVariety ?? 0) : 1;
+        return (float)(moveSpeed * factor * own);
+    }
+
     protected void WalkTo(BlockCoord target, float targetDistance)
     {
+        float speed = WalkSpeed();
         reached = false;
         failed = false;
         if (Mod?.Config.OwnPathfinder == true && Mod.Walkers is { } walkers && entity is EntityAgent agent)
         {
             // Our own walker: it needs a place to stand, so ask for any spot within reach of the target (a chest is not stood in)
             int reach = System.Math.Max(1, (int)System.Math.Round(targetDistance));
-            bool ok = walkers.Start(agent, target, reach, moveSpeed,
+            bool ok = walkers.Start(agent, target, reach, speed,
                 () => { reached = true; DebugLog("reached " + target); },
                 () => { failed = true; DebugLog("stuck going to " + target); },
                 out string why);
@@ -107,7 +117,7 @@ public abstract class AiTaskTownBase : AiTaskBase
             return;
         }
         var targetPos = new Vec3d(target.X + 0.5, target.Y, target.Z + 0.5);
-        bool started = pathTraverser.NavigateTo_Async(targetPos, moveSpeed, targetDistance,
+        bool started = pathTraverser.NavigateTo_Async(targetPos, speed, targetDistance,
             () => { reached = true; DebugLog("reached " + target); },
             () => { failed = true; DebugLog("stuck going to " + target); },
             () => { failed = true; DebugLog("no path to " + target); },

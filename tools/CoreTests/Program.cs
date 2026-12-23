@@ -536,6 +536,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a site is dug layer by layer down to the floor and then stops", dug == 6 && site.All(c => c.TopY == 7));
 }
 
+// ---- walking pace (decision 396) ----
+{
+    Console.WriteLine("\nWalking pace");
+    var paces = Enumerable.Range(0, 200).Select(i => Needs.WalkPace("npc-" + i, 0.15)).ToList();
+    Check("everyone's pace is within the variety", paces.All(x => x >= 0.85 && x <= 1.15));
+    Check("people differ", paces.Distinct().Count() > 100 && paces.Max() - paces.Min() > 0.2);
+    Check("a person's pace never changes", Needs.WalkPace("npc-7", 0.15) == Needs.WalkPace("npc-7", 0.15));
+    Check("no variety means everyone alike", Needs.WalkPace("npc-7", 0) == 1 && Needs.WalkPace("npc-8", 0) == 1);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
