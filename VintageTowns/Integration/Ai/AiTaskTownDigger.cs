@@ -122,7 +122,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             int earthHave = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).Sum(s => s.StackSize);
             var earthInStore = earthHave < 3 ? TownStorage.FindNearest(world, town, from, RoadWork.IsEarth) : null;
-            if (earthHave > 0 && earthInStore == null)
+            if (earthInStore == null && (earthHave > 0 || mod.Roads!.HasTidy(town)))
             {
                 paveCell = mod.Roads!.Next(town, npc.Id, from, earthHave);
                 if (paveCell != null)

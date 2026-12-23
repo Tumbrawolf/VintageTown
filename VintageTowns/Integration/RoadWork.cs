@@ -22,6 +22,8 @@ public class RoadWork
     private readonly Dictionary<string, (long atMs, List<BlockPos> cells, int blocked, int total)> cache = new();
     /// <summary>The height each pending cell is levelled to (decision 399), by cell key.</summary>
     private readonly Dictionary<string, int> targets = new();
+    /// <summary>Paved cells that still have plants, bushes or stones standing on them: only the clearing is left to do.</summary>
+    private readonly HashSet<string> tidy = new();
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -97,7 +99,12 @@ public class RoadWork
                         var surface = surfaces[r][ci];
                         if (surface == null || !seen.Add((surface.X, surface.Z))) continue;   // not loaded: not counted either way
                         total++;
-                        if (ids.IsBlockIn("roadBlocks", ba.GetBlock(surface))) continue;
+                        if (ids.IsBlockIn("roadBlocks", ba.GetBlock(surface)))
+                        {
+                            if (!Cluttered(surface)) { tidy.Remove(KeyOf(surface)); continue; }
+                            cells.Add(surface); targets[KeyOf(surface)] = surface.Y; tidy.Add(KeyOf(surface));
+                            continue;
+                        }
                         if (Plan(surface, height[r]) != null) { cells.Add(surface); targets[KeyOf(surface)] = height[r]; }
                         else blocked++;
                     }
@@ -128,9 +135,22 @@ public class RoadWork
     }
 
     /// <summary>Packed earth this cell takes; 1 when unknown.</summary>
-    public int NeedOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
+    public int NeedOf(BlockPos surface) => tidy.Contains(KeyOf(surface)) ? 0 : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
 
     public int TargetOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? t : surface.Y;
+
+    /// <summary>Whether something that can be cleared off stands over the cell.</summary>
+    private bool Cluttered(BlockPos surface)
+    {
+        var ba = api.World.BlockAccessor;
+        var p = surface.UpCopy();
+        for (int i = 0; i < ClearHeight; i++, p.Y++)
+            if (ba.GetBlock(p).Id != 0 && Clearable(ba.GetBlock(p))) return true;
+        return false;
+    }
+
+    /// <summary>Whether a paved cell is waiting only to be cleared.</summary>
+    public bool HasTidy(TownData town) => Remaining(town).cells.Any(c => tidy.Contains(KeyOf(c)));
 
     public bool HasWork(TownData town) => Remaining(town).cells.Count > 0;
 
@@ -159,6 +179,18 @@ public class RoadWork
     {
         var ba = api.World.BlockAccessor;
         int target = TargetOf(surface), need = NeedOf(surface);
+        if (tidy.Remove(KeyOf(surface)))   // already paved: just clear what stands on it
+        {
+            var q = surface.Copy();
+            for (int i = 0; i < ClearHeight; i++)
+            {
+                q.Y = surface.Y + 1 + i;
+                if (ba.GetBlock(q).Id != 0 && Clearable(ba.GetBlock(q))) ba.SetBlock(0, q);
+            }
+            if (cache.TryGetValue(town.Id, out var done)) done.cells.RemoveAll(z => z.X == surface.X && z.Z == surface.Z);
+            targets.Remove(KeyOf(surface));
+            return true;
+        }
         if (earth.Sum(s => s.Empty ? 0 : s.StackSize) < need) return false;
         var block = earth.First(s => !s.Empty).Itemstack.Block;
         if (block == null || Plan(surface, target) == null) return false;
