@@ -555,7 +555,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var cells = RoadPlan.Cells(lay);
     Check("each arm is paved three wide down its middle", cells.Count == (40 + 30) * 3 && cells.All(c => c.z >= 111 && c.z <= 113));
     Check("nothing is paved inside the square", cells.All(c => !lay.Square.Contains(c.x, c.z)));
-    Check("the road grows outward from the square", cells.First().x is 99 or 125 && cells.Take(6).All(c => c.x is 99 or 125));
+    Check("the road grows outward from the square, one arm after the other", cells.Take(3).All(c => c.x == 99) && cells.Skip(3).Take(3).All(c => c.x == 98) && cells.Take(120).All(c => c.x < 100) && cells.Skip(120).All(c => c.x > 124));
     Check("cells are unique", cells.Distinct().Count() == cells.Count);
     var vert = new TownLayout { Valid = true, Square = new Rect(100, 100, 25, 25), RoadAlongX = false };
     vert.RoadArms.Add(new Rect(109, 60, 7, 40));

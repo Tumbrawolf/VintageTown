@@ -122,7 +122,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             if (tp.Carry.Any(s => RoadWork.IsEarth(s.Itemstack)))
             {
-                paveCell = mod.Roads!.Next(town, npc.Id);
+                paveCell = mod.Roads!.Next(town, npc.Id, from);
                 if (paveCell != null)
                 {
                     step = Step.Pave;

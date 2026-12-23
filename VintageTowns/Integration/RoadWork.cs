@@ -75,17 +75,19 @@ public class RoadWork
     public bool HasWork(TownData town) => Remaining(town).cells.Count > 0;
 
     /// <summary>The next cell to pave, reserved for <paramref name="owner"/>: the first one outward from the square that nobody else has.</summary>
-    public BlockPos? Next(TownData town, string owner)
+    public BlockPos? Next(TownData town, string owner, Vec3d from)
     {
+        // The cells come arm by arm, outward from the square. Of the first few free ones, take the nearest to the worker, so a section
+        // is finished in one go and nobody crosses the town between cells.
         long now = api.World.ElapsedMilliseconds;
-        foreach (var cell in Remaining(town).cells)
-        {
-            if (reservations.IsTakenByOther(KeyOf(cell), owner, now)) continue;
-            reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs);
-            return cell;
-        }
-        return null;
+        var free = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now)).Take(Frontier).ToList();
+        var cell = free.OrderBy(c => from.SquareDistanceTo(c.X + 0.5, c.Y, c.Z + 0.5)).FirstOrDefault();
+        if (cell != null) reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs);
+        return cell;
     }
+
+    /// <summary>How many of the next free cells a worker chooses between: three rows of the strip.</summary>
+    private const int Frontier = 9;
 
     public void Release(BlockPos cell, string owner) => reservations.Release(KeyOf(cell), owner);
 
