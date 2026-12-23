@@ -45,9 +45,19 @@ public class RoadWork
         if (ba.GetChunkAtBlockPos(surface) == null) return false;
         if (!Paveable(ba.GetBlock(surface))) return false;
         if (ba.GetBlock(surface, BlockLayersAccess.Fluid).Id != 0 || ba.GetBlock(surface.UpCopy(), BlockLayersAccess.Fluid).Id != 0) return false;
-        var up = ba.GetBlock(surface.UpCopy());
-        return up.Id == 0 || up.Replaceable >= 6000 || up.BlockMaterial == EnumBlockMaterial.Plant;
+        var p = surface.UpCopy();
+        for (int i = 0; i < ClearHeight; i++, p.Y++)
+            if (!Clearable(ba.GetBlock(p))) return false;   // a tree trunk, a wall: the cell is left alone
+        return true;
     }
+
+    /// <summary>How many blocks above the road are cleared of plants (tall grass, flowers and bushes can be two or three high).</summary>
+    private const int ClearHeight = 3;
+
+    /// <summary>What is cleared off the road by hand (decision 400): air, plants of every size, bushes, leaves and loose stones.</summary>
+    private static bool Clearable(Block b) =>
+        b.Id == 0 || b.Replaceable >= 6000 || b.BlockMaterial is EnumBlockMaterial.Plant or EnumBlockMaterial.Leaves
+        || (b.Code?.Domain == "game" && (b.Code.Path.StartsWith("loose") || b.Code.Path.Contains("bush") || b.Code.Path.StartsWith("tallgrass") || b.Code.Path.StartsWith("flower")));
 
     /// <summary>The road cells still to pave, nearest the square first, with how many are left alone and how many the road has.</summary>
     public (List<BlockPos> cells, int blocked, int total) Remaining(TownData town)
@@ -167,8 +177,11 @@ public class RoadWork
             p.Y = y;
             ba.SetBlock(block.BlockId, p);
         }
-        p.Y = target + 1;
-        if (ba.GetBlock(p).Id != 0 && ba.GetBlock(p).Replaceable >= 6000) ba.SetBlock(0, p);   // a plant over the road
+        for (int i = 0; i < ClearHeight; i++)   // plants, bushes and loose stones over the road
+        {
+            p.Y = target + 1 + i;
+            if (ba.GetBlock(p).Id != 0 && Clearable(ba.GetBlock(p))) ba.SetBlock(0, p);
+        }
         int left = need;
         foreach (var slot in earth)
         {
