@@ -546,6 +546,23 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("no variety means everyone alike", Needs.WalkPace("npc-7", 0) == 1 && Needs.WalkPace("npc-8", 0) == 1);
 }
 
+// ---- road plan (0.1c-1 step 8) ----
+{
+    Console.WriteLine("\nRoad plan");
+    var lay = new TownLayout { Valid = true, Square = new Rect(100, 100, 25, 25), RoadAlongX = true };
+    lay.RoadArms.Add(new Rect(60, 109, 40, 7));     // west arm, ends at the square
+    lay.RoadArms.Add(new Rect(125, 109, 30, 7));    // east arm
+    var cells = RoadPlan.Cells(lay);
+    Check("each arm is paved three wide down its middle", cells.Count == (40 + 30) * 3 && cells.All(c => c.z >= 111 && c.z <= 113));
+    Check("nothing is paved inside the square", cells.All(c => !lay.Square.Contains(c.x, c.z)));
+    Check("the road grows outward from the square", cells.First().x is 99 or 125 && cells.Take(6).All(c => c.x is 99 or 125));
+    Check("cells are unique", cells.Distinct().Count() == cells.Count);
+    var vert = new TownLayout { Valid = true, Square = new Rect(100, 100, 25, 25), RoadAlongX = false };
+    vert.RoadArms.Add(new Rect(109, 60, 7, 40));
+    var vc = RoadPlan.Cells(vert);
+    Check("a road running along Z is paved down its middle too", vc.Count == 40 * 3 && vc.All(c => c.x >= 111 && c.x <= 113));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

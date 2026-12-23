@@ -46,6 +46,7 @@ public class VintageTownsModSystem : ModSystem
     public GatherFinder? Gathering { get; private set; }
     public DigFinder? Digging { get; private set; }
     public ClutterFinder? Clutter { get; private set; }
+    public RoadWork? Roads { get; private set; }
     public VintageTowns.Integration.Crafting.CraftOrders CraftOrders { get; } = new();
 
     /// <summary>Crops farmers don't plant: they need more than a farm plot (pumpkin vines, rice paddies).</summary>
@@ -117,6 +118,7 @@ public class VintageTownsModSystem : ModSystem
             Gathering = new GatherFinder(api, GameIds, Reservations);
             Digging = new DigFinder(api.World, Reservations);
             Clutter = new ClutterFinder(api, GameIds, Reservations);
+            Roads = new RoadWork(api, GameIds, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
             api.Event.RegisterGameTickListener(_ => Beacons.Tick(), 500);
 

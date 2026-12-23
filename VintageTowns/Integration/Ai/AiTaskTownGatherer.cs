@@ -140,6 +140,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     {
         var orders = Mod?.CraftOrders;
         if (orders == null) return null;
+        Mod?.Roads?.EnsureEarthOrder(town, orders);
         Recipe? wanted = null;
         string orderId = "";
         var order = orders.For(town).FirstOrDefault();

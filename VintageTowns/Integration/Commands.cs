@@ -89,6 +89,11 @@ public static class Commands
         sb.AppendLine($"{town.Name}: {town.Storage.Count} storage container(s), {ledger.FreeSlots} of {ledger.Slots} slots free");
         sb.AppendLine($"Food: {ledger.FoodDays(town.Npcs.Count, mod.Config.SatietyPerDay):0.#} days for {town.Npcs.Count} people");
         if (mod.FoodStock != null) foreach (var line in mod.FoodStock.Describe(town)) sb.AppendLine("  " + line);
+        if (town.Layout is { Valid: true } && mod.Roads != null)
+        {
+            var (left, blocked, total) = mod.Roads.Remaining(town);
+            sb.AppendLine($"Road: {total - left.Count - blocked} of {total} cells paved, {left.Count} to pave, {blocked} left alone (wet, built on or treed)");
+        }
         double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
         if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
         foreach (var (kind, satiety) in ledger.FoodKinds.OrderByDescending(k => k.Value)) sb.AppendLine($"  {kind}: {satiety / perDay:0.#} days");

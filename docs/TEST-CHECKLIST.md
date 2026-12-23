@@ -195,6 +195,14 @@ scaffolding (that comes with the builder).
 
 - [ ] **Find people.** Menu `Find person (beacon)` with a name in the person field puts a tall coloured column over them that follows them, and the reply gives their map coordinates, distance, direction and activity. `Find everyone` shows a column in a different colour over each. `Clear beacons` removes them; they also go out after 3 minutes. Someone far away says they are not in loaded land.
 
+**Road laying** (step 8). Needs a town with a planned layout (`Plan town layout here`), a digger with a digging area and a shovel, and a gatherer.
+- [ ] **Town info** shows a `Road:` line: cells paved, to pave, left alone.
+- [ ] **Soil to earth.** With soil (from the digger) in a chest, the gatherer orders packed earth by itself (log `Road: ... ordered N batches of packed earth`) and packed earth appears in a chest.
+- [ ] **Laying.** The digger fetches packed earth (log `fetching packed earth for the road`), walks out from the square, and lays packed earth on the road strip (`laid road at ...`), 3 wide down the middle of each arm, nearest the square first.
+- [ ] **Left alone.** Cells with water or a tree on them are skipped and counted, not stuck on.
+- [ ] **Walking.** People walk on the finished road, and keep to it when it is the shorter way.
+- [ ] **Night.** The digger puts leftover packed earth back at bedtime.
+
 ## What to send back
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one
