@@ -496,7 +496,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var logs = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 1, ["game:log-placed-pine-ud"] = 1, ["game:stick"] = 3 };
     Check("logs of different woods add up for a door", Recipes.Missing(Recipes.Find("door")!, logs).Count == 0 && Recipes.Find("door")!.Tool == "axe");
     Check("a roof is made from hay, and hay from dry grass", Recipes.MadeFrom(Recipes.Find("roof")!).Any(r => r.Id == "hay") && Recipes.MadeFrom(Recipes.Find("hay")!).All(r => r.Id != "roof"));
-    Check("everything here is basic: metal waits for a blacksmith", Recipes.All.All(r => r.Tier == Tier.Basic));
+    Check("everything is basic except sawing, which needs a metal saw", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw"));
 }
 
 // ---- food targets (decision 388) ----
@@ -583,6 +583,17 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
 
     var onWay = VintageTowns.Core.Building.Stockpile.Plan(parts, none, new Dictionary<string, int> { ["game:bed-hay-head-north"] = 2, ["game:packeddirt"] = 6 }, none);
     Check("goods on the way are not asked for again", !onWay.Gather.Any(g => g.pattern == "game:drygrass") && onWay.Gather.Count == 0);
+
+    var walls = VintageTowns.Core.Building.Stockpile.LonghouseFor(true);
+    Check("with a saw or planks the walls are planks, otherwise rammed earth",
+        walls.Any(w => w.Code == "game:plank-*" && w.Count == 96) && !walls.Any(w => w.Code == "game:rammed-light-plain")
+        && VintageTowns.Core.Building.Stockpile.LonghouseFor(false).Any(w => w.Code == "game:rammed-light-plain"));
+    var plankParts = new List<VintageTowns.Core.Building.Part> { new("game:plank-*", 24, false) };
+    var noSaw = VintageTowns.Core.Building.Stockpile.Plan(plankParts, none, none, new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 5 });
+    Check("without a saw planks are not made: they are asked for", noSaw.Make.Count == 0 && noSaw.Gather.Any(g => g.pattern == "game:plank-*"));
+    var sawed = VintageTowns.Core.Building.Stockpile.Plan(plankParts, none, none, new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 5 }, new HashSet<string> { "saw" });
+    Check("with a saw, two logs are sawn into 24 planks and the logs come from the chests",
+        sawed.Make.Any(m => m.recipe == "planks-oak" && m.batches == 2) && sawed.Haul.Any(h => h.code == "game:log-placed-oak-ud" && h.count == 2) && sawed.Gather.Count == 0);
 
     var chest = VintageTowns.Core.Building.Stockpile.Plan(parts, none, none, new Dictionary<string, int> { ["game:hay-normal-ud"] = 6, ["game:drygrass"] = 100 });
     Check("hay in the chests is carried over, and only the rest is made from dry grass",

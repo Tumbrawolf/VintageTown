@@ -34,7 +34,22 @@ public class Piles
     // ---- setting up -------------------------------------------------------------------------------------------------------------
 
     /// <summary>The first longhouse's parts. Provisional until the real design (decision 374).</summary>
-    public IReadOnlyList<Part> PartsOf(TownData town) => Stockpile.Longhouse;
+    public IReadOnlyList<Part> PartsOf(TownData town) => Stockpile.LonghouseFor(WallsArePlanks(town));
+
+    private static bool IsPlank(string code) => code.StartsWith("game:plank-", StringComparison.Ordinal);
+
+    /// <summary>Whether a saw is in the town's chests or someone's bag (tools are held and worn, not used up).</summary>
+    private bool HasSaw(TownData town)
+    {
+        foreach (var storage in town.Storage)
+            if (TownStorage.Inventory(api.World, storage) is { } inv && inv.Any(s => s.Itemstack?.Collectible?.Tool == EnumTool.Saw)) return true;
+        return api.World.LoadedEntities.Values.OfType<EntityTownsperson>().Any(tp =>
+            tp.Carry != null && tp.Carry.Any(s => s.Itemstack?.Collectible?.Tool == EnumTool.Saw) || tp.RightHandItemSlot?.Itemstack?.Collectible?.Tool == EnumTool.Saw);
+    }
+
+    /// <summary>Planks for the walls when the town holds a saw or planks (in the pile or the chests); rammed earth before that (decision 406).</summary>
+    private bool WallsArePlanks(TownData town) =>
+        Held(town).Keys.Any(IsPlank) || Stored(town).Keys.Any(IsPlank) || HasSaw(town);
 
     /// <summary>Starts the pile: beside the civic site if the town has one (just outside its west edge), else beside <paramref name="near"/>.</summary>
     public string Start(TownData town, BlockPos near, bool here)
@@ -139,7 +154,7 @@ public class Piles
     }
 
     public StockPlan? Plan(TownData town) =>
-        town.Pile == null ? null : Stockpile.Plan(PartsOf(town), Held(town), OnTheWay(), Stored(town));
+        town.Pile == null ? null : Stockpile.Plan(PartsOf(town), Held(town), OnTheWay(), Stored(town), HasSaw(town) ? new HashSet<string> { "saw" } : null);
 
     public string Describe(TownData town)
     {

@@ -33,7 +33,7 @@ public static class Stockpile
     /// </summary>
     public static readonly IReadOnlyList<Part> Longhouse = new List<Part>
     {
-        new("game:plank-*", 96, false),                 // walls: planks of any wood (they lie in ground stacks; whether a part does is read from the game, not set here)
+        new("game:rammed-light-plain", 96, false),     // walls (whether a part lies in a ground stack is read from the game, not set here)
         new("game:slantedroofing-thatch-east-free", 56, false),
         new("game:slantedroofingridge-thatch-ns-free", 12, false),
         new("game:slantedroofingtip-thatch-free", 2, false),
@@ -41,15 +41,22 @@ public static class Stockpile
         new("game:bed-hay-head-north", 6, false),
     };
 
+    /// <summary>
+    /// The longhouse with the walls the town can make (decision 406): planks when it holds a saw or planks (they lie in ground stacks),
+    /// rammed earth otherwise (made from soil with no metal; it waits in the pile chest).
+    /// </summary>
+    public static IReadOnlyList<Part> LonghouseFor(bool planks) =>
+        planks ? Longhouse.Select(p => p.Code == "game:rammed-light-plain" ? new Part("game:plank-*", p.Count, false) : p).ToList() : Longhouse;
+
     public static StockPlan Plan(IReadOnlyList<Part> parts, IReadOnlyDictionary<string, int> pile,
-        IReadOnlyDictionary<string, int> onTheWay, IReadOnlyDictionary<string, int> store)
+        IReadOnlyDictionary<string, int> onTheWay, IReadOnlyDictionary<string, int> store, ISet<string>? tools = null)
     {
         var plan = new StockPlan();
         var have = new Dictionary<string, int>(pile);                       // pile plus what is already on its way
         foreach (var kv in onTheWay) have[kv.Key] = have.GetValueOrDefault(kv.Key) + kv.Value;
         var chests = new Dictionary<string, int>(store);
 
-        foreach (var part in parts) Need(plan, have, chests, new[] { part.Code }, part.Count, 0);
+        foreach (var part in parts) Need(plan, have, chests, new[] { part.Code }, part.Count, 0, tools);
         return plan;
     }
 
@@ -68,7 +75,7 @@ public static class Stockpile
         return got;
     }
 
-    private static void Need(StockPlan plan, Dictionary<string, int> have, Dictionary<string, int> chests, string[] patterns, int qty, int depth)
+    private static void Need(StockPlan plan, Dictionary<string, int> have, Dictionary<string, int> chests, string[] patterns, int qty, int depth, ISet<string>? tools)
     {
         qty -= Take(have, patterns, qty, null);              // already in the pile or on its way
         if (qty <= 0) return;
@@ -78,12 +85,12 @@ public static class Stockpile
         foreach (var (code, n) in fromChests) Add(plan.Haul, code, n);
         if (qty <= 0) return;
 
-        var recipe = Recipes.All.FirstOrDefault(r => r.Tier == Tier.Basic && !r.IsItem && patterns.Any(p => Recipes.Match(p, r.Code)));
+        var recipe = Recipes.All.FirstOrDefault(r => (r.Tier == Tier.Basic || (r.Tool != null && tools?.Contains(r.Tool) == true)) && patterns.Any(p => Recipes.Match(p, r.Code)));
         if (recipe != null && depth < 4)                     // made on site from its inputs
         {
             int batches = (qty + recipe.Quantity - 1) / recipe.Quantity;
             AddMake(plan.Make, recipe.Id, batches);
-            foreach (var ing in recipe.Inputs) Need(plan, have, chests, ing.Patterns, ing.Quantity * batches, depth + 1);
+            foreach (var ing in recipe.Inputs) Need(plan, have, chests, ing.Patterns, ing.Quantity * batches, depth + 1, tools);
             return;
         }
         Add(plan.Gather, patterns[0], qty);                  // raw: has to be brought in

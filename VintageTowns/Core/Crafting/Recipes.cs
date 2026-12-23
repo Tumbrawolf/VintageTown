@@ -58,7 +58,10 @@ public static class Recipes
         // A crude door: two logs and three sticks, worked with an axe
         new("door", "Crude door", "block:game:door-crude", 1,
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),
-    };
+
+        // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
+    }.Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.Select(w =>
+        new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal))).ToList();
 
     public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
