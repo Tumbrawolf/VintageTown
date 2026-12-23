@@ -23,7 +23,7 @@
 | 5 | **(Done and tested 2026-12-22)** **Grass cutting** | Dry grass reaches storage |
 | 6 | **(Done and tested 2026-12-23)** **Simple crafting (before the digger):** stone tools, packed earth, thatch, door, beds | A design's full parts list can be made from raw goods |
 | 7 | **Digger and dig sites** (decisions 389, 395: soil, layers, ladders; done and tested 2026-12-23) | Soil reaches storage |
-| 8 | **Road laying** (369, 398, 399; written, awaiting test): diggers and helpers dig soil and place packed-earth blocks along the planned road, using the pathfinder's road costs | A road appears along the plan, built by workers |
+| 8 | **Road laying** (369, 398, 399, 400; done and tested 2026-12-23): diggers and helpers dig soil and place packed-earth blocks along the planned road, using the pathfinder's road costs | A road appears along the plan, built by workers |
 | 9 | **Stockpile:** materials for the longhouse are gathered ahead into a pile at the civic site | The pile fills toward the longhouse's parts list |
 | 10 | **One in-game test** of the half, with a checklist part | Done when (371): a sensible layout on real land, a road laid by workers, materials stockpiled, the overlay looks right |
 
