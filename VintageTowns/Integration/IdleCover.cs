@@ -53,11 +53,14 @@ public class IdleCover
         return next;
     }
 
-    /// <summary>Other work in the order the town needs it: carrying goods to the building pile, the answers to the most urgent needs, road laying, then gathering.</summary>
+    /// <summary>Other work in the order the town needs it: carrying goods to the building pile and digging, cutting and felling for what it still lacks, the answers to the most urgent needs, road laying, then gathering.</summary>
     private List<string> Candidates(TownData town)
     {
         var jobs = new List<string>();
         if (mod.Piles?.HasHaul(town) == true) jobs.Add(Jobs.Gatherer);   // goods waiting to be carried to the building pile (decision 405): anyone idle hauls
+        if (mod.Piles?.WantsRaw(town, "game:soil") == true) jobs.Add(Jobs.Digger);
+        if (mod.Piles?.WantsRaw(town, "game:drygrass") == true) jobs.Add(Jobs.Gatherer);
+        if (mod.Piles?.WantsRaw(town, "game:log") == true) jobs.Add(Jobs.Woodcutter);
         if (mod.Books?.View(town) is { } view)
             foreach (var need in Adviser.Needs(view).OrderByDescending(n => n.Urgency).Where(n => n.Urgency > 0.2))
                 jobs.Add(Helping.HelperWork(need.Code));

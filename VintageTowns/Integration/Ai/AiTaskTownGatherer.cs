@@ -194,7 +194,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (TownStorage.Inventory(world, storage) is { } inv)
                 foreach (var slot in inv)
                     if (slot.Itemstack?.Collectible?.Code?.Path == "drygrass") dry += slot.StackSize;
-        return dry < GatherFinder.DryGrassCap;
+        return dry < GatherFinder.DryGrassCap || Mod?.Piles?.WantsRaw(town, "game:drygrass") == true;   // the building pile can ask for more
     }
 
     private void TakeCutter(EntityTownsperson tp)

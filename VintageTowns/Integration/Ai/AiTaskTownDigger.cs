@@ -106,7 +106,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         bool full = tp.Carry.All(s => !s.Empty);
         bool roadWork = mod.Roads?.HasWork(town) == true;
         var carried = Deliverable(tp, roadWork).FirstOrDefault();
-        bool enough = SoilInStore(town) >= Digging.SoilCap;
+        bool enough = SoilInStore(town) >= Digging.SoilCap && mod.Piles?.WantsRaw(town, "game:soil") != true;   // the building pile can ask for more
 
         // 1. Take the load home: when the bag is full, or there is nothing more to dig.
         if (carried != null && (full || enough))

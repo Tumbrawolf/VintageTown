@@ -112,6 +112,7 @@ public class Piles
             foreach (var slot in inv.Where(s => !s.Empty).ToList()) api.World.SpawnItemEntity(slot.TakeOutWhole(), Pos(town.Pile.Chest).ToVec3d().Add(0.5, 0.5, 0.5));
         ba.SetBlock(0, Pos(town.Pile.Chest));
         town.Pile = null;
+        planCache.Clear();
         claims.Clear();
         return "Pile removed; its goods were dropped on the ground.";
     }
@@ -154,10 +155,23 @@ public class Piles
     }
 
     /// <summary>Whether there are goods in the chests that the plan wants carried to the pile and nobody is already fetching.</summary>
+    /// <summary>Whether the pile still needs raw goods nobody holds or is bringing, of this kind (a code prefix such as "game:soil"): they have to be dug, cut or felled.</summary>
+    public bool WantsRaw(TownData town, string codePrefix) =>
+        town.Pile != null && Plan(town)!.Gather.Any(g => g.pattern.StartsWith(codePrefix, StringComparison.Ordinal));
+
     public bool HasHaul(TownData town) => town.Pile != null && Plan(town)!.Haul.Count > 0;
 
-    public StockPlan? Plan(TownData town) =>
-        town.Pile == null ? null : Stockpile.Plan(PartsOf(town), Held(town), OnTheWay(), Stored(town), HasSaw(town) ? new HashSet<string> { "saw" } : null);
+    private readonly Dictionary<string, (long at, StockPlan plan)> planCache = new();
+
+    /// <summary>The plan, worked out at most every 3 seconds per town (it counts every chest) and again at once when a load is claimed.</summary>
+    public StockPlan? Plan(TownData town)
+    {
+        if (town.Pile == null) return null;
+        if (planCache.TryGetValue(town.Id, out var c) && Now - c.at < 3000) return c.plan;
+        var plan = Stockpile.Plan(PartsOf(town), Held(town), OnTheWay(), Stored(town), HasSaw(town) ? new HashSet<string> { "saw" } : null);
+        planCache[town.Id] = (Now, plan);
+        return plan;
+    }
 
     public string Describe(TownData town)
     {
@@ -202,16 +216,18 @@ public class Piles
     {
         // One load at a time per person: a new claim replaces an old one that was never picked up
         claims[npcId] = new() { (code, count, Now + ClaimMs) };
+        planCache.Clear();
     }
 
-    public void Unclaim(string npcId) => claims.Remove(npcId);
+    public void Unclaim(string npcId) { claims.Remove(npcId); planCache.Clear(); }
 
     /// <summary>The load was fetched: the claim shrinks to what was really taken (the chest held less than asked), 0 drops it.</summary>
     public void Took(string npcId, int got)
     {
-        if (got <= 0 || !claims.TryGetValue(npcId, out var list) || list.Count == 0) { claims.Remove(npcId); return; }
+        if (got <= 0 || !claims.TryGetValue(npcId, out var list) || list.Count == 0) { claims.Remove(npcId); planCache.Clear(); return; }
         var (code, _, until) = list[0];
         claims[npcId] = new() { (code, got, until) };
+        planCache.Clear();
     }
 
     /// <summary>Whether this person was sent to carry something to the pile and still has it in the bag.</summary>
@@ -234,7 +250,7 @@ public class Piles
             if (!slot.Empty) moved += TownStorage.DepositSlot(api.World, town.Pile.Chest, slot);
             slot.MarkDirty();
         }
-        claims.Remove(npcId);
+        claims.Remove(npcId); planCache.Clear();
         return moved;
     }
 
