@@ -48,6 +48,7 @@ public class VintageTownsModSystem : ModSystem
     public ClutterFinder? Clutter { get; private set; }
     public RoadWork? Roads { get; private set; }
     public IdleCover? Cover { get; private set; }
+    public Piles? Piles { get; private set; }
     public ICoreServerAPI? ServerApi => sapi;
     public VintageTowns.Integration.Crafting.CraftOrders CraftOrders { get; } = new();
 
@@ -122,6 +123,7 @@ public class VintageTownsModSystem : ModSystem
             Clutter = new ClutterFinder(api, GameIds, Reservations);
             Roads = new RoadWork(api, GameIds, Reservations);
             Cover = new IdleCover(this);
+            Piles = new Piles(api);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
             api.Event.RegisterGameTickListener(_ => Beacons.Tick(), 500);
 

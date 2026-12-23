@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using VintageTowns.Core.Building;
+using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// The building pile in the game (decisions 402 to 404): sets up the chest and ground-stack cells, counts what the pile holds, works out
+/// with <see cref="Stockpile"/> what still has to be carried over, and keeps track of goods already on their way so nothing is asked
+/// for twice. Goods the game stacks on the ground lie in the cells; everything else waits in the pile chest. The pile chest is not
+/// ordinary storage: nobody fetches from it or puts away into it except the hauling.
+/// </summary>
+public class Piles
+{
+    public const int WantedCells = 6;
+    private const long ClaimMs = 5 * 60_000;
+    private const int HaulMax = 64;
+
+    private readonly ICoreServerAPI api;
+    private readonly Dictionary<string, List<(string code, int count, long until)>> claims = new();
+
+    public Piles(ICoreServerAPI api) => this.api = api;
+
+    private long Now => api.World.ElapsedMilliseconds;
+    private static BlockPos Pos(BlockCoord c) => new(c.X, c.Y, c.Z);
+
+    // ---- setting up -------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The first longhouse's parts. Provisional until the real design (decision 374).</summary>
+    public IReadOnlyList<Part> PartsOf(TownData town) => Stockpile.Longhouse;
+
+    /// <summary>Starts the pile: beside the civic site if the town has one (just outside its west edge), else beside <paramref name="near"/>.</summary>
+    public string Start(TownData town, BlockPos near, bool here)
+    {
+        if (town.Pile != null) return $"{town.Name} already has a pile (chest at {town.Pile.Chest}). Remove it first to move it.";
+        var ba = api.World.BlockAccessor;
+        BlockPos origin; int dx, dz;
+        if (!here && town.Layout is { Valid: true } ld && TownLayout.FromData(ld).Civic is { } civic)
+        {
+            origin = new BlockPos(civic.X - 3, 0, civic.Z + 1);
+            dx = 0; dz = 1;
+        }
+        else
+        {
+            origin = new BlockPos(near.X + 2, 0, near.Z);
+            dx = 1; dz = 0;
+        }
+        if (ba.GetChunkAtBlockPos(origin) == null) return "The place for the pile is not loaded.";
+        origin.Y = ba.GetTerrainMapheightAt(origin) + 1;
+
+        var chestBlock = api.World.GetBlock(new AssetLocation("game:chest-east"));
+        if (chestBlock == null) return "No chest block in this game.";
+        if (!Clear(ba, origin)) return $"The spot for the pile chest at {new BlockCoord(origin.X, origin.Y, origin.Z)} is not free (built on or wet).";
+
+        var cells = new List<BlockCoord>();
+        for (int i = 2; i <= 14 && cells.Count < WantedCells; i++)
+        {
+            var p = new BlockPos(origin.X + dx * i, 0, origin.Z + dz * i);
+            if (ba.GetChunkAtBlockPos(p) == null) break;
+            p.Y = ba.GetTerrainMapheightAt(p) + 1;
+            if (Math.Abs(p.Y - origin.Y) > 1 || !Clear(ba, p)) continue;
+            if (!ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
+            cells.Add(new BlockCoord(p.X, p.Y, p.Z));
+        }
+        if (cells.Count < 2) return "Not enough flat free ground beside the chest for the stacks (needs 2 cells at least).";
+
+        ba.SetBlock(chestBlock.BlockId, origin);
+        town.Pile = new PileData { Chest = new BlockCoord(origin.X, origin.Y, origin.Z), Cells = cells };
+        return $"Pile started for the {town.Pile.Building}: chest at {town.Pile.Chest}, {cells.Count} stack cell(s) at " + string.Join("; ", cells) + ".";
+    }
+
+    /// <summary>Whether a cell can take a block: empty air, or a plant that is cleared away first.</summary>
+    private static bool Clear(IBlockAccessor ba, BlockPos p)
+    {
+        var b = ba.GetBlock(p);
+        if (b.Id == 0) return !ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid();
+        if (b.Replaceable < 6000 || b.IsLiquid()) return false;
+        ba.SetBlock(0, p);
+        return true;
+    }
+
+    /// <summary>Takes the pile away: ground stacks are picked up and dropped where they lay, the chest's goods likewise.</summary>
+    public string Remove(TownData town)
+    {
+        if (town.Pile == null) return $"{town.Name} has no pile.";
+        var ba = api.World.BlockAccessor;
+        foreach (var cell in town.Pile.Cells)
+            if (GroundStacks.Take(api.World, Pos(cell), 999) is { } got) api.World.SpawnItemEntity(got, Pos(cell).ToVec3d().Add(0.5, 0.2, 0.5));
+        if (TownStorage.Inventory(api.World, town.Pile.Chest) is { } inv)
+            foreach (var slot in inv.Where(s => !s.Empty).ToList()) api.World.SpawnItemEntity(slot.TakeOutWhole(), Pos(town.Pile.Chest).ToVec3d().Add(0.5, 0.5, 0.5));
+        ba.SetBlock(0, Pos(town.Pile.Chest));
+        town.Pile = null;
+        claims.Clear();
+        return "Pile removed; its goods were dropped on the ground.";
+    }
+
+    // ---- counting ---------------------------------------------------------------------------------------------------------------
+
+    /// <summary>What lies in the pile (chest and ground stacks), by code.</summary>
+    public Dictionary<string, int> Held(TownData town)
+    {
+        var held = new Dictionary<string, int>();
+        if (town.Pile == null) return held;
+        void Count(ItemStack? s) { if (s != null) held[s.Collectible.Code.ToString()] = held.GetValueOrDefault(s.Collectible.Code.ToString()) + s.StackSize; }
+        if (TownStorage.Inventory(api.World, town.Pile.Chest) is { } inv) foreach (var slot in inv) Count(slot.Itemstack);
+        foreach (var cell in town.Pile.Cells) Count(GroundStacks.Slot(api.World.BlockAccessor, Pos(cell))?.Itemstack);
+        return held;
+    }
+
+    /// <summary>What the ordinary chests hold, by code.</summary>
+    private Dictionary<string, int> Stored(TownData town)
+    {
+        var held = new Dictionary<string, int>();
+        foreach (var storage in town.Storage)
+            if (TownStorage.Inventory(api.World, storage) is { } inv)
+                foreach (var slot in inv)
+                    if (!slot.Empty) { string c = slot.Itemstack.Collectible.Code.ToString(); held[c] = held.GetValueOrDefault(c) + slot.StackSize; }
+        return held;
+    }
+
+    /// <summary>Goods people have been sent to carry to the pile and not yet put down. Counted once (decision 402).</summary>
+    private Dictionary<string, int> OnTheWay()
+    {
+        long now = Now;
+        var way = new Dictionary<string, int>();
+        foreach (var list in claims.Values)
+        {
+            list.RemoveAll(c => c.until < now);
+            foreach (var (code, count, _) in list) way[code] = way.GetValueOrDefault(code) + count;
+        }
+        return way;
+    }
+
+    public StockPlan? Plan(TownData town) =>
+        town.Pile == null ? null : Stockpile.Plan(PartsOf(town), Held(town), OnTheWay(), Stored(town));
+
+    public string Describe(TownData town)
+    {
+        if (town.Pile == null) return "";
+        var plan = Plan(town)!;
+        var held = Held(town);
+        var sb = new System.Text.StringBuilder();
+        int need = PartsOf(town).Sum(p => p.Count), have = PartsOf(town).Sum(p => Math.Min(p.Count, held.GetValueOrDefault(p.Code)));
+        sb.AppendLine($"Pile for the {town.Pile.Building} at {town.Pile.Chest}: {have} of {need} parts in place, {held.Values.Sum()} goods held in all");
+        foreach (var kv in held.OrderBy(k => k.Key, StringComparer.Ordinal)) sb.AppendLine($"  holds {kv.Value} {kv.Key}");
+        foreach (var (code, n) in plan.Haul) sb.AppendLine($"  to carry over from the chests: {n} {code}");
+        foreach (var (id, batches) in plan.Make) sb.AppendLine($"  to make on site: {batches} batch(es) of {id}");
+        foreach (var (pat, n) in plan.Gather) sb.AppendLine($"  still to gather: {n} {pat}");
+        var way = OnTheWay();
+        foreach (var kv in way) sb.AppendLine($"  on the way: {kv.Value} {kv.Key}");
+        if (plan.Done) sb.AppendLine("  nothing more is needed");
+        return sb.ToString().TrimEnd();
+    }
+
+    // ---- hauling ----------------------------------------------------------------------------------------------------------------
+
+    /// <summary>The next load to carry to the pile: the nearest chest holding goods the plan wants moved. The load is claimed so nobody else fetches it too.</summary>
+    public (BlockCoord chest, string code, int count)? NextHaul(TownData town, string npcId, Vec3d from)
+    {
+        if (town.Pile == null) return null;
+        var plan = Plan(town)!;
+        (BlockCoord, string, int)? best = null;
+        double bestDist = double.MaxValue;
+        foreach (var (code, n) in plan.Haul)
+        {
+            var found = TownStorage.FindNearest(api.World, town, from, s => s.Collectible.Code.ToString() == code);
+            if (found == null) continue;
+            double d = found.Value.storage.DistanceSq(from.X, from.Y, from.Z);
+            if (d < bestDist) { bestDist = d; best = (found.Value.storage, code, Math.Min(n, HaulMax)); }
+        }
+        if (best is not { } b) return null;
+        Claim(npcId, b.Item2, b.Item3);
+        return b;
+    }
+
+    private void Claim(string npcId, string code, int count)
+    {
+        // One load at a time per person: a new claim replaces an old one that was never picked up
+        claims[npcId] = new() { (code, count, Now + ClaimMs) };
+    }
+
+    public void Unclaim(string npcId) => claims.Remove(npcId);
+
+    /// <summary>Whether this person was sent to carry something to the pile and still has it in the bag.</summary>
+    public bool Carrying(string npcId, EntityTownsperson tp)
+    {
+        if (!claims.TryGetValue(npcId, out var list)) return false;
+        list.RemoveAll(c => c.until < Now);
+        return tp.Carry != null && tp.Carry.Any(s => !s.Empty && list.Any(c => c.code == s.Itemstack.Collectible.Code.ToString()));
+    }
+
+    /// <summary>Puts what the person carries for the pile into it: ground stacks for goods the game stacks, the chest for the rest. Returns how many.</summary>
+    public int Receive(TownData town, EntityTownsperson tp, string npcId)
+    {
+        if (town.Pile == null || !claims.TryGetValue(npcId, out var list)) return 0;
+        var codes = list.Select(c => c.code).ToHashSet();
+        int moved = 0;
+        foreach (var slot in tp.Carry!.Where(s => !s.Empty && codes.Contains(s.Itemstack.Collectible.Code.ToString())).ToList())
+        {
+            moved += PutOnStacks(town.Pile, slot);
+            if (!slot.Empty) moved += TownStorage.DepositSlot(api.World, town.Pile.Chest, slot);
+            slot.MarkDirty();
+        }
+        claims.Remove(npcId);
+        return moved;
+    }
+
+    private int PutOnStacks(PileData pile, ItemSlot source)
+    {
+        var ba = api.World.BlockAccessor;
+        int moved = 0;
+        // Cells already holding this kind first, then empty ones
+        foreach (var cell in pile.Cells.OrderBy(c => GroundStacks.Slot(ba, Pos(c)) == null ? 1 : 0))
+        {
+            if (source.Empty) break;
+            var there = GroundStacks.Slot(ba, Pos(cell));
+            if (there != null && there.Itemstack.Collectible.Code != source.Itemstack.Collectible.Code) continue;
+            int n = GroundStacks.Add(api.World, Pos(cell), source.Itemstack.Clone(), out string why);
+            if (n > 0) { source.TakeOut(n); moved += n; }
+            else if (why.Contains("cannot lie")) break;     // not a ground-stack good: the chest takes it
+        }
+        return moved;
+    }
+}

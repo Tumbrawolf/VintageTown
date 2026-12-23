@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -40,6 +40,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private int toolMadeDay = -1;       // the day this gatherer made a tool for the planner: one tool per day
     private bool craftingForDuty;
     private bool deliverNext;           // something was just made: take it to storage before anything else
+    private string haulCode = "";       // goods being fetched from a chest for the building pile
+    private int haulCount;
 
     public AiTaskTownGatherer(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -75,6 +77,12 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var tp = Person;
         if (mod?.Gathering == null || tp?.Carry == null) return Why("not ready");
         if (!mod.SelfCheck.IsAvailable("gatherer")) return Doing("can't work: gathering is disabled (see /vt selfcheck)", false);
+        if (mod.Piles != null && mod.Piles.Carrying(npc.Id, tp) && town.Pile != null)    // goods for the building pile go to the pile first, even at night
+        {
+            step = Step.ToPile;
+            target = town.Pile.Chest;
+            return Doing($"carrying goods to the building pile at {target}", true);
+        }
         if (WindingDown)
         {
             var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
@@ -101,6 +109,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 target = shelf.Value;
                 return Doing($"bringing what it made to storage at {target}", true);
             }
+        }
+        if (!foodFirst && tp.Carry.Any(s => s.Empty) && mod.Piles?.NextHaul(town, npc.Id, from) is { } haul)
+        {
+            step = Step.FetchHaul;
+            target = haul.chest;
+            haulCode = haul.code;
+            haulCount = haul.count;
+            return Doing($"going to fetch {haul.count} {haul.code} for the building pile from storage at {target}", true);
         }
         if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
         goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock);
@@ -215,6 +231,26 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (failed || tp?.Carry == null)
         {
             if (goal != null && npcId != null) Mod?.Gathering?.Release(goal, npcId);
+            if (step == Step.FetchHaul && npcId != null) Mod?.Piles?.Unclaim(npcId);
+            return false;
+        }
+
+        if (step == Step.FetchHaul)
+        {
+            if (!Arrived(2.5)) return true;
+            int got = TownStorage.Take(world, target, tp.Carry, s => s.Collectible.Code.ToString() == haulCode, haulCount);
+            tp.SaveCarry();
+            if (got == 0 && npcId != null) Mod?.Piles?.Unclaim(npcId);
+            Doing(got > 0 ? $"took {got} {haulCode} from storage for the building pile" : $"found no {haulCode} to take", false);
+            return false;
+        }
+
+        if (step == Step.ToPile)
+        {
+            if (!Arrived(3.0)) return true;
+            int moved = Membership()?.town is { } own && npcId != null ? Mod?.Piles?.Receive(own, tp, npcId) ?? 0 : 0;
+            tp.SaveCarry();
+            Doing($"put {moved} item(s) on the building pile", false);
             return false;
         }
 

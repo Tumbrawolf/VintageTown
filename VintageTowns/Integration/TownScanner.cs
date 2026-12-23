@@ -44,7 +44,7 @@ public class TownScanner
         api.World.BlockAccessor.WalkBlocks(min, max, (block, x, y, z) =>
         {
             var pos = new BlockCoord(x, y, z);
-            if (!town.Owned.Contains(pos) && (IsStorage(block, pos) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
+            if (!town.Owned.Contains(pos) && !(town.Pile != null && town.Pile.Chest.Equals(pos)) && (IsStorage(block, pos) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
             {
                 town.Owned.Add(pos);
             }
@@ -96,7 +96,7 @@ public class TownScanner
         }
         // Left over from before towns owned things
         town.Beds.RemoveAll(p => !town.Owned.Contains(p));
-        town.Storage.RemoveAll(p => !town.Owned.Contains(p));
+        town.Storage.RemoveAll(p => !town.Owned.Contains(p) || (town.Pile != null && town.Pile.Chest.Equals(p)));   // the pile chest is not ordinary storage
 
         town.LastScanTotalHours = api.World.Calendar.TotalHours;
         TownRegistry.AssignBeds(town);

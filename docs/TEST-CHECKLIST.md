@@ -215,3 +215,12 @@ scaffolding (that comes with the builder).
 
 The self-check failures, anything that didn't match, and what you thought of the plan's advice. That last one
 decides whether the planner is ready to start handing out jobs.
+
+**Building pile** (step 9). Menu `Building pile`. Needs a town with chests, and some of the longhouse parts (rammed earth, thatch roofing, hay, soil, packed earth) in them; put a few in a chest to test.
+- [ ] Start pile beside me: a chest appears two blocks east and a row of flat cells beside it; the reply lists their coordinates
+- [ ] What the pile holds and needs: lists the parts, what is to carry over, make and gather
+- [ ] Wait: a gatherer walks to the chest holding a needed good, takes it and carries it to the pile; the activity text says so
+- [ ] Goods that stack on the ground (sticks, planks, thatch) end up in a ground stack; everything else in the pile chest
+- [ ] While someone is carrying, "on the way" shows the load and a second gatherer is not sent for the same goods
+- [ ] The pile chest is not used for ordinary put-away (food, tools, soil never go into it)
+- [ ] Remove the pile: goods drop on the ground and the chest goes

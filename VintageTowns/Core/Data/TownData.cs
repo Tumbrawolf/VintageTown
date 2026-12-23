@@ -98,6 +98,10 @@ public class TownData
     [ProtoMember(23)]
     public LayoutData? Layout { get; set; }
 
+    /// <summary>The building pile (chest and ground-stack cells); null until one is started.</summary>
+    [ProtoMember(24)]
+    public PileData? Pile { get; set; }
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

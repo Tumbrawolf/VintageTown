@@ -94,6 +94,7 @@ public static class Commands
             var (left, blocked, total) = mod.Roads.Remaining(town);
             sb.AppendLine($"Road: {total - left.Count - blocked} of {total} cells paved, {left.Count} to pave, {blocked} left alone (wet, built on or treed)");
         }
+        if (town.Pile != null && mod.Piles != null) sb.AppendLine(mod.Piles.Describe(town));
         double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
         if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
         foreach (var (kind, satiety) in ledger.FoodKinds.OrderByDescending(k => k.Value)) sb.AppendLine($"  {kind}: {satiety / perDay:0.#} days");
@@ -536,6 +537,24 @@ public static class Commands
                         return TextCommandResult.Success("Beacons on for 3 minutes (a tall coloured column over each person).\n" + mod.Beacons?.Describe(player, people));
                     });
                 })
+            .EndSubCommand()
+
+            .BeginSubCommand("stock")
+                .WithDescription("The town's building pile: 'start' sets it up (beside the civic site, or 'here' beside you), 'info' says what it holds and needs, 'remove' takes it away")
+                .RequiresPlayer()
+                .WithArgs(parsers.Word("town"), parsers.Word("what"))
+                .HandleWith(args => WithTown(args, town =>
+                {
+                    var player = (IServerPlayer)args.Caller.Player;
+                    string what = ((string)args[1]).ToLowerInvariant();
+                    if (mod.Piles == null) return TextCommandResult.Error("Not ready.");
+                    return what switch
+                    {
+                        "start" or "here" => TextCommandResult.Success(mod.Piles.Start(town, player.Entity.Pos.AsBlockPos, what == "here")),
+                        "remove" => TextCommandResult.Success(mod.Piles.Remove(town)),
+                        _ => TextCommandResult.Success(town.Pile == null ? $"{town.Name} has no pile. Use start." : mod.Piles.Describe(town)),
+                    };
+                }))
             .EndSubCommand()
 
             .BeginSubCommand("pile")
