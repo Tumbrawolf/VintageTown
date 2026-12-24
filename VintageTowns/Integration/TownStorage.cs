@@ -107,11 +107,16 @@ public static class TownStorage
         while (!source.Empty)
         {
             var target = inv.GetBestSuitedSlot(source, null, null)?.slot;
-            if (target == null) break;
-            int n = source.TryPutInto(world, target, source.StackSize);
-            if (n <= 0) break;
+            int n = target == null ? 0 : source.TryPutInto(world, target, source.StackSize);
+            if (n <= 0)
+            {
+                // The best-suited slot can refuse while an empty one would take it: without this a person walked to the chest again and again
+                target = inv.FirstOrDefault(s => s.Empty);
+                n = target == null ? 0 : source.TryPutInto(world, target, source.StackSize);
+                if (n <= 0) break;
+            }
             moved += n;
-            target.MarkDirty();
+            target!.MarkDirty();
         }
         source.MarkDirty();
         return moved;

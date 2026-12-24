@@ -138,6 +138,20 @@ public class AiTaskTownBuilder : AiTaskTownBase
             ? Fetch(tool, s => TownCrafting.IsTool(s, recipe.Tool!), 1, "an axe to make the door") : null;
     }
 
+    /// <summary>What is in the bag that the stage being built (floor, walls, then doors) does not use.</summary>
+    private IEnumerable<ItemSlot> Unneeded(TownData town, EntityTownsperson tp)
+    {
+        var site = Mod!.SiteWork!;
+        bool floor = site.Remaining(town).cells.Count > 0;
+        bool walls = !floor && site.Shell(town).walls.Count > 0;
+        var door = Recipes.Find("door")!;
+        bool Needed(ItemStack s) =>
+            floor ? RoadWork.IsEarth(s) || IsPackable(s)
+            : walls ? IsPlank(s) || IsRammed(s) || RoadWork.IsEarth(s) || IsPackable(s)
+            : IsDoor(s) || TownCrafting.IsTool(s, door.Tool!) || door.Inputs.Any(i => i.Matches(TownCrafting.CodeOf(s)));
+        return tp.Carry!.Where(s => !s.Empty && !Needed(s.Itemstack));
+    }
+
     private bool Deliver(TownData town, Vec3d from, ItemSlot load)
     {
         if (TownStorage.FindNearestWithRoomFor(world, town, from, load) is not { } shelf) return Doing("carrying soil, but town storage is full", false);
@@ -162,10 +176,9 @@ public class AiTaskTownBuilder : AiTaskTownBase
             var load = tp.Carry.FirstOrDefault(s => !s.Empty);
             return load != null ? Deliver(town, from, load) : Doing("done working for the day", false);
         }
-        // Soil nothing here uses goes back to storage when the bag is full
-        var spare = tp.Carry.FirstOrDefault(s => !s.Empty && !RoadWork.IsEarth(s.Itemstack) && !IsPackable(s.Itemstack)
-            && !IsPlank(s.Itemstack) && !IsRammed(s.Itemstack) && !IsDoor(s.Itemstack));
-        if (tp.Carry.All(s => !s.Empty) && (spare ?? tp.Carry.FirstOrDefault(s => IsPackable(s.Itemstack))) is { } full) return Deliver(town, from, full);
+        // A full bag: what the work in hand has no use for goes back to storage, and only that (putting back everything looped)
+        var spare = Unneeded(town, tp).FirstOrDefault();
+        if (spare != null && tp.Carry.All(s => !s.Empty)) return Deliver(town, from, spare);
         if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing("the walls are up", false);
 
         string waiting;
@@ -250,7 +263,9 @@ public class AiTaskTownBuilder : AiTaskTownBase
             case Step.Deliver:
             {
                 if (!Arrived(2.5)) return true;
-                int moved = TownStorage.DepositWhereItBelongs(world, town, target, tp.Carry.Where(s => !s.Empty).ToList(), entity.Pos.XYZ);
+                // At night and when the work is done everything goes back; during work only what is not needed
+                var load = WindingDown || Mod?.SiteWork?.HasWork(town) != true ? tp.Carry.Where(s => !s.Empty) : Unneeded(town, tp);
+                int moved = TownStorage.DepositWhereItBelongs(world, town, target, load.ToList(), entity.Pos.XYZ);
                 tp.SaveCarry();
                 Doing($"delivered {moved} item(s) to storage at {target}", false);
                 return false;
