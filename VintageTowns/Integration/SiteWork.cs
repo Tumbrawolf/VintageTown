@@ -174,11 +174,18 @@ public class SiteWork
         if (walls.Count == 0) return null;
         long now = api.World.ElapsedMilliseconds;
         int layer = walls.Min(p => p.Y);
-        var pos = walls.Where(p => p.Y == layer && !reservations.IsTakenByOther(WallKey(p), owner, now))
+        var pos = walls.Where(p => p.Y == layer && !Skipped(p, now) && !reservations.IsTakenByOther(WallKey(p), owner, now))
             .OrderBy(p => from.SquareDistanceTo(p.X + 0.5, p.Y, p.Z + 0.5)).FirstOrDefault();
         if (pos != null) reservations.TryReserve(WallKey(pos), owner, now, ReserveMs);
         return pos;
     }
+
+    private readonly Dictionary<string, long> skipped = new();
+
+    /// <summary>Leaves a spot alone for a while after it could not be built on, so it is not tried over and over.</summary>
+    public void Skip(BlockPos p) => skipped[WallKey(p)] = api.World.ElapsedMilliseconds + 20_000;
+
+    private bool Skipped(BlockPos p, long now) => skipped.TryGetValue(WallKey(p), out var until) && until > now;
 
     private static string WallKey(BlockPos p) => $"wall:{p.X},{p.Y},{p.Z}";
 

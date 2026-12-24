@@ -220,7 +220,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         working = false;
         workTime = 0;
         if (step is Step.Pack or Step.Make) { reached = true; failed = false; return; }
-        WalkTo(target, 1.6f);
+        WalkTo(target, step is Step.Wall or Step.Door ? 0.7f : 1.6f);   // building wants the spot itself, not somewhere near it
     }
 
     private bool Arrived(double within) => reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
@@ -299,12 +299,24 @@ public class AiTaskTownBuilder : AiTaskTownBase
             case Step.Door:
             {
                 if (wall == null) return false;
-                // Only from the spot outside: being near enough from indoors is not good enough
-                if (!working && !Arrived(1.8)) return true;
+                // Only from the spot outside, and never while standing where the block goes (that looped: the block was refused, then picked again)
+                if (!working)
+                {
+                    double dx = target.X + 0.5 - entity.Pos.X, dz = target.Z + 0.5 - entity.Pos.Z;
+                    bool there = dx * dx + dz * dz <= 1.1 * 1.1 && System.Math.Abs(entity.Pos.Y - target.Y) < 0.6 && Mod?.SiteWork?.Occupied(wall) == false;
+                    if (!there)
+                    {
+                        if (!reached) return true;
+                        Mod?.SiteWork?.Skip(wall);
+                        Doing("could not get to a good spot; trying another block", false);
+                        return false;
+                    }
+                }
                 Work();
                 workTime += dt * pace;
                 if (workTime < workSeconds) return true;
                 bool up = step == Step.Door ? HangDoor(town, tp) : BuildWall(town, tp);
+                if (!up) Mod?.SiteWork?.Skip(wall);
                 tp.SaveCarry();
                 Doing(up ? step == Step.Door ? "hung a door" : "put up a wall block" : "could not build there just now", false);
                 return false;
