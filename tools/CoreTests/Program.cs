@@ -578,6 +578,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the longhouse stands inside the civic site", VintageTowns.Core.Building.Footprint.Corners(south).Concat(VintageTowns.Core.Building.Footprint.Corners(west)).All(c => site.Contains(c.x, c.z)));
 }
 
+// ---- levelling and floor (0.1c-2) ----
+{
+    Console.WriteLine("\nFloor");
+    Check("the floor runs at the average ground height", VintageTowns.Core.Building.FloorPlan.Level(new[] { 110, 111, 111, 112 }) == 111);
+    Check("earth: one per block raised, one to top level or high ground, none when floored",
+        VintageTowns.Core.Building.FloorPlan.Earth(108, 111, false) == 3 && VintageTowns.Core.Building.FloorPlan.Earth(111, 111, false) == 1
+        && VintageTowns.Core.Building.FloorPlan.Earth(112, 111, false) == 1 && VintageTowns.Core.Building.FloorPlan.Earth(111, 111, true) == 0);
+    Check("every column of the footprint is floored", VintageTowns.Core.Building.FloorPlan.Cells(new VintageTowns.Core.Layout.Rect(0, 0, 7, 13)).Count() == 91);
+}
+
 // ---- stockpile (0.1c-1 step 9) ----
 {
     Console.WriteLine("\nStockpile");

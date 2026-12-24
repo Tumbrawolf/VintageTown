@@ -50,6 +50,7 @@ public class VintageTownsModSystem : ModSystem
     public IdleCover? Cover { get; private set; }
     public Piles? Piles { get; private set; }
     public Stakes? Stakes { get; private set; }
+    public SiteWork? SiteWork { get; private set; }
     public ICoreServerAPI? ServerApi => sapi;
     public VintageTowns.Integration.Crafting.CraftOrders CraftOrders { get; } = new();
 
@@ -72,6 +73,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownDigger>(AiTaskTownDigger.Code);
         AiTaskRegistry.Register<AiTaskTownFarmer>(AiTaskTownFarmer.Code);
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
+        AiTaskRegistry.Register<AiTaskTownBuilder>(AiTaskTownBuilder.Code);
     }
 
     public override void StartClientSide(Vintagestory.API.Client.ICoreClientAPI api) => TownWindow.StartClient(api);
@@ -126,6 +128,7 @@ public class VintageTownsModSystem : ModSystem
             Cover = new IdleCover(this);
             Piles = new Piles(api);
             Stakes = new Stakes(api);
+            SiteWork = new SiteWork(api, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
             api.Event.RegisterGameTickListener(_ => Beacons.Tick(), 500);
 

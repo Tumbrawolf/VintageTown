@@ -229,3 +229,10 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Stake out the longhouse: a red-cloth stake at each of four corners on the civic site; the reply gives size, door side and coordinates
 - [ ] The footprint is 7 by 13 and its long side faces the square
 - [ ] Take the stakes up: all four go, and nothing else changes
+
+**Builder: levelling and floor** (step 12, first part). Needs a staked site and soil or packed earth in the pile or chests.
+- [ ] One person becomes builder (`Longhouse site` > `Where the stakes are` names them) and walks to the site
+- [ ] High columns are cut, low ones filled, and the whole 7 by 13 ends as one level packed earth floor
+- [ ] The four stakes stay at the corners, standing on the floor
+- [ ] With no packed earth the builder fetches soil and packs it
+- [ ] The count of columns to do falls; when done the builder goes back to their own job

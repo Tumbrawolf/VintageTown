@@ -37,7 +37,7 @@ public class RoadWork
 
     public void Invalidate(TownData town) => cache.Remove(town.Id);
 
-    private static bool Paveable(Block b) =>
+    internal static bool Paveable(Block b) =>
         b.Code?.Domain == "game" && (b.Code.Path.StartsWith("soil-") || b.Code.Path.StartsWith("forestfloor-") || b.Code.Path.StartsWith("sand-") || b.Code.Path.StartsWith("peat"));
 
     /// <summary>Whether the cell can be paved now: ground that takes a road, with nothing but plants over it and no water.</summary>
@@ -57,7 +57,7 @@ public class RoadWork
     private const int ClearHeight = 3;
 
     /// <summary>What is cleared off the road by hand (decision 400): air, plants of every size, bushes, leaves and loose stones.</summary>
-    private static bool Clearable(Block b) =>
+    internal static bool Clearable(Block b) =>
         b.Id == 0 || b.Replaceable >= 6000 || b.BlockMaterial is EnumBlockMaterial.Plant or EnumBlockMaterial.Leaves
         || (b.Code?.Domain == "game" && (b.Code.Path.StartsWith("loose") || b.Code.Path.Contains("bush") || b.Code.Path.StartsWith("tallgrass") || b.Code.Path.StartsWith("flower")));
 

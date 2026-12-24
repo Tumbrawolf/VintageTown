@@ -54,9 +54,15 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// The work this person does today: their main job, or the job the planner has them helping with. Their own job
     /// when the planner is off.
     /// </summary>
-    protected string JobToday(NpcData npc) =>
-        Mod?.Piles?.HasClaim(npc.Id) == true ? Jobs.Gatherer
-        : Mod?.Config.PlannerAssignsJobs == true ? Mod.Cover?.Override(npc.Id) ?? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+    protected string JobToday(NpcData npc)
+    {
+        if (Mod?.Piles?.HasClaim(npc.Id) == true) return Jobs.Gatherer;       // a load for the pile is put down first
+        bool planned = Mod?.Config.PlannerAssignsJobs == true;
+        if (planned && Mod!.Cover?.Override(npc.Id) is { } cover) return cover;
+        // The builder of a staked site, unless the town is short of food (decision 409)
+        if (Membership() is { } m && !m.town.Rallying && Mod?.SiteWork?.IsBuilder(m.town, npc) == true) return Jobs.Builder;
+        return planned ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+    }
 
     /// <summary>The person's own work found nothing to do: other work takes over for a while (decision 401). Returns the reason, for the log.</summary>
     protected string NoWork(string reason, string myJob)
@@ -75,7 +81,7 @@ public abstract class AiTaskTownBase : AiTaskBase
         if (Mod?.Config.PlannerAssignsJobs != true) return 1f;
         float mood = npc.Steadiness > 0 ? (float)Moods.WorkSpeed(npc.Mood) : 1f;
         string today = JobToday(npc);
-        return today != npc.Job && today != Jobs.Gatherer ? mood * (float)Helping.HelperPace : mood;
+        return today != npc.Job && today != Jobs.Gatherer && today != Jobs.Builder ? mood * (float)Helping.HelperPace : mood;
     }
 
     /// <summary>Set when a task decides to run; multiplies the time that passes for work timers.</summary>

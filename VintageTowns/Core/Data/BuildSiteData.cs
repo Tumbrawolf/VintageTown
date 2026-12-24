@@ -12,4 +12,8 @@ public class BuildSiteData
     /// <summary>The side the door is on (Core/Layout Facing).</summary>
     [ProtoMember(3)] public int Faces { get; set; }
     [ProtoMember(4)] public List<BlockCoord> Stakes { get; set; } = new();
+    /// <summary>The floor's height; 0 until worked out.</summary>
+    [ProtoMember(5)] public int Level { get; set; }
+    /// <summary>The townsperson appointed to build.</summary>
+    [ProtoMember(6)] public string BuilderId { get; set; } = "";
 }

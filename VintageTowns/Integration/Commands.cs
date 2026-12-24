@@ -94,6 +94,7 @@ public static class Commands
             var (left, blocked, total) = mod.Roads.Remaining(town);
             sb.AppendLine($"Road: {total - left.Count - blocked} of {total} cells paved, {left.Count} to pave, {blocked} left alone (wet, built on or treed)");
         }
+        if (town.Site != null && mod.SiteWork != null) sb.AppendLine(mod.SiteWork.Describe(town));
         if (town.Pile != null && mod.Piles != null) sb.AppendLine(mod.Piles.Describe(town));
         double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
         if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
@@ -549,7 +550,7 @@ public static class Commands
                     {
                         "set" => mod.Stakes.Set(town),
                         "remove" => mod.Stakes.Remove(town),
-                        _ => mod.Stakes.Describe(town),
+                        _ => mod.Stakes.Describe(town) + "\n" + mod.SiteWork?.Describe(town),
                     });
                 }))
             .EndSubCommand()

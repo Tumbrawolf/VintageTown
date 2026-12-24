@@ -11,6 +11,8 @@ public static class Jobs
     public const string Farmer = "farmer";
     public const string Gatherer = "gatherer";
     public const string Digger = "digger";
+    /// <summary>Not assigned by the planner or the player: one person takes it on while a staked site has work (decision 409).</summary>
+    public const string Builder = "builder";
 
     /// <summary>Jobs that can be assigned right now.</summary>
     public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Digger };

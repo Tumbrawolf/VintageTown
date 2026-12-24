@@ -595,6 +595,18 @@
 						maxcooldown: 1500
 					},
 					{
+						code: "vintagetowns-builder",
+						priority: 1.3,
+						movespeed: 0.012,
+						animation: "Walk",
+						bedtimeHour: 20,
+						wakeHour: 6,
+						workSeconds: 2,
+						workAnimation: "hit",
+						mincooldown: 500,
+						maxcooldown: 1500
+					},
+					{
 						code: "vintagetowns-farmer",
 						priority: 1.3,
 						movespeed: 0.012,

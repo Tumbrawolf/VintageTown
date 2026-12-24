@@ -58,6 +58,7 @@ public class Stakes
             if (ba.GetBlock(p).Code is { Domain: "vintagetowns", Path: "workmarker-building" }) ba.SetBlock(0, p);
         }
         town.Site = null;
+        api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.Invalidate(town);
         return "Stakes removed.";
     }
 
