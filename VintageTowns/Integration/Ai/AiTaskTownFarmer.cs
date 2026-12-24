@@ -154,7 +154,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
             if (CanWater(can) < waterSeconds)
             {
                 var water = FindWater(job.Pos);
-                if (water == null) return Doing("needs water within 24 blocks of the field to fill the watering can", false);
+                if (water == null) return Doing(NoWork("needs water within 24 blocks of the field to fill the watering can", Jobs.Farmer), false);
                 step = Step.Refill;
                 target = new BlockCoord(water.X, water.Y, water.Z);
                 return Doing($"filling the watering can at {target}", true);
@@ -175,7 +175,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
     private bool Fetch(TownData town, Vec3d from, Step fetchStep, System.Func<ItemStack, bool> match, string what)
     {
         var found = TownStorage.FindNearest(world, town, from, match);
-        if (found == null) return Doing($"needs {what} from storage, but there is none", false);
+        if (found == null) return Doing(NoWork($"needs {what} from storage, but there is none", Jobs.Farmer), false);
         step = fetchStep;
         target = found.Value.storage;
         return Doing($"fetching {what} from storage at {target}", true);

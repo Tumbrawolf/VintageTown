@@ -139,7 +139,7 @@ public class AiTaskTownDigger : AiTaskTownBase
                 return Doing($"fetching packed earth for the road from storage at {target}", true);
             }
         }
-        if (enough) return Doing($"the town already holds {Digging.SoilCap} soil", false);
+        if (enough) return Doing(NoWork($"the town already holds {Digging.SoilCap} soil", Jobs.Digger), false);
 
         // 2. A shovel in hand
         if (!IsShovel(Hand.Itemstack))
@@ -153,7 +153,7 @@ public class AiTaskTownDigger : AiTaskTownBase
                     target = home;
                     return Doing($"bringing soil to storage at {target}", true);
                 }
-                return Doing("needs a shovel from storage to dig, but there is none (a gatherer can make one: order shovel)", false);
+                return Doing(NoWork("needs a shovel from storage to dig, but there is none (a gatherer can make one: order shovel)", Jobs.Digger), false);
             }
             step = Step.FetchShovel;
             target = found.Value.storage;

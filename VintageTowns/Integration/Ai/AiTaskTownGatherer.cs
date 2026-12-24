@@ -98,7 +98,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var from = entity.Pos.XYZ;
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
-        bool foodFirst = npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
+        bool foodFirst = mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
         if (deliverNext && tp.Carry.Any(s => !s.Empty))
         {
             deliverNext = false;
@@ -110,14 +110,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 return Doing($"bringing what it made to storage at {target}", true);
             }
         }
-        if (!foodFirst && tp.Carry.Any(s => s.Empty) && mod.Piles?.NextHaul(town, npc.Id, from) is { } haul)
-        {
-            step = Step.FetchHaul;
-            target = haul.chest;
-            haulCode = haul.code;
-            haulCount = haul.count;
-            return Doing($"going to fetch {haul.count} {haul.code} for the building pile from storage at {target}", true);
-        }
+        if (!foodFirst && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
         goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock);
 
@@ -130,6 +123,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             target = dest.Value;
             return Doing($"bringing what it gathered to storage at {target}", true);
         }
+        if (goal == null && foodFirst && PlanHaul(town, npc, tp, from) is { } idleHaul) return idleHaul;   // no food to be found: haul rather than stand about
         if (goal == null) return Doing(NoWork(reason, Jobs.Gatherer), false);
 
         if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
@@ -137,7 +131,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             var cutter = TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s));
             Mod.Gathering.Release(goal, npc.Id);
             goal = null;
-            if (cutter == null) return Doing("needs a knife or scythe from storage to cut grass, but there is none", false);
+            if (cutter == null) return Doing(NoWork("needs a knife or scythe from storage to cut grass, but there is none", Jobs.Gatherer), false);
             step = Step.FetchCutter;
             target = cutter.Value.storage;
             return Doing($"fetching a knife from storage at {target}", true);
@@ -181,6 +175,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
         step = Step.FetchInputs;
         target = fetch.Value;
         return Doing($"fetching what it needs for {doable.Name} from storage at {target}", true);
+    }
+
+    /// <summary>The first move of a haul to the building pile; null when there is nothing to carry or no room in the bag.</summary>
+    private bool? PlanHaul(TownData town, NpcData npc, EntityTownsperson tp, Vec3d from)
+    {
+        if (!tp.Carry!.Any(s => s.Empty) || Mod?.Piles?.NextHaul(town, npc.Id, from) is not { } haul) return null;
+        step = Step.FetchHaul;
+        target = haul.chest;
+        haulCode = haul.code;
+        haulCount = haul.count;
+        return Doing($"going to fetch {haul.count} {haul.code} for the building pile from storage at {target}", true);
     }
 
     /// <summary>Cut grass only with a knife or scythe at hand, and only while the town's store of dry grass is under its cap.</summary>

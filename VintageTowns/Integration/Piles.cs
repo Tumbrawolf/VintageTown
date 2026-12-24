@@ -212,6 +212,9 @@ public class Piles
         return b;
     }
 
+    /// <summary>Whether this person has a load for the pile to fetch or put down.</summary>
+    public bool HasClaim(string npcId) => claims.TryGetValue(npcId, out var list) && list.Any(c => c.until >= Now);
+
     private void Claim(string npcId, string code, int count)
     {
         // One load at a time per person: a new claim replaces an old one that was never picked up

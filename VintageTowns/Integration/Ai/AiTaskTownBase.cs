@@ -55,7 +55,8 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// when the planner is off.
     /// </summary>
     protected string JobToday(NpcData npc) =>
-        Mod?.Config.PlannerAssignsJobs == true ? Mod.Cover?.Override(npc.Id) ?? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+        Mod?.Piles?.HasClaim(npc.Id) == true ? Jobs.Gatherer
+        : Mod?.Config.PlannerAssignsJobs == true ? Mod.Cover?.Override(npc.Id) ?? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
 
     /// <summary>The person's own work found nothing to do: other work takes over for a while (decision 401). Returns the reason, for the log.</summary>
     protected string NoWork(string reason, string myJob)

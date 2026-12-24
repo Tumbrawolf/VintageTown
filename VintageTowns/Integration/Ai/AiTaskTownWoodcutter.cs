@@ -156,7 +156,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (!IsAxe(AxeSlot.Itemstack))
         {
             var axe = TownStorage.FindNearest(world, town, from, IsAxe);
-            if (axe == null) return Doing("needs an axe: put one in town storage", false);
+            if (axe == null) return Doing(NoWork("needs an axe: put one in town storage", Jobs.Woodcutter), false);
             step = Step.FetchAxe;
             target = axe.Value.storage;
             return Doing($"fetching an axe from storage at {target}", true);
