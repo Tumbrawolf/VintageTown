@@ -23,6 +23,8 @@ public class TownView
     public double Today { get; init; } = 1_000_000;
     /// <summary>Game day someone last died or left; 0 = nobody has.</summary>
     public double LastLossDay { get; init; }
+    /// <summary>The town has digging to do: the building pile wants soil, or a road is waiting to be laid.</summary>
+    public bool DigWork { get; init; }
 }
 
 /// <summary>Something the town needs: how much (0 to 1), why, and what it would do about it.</summary>
@@ -143,13 +145,19 @@ public static class Adviser
         return top.Urgency >= now.Urgency + SwitchMargin ? top : now;
     }
 
-    /// <summary>The order main jobs are filled in. Building and digging join once those jobs exist.</summary>
+    /// <summary>A town this size can spare a digger, as long as it isn't short of food.</summary>
+    public const int PeopleForDigger = 4;
+
+    /// <summary>The order main jobs are filled in. A digger takes the place of the second farmer while there is digging to do.
+    /// Building has no slot: a builder is appointed per staked site (decision 409). Other roles have no work in the game yet.</summary>
     private static readonly string[] JobOrder = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Farmer, Jobs.Gatherer };
 
     /// <summary>Main jobs the town would change, moving as few people as possible.</summary>
     public static List<JobChange> JobChanges(TownView v)
     {
         var want = Enumerable.Range(0, v.People.Count).Select(i => JobOrder[i % JobOrder.Length]).ToList();
+        if (v.DigWork && v.People.Count >= PeopleForDigger && v.Stores.FoodDays(v.People.Count, v.SatietyPerDay) >= FoodEmergencyDays)
+            want[3] = Jobs.Digger;
         // People who can't change (pinned, or changed lately) hold their jobs first, so the rest fill what's left
         foreach (var p in v.People.Where(p => !CanChangeJob(p, v))) want.Remove(p.Job);
         var free = new List<NpcData>();

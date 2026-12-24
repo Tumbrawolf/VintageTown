@@ -105,6 +105,13 @@ Check("three idle people cover three jobs", idle.Select(c => c.Job).ToHashSet().
 var doubled = Adviser.JobChanges(Town(30, new[] { "farmer", "farmer", "farmer", "farmer" }));
 Check("too many farmers: two move, two stay", doubled.Count == 2 && doubled.Select(c => c.Person.Id).Distinct().Count() == 2 && doubled.Select(c => c.Job).ToHashSet().SetEquals(new[] { "gatherer", "woodcutter" }));
 
+var eight = new[] { "farmer", "gatherer", "woodcutter", "farmer", "gatherer", "farmer", "gatherer", "woodcutter" };
+TownView WithDig(TownView t, bool dig) => new TownView { People = t.People, Stores = t.Stores, Season = t.Season, UsableBeds = t.UsableBeds, StorageCount = t.StorageCount, FieldPlots = t.FieldPlots, DigWork = dig };
+Check("with digging to do, a farmer's slot becomes a digger", Adviser.JobChanges(WithDig(Town(30, eight), true)).Count(c => c.Job == "digger") == 1);
+Check("no digger without digging", Adviser.JobChanges(WithDig(Town(30, eight), false)).Count == 0);
+Check("a tiny town doesn't spare a digger", Adviser.JobChanges(WithDig(Town(30, new[] { "farmer", "gatherer", "woodcutter" }), true)).Count == 0);
+Check("none while food is short", Adviser.JobChanges(WithDig(Town(1, eight), true)).Count == 0);
+
 // ---- Moods
 double Settle(double nature, double life, double company = 50, double steady = 1, double from = 50, int days = 200)
 { double m = from; for (int i = 0; i < days; i++) m = Moods.NextDay(m, nature, life, company, steady); return m; }

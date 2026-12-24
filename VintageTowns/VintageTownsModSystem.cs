@@ -127,6 +127,7 @@ public class VintageTownsModSystem : ModSystem
             Roads = new RoadWork(api, GameIds, Reservations);
             Cover = new IdleCover(this);
             Piles = new Piles(api);
+            Books.DigWork = town => Piles.WantsRaw(town, "game:soil") || Roads.HasWork(town);
             Stakes = new Stakes(api);
             SiteWork = new SiteWork(api, Reservations);
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);

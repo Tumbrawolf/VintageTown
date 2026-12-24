@@ -33,6 +33,9 @@ public class TownBooks
     private readonly Dictionary<AssetLocation, string?> categoryOf = new();
     private readonly Dictionary<string, (int day, Season season)> seasons = new();
 
+    /// <summary>Whether a town has digging to do; set once the pile and road work exist.</summary>
+    public System.Func<TownData, bool>? DigWork { get; set; }
+
     public TownBooks(ICoreServerAPI api, TownsConfig config)
     {
         this.api = api;
@@ -147,6 +150,7 @@ public class TownBooks
             HeldTools = held,
             Today = api.World.Calendar.TotalDays,
             LastLossDay = town.LastLossDay,
+            DigWork = DigWork?.Invoke(town) == true,
         };
     }
 
