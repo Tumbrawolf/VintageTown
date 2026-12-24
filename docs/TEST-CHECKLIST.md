@@ -240,6 +240,6 @@ decides whether the planner is ready to start handing out jobs.
 **Builder: walls and doors** (step 12, second part). Needs the floor laid, and planks or soil in the pile or chests; for doors, a crude door or 4+ logs, 6+ sticks and an axe.
 - [ ] Walls go up one layer at a time, built from outside; nobody ends up inside a wall
 - [ ] With planks in store the walls are plank blocks (4 planks each); without, rammed earth
-- [ ] Corner stakes move one block out as the corners go up
+- [ ] The stakes stand one block outside the corners, out of the way
 - [ ] Two doors, one in each long side, facing outwards, both open and close by hand
 - [ ] `Where the stakes are` shows walls up and doors hung

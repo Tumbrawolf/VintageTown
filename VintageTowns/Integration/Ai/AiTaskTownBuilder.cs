@@ -299,8 +299,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
             case Step.Door:
             {
                 if (wall == null) return false;
-                double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z;
-                if (!working && !reached && dx * dx + dz * dz > 2.6 * 2.6) return true;
+                // Only from the spot outside: being near enough from indoors is not good enough
+                if (!working && !Arrived(1.8)) return true;
                 Work();
                 workTime += dt * pace;
                 if (workTime < workSeconds) return true;

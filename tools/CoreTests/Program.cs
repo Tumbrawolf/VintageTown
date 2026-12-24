@@ -575,6 +575,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var south = VintageTowns.Core.Building.Footprint.Longhouse(site, VintageTowns.Core.Layout.Facing.South);
     var west = VintageTowns.Core.Building.Footprint.Longhouse(site, VintageTowns.Core.Layout.Facing.West);
     Check("the long side faces the way the site does", south.Width == 13 && south.Depth == 7 && west.Width == 7 && west.Depth == 13);
+    Check("the stakes stand outside the footprint", VintageTowns.Core.Building.Footprint.StakeSpots(south).All(c => !south.Contains(c.x, c.z)));
     Check("the longhouse stands inside the civic site", VintageTowns.Core.Building.Footprint.Corners(south).Concat(VintageTowns.Core.Building.Footprint.Corners(west)).All(c => site.Contains(c.x, c.z)));
 }
 

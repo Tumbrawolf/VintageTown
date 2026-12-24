@@ -18,5 +18,8 @@ public static class Footprint
         return new Rect(site.X + (site.Width - w) / 2, site.Z + (site.Depth - d) / 2, w, d);
     }
 
+    /// <summary>Where the stakes stand: one block out from each corner, so they are never where a wall goes.</summary>
+    public static (int x, int z)[] StakeSpots(Rect r) => new[] { (r.X - 1, r.Z - 1), (r.MaxX + 1, r.Z - 1), (r.X - 1, r.MaxZ + 1), (r.MaxX + 1, r.MaxZ + 1) };
+
     public static (int x, int z)[] Corners(Rect r) => new[] { (r.X, r.Z), (r.MaxX, r.Z), (r.X, r.MaxZ), (r.MaxX, r.MaxZ) };
 }

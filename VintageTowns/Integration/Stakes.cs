@@ -27,7 +27,7 @@ public class Stakes
         var ba = api.World.BlockAccessor;
         var area = Footprint.Longhouse(civic, layout.CivicFaces);
         var spots = new List<BlockPos>();
-        foreach (var (x, z) in Footprint.Corners(area))
+        foreach (var (x, z) in Footprint.StakeSpots(area))
         {
             var p = new BlockPos(x, 0, z);
             if (ba.GetChunkAtBlockPos(p) == null) return "The civic site is not loaded. Stand nearer to it.";

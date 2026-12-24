@@ -140,6 +140,7 @@ public class SiteWork
         if (shells.TryGetValue(town.Id, out var c) && now - c.at < RescanMs) return (c.walls, c.doors, c.built, c.blocked);
         var ba = api.World.BlockAccessor;
         int built = 0, blocked = 0, level = LevelOf(site);
+        MoveStakesOut(site);
         var area = AreaOf(site);
         if (level != 0)
         {
@@ -186,6 +187,7 @@ public class SiteWork
     {
         var site = town.Site!;
         var (dx, dz) = WallPlan.Outward(AreaOf(site), at.X, at.Z);
+        if (dx != 0) dz = 0;
         int y = (GroundAt(at.X + dx, at.Z + dz, site.Level) ?? site.Level) + 1;
         return new BlockPos(at.X + dx, y, at.Z + dz);
     }
@@ -202,32 +204,35 @@ public class SiteWork
         var there = ba.GetBlock(p);
         Invalidate(town);
         if (IsBuilt(there) || !(RoadWork.Clearable(there) || IsStake(there))) return false;
-        if (IsStake(there)) MoveStake(site, p);
+        MoveStakesOut(site);
         ba.SetBlock(block.BlockId, p);
         ba.TriggerNeighbourBlockUpdate(p);
         return true;
     }
 
-    private void MoveStake(BuildSiteData site, BlockPos p)
+    /// <summary>Stakes left standing on a corner of the footprint (sites staked before they stood outside it) are moved one block out.</summary>
+    private void MoveStakesOut(BuildSiteData site)
     {
+        if (site.Level == 0) return;
         var ba = api.World.BlockAccessor;
-        int i = site.Stakes.FindIndex(s => s.X == p.X && s.Y == p.Y && s.Z == p.Z);
-        if (i < 0) return;
-        var stake = ba.GetBlock(p);
-        var (dx, dz) = WallPlan.Outward(AreaOf(site), p.X, p.Z);
-        ba.SetBlock(0, p);
-        if (GroundAt(p.X + dx, p.Z + dz, site.Level) is { } ground)
+        var area = AreaOf(site);
+        var corners = Footprint.Corners(area);
+        var spots = Footprint.StakeSpots(area);
+        for (int i = 0; i < site.Stakes.Count; i++)
         {
-            var to = new BlockPos(p.X + dx, ground + 1, p.Z + dz);
-            var b = ba.GetBlock(to);
-            if (RoadWork.Clearable(b))
-            {
-                ba.SetBlock(stake.BlockId, to);
-                site.Stakes[i] = new BlockCoord(to.X, to.Y, to.Z);
-                return;
-            }
+            var s = site.Stakes[i];
+            int c = Array.IndexOf(corners, (s.X, s.Z));
+            if (c < 0) continue;
+            var was = new BlockPos(s.X, s.Y, s.Z);
+            var (x, z) = spots[c];
+            if (ba.GetChunkAtBlockPos(was) == null || GroundAt(x, z, site.Level) is not { } ground) continue;
+            var to = new BlockPos(x, ground + 1, z);
+            var stake = api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-building"));
+            if (stake == null || !RoadWork.Clearable(ba.GetBlock(to))) continue;   // tried again at the next look
+            if (IsStake(ba.GetBlock(was))) ba.SetBlock(0, was);
+            ba.SetBlock(stake.BlockId, to);
+            site.Stakes[i] = new BlockCoord(to.X, to.Y, to.Z);
         }
-        site.Stakes.RemoveAt(i);
     }
 
     /// <summary>
@@ -322,23 +327,11 @@ public class SiteWork
                 ba.SetBlock(packed.BlockId, p);
             }
 
-        int stake = site.Stakes.FindIndex(s => s.X == cell.Pos.X && s.Z == cell.Pos.Z);
         for (int i = 1; i <= Clear; i++)
         {
             p.Y = level + i;
             if (ba.GetBlock(p).Id != 0 && !IsBuilt(ba.GetBlock(p))) ba.SetBlock(0, p);
         }
-        if (stake >= 0 && api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-building")) is { } marker)
-        {
-            // A corner stake stays, standing on the new floor
-            var old = site.Stakes[stake];
-            var was = new BlockPos(old.X, old.Y, old.Z);
-            if (old.Y != level + 1 && IsStake(ba.GetBlock(was))) ba.SetBlock(0, was);
-            p.Y = level + 1;
-            ba.SetBlock(marker.BlockId, p);
-            site.Stakes[stake] = new BlockCoord(p.X, p.Y, p.Z);
-        }
-
         int left = cell.Earth;
         foreach (var slot in earth)
         {
