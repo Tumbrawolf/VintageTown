@@ -66,7 +66,7 @@ public class Stakes
     {
         if (town.Site is not { } site) return $"{town.Name} has no staked site.";
         var area = new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth);
-        int low = site.Stakes.Min(s => s.Y), high = site.Stakes.Max(s => s.Y);
+        int low = site.Stakes.Count == 0 ? 0 : site.Stakes.Min(s => s.Y), high = site.Stakes.Count == 0 ? 0 : site.Stakes.Max(s => s.Y);
         return $"The {site.Building} is staked out: {Footprint.LonghouseWidth} by {Footprint.LonghouseLength}, {area}, door to the {((Facing)site.Faces).ToString().ToLowerInvariant()}.\n"
             + "Stakes at " + string.Join("; ", site.Stakes) + ".\n"
             + (high == low ? "The corners are level." : $"The corners differ by {high - low} block(s): the ground is levelled before building.");

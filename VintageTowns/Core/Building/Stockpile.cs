@@ -33,7 +33,7 @@ public static class Stockpile
     /// </summary>
     public static readonly IReadOnlyList<Part> Longhouse = new List<Part>
     {
-        new("game:rammed-light-plain", 108, false),     // walls (whether a part lies in a ground stack is read from the game, not set here)
+        new("game:rammed-light-plain", WallPlan.LonghouseBlocks, false),     // walls (whether a part lies in a ground stack is read from the game, not set here)
         new("game:slantedroofing-thatch-east-free", 84, false),
         new("game:slantedroofingridge-thatch-ns-free", 12, false),
         new("game:slantedroofingtip-thatch-free", 2, false),
@@ -46,7 +46,7 @@ public static class Stockpile
     /// rammed earth otherwise (made from soil with no metal; it waits in the pile chest).
     /// </summary>
     public static IReadOnlyList<Part> LonghouseFor(bool planks) =>
-        planks ? Longhouse.Select(p => p.Code == "game:rammed-light-plain" ? new Part("game:plank-*", p.Count, false) : p).ToList() : Longhouse;
+        planks ? Longhouse.Select(p => p.Code == "game:rammed-light-plain" ? new Part("game:plank-*", p.Count * WallPlan.PlanksPerBlock, false) : p).ToList() : Longhouse;
 
     public static StockPlan Plan(IReadOnlyList<Part> parts, IReadOnlyDictionary<string, int> pile,
         IReadOnlyDictionary<string, int> onTheWay, IReadOnlyDictionary<string, int> store, ISet<string>? tools = null)

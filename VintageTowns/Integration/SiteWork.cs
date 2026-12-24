@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
+using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Building;
 using VintageTowns.Core.Data;
@@ -34,10 +36,14 @@ public class SiteWork
     }
 
     private static string KeyOf(BlockPos p) => $"site:{p.X},{p.Z}";
-    public void Invalidate(TownData town) => cache.Remove(town.Id);
+    public void Invalidate(TownData town) { cache.Remove(town.Id); shells.Remove(town.Id); }
 
     private static bool IsStake(Block b) => b.Code is { Domain: "vintagetowns", Path: "workmarker-building" };
     private static bool IsFloor(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
+    /// <summary>What the builder has put up: never counted as ground or cleared away.</summary>
+    private static bool IsBuilt(Block b) => b.Code is { Domain: "game" } c
+        && (c.Path.StartsWith("planks-") || c.Path.StartsWith("rammed-") || c.Path.StartsWith("door-") || c.Path.StartsWith("multiblock-"));
+    private static bool Stays(Block b) => IsStake(b) || IsBuilt(b);
     private static bool Soil(Block b) => RoadWork.Paveable(b) || IsFloor(b);
 
     private static Rect AreaOf(BuildSiteData s) => new(s.Area.X, s.Area.Z, s.Area.Width, s.Area.Depth);
@@ -52,7 +58,7 @@ public class SiteWork
         {
             p.Y = y;
             var b = ba.GetBlock(p);
-            if (!RoadWork.Clearable(b) && !IsStake(b)) return y;
+            if (!RoadWork.Clearable(b) && !Stays(b)) return y;
         }
         return null;
     }
@@ -89,7 +95,7 @@ public class SiteWork
         for (int i = 1; i <= Clear; i++)
         {
             var b = ba.GetBlock(floor.UpCopy(i));
-            if (b.Id != 0 && !IsStake(b)) clear = false;
+            if (b.Id != 0 && !Stays(b)) clear = false;
         }
         done = floored && ground == level && clear;
         return new FloorCell(floor, ground, FloorPlan.Earth(ground, level, floored));
@@ -114,7 +120,148 @@ public class SiteWork
         return (cells, blocked, total);
     }
 
-    public bool HasWork(TownData town) => town.Site != null && Remaining(town).cells.Count > 0;
+    public bool HasWork(TownData town)
+    {
+        if (town.Site == null) return false;
+        if (Remaining(town).cells.Count > 0) return true;
+        var (walls, doors, _, _) = Shell(town);
+        return walls.Count > 0 || doors.Count > 0;
+    }
+
+    private readonly Dictionary<string, (long at, List<BlockPos> walls, List<(BlockPos pos, Facing outward)> doors, int built, int blocked)> shells = new();
+
+    /// <summary>The wall blocks (lowest first) and doors still to be put up, from what is really standing.</summary>
+    public (List<BlockPos> walls, List<(BlockPos pos, Facing outward)> doors, int built, int blocked) Shell(TownData town)
+    {
+        var walls = new List<BlockPos>();
+        var doors = new List<(BlockPos, Facing)>();
+        if (town.Site is not { } site) return (walls, doors, 0, 0);
+        long now = api.World.ElapsedMilliseconds;
+        if (shells.TryGetValue(town.Id, out var c) && now - c.at < RescanMs) return (c.walls, c.doors, c.built, c.blocked);
+        var ba = api.World.BlockAccessor;
+        int built = 0, blocked = 0, level = LevelOf(site);
+        var area = AreaOf(site);
+        if (level != 0)
+        {
+            foreach (var (x, up, z) in WallPlan.Walls(area, (Facing)site.Faces))
+            {
+                var p = new BlockPos(x, level + up, z);
+                if (ba.GetChunkAtBlockPos(p) == null) continue;
+                var b = ba.GetBlock(p);
+                if (IsBuilt(b)) built++;
+                else if ((RoadWork.Clearable(b) || IsStake(b)) && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0) walls.Add(p);
+                else blocked++;
+            }
+            foreach (var (x, z, outward) in WallPlan.DoorsOf(area, (Facing)site.Faces))
+            {
+                var p = new BlockPos(x, level + 1, z);
+                if (ba.GetChunkAtBlockPos(p) == null) continue;
+                var low = ba.GetBlock(p);
+                if (low.Code?.Path.StartsWith("door-") == true) continue;
+                if (RoadWork.Clearable(low) && RoadWork.Clearable(ba.GetBlock(p.UpCopy()))) doors.Add((p, outward));
+                else blocked++;
+            }
+        }
+        shells[town.Id] = (now, walls, doors, built, blocked);
+        return (walls, doors, built, blocked);
+    }
+
+    /// <summary>The next wall block of the lowest unfinished layer, nearest first, reserved for this builder.</summary>
+    public BlockPos? NextWall(TownData town, string owner, Vec3d from)
+    {
+        var walls = Shell(town).walls;
+        if (walls.Count == 0) return null;
+        long now = api.World.ElapsedMilliseconds;
+        int layer = walls.Min(p => p.Y);
+        var pos = walls.Where(p => p.Y == layer && !reservations.IsTakenByOther(WallKey(p), owner, now))
+            .OrderBy(p => from.SquareDistanceTo(p.X + 0.5, p.Y, p.Z + 0.5)).FirstOrDefault();
+        if (pos != null) reservations.TryReserve(WallKey(pos), owner, now, ReserveMs);
+        return pos;
+    }
+
+    private static string WallKey(BlockPos p) => $"wall:{p.X},{p.Y},{p.Z}";
+
+    /// <summary>The ground beside a column of the outline: where the builder stands, outside, so nobody is walled in.</summary>
+    public BlockPos StandBy(TownData town, BlockPos at)
+    {
+        var site = town.Site!;
+        var (dx, dz) = WallPlan.Outward(AreaOf(site), at.X, at.Z);
+        int y = (GroundAt(at.X + dx, at.Z + dz, site.Level) ?? site.Level) + 1;
+        return new BlockPos(at.X + dx, y, at.Z + dz);
+    }
+
+    /// <summary>Whether a person or animal is where a block would go.</summary>
+    public bool Occupied(BlockPos p) => api.World.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 3, 3, e => e is EntityAgent { Alive: true })
+        .Any(e => Math.Abs(e.Pos.X - p.X - 0.5) < 0.8 && Math.Abs(e.Pos.Z - p.Z - 0.5) < 0.8 && e.Pos.Y < p.Y + 1 && e.Pos.Y + e.SelectionBox.Height > p.Y);
+
+    /// <summary>Puts one wall block up. A corner stake in the way moves one block out.</summary>
+    public bool PlaceWall(TownData town, BlockPos p, Block block)
+    {
+        if (town.Site is not { } site || Occupied(p)) return false;
+        var ba = api.World.BlockAccessor;
+        var there = ba.GetBlock(p);
+        Invalidate(town);
+        if (IsBuilt(there) || !(RoadWork.Clearable(there) || IsStake(there))) return false;
+        if (IsStake(there)) MoveStake(site, p);
+        ba.SetBlock(block.BlockId, p);
+        ba.TriggerNeighbourBlockUpdate(p);
+        return true;
+    }
+
+    private void MoveStake(BuildSiteData site, BlockPos p)
+    {
+        var ba = api.World.BlockAccessor;
+        int i = site.Stakes.FindIndex(s => s.X == p.X && s.Y == p.Y && s.Z == p.Z);
+        if (i < 0) return;
+        var stake = ba.GetBlock(p);
+        var (dx, dz) = WallPlan.Outward(AreaOf(site), p.X, p.Z);
+        ba.SetBlock(0, p);
+        if (GroundAt(p.X + dx, p.Z + dz, site.Level) is { } ground)
+        {
+            var to = new BlockPos(p.X + dx, ground + 1, p.Z + dz);
+            var b = ba.GetBlock(to);
+            if (RoadWork.Clearable(b))
+            {
+                ba.SetBlock(stake.BlockId, to);
+                site.Stakes[i] = new BlockCoord(to.X, to.Y, to.Z);
+                return;
+            }
+        }
+        site.Stakes.RemoveAt(i);
+    }
+
+    /// <summary>
+    /// Hangs a door facing outwards. The game's own placing wants a player (it reads which way they look), so the door is set, turned and
+    /// completed here the same way the game does it after that.
+    /// </summary>
+    public bool PlaceDoor(TownData town, BlockPos p, Facing outward, ItemStack door)
+    {
+        var ba = api.World.BlockAccessor;
+        Invalidate(town);
+        if (Occupied(p) || Occupied(p.UpCopy()) || door.Block is not { } block) return false;
+        if (!RoadWork.Clearable(ba.GetBlock(p)) || !RoadWork.Clearable(ba.GetBlock(p.UpCopy()))) return false;
+        ba.SetBlock(0, p.UpCopy());
+        try
+        {
+            ba.SetBlock(block.BlockId, p, door);
+            var be = ba.GetBlockEntity(p);
+            var leaf = be?.GetBehavior<BEBehaviorDoor>();
+            var behavior = block.GetBehavior<BlockBehaviorDoor>();
+            var setup = typeof(BEBehaviorDoor).GetMethod("SetupRotationsAndColSelBoxes", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            if (leaf == null || behavior == null || setup == null) throw new InvalidOperationException("this game's doors are not as expected");
+            leaf.RotateYRad = outward switch { Facing.South => 0f, Facing.East => GameMath.PIHALF, Facing.North => GameMath.PI, _ => -GameMath.PIHALF };
+            setup.Invoke(leaf, new object[] { true });
+            behavior.placeMultiblockParts(api.World, p);
+            be!.MarkDirty(true);
+            return true;
+        }
+        catch (Exception e)
+        {
+            api.Logger.Warning("[VintageTowns] Could not hang a door at {0}: {1}", p, e.InnerException?.Message ?? e.Message);
+            ba.SetBlock(0, p);
+            return false;
+        }
+    }
 
     /// <summary>Packed earth the floor still takes.</summary>
     public int EarthNeeded(TownData town) => Remaining(town).cells.Sum(c => c.Earth);
@@ -179,7 +326,7 @@ public class SiteWork
         for (int i = 1; i <= Clear; i++)
         {
             p.Y = level + i;
-            if (ba.GetBlock(p).Id != 0) ba.SetBlock(0, p);
+            if (ba.GetBlock(p).Id != 0 && !IsBuilt(ba.GetBlock(p))) ba.SetBlock(0, p);
         }
         if (stake >= 0 && api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-building")) is { } marker)
         {
@@ -205,12 +352,18 @@ public class SiteWork
         return true;
     }
 
+    private string DescribeShell(TownData town)
+    {
+        var (walls, doors, built, blocked) = Shell(town);
+        return $"Walls: {built} of {WallPlan.LonghouseBlocks} blocks up, {walls.Count} to go, {blocked} spot(s) in the way. Doors: {WallPlan.Doors - doors.Count} of {WallPlan.Doors}.";
+    }
+
     public string Describe(TownData town)
     {
         if (town.Site is not { } site) return "";
         var (cells, blocked, total) = Remaining(town);
         string who = town.Npcs.FirstOrDefault(n => n.Id == site.BuilderId)?.Name ?? "nobody yet";
         return $"Floor: {total - cells.Count - blocked} of {total} columns done, {cells.Count} to do ({cells.Sum(c => c.Earth)} packed earth), "
-            + $"{blocked} left alone (rock, water, a trunk or too steep). Builder: {(cells.Count > 0 ? who : "not needed")}.";
+            + $"{blocked} left alone (rock, water, a trunk or too steep).\n{DescribeShell(town)}\nBuilder: {(HasWork(town) ? who : "not needed")}.";
     }
 }

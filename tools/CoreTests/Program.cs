@@ -588,6 +588,18 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("every column of the footprint is floored", VintageTowns.Core.Building.FloorPlan.Cells(new VintageTowns.Core.Layout.Rect(0, 0, 7, 13)).Count() == 91);
 }
 
+// ---- walls and doors (0.1c-2) ----
+{
+    Console.WriteLine("\nWalls");
+    var r = new VintageTowns.Core.Layout.Rect(0, 0, 13, 7);
+    var walls = VintageTowns.Core.Building.WallPlan.Walls(r, VintageTowns.Core.Layout.Facing.South).ToList();
+    var doors = VintageTowns.Core.Building.WallPlan.DoorsOf(r, VintageTowns.Core.Layout.Facing.South);
+    Check("walls are three high round the outline, less two doorways", walls.Count == 104 && walls.Count == VintageTowns.Core.Building.WallPlan.LonghouseBlocks);
+    Check("a door in the middle of each long side, the front one on the facing side", doors.Length == 2 && doors[0].x == 6 && doors[0].z == 6 && doors[1].z == 0);
+    Check("the lowest layer comes first", walls.First().up == 1 && walls.Last().up == 3);
+    Check("nothing is put in a doorway below its top", !walls.Any(w => w.up <= 2 && doors.Any(d => d.x == w.x && d.z == w.z)));
+}
+
 // ---- stockpile (0.1c-1 step 9) ----
 {
     Console.WriteLine("\nStockpile");
@@ -606,7 +618,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
 
     var walls = VintageTowns.Core.Building.Stockpile.LonghouseFor(true);
     Check("with a saw or planks the walls are planks, otherwise rammed earth",
-        walls.Any(w => w.Code == "game:plank-*" && w.Count == 108) && !walls.Any(w => w.Code == "game:rammed-light-plain")
+        walls.Any(w => w.Code == "game:plank-*" && w.Count == 416) && !walls.Any(w => w.Code == "game:rammed-light-plain")
         && VintageTowns.Core.Building.Stockpile.LonghouseFor(false).Any(w => w.Code == "game:rammed-light-plain"));
     var plankParts = new List<VintageTowns.Core.Building.Part> { new("game:plank-*", 24, false) };
     var noSaw = VintageTowns.Core.Building.Stockpile.Plan(plankParts, none, none, new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 5 });

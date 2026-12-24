@@ -5,23 +5,25 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using VintageTowns.Core;
+using VintageTowns.Core.Building;
 using VintageTowns.Core.Crafting;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
 using VintageTowns.Integration.Crafting;
 using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration.Ai;
 
 /// <summary>
-/// The builder's day (decision 409, first part): level the staked site and lay its floor, with packed earth taken from the pile or the
-/// chests, packed on the spot from soil when there is none (decision 403).
+/// The builder's day (decisions 409 and 410): level the staked site and lay its floor, then put up the walls a layer at a time and hang
+/// the doors. Goods come from the pile or the chests; what is missing is made on the spot from what there is (decision 403).
 /// </summary>
 public class AiTaskTownBuilder : AiTaskTownBase
 {
     public const string Code = "vintagetowns-builder";
     private const int EarthCarried = 24;
 
-    private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay }
+    private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay, Fetch, Make, Wall, Door }
 
     private readonly double bedtimeHour, wakeHour;
     private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
@@ -31,6 +33,11 @@ public class AiTaskTownBuilder : AiTaskTownBase
     private Step step;
     private BlockCoord target;
     private FloorCell? cell;
+    private BlockPos? wall;                    // the wall block or door being put up
+    private Facing doorFaces;
+    private System.Func<ItemStack, bool> wanted = _ => false;   // what a fetch is after
+    private int wantedCount;
+    private Recipe? making;
     private bool working;
     private float workTime;
     private List<string> workAnims = new();
@@ -69,6 +76,68 @@ public class AiTaskTownBuilder : AiTaskTownBase
         return TownStorage.FindNearest(world, town, from, match)?.storage;
     }
 
+    private static bool IsRammed(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
+    private static bool IsDoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path == "door-crude";
+    private static bool IsPlank(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("plank-");
+
+    private static int Held(EntityTownsperson tp, System.Func<ItemStack, bool> match) =>
+        tp.Carry!.Where(s => !s.Empty && match(s.Itemstack)).Sum(s => s.StackSize);
+
+    /// <summary>A wood this person holds enough planks of for one wall block, or null.</summary>
+    private static string? PlankWood(IEnumerable<ItemSlot> slots) => slots.Where(s => !s.Empty && IsPlank(s.Itemstack))
+        .GroupBy(s => s.Itemstack.Collectible.Code.Path.Substring("plank-".Length))
+        .FirstOrDefault(g => g.Sum(s => s.StackSize) >= WallPlan.PlanksPerBlock)?.Key;
+
+    private bool Fetch(BlockCoord from, System.Func<ItemStack, bool> match, int count, string what)
+    {
+        wanted = match;
+        wantedCount = count;
+        return Go(Step.Fetch, from, $"fetching {what} from storage at {from}");
+    }
+
+    private BlockCoord Here() => new((int)System.Math.Floor(entity.Pos.X), (int)System.Math.Floor(entity.Pos.Y), (int)System.Math.Floor(entity.Pos.Z));
+
+    /// <summary>The next move towards a wall block in hand: planks of one wood first, then rammed earth, else make rammed earth.</summary>
+    private bool? GetWallBlock(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        // Planks: the pile first, then each chest, for a wood there is enough of
+        var places = new List<BlockCoord>();
+        if (town.Pile != null) places.Add(town.Pile.Chest);
+        places.AddRange(town.Storage.OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)));
+        foreach (var place in places)
+            if (TownStorage.Inventory(world, place) is { } inv && PlankWood(inv) is { } wood)
+                return Fetch(place, s => s.Collectible.Code.Path == "plank-" + wood, 32, $"{wood} planks for the walls");
+        if (Source(town, from, IsRammed) is { } rammed) return Fetch(rammed, IsRammed, 16, "rammed earth for the walls");
+
+        var recipe = Recipes.Find("rammed")!;
+        if (TownCrafting.Ready(tp, recipe)) { making = recipe; return Go(Step.Make, Here(), "ramming earth for the walls"); }
+        if (Source(town, from, RoadWork.IsEarth) is { } earth) return Fetch(earth, RoadWork.IsEarth, EarthCarried, "packed earth to ram for the walls");
+        return PackSoil(town, tp, from);
+    }
+
+    /// <summary>Packed earth from soil: pack what is carried, else fetch some. Null when there is no soil either.</summary>
+    private bool? PackSoil(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        if (Held(tp, IsPackable) >= PackRecipe.Inputs[0].Quantity && TownCrafting.Ready(tp, PackRecipe))
+            return Go(Step.Pack, Here(), "packing earth");
+        if (Source(town, from, IsPackable) is { } dirt) return Go(Step.FetchSoil, dirt, $"fetching soil to pack at {dirt}");
+        return null;
+    }
+
+    /// <summary>The next move towards a door in hand: take one, or fetch what it is made of and make it.</summary>
+    private bool? GetDoor(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        if (Source(town, from, IsDoor) is { } ready) return Fetch(ready, IsDoor, 1, "a door");
+        var recipe = Recipes.Find("door")!;
+        if (TownCrafting.Ready(tp, recipe)) { making = recipe; return Go(Step.Make, Here(), "making a door"); }
+        foreach (var (need, missing) in Recipes.Missing(recipe, TownCrafting.InBag(tp)))
+            return Source(town, from, s => need.Matches(TownCrafting.CodeOf(s))) is { } source
+                ? Fetch(source, s => need.Matches(TownCrafting.CodeOf(s)), missing, "what a door is made of") : null;
+        // Everything but the tool is in hand
+        return Source(town, from, s => TownCrafting.IsTool(s, recipe.Tool!)) is { } tool
+            ? Fetch(tool, s => TownCrafting.IsTool(s, recipe.Tool!), 1, "an axe to make the door") : null;
+    }
+
     private bool Deliver(TownData town, Vec3d from, ItemSlot load)
     {
         if (TownStorage.FindNearestWithRoomFor(world, town, from, load) is not { } shelf) return Doing("carrying soil, but town storage is full", false);
@@ -93,22 +162,56 @@ public class AiTaskTownBuilder : AiTaskTownBase
             var load = tp.Carry.FirstOrDefault(s => !s.Empty);
             return load != null ? Deliver(town, from, load) : Doing("done working for the day", false);
         }
-        var spare = tp.Carry.FirstOrDefault(s => !s.Empty && !RoadWork.IsEarth(s.Itemstack) && !IsPackable(s.Itemstack));
+        // Soil nothing here uses goes back to storage when the bag is full
+        var spare = tp.Carry.FirstOrDefault(s => !s.Empty && !RoadWork.IsEarth(s.Itemstack) && !IsPackable(s.Itemstack)
+            && !IsPlank(s.Itemstack) && !IsRammed(s.Itemstack) && !IsDoor(s.Itemstack));
         if (tp.Carry.All(s => !s.Empty) && (spare ?? tp.Carry.FirstOrDefault(s => IsPackable(s.Itemstack))) is { } full) return Deliver(town, from, full);
+        if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing("the walls are up", false);
 
-        int earth = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).Sum(s => s.StackSize);
-        cell = site.Next(town, npc.Id, from, earth);
-        if (cell != null) return Go(Step.Lay, new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z), $"going to floor the site at {new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)}");
-        if (!site.HasWork(town)) return spare != null ? Deliver(town, from, spare) : Doing("the floor is laid", false);
-
-        // Out of earth: packed earth that is there, else soil to pack
-        if (Source(town, from, RoadWork.IsEarth) is { } packed) return Go(Step.FetchEarth, packed, $"fetching packed earth for the floor at {packed}");
-        int soil = tp.Carry.Where(s => IsPackable(s.Itemstack)).Sum(s => s.StackSize);
-        if (soil >= PackRecipe.Inputs[0].Quantity && TownCrafting.Ready(tp, PackRecipe))
-            return Go(Step.Pack, new BlockCoord((int)Math.Floor(from.X), (int)Math.Floor(from.Y), (int)Math.Floor(from.Z)), "packing earth for the floor");
-        if (Source(town, from, IsPackable) is { } dirt) return Go(Step.FetchSoil, dirt, $"fetching soil to pack for the floor at {dirt}");
+        string waiting;
+        cell = null;
+        wall = null;
+        if (site.Remaining(town).cells.Count > 0)          // 1. level and floor
+        {
+            cell = site.Next(town, npc.Id, from, Held(tp, RoadWork.IsEarth));
+            if (cell != null) return Go(Step.Lay, new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z), $"going to floor the site at {new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)}");
+            if (Source(town, from, RoadWork.IsEarth) is { } packed) return Go(Step.FetchEarth, packed, $"fetching packed earth for the floor at {packed}");
+            if (PackSoil(town, tp, from) is { } packing) return packing;
+            waiting = "waiting for soil or packed earth for the floor";
+        }
+        else if (site.Shell(town).walls.Count > 0)         // 2. walls, a layer at a time
+        {
+            bool inHand = PlankWood(tp.Carry) != null || Held(tp, IsRammed) > 0;
+            if (inHand)
+            {
+                wall = site.NextWall(town, npc.Id, from);
+                if (wall != null) return Outside(town, Step.Wall, "going to build the wall");
+                waiting = "waiting for others to finish this layer";
+            }
+            else if (GetWallBlock(town, tp, from) is { } getting) return getting;
+            else waiting = "waiting for planks, or soil for rammed earth, for the walls";
+        }
+        else                                              // 3. doors, last, so nobody is shut in
+        {
+            var (at, faces) = site.Shell(town).doors[0];
+            if (Held(tp, IsDoor) > 0)
+            {
+                wall = at;
+                doorFaces = faces;
+                return Outside(town, Step.Door, "going to hang a door");
+            }
+            if (GetDoor(town, tp, from) is { } getting) return getting;
+            waiting = "waiting for a door, or logs, sticks and an axe to make one";
+        }
         if (spare != null) return Deliver(town, from, spare);
-        return Doing(NoWork("waiting for soil or packed earth for the floor", Jobs.Builder), false);
+        return Doing(NoWork(waiting, Jobs.Builder), false);
+    }
+
+    /// <summary>Walk to the ground beside the wall, outside, and work on it from there.</summary>
+    private bool Outside(TownData town, Step next, string activity)
+    {
+        var by = Mod!.SiteWork!.StandBy(town, wall!);
+        return Go(next, new BlockCoord(by.X, by.Y, by.Z), $"{activity} at {new BlockCoord(wall!.X, wall.Y, wall.Z)}");
     }
 
     public override void StartExecute()
@@ -116,7 +219,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        if (step == Step.Pack) { reached = true; failed = false; return; }
+        if (step is Step.Pack or Step.Make) { reached = true; failed = false; return; }
         WalkTo(target, 1.6f);
     }
 
@@ -174,6 +277,38 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 Doing(message, false);
                 return false;
             }
+            case Step.Fetch:
+            {
+                if (!Arrived(2.5)) return true;
+                int got = TownStorage.Take(world, target, tp.Carry, wanted, System.Math.Max(0, wantedCount - Held(tp, wanted)));
+                tp.SaveCarry();
+                Doing($"took {got} item(s) for the building", false);
+                return false;
+            }
+            case Step.Make:
+            {
+                Work();
+                workTime += dt * pace;
+                if (workTime < workSeconds * 1.5f || making == null) return making != null;
+                var (_, message) = TownCrafting.Craft(world, tp, making);
+                tp.SaveCarry();
+                Doing(message, false);
+                return false;
+            }
+            case Step.Wall:
+            case Step.Door:
+            {
+                if (wall == null) return false;
+                double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z;
+                if (!working && !reached && dx * dx + dz * dz > 2.6 * 2.6) return true;
+                Work();
+                workTime += dt * pace;
+                if (workTime < workSeconds) return true;
+                bool up = step == Step.Door ? HangDoor(town, tp) : BuildWall(town, tp);
+                tp.SaveCarry();
+                Doing(up ? step == Step.Door ? "hung a door" : "put up a wall block" : "could not build there just now", false);
+                return false;
+            }
             default:
             {
                 if (cell == null) return false;
@@ -190,6 +325,33 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 return false;
             }
         }
+    }
+
+    /// <summary>One wall block from the bag: four planks of one wood, else a block of rammed earth.</summary>
+    private bool BuildWall(TownData town, EntityTownsperson tp)
+    {
+        string? wood = PlankWood(tp.Carry!);
+        var block = wood != null ? world.GetBlock(new AssetLocation("game:planks-" + wood + "-ud"))
+            : tp.Carry!.FirstOrDefault(s => IsRammed(s.Itemstack))?.Itemstack.Block;
+        if (block == null || Mod?.SiteWork?.PlaceWall(town, wall!, block) != true) return false;
+        int left = wood != null ? WallPlan.PlanksPerBlock : 1;
+        foreach (var slot in tp.Carry!.Where(s => !s.Empty && (wood != null ? s.Itemstack.Collectible.Code.Path == "plank-" + wood : IsRammed(s.Itemstack))).ToList())
+        {
+            int take = System.Math.Min(left, slot.StackSize);
+            slot.TakeOut(take);
+            slot.MarkDirty();
+            if ((left -= take) == 0) break;
+        }
+        return true;
+    }
+
+    private bool HangDoor(TownData town, EntityTownsperson tp)
+    {
+        var slot = tp.Carry!.FirstOrDefault(s => IsDoor(s.Itemstack));
+        if (slot == null || Mod?.SiteWork?.PlaceDoor(town, wall!, doorFaces, slot.Itemstack) != true) return false;
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        return true;
     }
 
     public override void FinishExecute(bool cancelled)

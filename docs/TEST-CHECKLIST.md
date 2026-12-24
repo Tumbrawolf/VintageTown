@@ -236,3 +236,10 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] The four stakes stay at the corners, standing on the floor
 - [ ] With no packed earth the builder fetches soil and packs it
 - [ ] The count of columns to do falls; when done the builder goes back to their own job
+
+**Builder: walls and doors** (step 12, second part). Needs the floor laid, and planks or soil in the pile or chests; for doors, a crude door or 4+ logs, 6+ sticks and an axe.
+- [ ] Walls go up one layer at a time, built from outside; nobody ends up inside a wall
+- [ ] With planks in store the walls are plank blocks (4 planks each); without, rammed earth
+- [ ] Corner stakes move one block out as the corners go up
+- [ ] Two doors, one in each long side, facing outwards, both open and close by hand
+- [ ] `Where the stakes are` shows walls up and doors hung

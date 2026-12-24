@@ -38,7 +38,17 @@ public class Piles
     {
         var parts = Stockpile.LonghouseFor(WallsArePlanks(town));
         // A staked site also needs packed earth for its floor, and needs it first (decision 409)
-        int floor = api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.EarthNeeded(town) ?? 0;
+        var work = api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork;
+        int floor = work?.EarthNeeded(town) ?? 0;
+        if (town.Site != null && work != null)
+        {
+            // Walls and doors already standing are no longer asked for
+            var (walls, doors, built, _) = work.Shell(town);
+            if (walls.Count + built > 0)
+                parts = parts.Select(p => p.Code == "game:rammed-light-plain" ? p with { Count = walls.Count }
+                    : p.Code == "game:plank-*" ? p with { Count = walls.Count * WallPlan.PlanksPerBlock }
+                    : p.Code == "game:door-crude" ? p with { Count = doors.Count } : p).Where(p => p.Count > 0).ToList();
+        }
         return floor > 0 ? parts.Prepend(new Part("game:packeddirt", floor, false)).ToList() : parts;
     }
 
