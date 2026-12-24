@@ -44,9 +44,9 @@ public class GameWalkWorld : IWalkWorld
 
         if (block.Climbable) return Cell.Ladder;
 
-        // Doors and gates. Crude doors can fall off when toggled (decision 92), so they are walls to us.
+        // Doors and gates, crude ones included: townspeople move them without the game's roll for breaking (decisions 92 and 411)
         if (path.StartsWith("door-") || path.StartsWith("door") && block.Class.Contains("Door") || path.Contains("fencegate") || path.Contains("gate-"))
-            return path.Contains("crude") ? Cell.Blocked : Cell.Door;
+            return Cell.Door;
         if (path.Contains("trapdoor")) return Cell.Blocked;
 
         // The upper half of a door is a separate multiblock part: it is the door if a door block sits next to it
@@ -56,7 +56,7 @@ public class GameWalkWorld : IWalkWorld
             {
                 var near = blocks.GetBlock(new BlockPos(x + dx, y + dy, z + dz));
                 string np = near?.Code?.Path ?? "";
-                if (np.StartsWith("door-") || np.Contains("fencegate")) return np.Contains("crude") ? Cell.Blocked : Cell.Door;
+                if (np.StartsWith("door-") || np.Contains("fencegate")) return Cell.Door;
             }
         }
 

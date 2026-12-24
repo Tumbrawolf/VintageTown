@@ -242,4 +242,5 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] With planks in store the walls are plank blocks (4 planks each); without, rammed earth
 - [ ] The stakes stand one block outside the corners, out of the way
 - [ ] Two doors, one in each long side, facing outwards, both open and close by hand
+- [ ] Townspeople walk through the crude doors, opening and closing them, and the doors never fall off
 - [ ] `Where the stakes are` shows walls up and doors hung

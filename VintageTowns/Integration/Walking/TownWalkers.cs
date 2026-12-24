@@ -341,7 +341,7 @@ public class TownWalkers
     {
         var b = api.World.BlockAccessor.GetBlock(bp);
         string path = b?.Code?.Path ?? "";
-        return b != null && (path.StartsWith("door-") || path.Contains("fencegate")) && !path.Contains("crude");
+        return b != null && (path.StartsWith("door-") || path.Contains("fencegate"));
     }
 
     private BEBehaviorDoor? DoorAt(BlockPos bp) => api.World.BlockAccessor.GetBlockEntity(bp)?.GetBehavior<BEBehaviorDoor>();
@@ -356,13 +356,31 @@ public class TownWalkers
         return path.Contains("opened") || path.Contains("-open");
     }
 
+    /// <summary>What the game's own toggle does after its roll for breaking: swing the leaf, update what is round it, tell the players.</summary>
+    private void SwingSafely(BEBehaviorDoor d, BlockPos bp, bool open)
+    {
+        const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var swing = typeof(BEBehaviorDoor).GetMethod("ToggleDoorWing", hidden) ?? throw new MissingMethodException("BEBehaviorDoor.ToggleDoorWing");
+        swing.Invoke(d, new object[] { open });
+        typeof(BEBehaviorDoor).GetMethod("UpdateNeighbors", hidden)?.Invoke(d, null);
+        if ((open ? d.doorBh?.OpenSound : d.doorBh?.CloseSound) is { } sound)
+            api.World.PlaySoundAt(sound, bp.X + 0.5, bp.InternalY + 0.5, bp.Z + 0.5, null, true, 32f, 1f);
+        d.Blockentity.MarkDirty(true);
+    }
+
     /// <summary>Sets a door open or shut with the door's own block-entity behaviour (the way the game does it for a player).</summary>
     private void SetDoor(BlockPos bp, bool open)
     {
         var d = DoorAt(bp);
         if (d == null) { Log($"no door behaviour at {bp}"); return; }
         if (d.Opened == open) return;
-        try { d.ToggleDoorState(null!, open); Log($"door at {bp}: now {(d.Opened ? "open" : "closed")}"); }
+        try
+        {
+            // A door that can break on use (the crude one) is swung without the game's roll: doors never break for townspeople (decision 92)
+            if ((api.World.BlockAccessor.GetBlock(bp).Attributes?["breakOnTriggerChance"].AsFloat(0f) ?? 0f) > 0f) SwingSafely(d, bp, open);
+            else d.ToggleDoorState(null!, open);
+            Log($"door at {bp}: now {(d.Opened ? "open" : "closed")}");
+        }
         catch (Exception e) { api.Logger.Warning("[VintageTowns walk] could not move door at {0}: {1}", bp, e.Message); }
     }
 
