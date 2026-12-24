@@ -3,13 +3,13 @@ using VintageTowns.Core.Layout;
 namespace VintageTowns.Core.Building;
 
 /// <summary>
-/// Where a building stands on its site (decision 408). The longhouse is 5 wide and 13 long (what the parts list builds: walls 3 high
+/// Where a building stands on its site (decision 408). The longhouse is 7 wide and 13 long (what the parts list builds: walls 3 high
 /// round that outline), in the middle of the civic site, with its long side and door towards the way the site faces. Provisional until
 /// the design is written (decision 374).
 /// </summary>
 public static class Footprint
 {
-    public const int LonghouseWidth = 5, LonghouseLength = 13;
+    public const int LonghouseWidth = 7, LonghouseLength = 13;
 
     public static Rect Longhouse(Rect site, Facing faces)
     {

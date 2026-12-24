@@ -574,7 +574,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var site = new VintageTowns.Core.Layout.Rect(100, 200, 20, 24);
     var south = VintageTowns.Core.Building.Footprint.Longhouse(site, VintageTowns.Core.Layout.Facing.South);
     var west = VintageTowns.Core.Building.Footprint.Longhouse(site, VintageTowns.Core.Layout.Facing.West);
-    Check("the long side faces the way the site does", south.Width == 13 && south.Depth == 5 && west.Width == 5 && west.Depth == 13);
+    Check("the long side faces the way the site does", south.Width == 13 && south.Depth == 7 && west.Width == 7 && west.Depth == 13);
     Check("the longhouse stands inside the civic site", VintageTowns.Core.Building.Footprint.Corners(south).Concat(VintageTowns.Core.Building.Footprint.Corners(west)).All(c => site.Contains(c.x, c.z)));
 }
 
@@ -596,7 +596,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
 
     var walls = VintageTowns.Core.Building.Stockpile.LonghouseFor(true);
     Check("with a saw or planks the walls are planks, otherwise rammed earth",
-        walls.Any(w => w.Code == "game:plank-*" && w.Count == 96) && !walls.Any(w => w.Code == "game:rammed-light-plain")
+        walls.Any(w => w.Code == "game:plank-*" && w.Count == 108) && !walls.Any(w => w.Code == "game:rammed-light-plain")
         && VintageTowns.Core.Building.Stockpile.LonghouseFor(false).Any(w => w.Code == "game:rammed-light-plain"));
     var plankParts = new List<VintageTowns.Core.Building.Part> { new("game:plank-*", 24, false) };
     var noSaw = VintageTowns.Core.Building.Stockpile.Plan(plankParts, none, none, new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 5 });

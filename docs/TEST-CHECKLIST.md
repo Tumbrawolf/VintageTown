@@ -227,5 +227,5 @@ decides whether the planner is ready to start handing out jobs.
 
 **Stake out** (step 11). Menu `Longhouse site`. Needs a planned town layout.
 - [ ] Stake out the longhouse: a red-cloth stake at each of four corners on the civic site; the reply gives size, door side and coordinates
-- [ ] The footprint is 5 by 13 and its long side faces the square
+- [ ] The footprint is 7 by 13 and its long side faces the square
 - [ ] Take the stakes up: all four go, and nothing else changes
