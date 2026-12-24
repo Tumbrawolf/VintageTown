@@ -3,7 +3,7 @@
 	code: "workmarker",
 	class: "VintageTowns.BlockWorkMarker",
 	variantgroups: [
-		{ code: "job", states: ["forestry", "farm", "gathering", "digging"] }
+		{ code: "job", states: ["forestry", "farm", "gathering", "digging", "building"] }
 	],
 	creativeinventory: { "general": ["*"] },
 	shape: { base: "vintagetowns:block/workmarker" },
@@ -23,6 +23,10 @@
 		"*-digging": {
 			wood: { base: "game:block/wood/debarked/oak" },
 			cloth: { base: "game:block/cloth/linen/orange" }
+		},
+		"*-building": {
+			wood: { base: "game:block/wood/debarked/oak" },
+			cloth: { base: "game:block/cloth/linen/red" }
 		}
 	},
 	blockmaterial: "Wood",

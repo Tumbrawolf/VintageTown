@@ -1,0 +1,15 @@
+using System.Collections.Generic;
+using ProtoBuf;
+
+namespace VintageTowns.Core.Data;
+
+/// <summary>A staked-out building: its footprint and the stake blocks at its corners (decisions 372, 379 and 408).</summary>
+[ProtoContract]
+public class BuildSiteData
+{
+    [ProtoMember(1)] public string Building { get; set; } = "longhouse";
+    [ProtoMember(2)] public RectData Area { get; set; } = new();
+    /// <summary>The side the door is on (Core/Layout Facing).</summary>
+    [ProtoMember(3)] public int Faces { get; set; }
+    [ProtoMember(4)] public List<BlockCoord> Stakes { get; set; } = new();
+}

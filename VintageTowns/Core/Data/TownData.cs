@@ -102,6 +102,10 @@ public class TownData
     [ProtoMember(24)]
     public PileData? Pile { get; set; }
 
+    /// <summary>The staked-out building; null when nothing is staked.</summary>
+    [ProtoMember(25)]
+    public BuildSiteData? Site { get; set; }
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

@@ -224,3 +224,8 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] While someone is carrying, "on the way" shows the load and a second gatherer is not sent for the same goods
 - [ ] The pile chest is not used for ordinary put-away (food, tools, soil never go into it)
 - [ ] Remove the pile: goods drop on the ground and the chest goes
+
+**Stake out** (step 11). Menu `Longhouse site`. Needs a planned town layout.
+- [ ] Stake out the longhouse: a red-cloth stake at each of four corners on the civic site; the reply gives size, door side and coordinates
+- [ ] The footprint is 5 by 13 and its long side faces the square
+- [ ] Take the stakes up: all four go, and nothing else changes

@@ -568,6 +568,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a road running along Z is paved down its middle too", vc.Count == 40 * 3 && vc.All(c => c.x >= 111 && c.x <= 113));
 }
 
+// ---- staking out (0.1c-2 step 11) ----
+{
+    Console.WriteLine("\nFootprint");
+    var site = new VintageTowns.Core.Layout.Rect(100, 200, 20, 24);
+    var south = VintageTowns.Core.Building.Footprint.Longhouse(site, VintageTowns.Core.Layout.Facing.South);
+    var west = VintageTowns.Core.Building.Footprint.Longhouse(site, VintageTowns.Core.Layout.Facing.West);
+    Check("the long side faces the way the site does", south.Width == 13 && south.Depth == 5 && west.Width == 5 && west.Depth == 13);
+    Check("the longhouse stands inside the civic site", VintageTowns.Core.Building.Footprint.Corners(south).Concat(VintageTowns.Core.Building.Footprint.Corners(west)).All(c => site.Contains(c.x, c.z)));
+}
+
 // ---- stockpile (0.1c-1 step 9) ----
 {
     Console.WriteLine("\nStockpile");

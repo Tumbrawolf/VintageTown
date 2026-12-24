@@ -31,7 +31,7 @@
 
 | # | Step | Done when |
 |---|---|---|
-| 11 | **Stake out** the longhouse footprint on its lot | The stakes show the footprint before work starts |
+| 11 | **Stake out** the longhouse footprint on its lot (built, untested; decision 408) | The stakes show the footprint before work starts |
 | 12 | **Builder** (BUILDER section 4): layer by layer, head builder plus apprentices, material pile, haulers, scaffolding from the game's ladders (pathfinder step 7) | The longhouse goes up block by block from real materials, nobody walled in |
 | 13 | **The room check:** our own enclosed-room check for beds | The longhouse's beds count as enclosed |
 | 14 | **The move and dismantling shelters** | Nobody loses a bed during the move |

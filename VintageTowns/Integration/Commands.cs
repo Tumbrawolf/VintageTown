@@ -539,6 +539,21 @@ public static class Commands
                 })
             .EndSubCommand()
 
+            .BeginSubCommand("stake")
+                .WithDescription("The longhouse's footprint on the civic site: 'set' puts stakes at its corners, 'info' says where, 'remove' takes them up")
+                .WithArgs(parsers.Word("town"), parsers.Word("what"))
+                .HandleWith(args => WithTown(args, town =>
+                {
+                    if (mod.Stakes == null) return TextCommandResult.Error("Not ready.");
+                    return TextCommandResult.Success(((string)args[1]).ToLowerInvariant() switch
+                    {
+                        "set" => mod.Stakes.Set(town),
+                        "remove" => mod.Stakes.Remove(town),
+                        _ => mod.Stakes.Describe(town),
+                    });
+                }))
+            .EndSubCommand()
+
             .BeginSubCommand("stock")
                 .WithDescription("The town's building pile: 'start' sets it up (beside the civic site, or 'here' beside you), 'info' says what it holds and needs, 'remove' takes it away")
                 .RequiresPlayer()
