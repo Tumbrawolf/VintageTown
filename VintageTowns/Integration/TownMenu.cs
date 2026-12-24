@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
@@ -176,28 +177,54 @@ public class GuiDialogTownMenu : GuiDialog
         Field(2, "Job", "job", job, v => job = v);
         y += 60;
 
+        // The buttons are longer than a screen: they sit in a clipped area with a scrollbar (the fields above stay put)
+        double RowsHeight(int count) => ((count - 1) / (int)Columns + 1) * (ButtonHeight + Gap) + 6;
+        double total = Sections.Sum(s => 26 + RowsHeight(s.Item2.Length)) + 40;
+        double room = capi.Render.FrameHeight / RuntimeEnv.GUIScale - y - 140;
+        double view = Math.Min(total, Math.Max(200, room));
+
+        var clip = ElementBounds.Fixed(0, y, fullWidth, view);
+        var content = ElementBounds.Fixed(0, 0, fullWidth, total);
+        clip.WithChild(content);
+        var scrollbar = ElementStdBounds.VerticalScrollbar(clip);
+        composer.AddVerticalScrollbar(value =>
+        {
+            content.fixedY = -value;
+            content.CalcWorldBounds();
+        }, scrollbar, "scrollbar");
+        composer.BeginClip(clip);
+
+        double at = 0;
         foreach (var (section, buttons) in Sections)
         {
-            composer.AddStaticText(section, CairoFont.WhiteSmallishText(),
-                ElementBounds.Fixed(0, y, fullWidth, 22));
-            y += 26;
+            // Dynamic text, not static: static text is painted into the background and would not move with the scrolling
+            composer.AddDynamicText(section, CairoFont.WhiteSmallishText(), Inside(0, at, fullWidth, 22));
+            at += 26;
             for (int i = 0; i < buttons.Length; i++)
             {
                 var (text, command) = buttons[i];
                 double x = i % (int)Columns * (ButtonWidth + Gap);
                 double row = i / (int)Columns * (ButtonHeight + Gap);
-                composer.AddSmallButton(text, () => { Run(command); return true; },
-                    ElementBounds.Fixed(x, y + row, ButtonWidth, ButtonHeight));
+                composer.AddSmallButton(text, () => { Run(command); return true; }, Inside(x, at + row, ButtonWidth, ButtonHeight));
             }
-            y += ((buttons.Length - 1) / (int)Columns + 1) * (ButtonHeight + Gap) + 6;
+            at += RowsHeight(buttons.Length);
         }
+        composer.AddDynamicText("Ctrl+Shift+T opens this menu. Results of info, ledger and plan open in a window.",
+            CairoFont.WhiteDetailText(), Inside(0, at, fullWidth, 36));
 
-        composer.AddStaticText("Ctrl+Shift+T opens this menu. Results of info, ledger and plan open in a window.",
-            CairoFont.WhiteDetailText(), ElementBounds.Fixed(0, y, fullWidth, 36));
+        composer.EndClip();
         composer.EndChildElements();
+
+        ElementBounds Inside(double x, double top, double width, double height)
+        {
+            var bounds = ElementBounds.Fixed(x, top, width, height);
+            content.WithChild(bounds);
+            return bounds;
+        }
 
         SingleComposer?.Dispose();
         SingleComposer = composer.Compose();
+        SingleComposer.GetScrollbar("scrollbar").SetHeights((float)view, (float)total);
         SingleComposer.GetTextInput("town").SetValue(town);
         SingleComposer.GetTextInput("person").SetValue(person);
         SingleComposer.GetTextInput("job").SetValue(job);
