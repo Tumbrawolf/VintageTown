@@ -698,6 +698,19 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a room partly not loaded cannot be told", VintageTowns.Core.Building.RoomCheck.Check(bedAt, (a, b) => b.X >= 3 ? null : !Inside(b)).enclosed == null);
 }
 
+{
+    var hut = VintageTowns.Core.Building.Design.Hut;
+    var lh = VintageTowns.Core.Building.Design.Longhouse;
+    var face = VintageTowns.Core.Layout.Facing.North;
+    var area = VintageTowns.Core.Building.Footprint.Place(hut, new VintageTowns.Core.Layout.Rect(0, 0, 8, 10), face);
+    var walls = VintageTowns.Core.Building.WallPlan.Walls(area, face, hut.Doors).ToList();
+    var roof = VintageTowns.Core.Building.RoofPlan.Roof(area, face).ToList();
+    var beds = VintageTowns.Core.Building.RoofPlan.BedsIn(area, face, hut).ToList();
+    Check("a hut's counts are its plan's", walls.Count == hut.WallBlocks && walls.Distinct().Count() == walls.Count && roof.Count(r => !r.Ridge) == hut.Slopes && roof.Count(r => r.Ridge) == hut.Ridges && beds.Count == hut.Beds);
+    Check("a hut's beds are inside and apart", beds.All(b => b.X > area.X && b.X < area.MaxX && b.Z > area.Z && b.Z < area.MaxZ) && beds.Select(b => (b.X, b.Z)).Distinct().Count() == 4);
+    Check("the longhouse design matches its old counts", lh.WallBlocks == VintageTowns.Core.Building.WallPlan.LonghouseBlocks && lh.Slopes == VintageTowns.Core.Building.RoofPlan.Slopes && lh.Ridges == VintageTowns.Core.Building.RoofPlan.Ridges && lh.Beds == VintageTowns.Core.Building.RoofPlan.Beds);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

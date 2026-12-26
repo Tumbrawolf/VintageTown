@@ -112,6 +112,10 @@ public class TownData
     /// <summary>Everywhere goods can be counted and taken from: the chests, then the storage-area stacks.</summary>
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
+    /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
+    [ProtoMember(27)]
+    public List<BuildSiteData> Built { get; set; } = new();
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

@@ -11,10 +11,13 @@ public static class Footprint
 {
     public const int LonghouseWidth = 7, LonghouseLength = 13;
 
-    public static Rect Longhouse(Rect site, Facing faces)
+    public static Rect Longhouse(Rect site, Facing faces) => Place(Design.Longhouse, site, faces);
+
+    /// <summary>A design in the middle of a site or lot, its door side towards the way it faces.</summary>
+    public static Rect Place(Design design, Rect site, Facing faces)
     {
         bool alongX = faces is Facing.North or Facing.South;     // the long side looks north or south, so it runs east to west
-        int w = alongX ? LonghouseLength : LonghouseWidth, d = alongX ? LonghouseWidth : LonghouseLength;
+        int w = alongX ? design.Along : design.Across, d = alongX ? design.Across : design.Along;
         return new Rect(site.X + (site.Width - w) / 2, site.Z + (site.Depth - d) / 2, w, d);
     }
 

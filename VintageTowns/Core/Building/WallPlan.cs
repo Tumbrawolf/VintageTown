@@ -31,9 +31,9 @@ public static class WallPlan
     }
 
     /// <summary>Every wall block, lowest layer first: (x, height above the floor, z).</summary>
-    public static IEnumerable<(int x, int up, int z)> Walls(Rect r, Facing faces)
+    public static IEnumerable<(int x, int up, int z)> Walls(Rect r, Facing faces, int doorCount = Doors)
     {
-        var doors = DoorsOf(r, faces);
+        var doors = DoorsOf(r, faces)[..doorCount];   // the front door first
         for (int up = 1; up <= Height; up++)
             foreach (var (x, z) in FloorPlan.Cells(r))
             {

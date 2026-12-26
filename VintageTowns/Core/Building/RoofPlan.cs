@@ -17,8 +17,6 @@ public record BedSpot(int X, int Z, Facing Foot, int StandX, int StandZ);
 public static class RoofPlan
 {
     public const int Slopes = 78, Ridges = 13, Beds = 8;
-    private static readonly int[] BedsAlong = { 2, 4, 8, 10 };
-
     private static bool AlongX(Facing faces) => faces is Facing.North or Facing.South;
 
     /// <summary>Every roof block, lowest first. The long walls carry the first row; the ridge goes on last.</summary>
@@ -43,9 +41,9 @@ public static class RoofPlan
     public static (int x, int z) StandOutside(Rect r, Facing faces, int x, int z) =>
         AlongX(faces) ? (x, z <= r.MidZ ? r.Z - 1 : r.MaxZ + 1) : (x <= r.MidX ? r.X - 1 : r.MaxX + 1, z);
 
-    public static IEnumerable<BedSpot> BedsIn(Rect r, Facing faces)
+    public static IEnumerable<BedSpot> BedsIn(Rect r, Facing faces, Design? design = null)
     {
-        foreach (int a in BedsAlong)
+        foreach (int a in (design ?? Design.Longhouse).BedsAlong)
         {
             if (AlongX(faces))
             {

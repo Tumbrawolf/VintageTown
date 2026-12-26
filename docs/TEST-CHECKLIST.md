@@ -279,3 +279,9 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] Town info counts the longhouse's 8 beds, and people without a bed are given them and sleep there
 - [ ] Breaking a wall block drops the beds from the count (the log says where the air gets out); mending it brings them back
+
+## The hut (step 15)
+
+- [ ] With the longhouse finished, "Stake out a hut" puts stakes on a lot beside the road, door towards it
+- [ ] Builders floor, wall, hang one door, roof and put in 4 beds; the stakes come up
+- [ ] Town info counts 12 beds, and the longhouse's still count

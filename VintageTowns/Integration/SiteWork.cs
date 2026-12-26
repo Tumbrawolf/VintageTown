@@ -151,7 +151,7 @@ public class SiteWork
         var area = AreaOf(site);
         if (level != 0)
         {
-            foreach (var (x, up, z) in WallPlan.Walls(area, (Facing)site.Faces))
+            foreach (var (x, up, z) in WallPlan.Walls(area, (Facing)site.Faces, Design.Of(site.Building).Doors))
             {
                 var p = new BlockPos(x, level + up, z);
                 if (ba.GetChunkAtBlockPos(p) == null) continue;
@@ -160,7 +160,7 @@ public class SiteWork
                 else if ((RoadWork.Clearable(b) || IsStake(b)) && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0) walls.Add(p);
                 else blocked++;
             }
-            foreach (var (x, z, outward) in WallPlan.DoorsOf(area, (Facing)site.Faces))
+            foreach (var (x, z, outward) in WallPlan.DoorsOf(area, (Facing)site.Faces)[..Design.Of(site.Building).Doors])
             {
                 var p = new BlockPos(x, level + 1, z);
                 if (ba.GetChunkAtBlockPos(p) == null) continue;
@@ -191,7 +191,7 @@ public class SiteWork
             var p = new BlockPos(cell.X, level + cell.Up, cell.Z);
             if (ba.GetChunkAtBlockPos(p) != null && Open(p)) roof.Add((p, cell));
         }
-        foreach (var bed in RoofPlan.BedsIn(AreaOf(site), (Facing)site.Faces))
+        foreach (var bed in RoofPlan.BedsIn(AreaOf(site), (Facing)site.Faces, Design.Of(site.Building)))
         {
             var p = new BlockPos(bed.X, level + 1, bed.Z);
             if (ba.GetChunkAtBlockPos(p) != null && Open(p) && Open(p.AddCopy(FacingOf(bed.Foot)))) beds.Add((p, bed));
@@ -272,7 +272,7 @@ public class SiteWork
             if (IsStake(ba.GetBlock(p))) ba.SetBlock(0, p);
         }
         site.Stakes.Clear();
-        api.Logger.Notification("[VintageTowns] The longhouse is finished: the stakes are taken up");
+        api.Logger.Notification("[VintageTowns] The {0} is finished: the stakes are taken up", site.Building);
     }
 
     /// <summary>The next wall block of the lowest unfinished layer, nearest first, reserved for this builder.</summary>
@@ -512,8 +512,9 @@ public class SiteWork
     private string DescribeShell(TownData town)
     {
         var (walls, doors, built, blocked) = Shell(town);
-        return $"Walls: {built} of {WallPlan.LonghouseBlocks} blocks up, {walls.Count} to go, {blocked} spot(s) in the way. Doors: {WallPlan.Doors - doors.Count} of {WallPlan.Doors}. "
-            + $"Roof: {RoofPlan.Slopes + RoofPlan.Ridges - Top(town).roof.Count} of {RoofPlan.Slopes + RoofPlan.Ridges}. Beds: {RoofPlan.Beds - Top(town).beds.Count} of {RoofPlan.Beds}.";
+        var design = Design.Of(town.Site?.Building ?? "");
+        return $"Walls: {built} of {design.WallBlocks} blocks up, {walls.Count} to go, {blocked} spot(s) in the way. Doors: {design.Doors - doors.Count} of {design.Doors}. "
+            + $"Roof: {design.Slopes + design.Ridges - Top(town).roof.Count} of {design.Slopes + design.Ridges}. Beds: {design.Beds - Top(town).beds.Count} of {design.Beds}.";
     }
 
     public string Describe(TownData town)

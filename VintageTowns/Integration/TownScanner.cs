@@ -85,8 +85,8 @@ public class TownScanner
 
         var ba = api.World.BlockAccessor;
         // Beds standing in the town's own building are the town's
-        if (town.Site is { Level: not 0 } site)
-            foreach (var bed in RoofPlan.BedsIn(new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth), (Facing)site.Faces))
+        foreach (var site in town.Built.Append(town.Site).Where(s => s is { Level: not 0 }).Select(s => s!))
+            foreach (var bed in RoofPlan.BedsIn(new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth), (Facing)site.Faces, Design.Of(site.Building)))
             {
                 var p = new BlockPos(bed.X, site.Level + 1, bed.Z);
                 var coord = new BlockCoord(p.X, p.Y, p.Z);

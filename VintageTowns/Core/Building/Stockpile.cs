@@ -47,6 +47,17 @@ public static class Stockpile
     public static IReadOnlyList<Part> LonghouseFor(bool planks) =>
         planks ? Longhouse.Select(p => p.Code == "game:rammed-light-plain" ? new Part("game:plank-*", p.Count * WallPlan.PlanksPerBlock, false) : p).ToList() : Longhouse;
 
+    /// <summary>The parts of any design, with plank or rammed earth walls.</summary>
+    public static IReadOnlyList<Part> For(Design design, bool planks) => LonghouseFor(planks).Select(p => p with
+    {
+        Count = p.Code == "game:rammed-light-plain" ? design.WallBlocks
+            : p.Code == "game:plank-*" ? design.WallBlocks * WallPlan.PlanksPerBlock
+            : p.Code.StartsWith("game:slantedroofing-") ? design.Slopes
+            : p.Code.StartsWith("game:slantedroofingridge-") ? design.Ridges
+            : p.Code == "game:door-crude" ? design.Doors
+            : p.Code.StartsWith("game:bed-") ? design.Beds : p.Count,
+    }).ToList();
+
     public static StockPlan Plan(IReadOnlyList<Part> parts, IReadOnlyDictionary<string, int> pile,
         IReadOnlyDictionary<string, int> onTheWay, IReadOnlyDictionary<string, int> store, ISet<string>? tools = null)
     {

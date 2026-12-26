@@ -77,9 +77,10 @@ public class GuiDialogTownMenu : GuiDialog
             ("Find everyone (beacons)", "/vt find {town} all"),
             ("Clear beacons", "/vt find stop"),
         }),
-        ("Longhouse site", new[]
+        ("Building sites", new[]
         {
             ("Stake out the longhouse", "/vt stake {town} set"),
+            ("Stake out a hut", "/vt stake {town} hut"),
             ("Where the stakes are", "/vt stake {town} info"),
             ("Take the stakes up", "/vt stake {town} remove"),
         }),

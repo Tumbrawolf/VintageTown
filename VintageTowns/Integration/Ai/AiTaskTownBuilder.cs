@@ -204,7 +204,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         // A full bag: what the work in hand has no use for goes back to storage, and only that (putting back everything looped)
         var spare = Unneeded(town, tp).FirstOrDefault();
         if (spare != null && tp.Carry.All(s => !s.Empty)) return Deliver(town, from, spare);
-        if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing("the longhouse is finished", false);
+        if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing($"the {town.Site?.Building} is finished", false);
 
         string waiting;
         cell = null;

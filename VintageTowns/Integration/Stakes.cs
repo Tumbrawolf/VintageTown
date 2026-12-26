@@ -16,37 +16,72 @@ public class Stakes
 
     public Stakes(ICoreServerAPI api) => this.api = api;
 
-    public string Set(TownData town)
+    public string Set(TownData town, Design design)
     {
-        if (town.Site != null) return $"{town.Name} already has a staked site. Remove it first.\n" + Describe(town);
-        if (town.Layout is not { Valid: true } data || TownLayout.FromData(data) is not { Civic: { } civic } layout)
-            return $"{town.Name} has no civic site. Plan the town layout first.";
+        var siteWork = api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork;
+        var ba = api.World.BlockAccessor;
+        if (town.Site is { } now)
+        {
+            bool loaded = Footprint.Corners(RectOf(now.Area)).All(c => ba.GetChunkAtBlockPos(new BlockPos(c.x, now.Level, c.z)) != null);
+            if (!loaded || now.Level == 0 || siteWork?.HasWork(town) != false)
+                return $"{town.Name} is still building its {now.Building}. Finish it, or take its stakes up first.\n" + Describe(town);
+        }
+        if (design == Design.Longhouse && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
+            return $"{town.Name} already has a longhouse.";
+        if (town.Layout is not { Valid: true } data) return $"{town.Name} has no planned layout. Plan the town layout first.";
+        var layout = TownLayout.FromData(data);
         var stake = api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-building"));
         if (stake == null) return "The stake block is missing.";
 
-        var ba = api.World.BlockAccessor;
-        var area = Footprint.Longhouse(civic, layout.CivicFaces);
-        var spots = new List<BlockPos>();
-        foreach (var (x, z) in Footprint.StakeSpots(area))
+        // Where it may go: the civic site for the longhouse; for a hut the small lots, then any other, nearest the square first
+        var places = new List<(Rect area, Facing faces)>();
+        if (design == Design.Longhouse)
         {
-            var p = new BlockPos(x, 0, z);
-            if (ba.GetChunkAtBlockPos(p) == null) return "The civic site is not loaded. Stand nearer to it.";
-            p.Y = ba.GetTerrainMapheightAt(p) + 1;
-            var there = ba.GetBlock(p);
-            if (ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid() || (there.Id != 0 && there.Replaceable < 6000))
-                return $"The corner at {new BlockCoord(p.X, p.Y, p.Z)} is not free ({there.Code.Path}). Nothing was staked.";
-            spots.Add(p);
+            if (layout.Civic is not { } civic) return $"{town.Name} has no civic site. Plan the town layout first.";
+            places.Add((Footprint.Place(design, civic, layout.CivicFaces), layout.CivicFaces));
         }
-        foreach (var p in spots) ba.SetBlock(stake.BlockId, p);   // every corner is checked before the first stake goes in
+        else
+            foreach (var lot in layout.Lots.OrderBy(l => l.Size)
+                         .ThenBy(l => System.Math.Abs(l.Area.MidX - layout.Square.MidX) + System.Math.Abs(l.Area.MidZ - layout.Square.MidZ)))
+            {
+                var area = Footprint.Place(design, lot.Area, lot.Faces);
+                if (area.Width <= lot.Area.Width && area.Depth <= lot.Area.Depth) places.Add((area, lot.Faces));
+            }
 
-        town.Site = new BuildSiteData
+        var taken = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
+        string why = "no lot is big enough";
+        foreach (var (area, faces) in places)
         {
-            Area = new RectData { X = area.X, Z = area.Z, Width = area.Width, Depth = area.Depth },
-            Faces = (int)layout.CivicFaces,
-            Stakes = spots.Select(p => new BlockCoord(p.X, p.Y, p.Z)).ToList(),
-        };
-        return Describe(town);
+            if (taken.Any(t => t.Overlaps(area, 1))) { why = "every lot has a building on it"; continue; }
+            var spots = new List<BlockPos>();
+            foreach (var (x, z) in Footprint.StakeSpots(area))
+            {
+                var p = new BlockPos(x, 0, z);
+                if (ba.GetChunkAtBlockPos(p) == null) { why = "the place is not loaded"; break; }
+                p.Y = ba.GetTerrainMapheightAt(p) + 1;
+                var there = ba.GetBlock(p);
+                if (ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid() || (there.Id != 0 && there.Replaceable < 6000))
+                { why = $"the corner at {new BlockCoord(p.X, p.Y, p.Z)} is not free ({there.Code.Path})"; break; }
+                spots.Add(p);
+            }
+            if (spots.Count < 4) continue;
+            foreach (var p in spots) ba.SetBlock(stake.BlockId, p);   // every corner is checked before the first stake goes in
+
+            if (town.Site != null) town.Built.Add(town.Site);
+            town.Site = new BuildSiteData
+            {
+                Building = design.Key,
+                Area = new RectData { X = area.X, Z = area.Z, Width = area.Width, Depth = area.Depth },
+                Faces = (int)faces,
+                Stakes = spots.Select(p => new BlockCoord(p.X, p.Y, p.Z)).ToList(),
+            };
+            siteWork?.Invalidate(town);
+            return Describe(town);
+        }
+        return $"Nothing was staked: {why}.";
     }
+
+    private static Rect RectOf(RectData r) => new(r.X, r.Z, r.Width, r.Depth);
 
     public string Remove(TownData town)
     {
@@ -67,7 +102,7 @@ public class Stakes
         if (town.Site is not { } site) return $"{town.Name} has no staked site.";
         var area = new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth);
         int low = site.Stakes.Count == 0 ? 0 : site.Stakes.Min(s => s.Y), high = site.Stakes.Count == 0 ? 0 : site.Stakes.Max(s => s.Y);
-        return $"The {site.Building} is staked out: {Footprint.LonghouseWidth} by {Footprint.LonghouseLength}, {area}, door to the {((Facing)site.Faces).ToString().ToLowerInvariant()}.\n"
+        return $"The {site.Building} is staked out: {Design.Of(site.Building).Across} by {Design.Of(site.Building).Along}, {area}, door to the {((Facing)site.Faces).ToString().ToLowerInvariant()}.\n"
             + "Stakes at " + string.Join("; ", site.Stakes) + ".\n"
             + (high == low ? "The corners are level." : $"The corners differ by {high - low} block(s): the ground is levelled before building.");
     }

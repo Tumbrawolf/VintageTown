@@ -36,7 +36,7 @@ public class Piles
     /// <summary>The first longhouse's parts. Provisional until the real design (decision 374).</summary>
     public IReadOnlyList<Part> PartsOf(TownData town)
     {
-        var parts = Stockpile.LonghouseFor(WallsArePlanks(town));
+        var parts = Stockpile.For(Design.Of(town.Site?.Building ?? ""), WallsArePlanks(town));
         // A staked site also needs packed earth for its floor, and needs it first (decision 409)
         var work = api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork;
         int floor = work?.EarthNeeded(town) ?? 0;

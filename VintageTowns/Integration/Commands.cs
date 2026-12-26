@@ -541,14 +541,15 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("stake")
-                .WithDescription("The longhouse's footprint on the civic site: 'set' puts stakes at its corners, 'info' says where, 'remove' takes them up")
+                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'info' says where, 'remove' takes them up")
                 .WithArgs(parsers.Word("town"), parsers.Word("what"))
                 .HandleWith(args => WithTown(args, town =>
                 {
                     if (mod.Stakes == null) return TextCommandResult.Error("Not ready.");
                     return TextCommandResult.Success(((string)args[1]).ToLowerInvariant() switch
                     {
-                        "set" => mod.Stakes.Set(town),
+                        "set" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Longhouse),
+                        "hut" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Hut),
                         "remove" => mod.Stakes.Remove(town),
                         _ => mod.Stakes.Describe(town) + "\n" + mod.SiteWork?.Describe(town),
                     });

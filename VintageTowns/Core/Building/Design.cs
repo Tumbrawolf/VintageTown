@@ -1,0 +1,33 @@
+namespace VintageTowns.Core.Building;
+
+/// <summary>
+/// What sets one building apart from another: its outline, its doors and where its beds go. Walls, gables, thatch roof and floor follow
+/// from those by the same rules (WallPlan, RoofPlan, FloorPlan). <c>Across</c> is the side that the ridge spans, <c>Along</c> the side
+/// the door is in and the ridge runs.
+/// </summary>
+public record Design(string Key, string Name, int Across, int Along, int Doors, int[] BedsAlong)
+{
+    /// <summary>The long house for the whole town: 7 by 13, a door in each long side, 8 beds.</summary>
+    public static readonly Design Longhouse = new("longhouse", "longhouse", 7, 13, 2, new[] { 2, 4, 8, 10 });
+    /// <summary>A hut for a family: 5 by 5 inside, one door, 4 beds (BUILDER.md section 2).</summary>
+    public static readonly Design Hut = new("hut", "hut", 7, 7, 1, new[] { 1, 5 });
+
+    public static Design Of(string key) => key == Hut.Key ? Hut : Longhouse;
+
+    /// <summary>A bed against each long side at every place along.</summary>
+    public int Beds => BedsAlong.Length * 2;
+    public int Slopes => Across / 2 * 2 * Along;
+    public int Ridges => Along;
+
+    public int GableBlocks
+    {
+        get
+        {
+            int blocks = 0;
+            for (int k = 1; k <= Across / 2; k++) blocks += 2 * (Across - 2 * k);
+            return blocks;
+        }
+    }
+
+    public int WallBlocks => (2 * (Across + Along) - 4) * WallPlan.Height - Doors * WallPlan.DoorHeight + GableBlocks;
+}

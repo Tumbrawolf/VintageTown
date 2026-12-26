@@ -35,7 +35,7 @@
 | 12 | **Builder** (levelling and floor tested in game; walls, doors, roof and beds: the longhouse was completed in game 2026-12-26; decisions 409, 410) (BUILDER section 4): layer by layer, head builder plus apprentices, material pile, haulers, scaffolding from the game's ladders (pathfinder step 7) | The longhouse goes up block by block from real materials, nobody walled in |
 | 13 | **The room check:** our own enclosed-room check for beds (done and tested 2026-12-27) | The longhouse's beds count as enclosed |
 | 14 | **The move and dismantling shelters** | Nobody loses a bed during the move |
-| 15 | **The hut** as the second design | A hut goes up on a lot with the same builder |
+| 15 | **The hut** as the second design (built 2026-12-27, untested; staked from the menu) | A hut goes up on a lot with the same builder |
 | 16 | **Repairs and deeds** | A broken wall is fixed the next day; a player's donated hut joins the town |
 | 17 | **One in-game test** of the half | The longhouse going up block by block on a lot beside a road |
 
