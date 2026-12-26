@@ -73,7 +73,7 @@ public class TownBooks
     public Ledger? Read(TownData town)
     {
         var ledger = new Ledger();
-        foreach (var pos in town.Storage)
+        foreach (var pos in town.Holdings)
         {
             if (api.World.BlockAccessor.GetChunkAtBlockPos(pos.X, pos.Y, pos.Z) == null) return null;
             var inventory = TownStorage.Inventory(api.World, pos);

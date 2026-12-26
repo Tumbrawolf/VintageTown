@@ -5,6 +5,8 @@
 	"blockdesc-workmarker-farm": "Place two at opposite corners near a town: its farmers will level, till, plant and harvest that area. The field is level with the ground under the lower marker.",
 	"block-workmarker-gathering": "Gathering marker",
 	"blockdesc-workmarker-gathering": "Place two at opposite corners near a town: its gatherers will pick ripe berries, reeds, mushrooms, loose sticks, stones and flint, and items lying on the ground in that area.",
+	"block-workmarker-storage": "Storage marker",
+	"blockdesc-workmarker-storage": "Place two at opposite corners near a town, stand between them and pick what the area holds in the menu (Ctrl+Shift+T). Those goods are stacked on the ground there, with every other row left clear.",
 	"block-workmarker-building": "Building stake",
 	"blockdesc-workmarker-building": "Marks a corner of a building the town is about to put up.",
 	"block-workmarker-digging": "Digging marker",

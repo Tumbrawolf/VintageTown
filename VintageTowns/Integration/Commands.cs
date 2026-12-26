@@ -555,6 +555,14 @@ public static class Commands
                 }))
             .EndSubCommand()
 
+            .BeginSubCommand("area")
+                .WithDescription("What the storage area you stand in holds: firewood, sticks, stones, planks, none, or info")
+                .RequiresPlayer()
+                .WithArgs(parsers.Word("town"), parsers.Word("goods"))
+                .HandleWith(args => WithTown(args, town => mod.Markers == null ? TextCommandResult.Error("Not ready.")
+                    : TextCommandResult.Success(mod.Markers.SetGoods(town, ((IServerPlayer)args.Caller.Player).Entity.Pos.AsBlockPos, ((string)args[1]).ToLowerInvariant()))))
+            .EndSubCommand()
+
             .BeginSubCommand("stock")
                 .WithDescription("The town's building pile: 'start' sets it up (beside the civic site, or 'here' beside you), 'info' says what it holds and needs, 'remove' takes it away")
                 .RequiresPlayer()

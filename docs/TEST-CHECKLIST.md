@@ -258,3 +258,11 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] The log says how many chunk columns are held for the towns
 - [ ] Teleport far away for a few game hours: on return, work has moved on and nobody has stopped or fallen
 - [ ] No errors and no heavy slowdown while the towns are held
+
+
+## Storage areas (decision 418)
+
+- [ ] Two storage markers make a blue area; standing in it, a menu button sets what it holds, and "What it holds" says so
+- [ ] Carried goods of that kind are stacked there, every other row, a stack topped up before a new one
+- [ ] The builder and the pile haulers take from the stacks; an emptied stack leaves nothing behind
+- [ ] The ledger counts what is in the stacks; goods that do not fit go to chests

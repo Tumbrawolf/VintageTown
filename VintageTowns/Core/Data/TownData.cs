@@ -106,6 +106,12 @@ public class TownData
     [ProtoMember(25)]
     public BuildSiteData? Site { get; set; }
 
+    /// <summary>Storage-area ground stacks that hold goods. Not saved; found again by looking.</summary>
+    public List<BlockCoord> Stacks { get; set; } = new();
+
+    /// <summary>Everywhere goods can be counted and taken from: the chests, then the storage-area stacks.</summary>
+    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 
@@ -140,6 +146,8 @@ public class WorkMarker
 {
     [ProtoMember(1)] public string Job { get; set; } = "";
     [ProtoMember(2)] public BlockCoord Pos { get; set; }
+    /// <summary>For a storage area's corners: what it holds (see StorageAreas); "" until picked.</summary>
+    [ProtoMember(3)] public string Goods { get; set; } = "";
 }
 
 [ProtoContract]

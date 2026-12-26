@@ -68,6 +68,7 @@ public class AreaHighlighter
         WorkAreas.Farm => ColorUtil.ColorFromRgba(230, 200, 40, 70),
         WorkAreas.Gathering => ColorUtil.ColorFromRgba(170, 90, 220, 70),
         WorkAreas.Digging => ColorUtil.ColorFromRgba(200, 120, 50, 70),
+        WorkAreas.Storage => ColorUtil.ColorFromRgba(60, 130, 220, 70),
         _ => ColorUtil.ColorFromRgba(200, 200, 200, 70),
     };
 

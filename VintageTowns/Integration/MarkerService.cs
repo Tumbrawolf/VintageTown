@@ -29,6 +29,7 @@ public class MarkerService
         WorkAreas.Farm => "Farm",
         WorkAreas.Gathering => "Gathering",
         WorkAreas.Digging => "Digging",
+        WorkAreas.Storage => "Storage",
         _ => job,
     };
 
@@ -48,9 +49,29 @@ public class MarkerService
 
         var (areas, _) = WorkAreas.Pair(town.Markers, job);
         var area = areas.FirstOrDefault(a => a.CornerA.Equals(coord) || a.CornerB.Equals(coord));
+        string pick = job == WorkAreas.Storage ? " Stand in it and pick what it holds in the menu (Ctrl+Shift+T)." : "";
         Tell(player, area != null
-            ? $"{JobName(job)} area for {town.Name}: {area.Width} x {area.Depth} blocks."
+            ? $"{JobName(job)} area for {town.Name}: {area.Width} x {area.Depth} blocks.{pick}"
             : $"{JobName(job)} corner for {town.Name}. Place another {JobName(job).ToLowerInvariant()} marker at the opposite corner (at most {WorkAreas.MaxSide} blocks away).");
+    }
+
+    /// <summary>Sets what the storage area the player stands in (else the nearest, within 8 blocks) holds; "info" only says.</summary>
+    public string SetGoods(TownData town, BlockPos at, string goods)
+    {
+        var areas = WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas;
+        double Off(WorkArea a) => System.Math.Max(0, System.Math.Max(a.MinX - at.X, at.X - a.MaxX)) + System.Math.Max(0, System.Math.Max(a.MinZ - at.Z, at.Z - a.MaxZ));
+        var area = areas.OrderBy(Off).FirstOrDefault();
+        if (area == null || Off(area) > 8) return $"Stand in one of {town.Name}'s storage areas (two storage markers at opposite corners).";
+        var corners = town.Markers.Where(m => m.Job == WorkAreas.Storage && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB))).ToList();
+        if (goods != "info")
+        {
+            if (goods != "none" && StorageAreas.Kind(goods) == null)
+                return "A storage area holds one of: " + string.Join(", ", StorageAreas.Kinds.Select(k => k.Key)) + " (or none).";
+            foreach (var m in corners) m.Goods = goods == "none" ? "" : goods;
+            onChanged(town);
+        }
+        string now = StorageAreas.Kind(corners.FirstOrDefault()?.Goods ?? "")?.Label ?? "nothing yet";
+        return $"Storage area {area.Width} x {area.Depth} holds: {now}.";
     }
 
     public void OnRemoved(BlockPos pos)

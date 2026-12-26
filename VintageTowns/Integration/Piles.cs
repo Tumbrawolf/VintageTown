@@ -155,7 +155,7 @@ public class Piles
     private Dictionary<string, int> Stored(TownData town)
     {
         var held = new Dictionary<string, int>();
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
             if (TownStorage.Inventory(api.World, storage) is { } inv)
                 foreach (var slot in inv)
                     if (!slot.Empty) { string c = slot.Itemstack.Collectible.Code.ToString(); held[c] = held.GetValueOrDefault(c) + slot.StackSize; }

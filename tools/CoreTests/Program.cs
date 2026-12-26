@@ -674,6 +674,14 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("hay already in the pile means beds are made there, not hay asked for", !inputs.Gather.Any(g => g.pattern == "game:drygrass") && inputs.Make.Any(m => m.recipe == "bed"));
 }
 
+{
+    var area = new VintageTowns.Core.WorkArea("storage", 0, 0, 3, 3, new VintageTowns.Core.Data.BlockCoord(0, 5, 0), new VintageTowns.Core.Data.BlockCoord(3, 5, 3));
+    var cells = VintageTowns.Core.StorageAreas.Cells(area).ToList();
+    Check("storage stacks take every other row, not the corner markers", cells.Count == 7 && cells.All(c => c.z % 2 == 0) && !cells.Contains((0, 0)));
+    Check("a storage area takes only its own goods", VintageTowns.Core.StorageAreas.Accepts("sticks", "game:stick") && VintageTowns.Core.StorageAreas.Accepts("planks", "game:plank-oak")
+        && !VintageTowns.Core.StorageAreas.Accepts("sticks", "game:stickyrice") && !VintageTowns.Core.StorageAreas.Accepts("", "game:stick"));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -3,6 +3,7 @@ using System.Linq;
 
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
 using VintageTowns.Core.Data;
 
 namespace VintageTowns.Integration;
@@ -19,7 +20,7 @@ public static class TownStorage
     {
         (BlockCoord, ItemSlot)? best = null;
         double bestDist = double.MaxValue;
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
         {
             double d = storage.DistanceSq(from.X, from.Y, from.Z);
             if (d >= bestDist) continue;
@@ -44,6 +45,8 @@ public static class TownStorage
     /// </summary>
     public static BlockCoord? FindNearestWithRoomFor(IWorldAccessor world, TownData town, Vec3d from, ItemSlot source)
     {
+        // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
+        if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack) return stack;
         var code = source.Itemstack?.Collectible?.Code;
         BlockCoord? best = null;
         (int same, int free, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
@@ -69,6 +72,12 @@ public static class TownStorage
     {
         var list = slots.Where(s => !s.Empty).ToList();
         int moved = 0;
+        var there = world.BlockAccessor.GetBlockEntity(new BlockPos(here.X, here.Y, here.Z));
+        if (there is not IBlockEntityContainer || there is BlockEntityGroundStorage)   // a storage-area stack: only its own goods go on it
+        {
+            foreach (var slot in list) moved += StorageStacks.Put(world, town, here, slot);
+            return moved;
+        }
         foreach (var slot in list)
             if (FindNearestWithRoomFor(world, town, from, slot) is { } best && best.Equals(here)) moved += DepositSlot(world, here, slot);
         if (moved == 0) foreach (var slot in list) moved += DepositSlot(world, here, slot);
@@ -148,6 +157,12 @@ public static class TownStorage
                 target.MarkDirty();
             }
             slot.MarkDirty();
+        }
+        var at = new BlockPos(storage.X, storage.Y, storage.Z);
+        if (taken > 0 && world.BlockAccessor.GetBlockEntity(at) is BlockEntityGroundStorage pile)
+        {
+            if (pile.Inventory.All(s => s.Empty)) world.BlockAccessor.SetBlock(0, at);   // an emptied stack leaves no block behind
+            else pile.MarkDirty(true);
         }
         return taken;
     }

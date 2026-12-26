@@ -239,7 +239,7 @@ public class RoadWork
         if (cells.Count == 0 || orders.For(town).Any(o => o.RecipeId == "packeddirt")) return;
         var soilRule = Core.Crafting.Recipes.Find("packeddirt")!.Inputs[0];
         int packed = 0, soil = 0;
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
             if (TownStorage.Inventory(api.World, storage) is { } inv)
                 foreach (var slot in inv)
                 {

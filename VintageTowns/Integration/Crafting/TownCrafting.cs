@@ -53,7 +53,7 @@ public static class TownCrafting
         void Count(ItemStack? s) { if (s != null) held[CodeOf(s)] = held.GetValueOrDefault(CodeOf(s)) + s.StackSize; }
         foreach (var slot in tp.Carry!) Count(slot.Itemstack);
         Count(tp.RightHandItemSlot?.Itemstack);
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
             if (TownStorage.Inventory(world, storage) is { } inv)
                 foreach (var slot in inv) Count(slot.Itemstack);
         return held;

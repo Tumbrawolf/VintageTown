@@ -82,6 +82,15 @@ public class GuiDialogTownMenu : GuiDialog
             ("Where the stakes are", "/vt stake {town} info"),
             ("Take the stakes up", "/vt stake {town} remove"),
         }),
+        ("Storage area (stand in it)", new[]
+        {
+            ("Holds firewood", "/vt area {town} firewood"),
+            ("Holds sticks", "/vt area {town} sticks"),
+            ("Holds stones", "/vt area {town} stones"),
+            ("Holds planks", "/vt area {town} planks"),
+            ("Holds nothing", "/vt area {town} none"),
+            ("What it holds", "/vt area {town} info"),
+        }),
         ("Building pile", new[]
         {
             ("Start pile at civic site", "/vt stock {town} start"),

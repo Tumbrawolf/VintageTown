@@ -201,6 +201,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) StorageStacks.Refresh(api.World, town); }, 5_000);
         var keeper = new TownKeeper(api);
         api.Event.RegisterGameTickListener(_ => { if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
 

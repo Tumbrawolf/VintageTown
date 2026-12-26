@@ -105,7 +105,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         // Planks: the pile first, then each chest, for a wood there is enough of
         var places = new List<BlockCoord>();
         if (town.Pile != null) places.Add(town.Pile.Chest);
-        places.AddRange(town.Storage.OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)));
+        places.AddRange(town.Holdings.OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)));
         foreach (var place in places)
             if (TownStorage.Inventory(world, place) is { } inv && PlankWood(inv) is { } wood)
                 return Fetch(place, s => s.Collectible.Code.Path == "plank-" + wood, 32, $"{wood} planks for the walls");

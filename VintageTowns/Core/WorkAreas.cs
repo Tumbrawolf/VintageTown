@@ -25,8 +25,9 @@ public static class WorkAreas
     public const string Farm = "farm";
     public const string Gathering = "gathering";
     public const string Digging = "digging";
+    public const string Storage = "storage";
 
-    public static readonly string[] AllJobs = { Forestry, Farm, Gathering, Digging };
+    public static readonly string[] AllJobs = { Forestry, Farm, Gathering, Digging, Storage };
 
     /// <summary>Largest side of an area, in blocks.</summary>
     public const int MaxSide = 64;

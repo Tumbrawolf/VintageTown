@@ -17,6 +17,8 @@ public static class GroundStacks
     /// <summary>What lies in the stack at this cell and how many; null when there is none.</summary>
     public static ItemSlot? Slot(IBlockAccessor ba, BlockPos pos) => At(ba, pos) is { } be && !be.Inventory[0].Empty ? be.Inventory[0] : null;
 
+    public static bool HasRoom(IBlockAccessor ba, BlockPos pos) => At(ba, pos) is { } be && be.Inventory[0].StackSize < be.Capacity;
+
     /// <summary>
     /// Lays goods on the stack at <paramref name="pos"/>, starting a new stack when the cell is empty air. Returns how many went on: 0 when
     /// the cell is taken, holds something else, is full, or the goods cannot lie on the ground.

@@ -68,7 +68,7 @@ public class AiTaskTownDigger : AiTaskTownBase
     private int SoilInStore(TownData town)
     {
         int soil = 0;
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
             if (TownStorage.Inventory(world, storage) is { } inv)
                 foreach (var slot in inv)
                     if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("soil-")) soil += slot.StackSize;
