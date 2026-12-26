@@ -1,3 +1,5 @@
+using System.Linq;
+using VintageTowns.Integration.Crafting;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -64,10 +66,19 @@ public abstract class AiTaskTownBase : AiTaskBase
         return planned ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
     }
 
+    /// <summary>Idle people are only sent to a job that needs a tool when one is free for them: in storage, or already on them.</summary>
+    private bool HasToolFor(TownData town, string job)
+    {
+        string? tool = job == Jobs.Woodcutter ? "axe" : job == Jobs.Digger ? "shovel" : null;
+        if (tool == null || entity is not EntityTownsperson tp) return true;
+        if (TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, tool) || tp.Carry?.Any(s => TownCrafting.IsTool(s.Itemstack, tool)) == true) return true;
+        return TownStorage.FindNearest(entity.World, town, entity.Pos.XYZ, s => TownCrafting.IsTool(s, tool)) != null;
+    }
+
     /// <summary>The person's own work found nothing to do: other work takes over for a while (decision 401). Returns the reason, for the log.</summary>
     protected string NoWork(string reason, string myJob)
     {
-        if (Membership() is { } m && Mod?.Cover?.Idle(m.town, m.npc, myJob) is { Length: > 0 } cover)
+        if (Membership() is { } m && Mod?.Cover?.Idle(m.town, m.npc, myJob, job => HasToolFor(m.town, job)) is { Length: > 0 } cover)
             return reason + $"; helping as {cover}";
         return reason;
     }

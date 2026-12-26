@@ -35,7 +35,7 @@ public class IdleCover
         entries.TryGetValue(npcId, out var e) && Now < e.Until ? (e.Job == "" ? Jobs.None : e.Job) : null;
 
     /// <summary>The work this person was doing found nothing to do. Picks other work for them; returns what they'll do, or "" for waiting.</summary>
-    public string Idle(TownData town, NpcData npc, string currentJob)
+    public string Idle(TownData town, NpcData npc, string currentJob, System.Func<string, bool> canDo)
     {
         if (!mod.Config.PlannerAssignsJobs) return "";
         long now = Now;
@@ -44,7 +44,7 @@ public class IdleCover
         e.Tried.Add(currentJob);
         e.Tried.Add(npc.Job);
 
-        string next = Candidates(town).FirstOrDefault(j => !e.Tried.Contains(j)) ?? "";
+        string next = Candidates(town).FirstOrDefault(j => !e.Tried.Contains(j) && canDo(j)) ?? "";
         e.Job = next;
         e.Until = now + (next == "" ? WaitMs : CoverMs);
         mod.Reservations.ReleaseAll(npc.Id);

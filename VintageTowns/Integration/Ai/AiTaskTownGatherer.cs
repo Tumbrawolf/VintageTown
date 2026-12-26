@@ -156,10 +156,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var order = orders.For(town).FirstOrDefault();
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
         if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
-        if (wanted == null) return null;
-
-        var doable = TownCrafting.Doable(world, town, tp, wanted);
-        if (doable == null) return null;
+        var doable = wanted == null ? null : TownCrafting.Doable(world, town, tp, wanted);
+        if (doable == null)
+        {
+            // Nothing asked for that can be made now: top up the town's spare tools (decision 412)
+            orderId = "";
+            (wanted, doable) = SpareTool(town, npc, tp);
+        }
+        if (wanted == null || doable == null) return null;
         crafting = doable;
         craftingOrder = doable.Id == orderId ? orderId : "";
         craftingForDuty = orderId == "" && wanted.Id == doable.Id;
@@ -175,6 +179,29 @@ public class AiTaskTownGatherer : AiTaskTownBase
         step = Step.FetchInputs;
         target = fetch.Value;
         return Doing($"fetching what it needs for {doable.Name} from storage at {target}", true);
+    }
+
+    /// <summary>Spare tools of each kind the town tries to keep lying in storage, on top of the ones people are holding.</summary>
+    private const int SpareTools = 2;
+
+    private static readonly string[] SpareKinds = { "axe", "shovel", "hoe", "knife" };
+
+    /// <summary>The first kind of tool storage is short of that can be made now; one person at a time makes each kind, so they don't all make the same one.</summary>
+    private (Recipe? wanted, Recipe? doable) SpareTool(TownData town, NpcData npc, EntityTownsperson tp)
+    {
+        foreach (var kind in SpareKinds)
+        {
+            int stored = 0;
+            foreach (var storage in town.Storage)
+                if (TownStorage.Inventory(world, storage) is { } inv)
+                    stored += inv.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
+            stored += tp.Carry!.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
+            if (stored >= SpareTools || Recipes.Find(kind) is not { } recipe) continue;
+            if (TownCrafting.Doable(world, town, tp, recipe) is not { } doable) continue;
+            if (Mod?.Reservations.TryReserve($"spare:{town.Id}:{kind}", npc.Id, world.ElapsedMilliseconds, 90_000) != true) continue;
+            return (recipe, doable);
+        }
+        return (null, null);
     }
 
     /// <summary>The first move of a haul to the building pile; null when there is nothing to carry or no room in the bag.</summary>
