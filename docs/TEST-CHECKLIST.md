@@ -262,7 +262,7 @@ decides whether the planner is ready to start handing out jobs.
 
 ## Storage areas (decision 418)
 
-- [ ] Two storage markers make a blue area; standing in it, a menu button sets what it holds, and "What it holds" says so
+- [ ] Two storage markers make a blue area; the storage window (menu) lists it with its stacks and the chests, and its buttons set what it holds
 - [ ] Carried goods of that kind are stacked there, every other row, a stack topped up before a new one
 - [ ] The builder and the pile haulers take from the stacks; an emptied stack leaves nothing behind
 - [ ] The ledger counts what is in the stacks; goods that do not fit go to chests

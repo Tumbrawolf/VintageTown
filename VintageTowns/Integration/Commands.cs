@@ -555,12 +555,21 @@ public static class Commands
                 }))
             .EndSubCommand()
 
-            .BeginSubCommand("area")
-                .WithDescription("What the storage area you stand in holds: firewood, sticks, stones, planks, none, or info")
+            .BeginSubCommand("storage")
+                .WithDescription("Opens the storage window; with an area number and goods (firewood, sticks, stones, planks, none) sets what that area holds")
                 .RequiresPlayer()
-                .WithArgs(parsers.Word("town"), parsers.Word("goods"))
-                .HandleWith(args => WithTown(args, town => mod.Markers == null ? TextCommandResult.Error("Not ready.")
-                    : TextCommandResult.Success(mod.Markers.SetGoods(town, ((IServerPlayer)args.Caller.Player).Entity.Pos.AsBlockPos, ((string)args[1]).ToLowerInvariant()))))
+                .WithArgs(parsers.Word("town"), parsers.OptionalInt("area"), parsers.OptionalWord("goods"))
+                .HandleWith(args => WithTown(args, town =>
+                {
+                    var player = (IServerPlayer)args.Caller.Player;
+                    if (args.Parsers[2].IsMissing == false)
+                    {
+                        if (!StorageWindow.SetGoods(town, (int)args[1], ((string)args[2]).ToLowerInvariant()))
+                            return TextCommandResult.Error("No such storage area, or not a kind of goods it can hold.");
+                    }
+                    api.Network.GetChannel(TownWindow.Channel).SendPacket(StorageWindow.Build(api.World, town, player.Entity.Pos.AsBlockPos), player);
+                    return TextCommandResult.Success($"{town.Name}: storage shown in a window.");
+                }))
             .EndSubCommand()
 
             .BeginSubCommand("stock")

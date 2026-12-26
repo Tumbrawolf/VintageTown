@@ -29,6 +29,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Rescan", "/vt town scan {town}"),
             ("Adopt beds/chests", "/vt town adopt {town}"),
             ("Give looked-at", "/vt town give {town}"),
+            ("Storage window", "/vt storage {town}"),
             ("List towns", "/vt town list"),
             ("Remove town", "/vt town remove {town}"),
         }),
@@ -81,15 +82,6 @@ public class GuiDialogTownMenu : GuiDialog
             ("Stake out the longhouse", "/vt stake {town} set"),
             ("Where the stakes are", "/vt stake {town} info"),
             ("Take the stakes up", "/vt stake {town} remove"),
-        }),
-        ("Storage area (stand in it)", new[]
-        {
-            ("Holds firewood", "/vt area {town} firewood"),
-            ("Holds sticks", "/vt area {town} sticks"),
-            ("Holds stones", "/vt area {town} stones"),
-            ("Holds planks", "/vt area {town} planks"),
-            ("Holds nothing", "/vt area {town} none"),
-            ("What it holds", "/vt area {town} info"),
         }),
         ("Building pile", new[]
         {

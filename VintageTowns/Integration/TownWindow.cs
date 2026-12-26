@@ -24,13 +24,15 @@ public static class TownWindow
 
     /// <summary>Both sides register the packet type.</summary>
     public static void Register(ICoreAPI api) =>
-        api.Network.RegisterChannel(Channel).RegisterMessageType<TownWindowPacket>();
+        api.Network.RegisterChannel(Channel).RegisterMessageType<TownWindowPacket>().RegisterMessageType<StorageWindowPacket>();
 
     public static void StartClient(ICoreClientAPI capi)
     {
         new GuiDialogTownMenu(capi);
         var dialog = new GuiDialogTownText(capi);
         capi.Network.GetChannel(Channel).SetMessageHandler<TownWindowPacket>(p => dialog.Show(p.Title, p.Text));
+        var storage = new GuiDialogStorage(capi);
+        capi.Network.GetChannel(Channel).SetMessageHandler<StorageWindowPacket>(p => storage.Show(p));
     }
 
     /// <summary>Shows the text in the player's window. Returns false when the caller has no window (the console).</summary>
