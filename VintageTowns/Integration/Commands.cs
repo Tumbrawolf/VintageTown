@@ -580,6 +580,20 @@ public static class Commands
                 }))
             .EndSubCommand()
 
+            .BeginSubCommand("zone")
+                .WithDescription("A button of the surveyor's stick's manage window: change or remove one area")
+                .RequiresPlayer()
+                .WithArgs(parsers.Word("town"), parsers.Word("job"), parsers.Int("cornerx"), parsers.Int("cornerz"), parsers.Int("x"), parsers.Int("z"), parsers.Word("what"))
+                .HandleWith(args => WithTown(args, town =>
+                {
+                    var player = (IServerPlayer)args.Caller.Player;
+                    if (mod.Markers == null || !StorageWindow.Change(mod.Markers, town, (string)args[1], (int)args[2], (int)args[3], ((string)args[6]).ToLowerInvariant()))
+                        return TextCommandResult.Error("That area can't be changed that way.");
+                    api.Network.GetChannel(TownWindow.Channel).SendPacket(StorageWindow.Zones(api.World, mod.Towns.Towns, (int)args[4], (int)args[5]), player);
+                    return TextCommandResult.Success("Area changed.");
+                }))
+            .EndSubCommand()
+
             .BeginSubCommand("stock")
                 .WithDescription("The town's building pile: 'start' sets it up (beside the civic site, or 'here' beside you), 'info' says what it holds and needs, 'remove' takes it away")
                 .RequiresPlayer()

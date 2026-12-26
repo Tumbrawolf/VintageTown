@@ -273,3 +273,4 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Two clicks make an area with no blocks left behind; its outline shows while the stick is held
 - [ ] Sneak and click inside takes it away; the storage window's Remove does too
 - [ ] A stick-made area is still there after reloading the world, and workers use it
+- [ ] Manage mode shows every area; a click inside one opens its settings, and the buttons work

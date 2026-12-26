@@ -19,6 +19,9 @@ public class StorageWindowPacket
     [ProtoMember(1)] public string Town { get; set; } = "";
     [ProtoMember(2)] public List<StorageAreaRow> Areas { get; set; } = new();
     [ProtoMember(3)] public string Chests { get; set; } = "";
+    [ProtoMember(4)] public string Title { get; set; } = "";
+    [ProtoMember(5)] public string Heading { get; set; } = "";
+    [ProtoMember(6)] public string Empty { get; set; } = "";
 }
 
 [ProtoContract]
@@ -28,6 +31,9 @@ public class StorageAreaRow
     [ProtoMember(2)] public string Text { get; set; } = "";
     [ProtoMember(3)] public string Goods { get; set; } = "";
     [ProtoMember(4)] public bool Removable { get; set; }
+    /// <summary>The command a button sends, without its last word (the goods, or remove).</summary>
+    [ProtoMember(5)] public string Command { get; set; } = "";
+    [ProtoMember(6)] public bool HasGoods { get; set; }
 }
 
 /// <summary>The server's side of the storage window (decision 418).</summary>
@@ -36,7 +42,11 @@ public static class StorageWindow
     public static StorageWindowPacket Build(IWorldAccessor world, TownData town, BlockPos at)
     {
         StorageStacks.Refresh(world, town);
-        var packet = new StorageWindowPacket { Town = town.Name };
+        var packet = new StorageWindowPacket
+        {
+            Town = town.Name, Title = town.Name + ": storage", Heading = "Storage areas",
+            Empty = "None yet. Click two opposite corners near the town with the surveyor's stick in storage mode, then open this window again.",
+        };
         var cells = StorageStacks.Cells(world, town).ToList();
         int number = 0;
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas)
@@ -57,6 +67,8 @@ public static class StorageWindow
                 Number = ++number,
                 Goods = goods,
                 Removable = !area.Posts,
+                HasGoods = true,
+                Command = $"/vt storage {town.Name.Replace(' ', '_')} {number}",
                 Text = $"Area {number}: {area.Width} x {area.Depth} at {area.CornerA}{here}\n" +
                        $"Holds {StorageAreas.Kind(goods)?.Label.ToLowerInvariant() ?? "nothing yet"}; {stacks} of {places} places in use\n" + List(held, 4),
             });
@@ -73,6 +85,42 @@ public static class StorageWindow
                 }
         packet.Chests = $"{town.Storage.Count} chest(s) and other containers, {free} of {slots} slots free\n" + List(chests, 30, "\n");
         return packet;
+    }
+
+    /// <summary>The settings of every area that covers this column (the surveyor's stick in manage mode).</summary>
+    public static StorageWindowPacket Zones(IWorldAccessor world, IEnumerable<TownData> towns, int x, int z)
+    {
+        var packet = new StorageWindowPacket { Title = "Areas here", Heading = "Areas at this spot", Empty = "No area here. Click inside one." };
+        foreach (var town in towns)
+            foreach (var job in WorkAreas.AllJobs)
+                foreach (var area in WorkAreas.Pair(town.Markers, job).areas.Where(a => a.Contains(x, z)))
+                {
+                    bool storage = job == WorkAreas.Storage;
+                    string goods = storage ? town.Markers.FirstOrDefault(m => m.Job == job && m.Pos.Equals(area.CornerA))?.Goods ?? "" : "";
+                    string holds = storage ? $"Holds {StorageAreas.Kind(goods)?.Label.ToLowerInvariant() ?? "nothing yet"}\n" : "";
+                    packet.Areas.Add(new StorageAreaRow
+                    {
+                        Goods = goods,
+                        HasGoods = storage,
+                        Removable = !area.Posts,
+                        Command = $"/vt zone {town.Name.Replace(' ', '_')} {job} {area.CornerA.X} {area.CornerA.Z} {x} {z}",
+                        Text = $"{MarkerService.JobName(job)} area of {town.Name}: {area.Width} x {area.Depth} at {area.CornerA}\n" +
+                               holds + (area.Posts ? "Made with markers: break one to remove it" : storage ? "" : "No other settings for this kind yet"),
+                    });
+                }
+        return packet;
+    }
+
+    /// <summary>One button press in the zones window: set what a storage area holds, or remove an area. False when it can't be done.</summary>
+    public static bool Change(MarkerService markers, TownData town, string job, int cornerX, int cornerZ, string what)
+    {
+        var area = WorkAreas.Pair(town.Markers, job).areas.FirstOrDefault(a => a.CornerA.X == cornerX && a.CornerA.Z == cornerZ);
+        if (area == null) return false;
+        if (what == "remove") { markers.RemoveArea(town, area); return !area.Posts; }
+        if (job != WorkAreas.Storage || (what != "none" && StorageAreas.Kind(what) == null)) return false;
+        foreach (var m in town.Markers.Where(m => m.Job == job && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB))))
+            m.Goods = what == "none" ? "" : what;
+        return true;
     }
 
     private static void Count(Dictionary<string, int> into, ItemStack stack)
@@ -125,7 +173,8 @@ public class GuiDialogStorage : GuiDialog
         background.BothSizing = ElementSizing.FitToChildren;
 
         double chestLines = data.Chests.Count(c => c == '\n') + 1;
-        double total = 26 + Math.Max(1, data.Areas.Count) * AreaHeight + 26 + chestLines * 18 + 20;
+        bool chests = data.Chests != "";
+        double total = 26 + Math.Max(1, data.Areas.Count) * AreaHeight + (chests ? 26 + chestLines * 18 + 20 : 0);
         double view = Math.Min(total, Math.Max(200, capi.Render.FrameHeight / RuntimeEnv.GUIScale - 180));
         var clip = ElementBounds.Fixed(0, GuiStyle.TitleBarHeight + 4, Width, view);
         var content = ElementBounds.Fixed(0, 0, Width, total);
@@ -135,7 +184,7 @@ public class GuiDialogStorage : GuiDialog
         SingleComposer?.Dispose();
         var composer = capi.Gui.CreateCompo("vintagetowns-storage", dialog)
             .AddShadedDialogBG(background)
-            .AddDialogTitleBar(data.Town + ": storage", () => TryClose())
+            .AddDialogTitleBar(data.Title, () => TryClose())
             .BeginChildElements(background);
         composer.AddVerticalScrollbar(value =>
         {
@@ -155,11 +204,11 @@ public class GuiDialogStorage : GuiDialog
         void Body(string text, double top, double height) => composer.AddDynamicText(text, CairoFont.WhiteDetailText(), Inside(0, top, Width, height));
 
         double at = 0;
-        Heading("Storage areas", at);
+        Heading(data.Heading, at);
         at += 26;
         if (data.Areas.Count == 0)
         {
-            Body("None yet. Click two opposite corners near the town with the surveyor's stick in storage mode, then open this window again.", at, AreaHeight);
+            Body(data.Empty, at, AreaHeight);
             at += AreaHeight;
         }
         var choices = StorageAreas.Kinds.Select(k => (k.Key, k.Label)).Append(("none", "Nothing")).ToList();
@@ -167,31 +216,31 @@ public class GuiDialogStorage : GuiDialog
         foreach (var area in data.Areas)
         {
             Body(area.Text, at, TextHeight);
-            for (int i = 0; i < choices.Count; i++)
+            for (int i = 0; area.HasGoods && i < choices.Count; i++)
             {
                 var (key, label) = choices[i];
                 bool current = area.Goods == key || (area.Goods == "" && key == "none");
-                int number = area.Number;
                 composer.AddSmallButton(current ? $"[ {label} ]" : label, () =>
                 {
-                    capi.SendChatMessage($"/vt storage {data.Town.Replace(' ', '_')} {number} {key}");
+                    capi.SendChatMessage($"{area.Command} {key}");
                     return true;
                 }, Inside(i * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
             }
             if (area.Removable)
             {
-                int gone = area.Number;
                 composer.AddSmallButton("Remove", () =>
                 {
-                    capi.SendChatMessage($"/vt storage {data.Town.Replace(' ', '_')} {gone} remove");
+                    capi.SendChatMessage($"{area.Command} remove");
                     return true;
                 }, Inside(choices.Count * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
             }
             at += AreaHeight;
         }
-        Heading("Chests", at);
-        at += 26;
-        Body(data.Chests, at, chestLines * 18 + 20);
+        if (chests)
+        {
+            Heading("Chests", at);
+            Body(data.Chests, at + 26, chestLines * 18 + 20);
+        }
 
         composer.EndClip();
         composer.EndChildElements();

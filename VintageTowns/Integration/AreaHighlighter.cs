@@ -43,7 +43,7 @@ public class AreaHighlighter
         {
             var stack = player.InventoryManager?.ActiveHotbarSlot?.Itemstack;
             string? job = (stack?.Block as BlockWorkMarker)?.Job ?? (stack?.Item is Items.ItemSurveyStick ? Items.ItemSurveyStick.JobOf(stack) : null);
-            bool all = showAll.Contains(player.PlayerUID);
+            bool all = showAll.Contains(player.PlayerUID) || job == Items.ItemSurveyStick.Manage;   // managing shows every kind
             var boxes = all ? WorkAreas.AllJobs.SelectMany(j => Boxes(j, player)).Take(MaxBoxesAll).ToList()
                 : job == null ? new List<(BlockPos min, BlockPos max, int color)>() : Boxes(job, player);
             // The stick's first corner shows in red until the second is set
