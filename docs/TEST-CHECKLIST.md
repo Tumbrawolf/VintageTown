@@ -274,3 +274,8 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Sneak and click inside takes it away; the storage window's Remove does too
 - [ ] A stick-made area is still there after reloading the world, and workers use it
 - [ ] Manage mode shows every area; a click inside one opens its settings, and the buttons work
+
+## Room check for beds (step 13)
+
+- [ ] Town info counts the longhouse's 8 beds, and people without a bed are given them and sleep there
+- [ ] Breaking a wall block drops the beds from the count (the log says where the air gets out); mending it brings them back

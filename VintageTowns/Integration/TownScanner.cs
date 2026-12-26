@@ -1,9 +1,10 @@
+using VintageTowns.Core.Layout;
+using VintageTowns.Core.Building;
 using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
-using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 
@@ -83,6 +84,14 @@ public class TownScanner
         if (!IsLoaded(town)) return false;
 
         var ba = api.World.BlockAccessor;
+        // Beds standing in the town's own building are the town's
+        if (town.Site is { Level: not 0 } site)
+            foreach (var bed in RoofPlan.BedsIn(new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth), (Facing)site.Faces))
+            {
+                var p = new BlockPos(bed.X, site.Level + 1, bed.Z);
+                var coord = new BlockCoord(p.X, p.Y, p.Z);
+                if (ba.GetChunkAtBlockPos(p) != null && ids.IsBlockIn("bedHeads", ba.GetBlock(p)) && !town.Owned.Contains(coord)) town.Owned.Add(coord);
+            }
         foreach (var pos in town.Owned.ToList())
         {
             if (ba.GetChunkAtBlockPos(pos.X, pos.Y, pos.Z) == null) continue;
@@ -112,12 +121,39 @@ public class TownScanner
     private bool IsStorage(Block block, BlockCoord pos) =>
         ids.IsBlockIn("storage", block) && api.World.BlockAccessor.GetBlockEntity(new BlockPos(pos.X, pos.Y, pos.Z)) is IBlockEntityContainer;
 
-    /// <summary>Whether a bed is in a fully enclosed room, or null if part of the room isn't loaded.</summary>
+    /// <summary>Whether a bed is in an enclosed room by our own check (decision 91), or null if part of it isn't loaded.</summary>
     private bool? InEnclosedRoom(BlockCoord pos)
     {
-        var room = api.ModLoader.GetModSystem<RoomRegistry>()?.GetRoomForPosition(new BlockPos(pos.X, pos.Y, pos.Z));
-        if (room == null) return false;
-        if (room.AnyChunkUnloaded != 0) return null;
-        return room.ExitCount == 0;
+        var (enclosed, leak) = RoomCheck.Check(pos, Wall);
+        if (enclosed != false) toldOpen.Remove((pos.X, pos.Y, pos.Z));
+        else if (toldOpen.Add((pos.X, pos.Y, pos.Z)))
+            api.Logger.Notification("[VintageTowns] The bed at {0} is not indoors: the open air reaches {1}", pos, leak);
+        return enclosed;
     }
+
+    private readonly HashSet<(int, int, int)> toldOpen = new();
+
+    private bool? Wall(BlockCoord from, BlockCoord to)
+    {
+        var a = new BlockPos(from.X, from.Y, from.Z);
+        var b = new BlockPos(to.X, to.Y, to.Z);
+        if (api.World.BlockAccessor.GetChunkAtBlockPos(b) == null) return null;
+        var face = BlockFacing.ALLFACES.First(f => f.Normali.X == to.X - from.X && f.Normali.Y == to.Y - from.Y && f.Normali.Z == to.Z - from.Z);
+        return Seals(b, face.Opposite) || Seals(a, face);
+    }
+
+    /// <summary>What the game says seals, and besides that any door (open or shut) and any roofing.</summary>
+    private bool Seals(BlockPos p, BlockFacing face)
+    {
+        var block = api.World.BlockAccessor.GetBlock(p);
+        if (block.Id == 0) return false;
+        string path = block.Code?.Path ?? "";
+        if (path.StartsWith("slantedroofing") || IsDoor(block)) return true;
+        if (path.StartsWith("multiblock"))   // the upper part of a door
+            foreach (var near in new[] { p.DownCopy(), p.DownCopy(2), p.UpCopy() })
+                if (IsDoor(api.World.BlockAccessor.GetBlock(near))) return true;
+        return block.GetRetention(p, face, EnumRetentionType.Heat) != 0;
+    }
+
+    private static bool IsDoor(Block b) => b.Code?.Path is { } path && (path.StartsWith("door-") || path.StartsWith("door") && b.Class.Contains("Door"));
 }

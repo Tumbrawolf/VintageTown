@@ -689,6 +689,15 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a stick-made storage area uses its corner places too", VintageTowns.Core.StorageAreas.Cells(made[0]).Contains((made[0].MinX, made[0].MinZ)));
 }
 
+{
+    // A room 3 x 3 x 2 inside a shell; a hole in the wall lets the air out
+    bool Inside(VintageTowns.Core.Data.BlockCoord c) => c.X >= 0 && c.X < 3 && c.Y >= 0 && c.Y < 2 && c.Z >= 0 && c.Z < 3;
+    var bedAt = new VintageTowns.Core.Data.BlockCoord(1, 0, 1);
+    Check("a closed room counts", VintageTowns.Core.Building.RoomCheck.Check(bedAt, (a, b) => !Inside(b)).enclosed == true);
+    Check("a room with a hole does not", VintageTowns.Core.Building.RoomCheck.Check(bedAt, (a, b) => !Inside(b) && !(b.X >= 3 && b.Y == 0 && b.Z == 1)).enclosed == false);
+    Check("a room partly not loaded cannot be told", VintageTowns.Core.Building.RoomCheck.Check(bedAt, (a, b) => b.X >= 3 ? null : !Inside(b)).enclosed == null);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
