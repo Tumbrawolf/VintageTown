@@ -74,6 +74,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownFarmer>(AiTaskTownFarmer.Code);
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
         AiTaskRegistry.Register<AiTaskTownBuilder>(AiTaskTownBuilder.Code);
+        AiTaskRegistry.Register<AiTaskTownStroll>(AiTaskTownStroll.Code);
     }
 
     public override void StartClientSide(Vintagestory.API.Client.ICoreClientAPI api) => TownWindow.StartClient(api);

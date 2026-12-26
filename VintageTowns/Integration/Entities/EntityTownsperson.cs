@@ -39,6 +39,14 @@ public class EntityTownsperson : EntityVillager
     /// <summary>What the townsperson is doing, for /vt town info. Not saved.</summary>
     public string Activity { get; set; } = "";
 
+    /// <summary>Until this time (ms) they could reach hardly anywhere from where they stand.</summary>
+    public long TrappedUntilMs { get; set; }
+
+    public bool Trapped => Api?.World.ElapsedMilliseconds < TrappedUntilMs;
+
+    /// <summary>What to show a player: what they are doing, or that they are stuck.</summary>
+    public string Status => Trapped ? "STUCK: cannot walk out from where they are" : Activity;
+
     public bool IsCarrying => Carry != null && Carry.Any(s => !s.Empty);
 
     public override void Initialize(EntityProperties properties, ICoreAPI api, long InChunkIndex3d)

@@ -185,6 +185,8 @@ public class SiteWork
     /// <summary>Leaves a spot alone for a while after it could not be built on, so it is not tried over and over.</summary>
     public void Skip(BlockPos p) => skipped[WallKey(p)] = api.World.ElapsedMilliseconds + 20_000;
 
+    public bool IsSkipped(BlockPos p) => Skipped(p, api.World.ElapsedMilliseconds);
+
     private bool Skipped(BlockPos p, long now) => skipped.TryGetValue(WallKey(p), out var until) && until > now;
 
     private static string WallKey(BlockPos p) => $"wall:{p.X},{p.Y},{p.Z}";

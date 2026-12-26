@@ -134,7 +134,7 @@ public abstract class AiTaskTownBase : AiTaskBase
         if (Mod?.Config.OwnPathfinder == true && Mod.Walkers is { } walkers && entity is EntityAgent agent)
         {
             // Our own walker: it needs a place to stand, so ask for any spot within reach of the target (a chest is not stood in)
-            int reach = System.Math.Max(1, (int)System.Math.Round(targetDistance));
+            int reach = targetDistance < 0.5f ? 0 : System.Math.Max(1, (int)System.Math.Round(targetDistance));   // under half a block: that very spot
             bool ok = walkers.Start(agent, target, reach, speed,
                 () => { reached = true; DebugLog("reached " + target); },
                 () => { failed = true; DebugLog("stuck going to " + target); },

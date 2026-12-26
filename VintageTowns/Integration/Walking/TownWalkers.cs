@@ -19,7 +19,7 @@ namespace VintageTowns.Integration.Walking;
 /// </summary>
 public class TownWalkers
 {
-    private const int TickMs = 50;
+    private const int TickMs = 50, TrappedBelow = 60;
     private const double ArriveXz = 0.6, ArriveY = 0.9;
     private const double ClimbPerTick = 0.11;
     private const int StuckMs = 3500, MaxReplans = 2, HopAfterMs = 1000;
@@ -115,7 +115,19 @@ public class TownWalkers
         var start = StartOf(entity);
         if (start == null) { why = "not standing anywhere a route can start from"; return false; }
         var path = Plan(start.Value, goal, reach);
-        if (!path.Found) { why = path.Why; Log($"#{entity.EntityId} no route to {goal}: {path.Why}"); return false; }
+        if (!path.Found)
+        {
+            why = path.Why;
+            Log($"#{entity.EntityId} no route to {goal}: {path.Why}");
+            // The search ran out of places after only a few: they are shut in (a hole, say), and it should be seen
+            if (path.Why == "no way there" && path.Expanded < TrappedBelow && entity is Entities.EntityTownsperson shut)
+            {
+                if (!shut.Trapped) api.Logger.Notification("[VintageTowns] {0} is stuck: only {1} spot(s) can be reached from {2}", shut.GetName(), path.Expanded, start.Value);
+                shut.TrappedUntilMs = api.World.ElapsedMilliseconds + 90_000;
+            }
+            return false;
+        }
+        if (entity is Entities.EntityTownsperson free) free.TrappedUntilMs = 0;
         var walk = new Walk
         {
             Entity = entity, Goal = goal, Reach = reach, Speed = speed, Path = path, OnReached = reached, OnFailed = failed,

@@ -642,14 +642,10 @@
 						animation: "idlelook"
 					},
 					{
-						code: "wander",
+						code: "vintagetowns-stroll",
 						priority: 1.0,
 						movespeed: 0.01,
-						animation: "Walk",
-						executionChance: 0.01,
-						maxDistanceToSpawn: 20,
-						wanderRangeMin: 2,
-						wanderRangeMax: 6
+						animation: "Walk"
 					},
 					{
 						code: "lookaround",

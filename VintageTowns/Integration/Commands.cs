@@ -274,7 +274,7 @@ public static class Commands
                                 string heldText = held == null ? "nothing" : $"{held.GetName()} ({held.Collectible.GetRemainingDurability(held)} durability)";
                                 string carriedText = carried == null || carried.Count == 0 ? "nothing" : string.Join(", ", carried);
                                 sb.AppendLine($"    holding {heldText}; carrying {carriedText}");
-                                if (tp.Activity != "") sb.AppendLine($"    {tp.Activity}");
+                                if (tp.Status != "") sb.AppendLine($"    {tp.Status}");
                             }
                         }
                         foreach (var h in town.History.TakeLast(5)) sb.AppendLine($"Day {h.TotalDays:0}: {h.Text}");

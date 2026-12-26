@@ -87,7 +87,7 @@ public class NpcBeacons
             double dist = Math.Sqrt(dx * dx + dz * dz);
             string[] points = { "east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east" };
             string way = points[(int)Math.Round(Math.Atan2(dz, dx) / (Math.PI / 4) + 8) % 8];
-            lines.Add($"{npc.Name}: {new BlockCoord(at.X, at.Y, at.Z)}, {dist:0} blocks {way}; {tp.Activity}");
+            lines.Add($"{npc.Name}: {new BlockCoord(at.X, at.Y, at.Z)}, {dist:0} blocks {way}; {tp.Status}");
         }
         return string.Join("\n", lines);
     }

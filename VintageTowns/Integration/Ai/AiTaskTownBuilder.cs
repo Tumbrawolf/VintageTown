@@ -206,15 +206,16 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else                                              // 3. doors, last, so nobody is shut in
         {
-            var (at, faces) = site.Shell(town).doors[0];
-            if (Held(tp, IsDoor) > 0)
+            var (at, faces) = site.Shell(town).doors.FirstOrDefault(d => !site.IsSkipped(d.pos));   // one that just failed waits its turn
+            if (at == null) waiting = "waiting for the doorway to be clear";
+            else if (Held(tp, IsDoor) > 0)
             {
                 wall = at;
                 doorFaces = faces;
                 return Outside(town, Step.Door, "going to hang a door");
             }
             if (GetDoor(town, tp, from) is { } getting) return getting;
-            waiting = "waiting for a door, or logs, sticks and an axe to make one";
+            else waiting = "waiting for a door, or logs, sticks and an axe to make one";
         }
         if (spare != null) return Deliver(town, from, spare);
         return Doing(NoWork(waiting, Jobs.Builder), false);
@@ -233,7 +234,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         working = false;
         workTime = 0;
         if (step is Step.Pack or Step.Make) { reached = true; failed = false; return; }
-        WalkTo(target, step is Step.Wall or Step.Door ? 0.7f : 1.6f);   // building wants the spot itself, not somewhere near it
+        WalkTo(target, step is Step.Wall or Step.Door ? 0.4f : 1.6f);   // building wants the spot itself, not somewhere near it
     }
 
     private bool Arrived(double within) => reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
@@ -254,6 +255,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (failed || tp?.Carry == null || m == null)
         {
             if (cell != null && m != null) Mod?.SiteWork?.Release(cell, m.Value.npc.Id);
+            if (failed && wall != null && step is Step.Wall or Step.Door) Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
             return false;
         }
         var (town, npc) = m.Value;
