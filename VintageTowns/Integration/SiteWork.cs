@@ -1,3 +1,4 @@
+using Vintagestory.API.Common.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -202,7 +203,7 @@ public class SiteWork
     }
 
     /// <summary>Whether a person or animal is where a block would go.</summary>
-    public bool Occupied(BlockPos p) => api.World.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 3, 3, e => e is EntityAgent { Alive: true })
+    public bool Occupied(BlockPos p, Entity? except = null) => api.World.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 3, 3, e => e is EntityAgent { Alive: true } && e != except)
         .Any(e => Math.Abs(e.Pos.X - p.X - 0.5) < 0.8 && Math.Abs(e.Pos.Z - p.Z - 0.5) < 0.8 && e.Pos.Y < p.Y + 1 && e.Pos.Y + e.SelectionBox.Height > p.Y);
 
     /// <summary>Puts one wall block up. A corner stake in the way moves one block out.</summary>

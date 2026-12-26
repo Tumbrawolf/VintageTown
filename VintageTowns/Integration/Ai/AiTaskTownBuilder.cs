@@ -214,8 +214,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 doorFaces = faces;
                 return Outside(town, Step.Door, "going to hang a door");
             }
-            if (GetDoor(town, tp, from) is { } getting) return getting;
-            else waiting = "waiting for a door, or logs, sticks and an axe to make one";
+            else if (GetDoor(town, tp, from) is { } getting) return getting;
+            else waiting = "waiting for a door, or logs, sticks and an axe to make one";   // only with no door in the bag: a second fetch took nothing and looped
         }
         if (spare != null) return Deliver(town, from, spare);
         return Doing(NoWork(waiting, Jobs.Builder), false);
@@ -320,12 +320,14 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 if (!working)
                 {
                     double dx = target.X + 0.5 - entity.Pos.X, dz = target.Z + 0.5 - entity.Pos.Z;
-                    bool there = dx * dx + dz * dz <= 1.1 * 1.1 && System.Math.Abs(entity.Pos.Y - target.Y) < 0.6 && Mod?.SiteWork?.Occupied(wall) == false;
-                    if (!there)
+                    bool near = dx * dx + dz * dz <= 1.1 * 1.1 && System.Math.Abs(entity.Pos.Y - target.Y) < 0.6;
+                    if (!reached && !near) return true;
+                    // The walker stops a little short, with a shoulder still where the block goes: step to the middle of the spot
+                    if (near) entity.TeleportToDouble(target.X + 0.5, entity.Pos.Y, target.Z + 0.5);
+                    if (!near || Mod?.SiteWork?.Occupied(wall, near ? entity : null) != false)
                     {
-                        if (!reached) return true;
                         Mod?.SiteWork?.Skip(wall);
-                        Doing("could not get to a good spot; trying another block", false);
+                        Doing(near ? "someone is in the way; trying again shortly" : "could not get to a good spot; trying another block", false);
                         return false;
                     }
                 }
