@@ -23,7 +23,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
     public const string Code = "vintagetowns-builder";
     private const int EarthCarried = 24;
 
-    private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay, Fetch, Make, Wall, Door }
+    private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay, Fetch, Make, Wall, Door, Roof, Bed }
 
     private readonly double bedtimeHour, wakeHour;
     private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
@@ -35,6 +35,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
     private FloorCell? cell;
     private BlockPos? wall;                    // the wall block or door being put up
     private Facing doorFaces;
+    private RoofCell? roofCell;
+    private BedSpot? bedSpot;
     private System.Func<ItemStack, bool> wanted = _ => false;   // what a fetch is after
     private int wantedCount;
     private Recipe? making;
@@ -138,6 +140,27 @@ public class AiTaskTownBuilder : AiTaskTownBase
             ? Fetch(tool, s => TownCrafting.IsTool(s, recipe.Tool!), 1, "an axe to make the door") : null;
     }
 
+    private static bool IsGame(ItemStack? s, string start) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith(start);
+
+    /// <summary>The next move towards a thatch part or a bed in hand: take some ready made, else make it, making hay first if need be.</summary>
+    private bool? GetPart(TownData town, EntityTownsperson tp, Vec3d from, Recipe recipe, System.Func<ItemStack, bool> ready, int count, string what)
+    {
+        if (Source(town, from, ready) is { } made) return Fetch(made, ready, count, what);
+        return Make(town, tp, from, recipe);
+    }
+
+    private bool? Make(TownData town, EntityTownsperson tp, Vec3d from, Recipe recipe)
+    {
+        if (TownCrafting.Ready(tp, recipe)) { making = recipe; return Go(Step.Make, Here(), "making " + recipe.Name.ToLowerInvariant()); }
+        foreach (var (need, missing) in Recipes.Missing(recipe, TownCrafting.InBag(tp)))
+        {
+            System.Func<ItemStack, bool> match = s => need.Matches(TownCrafting.CodeOf(s));
+            if (Source(town, from, match) is { } source) return Fetch(source, match, missing, "what " + recipe.Name.ToLowerInvariant() + " is made of");
+            return Recipes.Find("hay") is { } hay && recipe.Id != hay.Id && need.Matches(hay.Code) ? Make(town, tp, from, hay) : null;
+        }
+        return null;
+    }
+
     /// <summary>What is in the bag that the stage being built (floor, walls, then doors) does not use.</summary>
     private IEnumerable<ItemSlot> Unneeded(TownData town, EntityTownsperson tp)
     {
@@ -145,10 +168,12 @@ public class AiTaskTownBuilder : AiTaskTownBase
         bool floor = site.Remaining(town).cells.Count > 0;
         bool walls = !floor && site.Shell(town).walls.Count > 0;
         var door = Recipes.Find("door")!;
+        bool doors = !floor && !walls && site.Shell(town).doors.Count > 0;
         bool Needed(ItemStack s) =>
             floor ? RoadWork.IsEarth(s) || IsPackable(s)
             : walls ? IsPlank(s) || IsRammed(s) || RoadWork.IsEarth(s) || IsPackable(s)
-            : IsDoor(s) || TownCrafting.IsTool(s, door.Tool!) || door.Inputs.Any(i => i.Matches(TownCrafting.CodeOf(s)));
+            : doors ? IsDoor(s) || TownCrafting.IsTool(s, door.Tool!) || door.Inputs.Any(i => i.Matches(TownCrafting.CodeOf(s)))
+            : IsGame(s, "slantedroofing") || IsGame(s, "bed-hay-") || IsGame(s, "hay-") || IsGame(s, "drygrass");
         return tp.Carry!.Where(s => !s.Empty && !Needed(s.Itemstack));
     }
 
@@ -179,7 +204,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         // A full bag: what the work in hand has no use for goes back to storage, and only that (putting back everything looped)
         var spare = Unneeded(town, tp).FirstOrDefault();
         if (spare != null && tp.Carry.All(s => !s.Empty)) return Deliver(town, from, spare);
-        if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing("the walls are up", false);
+        if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing("the longhouse is finished", false);
 
         string waiting;
         cell = null;
@@ -204,7 +229,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
             else if (GetWallBlock(town, tp, from) is { } getting) return getting;
             else waiting = "waiting for planks, or soil for rammed earth, for the walls";
         }
-        else                                              // 3. doors, last, so nobody is shut in
+        else if (site.Shell(town).doors.Count > 0)         // 3. doors, after the walls, so nobody is shut in
         {
             var (at, faces) = site.Shell(town).doors.FirstOrDefault(d => !site.IsSkipped(d.pos));   // one that just failed waits its turn
             if (at == null) waiting = "waiting for the doorway to be clear";
@@ -216,6 +241,38 @@ public class AiTaskTownBuilder : AiTaskTownBase
             }
             else if (GetDoor(town, tp, from) is { } getting) return getting;
             else waiting = "waiting for a door, or logs, sticks and an axe to make one";   // only with no door in the bag: a second fetch took nothing and looped
+        }
+        else if (site.Top(town).roof.Count > 0)            // 4. the roof, a row at a time, from outside
+        {
+            if (site.NextRoof(town, from) is not { } next) waiting = "waiting a moment to try the roof again";
+            else
+            {
+                var piece = next.cell.Ridge ? "slantedroofingridge-thatch-" : "slantedroofing-thatch-";
+                System.Func<ItemStack, bool> isPiece = s => IsGame(s, piece);
+                if (Held(tp, isPiece) > 0)
+                {
+                    wall = next.pos;
+                    roofCell = next.cell;
+                    var by = site.RoofStandBy(town, next.pos);
+                    return Go(Step.Roof, new BlockCoord(by.X, by.Y, by.Z), $"going to thatch the roof at {new BlockCoord(wall.X, wall.Y, wall.Z)}");
+                }
+                if (GetPart(town, tp, from, Recipes.Find(next.cell.Ridge ? "ridge" : "roof")!, isPiece, 16, "thatch roofing") is { } getting) return getting;
+                waiting = "waiting for thatch, or dry grass for it, for the roof";
+            }
+        }
+        else                                               // 5. beds, from inside, down the middle
+        {
+            var (at, spot) = site.Top(town).beds.FirstOrDefault(b => !site.IsSkipped(b.pos));
+            System.Func<ItemStack, bool> isBed = s => IsGame(s, "bed-hay-head-");
+            if (at == null) waiting = "waiting a moment to try the beds again";
+            else if (Held(tp, isBed) > 0)
+            {
+                wall = at;
+                bedSpot = spot;
+                return Go(Step.Bed, new BlockCoord(spot.StandX, at.Y, spot.StandZ), $"going to make up a bed at {new BlockCoord(at.X, at.Y, at.Z)}");
+            }
+            else if (GetPart(town, tp, from, Recipes.Find("bed")!, isBed, 8, "hay beds") is { } getting) return getting;
+            else waiting = "waiting for hay beds, or dry grass for them";
         }
         if (spare != null) return Deliver(town, from, spare);
         return Doing(NoWork(waiting, Jobs.Builder), false);
@@ -234,7 +291,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         working = false;
         workTime = 0;
         if (step is Step.Pack or Step.Make) { reached = true; failed = false; return; }
-        WalkTo(target, step is Step.Wall or Step.Door ? 0.4f : 1.6f);   // building wants the spot itself, not somewhere near it
+        WalkTo(target, step is Step.Wall or Step.Door or Step.Roof or Step.Bed ? 0.4f : 1.6f);   // building wants the spot itself, not somewhere near it
     }
 
     private bool Arrived(double within) => reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
@@ -255,7 +312,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (failed || tp?.Carry == null || m == null)
         {
             if (cell != null && m != null) Mod?.SiteWork?.Release(cell, m.Value.npc.Id);
-            if (failed && wall != null && step is Step.Wall or Step.Door) Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
+            if (failed && wall != null && step is Step.Wall or Step.Door or Step.Roof or Step.Bed) Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
             return false;
         }
         var (town, npc) = m.Value;
@@ -314,6 +371,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
             }
             case Step.Wall:
             case Step.Door:
+            case Step.Roof:
+            case Step.Bed:
             {
                 if (wall == null) return false;
                 // Only from the spot outside, and never while standing where the block goes (that looped: the block was refused, then picked again)
@@ -334,10 +393,16 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 Work();
                 workTime += dt * pace;
                 if (workTime < workSeconds) return true;
-                bool up = step == Step.Door ? HangDoor(town, tp) : BuildWall(town, tp);
+                bool up = step switch
+                {
+                    Step.Door => HangDoor(town, tp),
+                    Step.Roof => LayPart(tp, roofCell!.Ridge ? "slantedroofingridge-thatch-" : "slantedroofing-thatch-", () => Mod!.SiteWork!.PlaceRoof(town, wall!, roofCell!)),
+                    Step.Bed => LayPart(tp, "bed-hay-head-", () => Mod!.SiteWork!.PlaceBed(town, wall!, bedSpot!)),
+                    _ => BuildWall(town, tp),
+                };
                 if (!up) Mod?.SiteWork?.Skip(wall);
                 tp.SaveCarry();
-                Doing(up ? step == Step.Door ? "hung a door" : "put up a wall block" : "could not build there just now", false);
+                Doing(!up ? "could not build there just now" : step switch { Step.Door => "hung a door", Step.Roof => "laid a piece of roof", Step.Bed => "made up a bed", _ => "put up a wall block" }, false);
                 return false;
             }
             default:
@@ -373,6 +438,17 @@ public class AiTaskTownBuilder : AiTaskTownBase
             slot.MarkDirty();
             if ((left -= take) == 0) break;
         }
+        return true;
+    }
+
+    /// <summary>Places something from the bag and uses one up.</summary>
+    private bool LayPart(EntityTownsperson tp, string start, System.Func<bool> place)
+    {
+        var slot = tp.Carry!.FirstOrDefault(s => IsGame(s.Itemstack, start));
+        if (slot == null || !place()) return false;
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        tp.SaveCarry();
         return true;
     }
 

@@ -602,10 +602,26 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var r = new VintageTowns.Core.Layout.Rect(0, 0, 13, 7);
     var walls = VintageTowns.Core.Building.WallPlan.Walls(r, VintageTowns.Core.Layout.Facing.South).ToList();
     var doors = VintageTowns.Core.Building.WallPlan.DoorsOf(r, VintageTowns.Core.Layout.Facing.South);
-    Check("walls are three high round the outline, less two doorways", walls.Count == 104 && walls.Count == VintageTowns.Core.Building.WallPlan.LonghouseBlocks);
+    Check("walls are three high round the outline, less two doorways, plus the gable ends", walls.Count == 122 && walls.Count == VintageTowns.Core.Building.WallPlan.LonghouseBlocks);
     Check("a door in the middle of each long side, the front one on the facing side", doors.Length == 2 && doors[0].x == 6 && doors[0].z == 6 && doors[1].z == 0);
-    Check("the lowest layer comes first", walls.First().up == 1 && walls.Last().up == 3);
+    Check("the lowest layer comes first", walls.First().up == 1 && walls.Last().up == 6);
     Check("nothing is put in a doorway below its top", !walls.Any(w => w.up <= 2 && doors.Any(d => d.x == w.x && d.z == w.z)));
+}
+
+{
+    Console.WriteLine("\nRoof and beds");
+    var south = VintageTowns.Core.Layout.Facing.South;
+    var r = new VintageTowns.Core.Layout.Rect(0, 0, 13, 7);
+    var roof = VintageTowns.Core.Building.RoofPlan.Roof(r, south).ToList();
+    var walls = VintageTowns.Core.Building.WallPlan.Walls(r, south).ToList();
+    var beds = VintageTowns.Core.Building.RoofPlan.BedsIn(r, south).ToList();
+    Check("the roof is two slopes and a ridge", roof.Count(c => !c.Ridge) == VintageTowns.Core.Building.RoofPlan.Slopes && roof.Count(c => c.Ridge) == VintageTowns.Core.Building.RoofPlan.Ridges);
+    Check("the ridge goes on last, down the middle", roof.Last().Ridge && roof.Last().Up == 7 && roof.Where(c => c.Ridge).All(c => c.Z == 3));
+    Check("each slope rises towards the ridge", roof.Where(c => !c.Ridge).All(c => c.High == (c.Z < 3 ? south : VintageTowns.Core.Layout.Facing.North)));
+    Check("no roof block shares a place with a wall", !roof.Any(c => walls.Any(w => w.x == c.X && w.up == c.Up && w.z == c.Z)));
+    Check("each end is closed up to the roof", new[] { 0, 12 }.All(x => Enumerable.Range(4, 3).All(up => Enumerable.Range(0, 7).All(z =>
+        walls.Contains((x, up, z)) || roof.Any(c => c.X == x && c.Up == up && c.Z == z) || z < up - 3 || z > 9 - up))));
+    Check("eight beds, inside, clear of the middle row", beds.Count == VintageTowns.Core.Building.RoofPlan.Beds && beds.All(b => b.X > 0 && b.X < 12 && (b.Z == 1 || b.Z == 5) && b.StandZ == 3));
 }
 
 // ---- stockpile (0.1c-1 step 9) ----
@@ -626,7 +642,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
 
     var walls = VintageTowns.Core.Building.Stockpile.LonghouseFor(true);
     Check("with a saw or planks the walls are planks, otherwise rammed earth",
-        walls.Any(w => w.Code == "game:plank-*" && w.Count == 416) && !walls.Any(w => w.Code == "game:rammed-light-plain")
+        walls.Any(w => w.Code == "game:plank-*" && w.Count == 488) && !walls.Any(w => w.Code == "game:rammed-light-plain")
         && VintageTowns.Core.Building.Stockpile.LonghouseFor(false).Any(w => w.Code == "game:rammed-light-plain"));
     var plankParts = new List<VintageTowns.Core.Building.Part> { new("game:plank-*", 24, false) };
     var noSaw = VintageTowns.Core.Building.Stockpile.Plan(plankParts, none, none, new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 5 });

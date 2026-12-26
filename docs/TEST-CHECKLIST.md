@@ -244,3 +244,11 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Two doors, one in each long side, facing outwards, both open and close by hand
 - [ ] Townspeople walk through the crude doors, opening and closing them, and the doors never fall off
 - [ ] `Where the stakes are` shows walls up and doors hung
+
+## Roof and beds (decision 415)
+
+- [ ] Both short ends are filled with wall up to the peak
+- [ ] The roof goes on a row at a time from outside, both slopes facing the right way, ridge last
+- [ ] The builder gets thatch and beds from the pile, or makes them from hay or dry grass
+- [ ] Eight beds, four a side, heads to the long walls, with a way through between the doors
+- [ ] The stakes come up when the last bed is in

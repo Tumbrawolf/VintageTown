@@ -34,11 +34,10 @@ public static class Stockpile
     public static readonly IReadOnlyList<Part> Longhouse = new List<Part>
     {
         new("game:rammed-light-plain", WallPlan.LonghouseBlocks, false),     // walls (whether a part lies in a ground stack is read from the game, not set here)
-        new("game:slantedroofing-thatch-east-free", 84, false),
-        new("game:slantedroofingridge-thatch-ns-free", 12, false),
-        new("game:slantedroofingtip-thatch-free", 2, false),
+        new("game:slantedroofing-thatch-east-free", RoofPlan.Slopes, false),
+        new("game:slantedroofingridge-thatch-ns-free", RoofPlan.Ridges, false),
         new("game:door-crude", 2, false),
-        new("game:bed-hay-head-north", 6, false),
+        new("game:bed-hay-head-north", RoofPlan.Beds, false),
     };
 
     /// <summary>

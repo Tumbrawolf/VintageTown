@@ -37,13 +37,14 @@ public class SiteWork
     }
 
     private static string KeyOf(BlockPos p) => $"site:{p.X},{p.Z}";
-    public void Invalidate(TownData town) { cache.Remove(town.Id); shells.Remove(town.Id); }
+    public void Invalidate(TownData town) { cache.Remove(town.Id); shells.Remove(town.Id); tops.Remove(town.Id); }
 
     private static bool IsStake(Block b) => b.Code is { Domain: "vintagetowns", Path: "workmarker-building" };
     private static bool IsFloor(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
     /// <summary>What the builder has put up: never counted as ground or cleared away.</summary>
     private static bool IsBuilt(Block b) => b.Code is { Domain: "game" } c
-        && (c.Path.StartsWith("planks-") || c.Path.StartsWith("rammed-") || c.Path.StartsWith("door-") || c.Path.StartsWith("multiblock-"));
+        && (c.Path.StartsWith("planks-") || c.Path.StartsWith("rammed-") || c.Path.StartsWith("door-") || c.Path.StartsWith("multiblock-")
+            || c.Path.StartsWith("slantedroofing") || c.Path.StartsWith("bed-"));
     private static bool Stays(Block b) => IsStake(b) || IsBuilt(b);
     private static bool Soil(Block b) => RoadWork.Paveable(b) || IsFloor(b);
 
@@ -125,8 +126,12 @@ public class SiteWork
     {
         if (town.Site == null) return false;
         if (Remaining(town).cells.Count > 0) return true;
-        var (walls, doors, _, _) = Shell(town);
-        return walls.Count > 0 || doors.Count > 0;
+        var (walls, doors, built, _) = Shell(town);
+        if (walls.Count > 0 || doors.Count > 0) return true;
+        var (roof, beds) = Top(town);
+        if (roof.Count > 0 || beds.Count > 0) return true;
+        if (built > 0) TakeUpStakes(town.Site);
+        return false;
     }
 
     private readonly Dictionary<string, (long at, List<BlockPos> walls, List<(BlockPos pos, Facing outward)> doors, int built, int blocked)> shells = new();
@@ -166,6 +171,101 @@ public class SiteWork
         }
         shells[town.Id] = (now, walls, doors, built, blocked);
         return (walls, doors, built, blocked);
+    }
+
+    private readonly Dictionary<string, (long at, List<(BlockPos pos, RoofCell cell)> roof, List<(BlockPos pos, BedSpot bed)> beds)> tops = new();
+
+    /// <summary>The roof blocks (lowest first) and beds still to be put in, from what is really there.</summary>
+    public (List<(BlockPos pos, RoofCell cell)> roof, List<(BlockPos pos, BedSpot bed)> beds) Top(TownData town)
+    {
+        var roof = new List<(BlockPos, RoofCell)>();
+        var beds = new List<(BlockPos, BedSpot)>();
+        if (town.Site is not { } site || LevelOf(site) is not (var level and not 0)) return (roof, beds);
+        long now = api.World.ElapsedMilliseconds;
+        if (tops.TryGetValue(town.Id, out var c) && now - c.at < RescanMs) return (c.roof, c.beds);
+        var ba = api.World.BlockAccessor;
+        bool Open(BlockPos p) => !IsBuilt(ba.GetBlock(p)) && RoadWork.Clearable(ba.GetBlock(p)) && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0;
+        foreach (var cell in RoofPlan.Roof(AreaOf(site), (Facing)site.Faces))
+        {
+            var p = new BlockPos(cell.X, level + cell.Up, cell.Z);
+            if (ba.GetChunkAtBlockPos(p) != null && Open(p)) roof.Add((p, cell));
+        }
+        foreach (var bed in RoofPlan.BedsIn(AreaOf(site), (Facing)site.Faces))
+        {
+            var p = new BlockPos(bed.X, level + 1, bed.Z);
+            if (ba.GetChunkAtBlockPos(p) != null && Open(p) && Open(p.AddCopy(FacingOf(bed.Foot)))) beds.Add((p, bed));
+        }
+        tops[town.Id] = (now, roof, beds);
+        return (roof, beds);
+    }
+
+    private static BlockFacing FacingOf(Facing f) => BlockFacing.FromCode(f.ToString().ToLowerInvariant());
+
+    /// <summary>The next roof block of the lowest unfinished row, nearest first.</summary>
+    public (BlockPos pos, RoofCell cell)? NextRoof(TownData town, Vec3d from)
+    {
+        var roof = Top(town).roof;
+        if (roof.Count == 0) return null;
+        long now = api.World.ElapsedMilliseconds;
+        int layer = roof.Min(r => r.pos.Y);
+        var next = roof.Where(r => r.pos.Y == layer && !Skipped(r.pos, now))
+            .OrderBy(r => from.SquareDistanceTo(r.pos.X + 0.5, r.pos.Y, r.pos.Z + 0.5)).ToList();
+        return next.Count == 0 ? null : next[0];
+    }
+
+    /// <summary>Where to stand to work on a roof block: on the ground outside the nearer long wall.</summary>
+    public BlockPos RoofStandBy(TownData town, BlockPos at)
+    {
+        var site = town.Site!;
+        var (x, z) = RoofPlan.StandOutside(AreaOf(site), (Facing)site.Faces, at.X, at.Z);
+        return new BlockPos(x, (GroundAt(x, z, site.Level) ?? site.Level) + 1, z);
+    }
+
+    public bool PlaceRoof(TownData town, BlockPos p, RoofCell cell)
+    {
+        var ba = api.World.BlockAccessor;
+        Invalidate(town);
+        string code = cell.Ridge
+            ? "game:slantedroofingridge-thatch-" + (cell.High is Facing.North or Facing.South ? "we" : "ns") + "-free"
+            : "game:slantedroofing-thatch-" + cell.High.ToString().ToLowerInvariant() + "-free";
+        if (Occupied(p) || IsBuilt(ba.GetBlock(p)) || !RoadWork.Clearable(ba.GetBlock(p))) return false;
+        if (api.World.GetBlock(new AssetLocation(code)) is not { } block) return false;
+        ba.SetBlock(block.BlockId, p);
+        ba.TriggerNeighbourBlockUpdate(p);
+        return true;
+    }
+
+    /// <summary>Both halves of a hay bed; the head's side is the way to the foot.</summary>
+    public bool PlaceBed(TownData town, BlockPos head, BedSpot bed)
+    {
+        var ba = api.World.BlockAccessor;
+        Invalidate(town);
+        var foot = head.AddCopy(FacingOf(bed.Foot));
+        string side = bed.Foot.ToString().ToLowerInvariant();
+        var h = api.World.GetBlock(new AssetLocation("game:bed-hay-head-" + side));
+        var f = api.World.GetBlock(new AssetLocation("game:bed-hay-feet-" + side));
+        if (h == null || f == null || Occupied(head) || Occupied(foot)) return false;
+        if (!RoadWork.Clearable(ba.GetBlock(head)) || !RoadWork.Clearable(ba.GetBlock(foot))) return false;
+        ba.SetBlock(f.BlockId, foot);
+        ba.SetBlock(h.BlockId, head);
+        return true;
+    }
+
+    /// <summary>When nothing is left to do the stakes come up (decision 415). The site is kept: damage is still mended.</summary>
+    private void TakeUpStakes(BuildSiteData site)
+    {
+        var ba = api.World.BlockAccessor;
+        if (site.Stakes.Count == 0 || site.Level == 0) return;
+        var area = AreaOf(site);
+        foreach (var (x, z) in Footprint.Corners(area))
+            if (ba.GetChunkAtBlockPos(new BlockPos(x, site.Level, z)) == null) return;   // not all loaded: nothing can be told
+        foreach (var s in site.Stakes)
+        {
+            var p = new BlockPos(s.X, s.Y, s.Z);
+            if (IsStake(ba.GetBlock(p))) ba.SetBlock(0, p);
+        }
+        site.Stakes.Clear();
+        api.Logger.Notification("[VintageTowns] The longhouse is finished: the stakes are taken up");
     }
 
     /// <summary>The next wall block of the lowest unfinished layer, nearest first, reserved for this builder.</summary>
@@ -358,7 +458,8 @@ public class SiteWork
     private string DescribeShell(TownData town)
     {
         var (walls, doors, built, blocked) = Shell(town);
-        return $"Walls: {built} of {WallPlan.LonghouseBlocks} blocks up, {walls.Count} to go, {blocked} spot(s) in the way. Doors: {WallPlan.Doors - doors.Count} of {WallPlan.Doors}.";
+        return $"Walls: {built} of {WallPlan.LonghouseBlocks} blocks up, {walls.Count} to go, {blocked} spot(s) in the way. Doors: {WallPlan.Doors - doors.Count} of {WallPlan.Doors}. "
+            + $"Roof: {RoofPlan.Slopes + RoofPlan.Ridges - Top(town).roof.Count} of {RoofPlan.Slopes + RoofPlan.Ridges}. Beds: {RoofPlan.Beds - Top(town).beds.Count} of {RoofPlan.Beds}.";
     }
 
     public string Describe(TownData town)

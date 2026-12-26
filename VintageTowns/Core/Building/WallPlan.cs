@@ -11,8 +11,10 @@ public static class WallPlan
 {
     public const int Height = 3, DoorHeight = 2;
     public const int Doors = 2;
-    /// <summary>Wall blocks in a 7 by 13 longhouse: the outline, three high, less the two doorways.</summary>
-    public const int LonghouseBlocks = 36 * Height - Doors * DoorHeight;
+    /// <summary>Wall blocks filling the two triangles under the roof's ends, in a longhouse 7 wide.</summary>
+    public const int GableBlocks = 2 * (5 + 3 + 1);
+    /// <summary>Wall blocks in a 7 by 13 longhouse: the outline, three high, less the two doorways, and the gable ends.</summary>
+    public const int LonghouseBlocks = 36 * Height - Doors * DoorHeight + GableBlocks;
     /// <summary>Planks one plank wall block takes (the game's recipe).</summary>
     public const int PlanksPerBlock = 4;
 
@@ -38,6 +40,15 @@ public static class WallPlan
                 if (x != r.X && x != r.MaxX && z != r.Z && z != r.MaxZ) continue;
                 bool doorway = up <= DoorHeight && System.Array.Exists(doors, d => d.x == x && d.z == z);
                 if (!doorway) yield return (x, up, z);
+            }
+        // The gable ends: each layer of the triangle one block narrower at both sides than the one below
+        bool alongX = faces is Facing.North or Facing.South;
+        int across = alongX ? r.Depth : r.Width;
+        for (int k = 1; k <= across / 2; k++)
+            for (int c = k; c <= across - 1 - k; c++)
+            {
+                yield return alongX ? (r.X, Height + k, r.Z + c) : (r.X + c, Height + k, r.Z);
+                yield return alongX ? (r.MaxX, Height + k, r.Z + c) : (r.X + c, Height + k, r.MaxZ);
             }
     }
 

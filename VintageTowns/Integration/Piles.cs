@@ -48,6 +48,11 @@ public class Piles
                 parts = parts.Select(p => p.Code == "game:rammed-light-plain" ? p with { Count = walls.Count }
                     : p.Code == "game:plank-*" ? p with { Count = walls.Count * WallPlan.PlanksPerBlock }
                     : p.Code == "game:door-crude" ? p with { Count = doors.Count } : p).Where(p => p.Count > 0).ToList();
+            var (roof, beds) = work.Top(town);
+            if (built > 0)
+                parts = parts.Select(p => p.Code.StartsWith("game:slantedroofing-") ? p with { Count = roof.Count(r => !r.cell.Ridge) }
+                    : p.Code.StartsWith("game:slantedroofingridge-") ? p with { Count = roof.Count(r => r.cell.Ridge) }
+                    : p.Code.StartsWith("game:bed-") ? p with { Count = beds.Count } : p).Where(p => p.Count > 0).ToList();
         }
         return floor > 0 ? parts.Prepend(new Part("game:packeddirt", floor, false)).ToList() : parts;
     }
