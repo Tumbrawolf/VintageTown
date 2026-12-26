@@ -10,7 +10,8 @@ using VintageTowns.Core.Layout;
 namespace VintageTowns.Integration;
 
 /// <summary>
-/// Laying the town's main road (decision 398): the planned road's cells (see <see cref="RoadPlan"/>) that are not yet packed earth, in
+/// Laying the town's main road (decision 398) and then paving the square (decision 424: packed earth first, stone path over it once the
+/// town has the stone): the planned road's cells (see <see cref="RoadPlan"/>) that are not yet packed earth, in
 /// order from the square outward. A cell is done when its top block is a road block (read from the world, so nothing is saved), and is
 /// left alone if it is wet, built on, or has a tree on it. Read at most every 30 seconds per town.
 /// </summary>
@@ -24,6 +25,8 @@ public class RoadWork
     private readonly Dictionary<string, int> targets = new();
     /// <summary>Paved cells that still have plants, bushes or stones standing on them: only the clearing is left to do.</summary>
     private readonly HashSet<string> tidy = new();
+    /// <summary>Square cells already in packed earth that are waiting for stone path.</summary>
+    private readonly HashSet<string> stone = new();
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -58,8 +61,8 @@ public class RoadWork
 
     /// <summary>What is cleared off the road by hand (decision 400): air, plants of every size, bushes, leaves and loose stones.</summary>
     internal static bool Clearable(Block b) =>
-        b.Id == 0 || b.Replaceable >= 6000 || b.BlockMaterial is EnumBlockMaterial.Plant or EnumBlockMaterial.Leaves
-        || (b.Code?.Domain == "game" && (b.Code.Path.StartsWith("loose") || b.Code.Path.Contains("bush") || b.Code.Path.StartsWith("tallgrass") || b.Code.Path.StartsWith("flower")));
+        b.Code?.Path != "groundstorage" && (b.Id == 0 || b.Replaceable >= 6000 || b.BlockMaterial is EnumBlockMaterial.Plant or EnumBlockMaterial.Leaves
+        || (b.Code?.Domain == "game" && (b.Code.Path.StartsWith("loose") || b.Code.Path.Contains("bush") || b.Code.Path.StartsWith("tallgrass") || b.Code.Path.StartsWith("flower"))));   // goods stacked on the ground stay
 
     /// <summary>The road cells still to pave, nearest the square first, with how many are left alone and how many the road has.</summary>
     public (List<BlockPos> cells, int blocked, int total) Remaining(TownData town)
@@ -72,6 +75,7 @@ public class RoadWork
         {
             var ba = api.World.BlockAccessor;
             var seen = new HashSet<(int, int)>();
+            var toStone = new List<BlockPos>();
             foreach (var arm in RoadPlan.Rows(TownLayout.FromData(data)).GroupBy(r => r.Arm))
             {
                 var rows = arm.ToList();
@@ -109,10 +113,47 @@ public class RoadWork
                         else blocked++;
                     }
             }
+
+            // The square, from the middle outward
+            var square = TownLayout.FromData(data).Square;
+            var columns = from x in Enumerable.Range(square.X, square.Width)
+                          from z in Enumerable.Range(square.Z, square.Depth)
+                          orderby System.Math.Max(System.Math.Abs(x - square.MidX), System.Math.Abs(z - square.MidZ)), z, x
+                          select (x, z);
+            foreach (var (x, z) in columns)
+            {
+                var probe = new BlockPos(x, 1, z);
+                if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) continue;
+                var surface = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
+                total++;
+                stone.Remove(KeyOf(surface));
+                var top = ba.GetBlock(surface);
+                if (IsFloorBlock(top)) { if (Clearable(ba.GetBlock(surface.UpCopy()))) toStone.Add(surface); else blocked++; }
+                else if (ids.IsBlockIn("roadBlocks", top))
+                {
+                    if (!Cluttered(surface)) { tidy.Remove(KeyOf(surface)); continue; }
+                    cells.Add(surface); targets[KeyOf(surface)] = surface.Y; tidy.Add(KeyOf(surface));
+                }
+                else if (Plan(surface, data.SquareLevel) != null) { cells.Add(surface); targets[KeyOf(surface)] = data.SquareLevel; }
+                else blocked++;
+            }
+            // Stone goes on only when all the earth is down, so the whole square is usable first
+            if (cells.Count == 0)
+                foreach (var p in toStone) { cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
         cache[town.Id] = (now, cells, blocked, total);
         return (cells, blocked, total);
     }
+
+    private static bool IsFloorBlock(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
+
+    public static bool IsStonePath(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("stonepath-");
+
+    /// <summary>Whether the cells left are waiting for stone path rather than packed earth.</summary>
+    public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
+
+    /// <summary>What a road worker carries for the work there is now.</summary>
+    public System.Func<ItemStack?, bool> Material(TownData town) => Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
@@ -193,7 +234,8 @@ public class RoadWork
         }
         if (earth.Sum(s => s.Empty ? 0 : s.StackSize) < need) return false;
         var block = earth.First(s => !s.Empty).Itemstack.Block;
-        if (block == null || Plan(surface, target) == null) return false;
+        bool stoning = stone.Contains(KeyOf(surface));
+        if (block == null || (stoning ? !IsFloorBlock(ba.GetBlock(surface)) : Plan(surface, target) == null)) return false;
 
         var p = surface.Copy();
         if (target < surface.Y)
@@ -226,6 +268,7 @@ public class RoadWork
         }
         if (cache.TryGetValue(town.Id, out var c)) c.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
         targets.Remove(KeyOf(surface));
+        stone.Remove(KeyOf(surface));
         return true;
     }
 
@@ -236,6 +279,7 @@ public class RoadWork
     public void EnsureEarthOrder(TownData town, Crafting.CraftOrders orders)
     {
         var (cells, _, _) = Remaining(town);
+        if (Stoning(town)) { EnsureStoneOrder(town, cells.Count, orders); return; }
         if (cells.Count == 0 || orders.For(town).Any(o => o.RecipeId == "packeddirt")) return;
         var soilRule = Core.Crafting.Recipes.Find("packeddirt")!.Inputs[0];
         int packed = 0, soil = 0;
@@ -253,6 +297,29 @@ public class RoadWork
         if (need <= 0 || crafts <= 0) return;
         orders.Add(town, "packeddirt", crafts);
         api.Logger.Notification("[VintageTowns] Road: {0} cells to pave, {1} packed earth and {2} soil in store: ordered {3} batches of packed earth", cells.Count, packed, soil, crafts);
+    }
+
+    /// <summary>Stone path for the square: four stones and a block of soil each, a few at a time as the stone comes in.</summary>
+    private void EnsureStoneOrder(TownData town, int cells, Crafting.CraftOrders orders)
+    {
+        if (orders.For(town).Any(o => o.RecipeId == "stonepath")) return;
+        int made = 0, stones = 0, soil = 0;
+        foreach (var storage in town.Holdings)
+            if (TownStorage.Inventory(api.World, storage) is { } inv)
+                foreach (var slot in inv)
+                {
+                    if (slot.Empty) continue;
+                    if (IsStonePath(slot.Itemstack)) made += slot.StackSize;
+                    else if (slot.Itemstack.Collectible.Code is { Domain: "game" } c)
+                    {
+                        if (c.Path.StartsWith("stone-")) stones += slot.StackSize;
+                        else if (c.Path.StartsWith("soil-")) soil += slot.StackSize;
+                    }
+                }
+        int crafts = System.Math.Min(System.Math.Min(cells - made, System.Math.Min(stones / 4, soil)), 10);
+        if (crafts <= 0) return;
+        orders.Add(town, "stonepath", crafts);
+        api.Logger.Notification("[VintageTowns] Square: {0} cells to stone, {1} stones and {2} soil in store: ordered {3} stone path", cells, stones, soil, crafts);
     }
 
     public static bool IsEarth(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path == "packeddirt";

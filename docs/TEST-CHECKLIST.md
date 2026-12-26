@@ -285,3 +285,9 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] With the longhouse finished, "Stake out a hut" puts stakes on a lot beside the road, door towards it
 - [ ] Builders floor, wall, hang one door, roof and put in 4 beds; the stakes come up
 - [ ] Town info counts 12 beds, and the longhouse's still count
+
+## Paving the square (decision 424)
+
+- [ ] After the road, diggers lay packed earth over the 25 by 25 square from the middle outward, levelling it
+- [ ] With all earth down and stones and soil in store, stone path is made and laid over it
+- [ ] Chests, stakes and ground stacks on the square are left alone

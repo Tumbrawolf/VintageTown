@@ -45,6 +45,10 @@ public static class Recipes
         new("packeddirt", "Packed earth", "block:game:packeddirt", 6, new[] { Ingredient.Of(6, PackableSoil) }),
         new("rammed", "Rammed earth", "block:game:rammed-light-plain", 6, new[] { Ingredient.Of(6, "game:packeddirt") }),
 
+        // Paving for the square
+        new("stonepath", "Stone path", "block:game:stonepath-free", 1,
+            new[] { Ingredient.Of(4, "game:stone-*"), Ingredient.Of(1, "game:soil-*") }),
+
         // Grass: dry grass pressed into hay, then hay into roofing and beds
         new("hay", "Hay", "block:game:hay-normal-ud", 1, new[] { Ingredient.Of(8, "game:drygrass") }),
         new("roof", "Thatch roofing", "block:game:slantedroofing-thatch-east-free", 4, new[] { Ingredient.Of(2, "game:hay-normal-ud") }),

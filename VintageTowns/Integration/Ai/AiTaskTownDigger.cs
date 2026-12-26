@@ -28,7 +28,7 @@ public class AiTaskTownDigger : AiTaskTownBase
     private const int LaddersCarried = 9;
 
     private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp, bool keepEarth = false) =>
-        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && RoadWork.IsEarth(s.Itemstack)));
+        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack))));
 
     private bool spotLadder;
     private int spotWall = -1;
@@ -120,8 +120,9 @@ public class AiTaskTownDigger : AiTaskTownBase
         // 1b. Lay the town's road (decision 398): packed earth from the chests, outward from the square
         if (roadWork)
         {
-            int earthHave = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).Sum(s => s.StackSize);
-            var earthInStore = earthHave < 3 ? TownStorage.FindNearest(world, town, from, RoadWork.IsEarth) : null;
+            var material = mod.Roads!.Material(town);
+            int earthHave = tp.Carry.Where(s => material(s.Itemstack)).Sum(s => s.StackSize);
+            var earthInStore = earthHave < 3 ? TownStorage.FindNearest(world, town, from, s => material(s)) : null;
             if (earthInStore == null && (earthHave > 0 || mod.Roads!.HasTidy(town)))
             {
                 paveCell = mod.Roads!.Next(town, npc.Id, from, earthHave);
@@ -136,7 +137,7 @@ public class AiTaskTownDigger : AiTaskTownBase
             {
                 step = Step.FetchEarth;
                 target = earth.storage;
-                return Doing($"fetching packed earth for the road from storage at {target}", true);
+                return Doing($"fetching paving for the road or square from storage at {target}", true);
             }
         }
         if (enough) return Doing(NoWork($"the town already holds {Digging.SoilCap} soil", Jobs.Digger), false);
@@ -216,10 +217,12 @@ public class AiTaskTownDigger : AiTaskTownBase
         if (step == Step.FetchEarth)
         {
             if (!Arrived(2.5)) return true;
-            int have = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).Sum(s => s.StackSize);
-            int got = TownStorage.Take(world, target, tp.Carry, RoadWork.IsEarth, Math.Max(0, EarthCarried - have));
+            var material = Membership()?.town is { } t && Mod?.Roads is { } roads ? roads.Material(t) : RoadWork.IsEarth;
+            int have = tp.Carry.Where(s => material(s.Itemstack)).Sum(s => s.StackSize);
+            int got = TownStorage.Take(world, target, tp.Carry, s => material(s), Math.Max(0, EarthCarried - have));
             tp.SaveCarry();
-            Doing($"took {got} packed earth from storage", false);
+            if (got == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
+            Doing($"took {got} paving from storage", false);
             return false;
         }
 
@@ -235,7 +238,8 @@ public class AiTaskTownDigger : AiTaskTownBase
             }
             workTime += dt * pace;
             if (workTime < workSeconds * 0.6f) return true;
-            var earthSlots = tp.Carry.Where(s => RoadWork.IsEarth(s.Itemstack)).ToList();
+            var paving = Membership()?.town is { } of && Mod?.Roads is { } r ? r.Material(of) : RoadWork.IsEarth;
+            var earthSlots = tp.Carry.Where(s => paving(s.Itemstack)).ToList();
             var dug = new List<ItemStack>();
             bool laid = Membership()?.town is { } own && Mod?.Roads?.Pave(own, paveCell, earthSlots, dug, Mod.Digging!.DropsOf) == true;
             foreach (var d in dug) TownStorage.GiveOrDrop(world, tp.Carry, d, entity.Pos.XYZ);
