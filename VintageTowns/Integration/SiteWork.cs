@@ -11,6 +11,7 @@ using VintageTowns.Core;
 using VintageTowns.Core.Building;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Layout;
+using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration;
 
@@ -396,12 +397,19 @@ public class SiteWork
     public bool IsBuilder(TownData town, NpcData npc)
     {
         if (town.Site is not { } site || !HasWork(town)) return false;
-        var order = town.Npcs.OrderBy(n => n.JobPinned ? 1 : 0)
+        // Only people who are about in the world: a job given to someone who isn't loaded is never done
+        var about = api.World.LoadedEntities.Values.OfType<EntityTownsperson>()
+            .Where(e => e.TownId == town.Id && e.Alive && e.State == EnumEntityState.Active).Select(e => e.NpcId).ToHashSet();
+        var order = town.Npcs.Where(n => about.Contains(n.Id)).OrderBy(n => n.JobPinned ? 1 : 0)
             .ThenBy(n => n.Job == Jobs.Digger ? 0 : n.Job == Jobs.Woodcutter ? 1 : n.Job == Jobs.Gatherer ? 2 : 3).ToList();
-        if (!town.Npcs.Any(n => n.Id == site.BuilderId)) site.BuilderId = order.FirstOrDefault()?.Id ?? "";
+        string was = site.BuilderId + "," + site.SecondBuilderId;
+        if (!about.Contains(site.BuilderId)) site.BuilderId = order.FirstOrDefault()?.Id ?? "";
         if (town.Npcs.Count < Halves.PeopleForTwo) site.SecondBuilderId = "";
-        else if (site.SecondBuilderId == site.BuilderId || !town.Npcs.Any(n => n.Id == site.SecondBuilderId))
+        else if (site.SecondBuilderId == site.BuilderId || !about.Contains(site.SecondBuilderId))
             site.SecondBuilderId = order.FirstOrDefault(n => n.Id != site.BuilderId && !n.JobPinned)?.Id ?? "";
+        if (was != site.BuilderId + "," + site.SecondBuilderId)
+            api.Logger.Notification("[VintageTowns] {0}: builders are now {1}", town.Name,
+                string.Join(" and ", town.Npcs.Where(n => n.Id == site.BuilderId || n.Id == site.SecondBuilderId).Select(n => n.Name)));
         return npc.Id == site.BuilderId || npc.Id == site.SecondBuilderId;
     }
 
