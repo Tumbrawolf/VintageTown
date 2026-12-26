@@ -202,15 +202,21 @@ public class SiteWork
     private static BlockFacing FacingOf(Facing f) => BlockFacing.FromCode(f.ToString().ToLowerInvariant());
 
     /// <summary>The next roof block of the lowest unfinished row, nearest first.</summary>
-    public (BlockPos pos, RoofCell cell)? NextRoof(TownData town, Vec3d from)
+    public (BlockPos pos, RoofCell cell)? NextRoof(TownData town, string owner, Vec3d from)
     {
         var roof = Top(town).roof;
         if (roof.Count == 0) return null;
         long now = api.World.ElapsedMilliseconds;
-        int layer = roof.Min(r => r.pos.Y);
-        var next = roof.Where(r => r.pos.Y == layer && !Skipped(r.pos, now))
+        var slopes = roof.Where(r => !r.cell.Ridge).ToList();   // both slopes before the ridge
+        var free = (slopes.Count > 0 ? slopes : roof).Where(r => !reservations.IsTakenByOther(WallKey(r.pos), owner, now)).ToList();
+        var mine = Own(town, owner, free, r => r.pos);
+        if (mine.Count == 0) return null;
+        int layer = mine.Min(r => r.pos.Y);
+        var next = mine.Where(r => r.pos.Y == layer && !Skipped(r.pos, now))
             .OrderBy(r => from.SquareDistanceTo(r.pos.X + 0.5, r.pos.Y, r.pos.Z + 0.5)).ToList();
-        return next.Count == 0 ? null : next[0];
+        if (next.Count == 0) return null;
+        reservations.TryReserve(WallKey(next[0].pos), owner, now, ReserveMs);
+        return next[0];
     }
 
     /// <summary>Where to stand to work on a roof block: on the ground outside the nearer long wall.</summary>
@@ -274,8 +280,10 @@ public class SiteWork
         var walls = Shell(town).walls;
         if (walls.Count == 0) return null;
         long now = api.World.ElapsedMilliseconds;
-        int layer = walls.Min(p => p.Y);
-        var pos = walls.Where(p => p.Y == layer && !Skipped(p, now) && !reservations.IsTakenByOther(WallKey(p), owner, now))
+        var mine = Own(town, owner, walls.Where(p => !reservations.IsTakenByOther(WallKey(p), owner, now)).ToList(), p => p);
+        if (mine.Count == 0) return null;
+        int layer = mine.Min(p => p.Y);   // each builder's part goes up a layer at a time
+        var pos = mine.Where(p => p.Y == layer && !Skipped(p, now))
             .OrderBy(p => from.SquareDistanceTo(p.X + 0.5, p.Y, p.Z + 0.5)).FirstOrDefault();
         if (pos != null) reservations.TryReserve(WallKey(pos), owner, now, ReserveMs);
         return pos;
@@ -382,25 +390,63 @@ public class SiteWork
     public int EarthNeeded(TownData town) => Remaining(town).cells.Sum(c => c.Earth);
 
     /// <summary>
-    /// Whether this person is the town's builder now. While the site has work one person is appointed: somebody whose job the player has not
-    /// pinned, a digger first, then a woodcutter, a gatherer and a farmer.
+    /// Whether this person is one of the town's builders now. While the site has work they are appointed: people whose job the player has
+    /// not pinned, a digger first, then a woodcutter, a gatherer and a farmer. A town of 6 or more has two (decision 416).
     /// </summary>
     public bool IsBuilder(TownData town, NpcData npc)
     {
         if (town.Site is not { } site || !HasWork(town)) return false;
-        if (!town.Npcs.Any(n => n.Id == site.BuilderId))
-            site.BuilderId = town.Npcs.OrderBy(n => n.JobPinned ? 1 : 0)
-                .ThenBy(n => n.Job == Jobs.Digger ? 0 : n.Job == Jobs.Woodcutter ? 1 : n.Job == Jobs.Gatherer ? 2 : 3)
-                .FirstOrDefault()?.Id ?? "";
-        return site.BuilderId == npc.Id;
+        var order = town.Npcs.OrderBy(n => n.JobPinned ? 1 : 0)
+            .ThenBy(n => n.Job == Jobs.Digger ? 0 : n.Job == Jobs.Woodcutter ? 1 : n.Job == Jobs.Gatherer ? 2 : 3).ToList();
+        if (!town.Npcs.Any(n => n.Id == site.BuilderId)) site.BuilderId = order.FirstOrDefault()?.Id ?? "";
+        if (town.Npcs.Count < Halves.PeopleForTwo) site.SecondBuilderId = "";
+        else if (site.SecondBuilderId == site.BuilderId || !town.Npcs.Any(n => n.Id == site.SecondBuilderId))
+            site.SecondBuilderId = order.FirstOrDefault(n => n.Id != site.BuilderId && !n.JobPinned)?.Id ?? "";
+        return npc.Id == site.BuilderId || npc.Id == site.SecondBuilderId;
+    }
+
+    /// <summary>The half this builder takes first, or -1 with only one builder: everything is theirs.</summary>
+    private static int HalfOf(TownData town, string owner) =>
+        town.Site is not { } site || site.SecondBuilderId == "" ? -1 : owner == site.SecondBuilderId ? 1 : 0;
+
+    /// <summary>A builder's own half while it has anything to do, after that the other's: nobody stands idle.</summary>
+    private static List<T> Own<T>(TownData town, string owner, List<T> all, System.Func<T, BlockPos> at)
+    {
+        int half = HalfOf(town, owner);
+        if (half < 0) return all;
+        var area = AreaOf(town.Site!);
+        var mine = all.Where(t => Halves.Of(area, (Facing)town.Site!.Faces, at(t).X, at(t).Z) == half).ToList();
+        return mine.Count > 0 ? mine : all;
+    }
+
+    /// <summary>The door this builder should hang next: their own side's first, one that just failed or that another has taken aside.</summary>
+    public (BlockPos pos, Facing outward)? NextDoor(TownData town, string owner)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        var free = Shell(town).doors.Where(d => !Skipped(d.pos, now) && !reservations.IsTakenByOther(WallKey(d.pos), owner, now)).ToList();
+        if (free.Count == 0) return null;
+        var door = Own(town, owner, free, d => d.pos)[0];
+        reservations.TryReserve(WallKey(door.pos), owner, now, ReserveMs);
+        return door;
+    }
+
+    /// <summary>The next bed this builder should make up.</summary>
+    public (BlockPos pos, BedSpot bed)? NextBed(TownData town, string owner)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        var free = Top(town).beds.Where(b => !Skipped(b.pos, now) && !reservations.IsTakenByOther(WallKey(b.pos), owner, now)).ToList();
+        if (free.Count == 0) return null;
+        var bed = Own(town, owner, free, b => b.pos)[0];
+        reservations.TryReserve(WallKey(bed.pos), owner, now, ReserveMs);
+        return bed;
     }
 
     /// <summary>The nearest free column that takes no more earth than given, reserved for this builder.</summary>
     public FloorCell? Next(TownData town, string owner, Vec3d from, int earthHave)
     {
         long now = api.World.ElapsedMilliseconds;
-        var cell = Remaining(town).cells
-            .Where(c => c.Earth <= earthHave && !reservations.IsTakenByOther(KeyOf(c.Pos), owner, now))
+        var free = Remaining(town).cells.Where(c => c.Earth <= earthHave && !reservations.IsTakenByOther(KeyOf(c.Pos), owner, now)).ToList();
+        var cell = Own(town, owner, free, c => c.Pos)
             .OrderBy(c => from.SquareDistanceTo(c.Pos.X + 0.5, c.Pos.Y, c.Pos.Z + 0.5))
             .FirstOrDefault();
         if (cell != null) reservations.TryReserve(KeyOf(cell.Pos), owner, now, ReserveMs);
@@ -466,7 +512,9 @@ public class SiteWork
     {
         if (town.Site is not { } site) return "";
         var (cells, blocked, total) = Remaining(town);
-        string who = town.Npcs.FirstOrDefault(n => n.Id == site.BuilderId)?.Name ?? "nobody yet";
+        string who = string.Join(" and ", new[] { site.BuilderId, site.SecondBuilderId }
+            .Select(id => town.Npcs.FirstOrDefault(n => n.Id == id)?.Name).Where(n => n != null));
+        if (who == "") who = "nobody yet";
         return $"Floor: {total - cells.Count - blocked} of {total} columns done, {cells.Count} to do ({cells.Sum(c => c.Earth)} packed earth), "
             + $"{blocked} left alone (rock, water, a trunk or too steep).\n{DescribeShell(town)}\nBuilder: {(HasWork(town) ? who : "not needed")}.";
     }

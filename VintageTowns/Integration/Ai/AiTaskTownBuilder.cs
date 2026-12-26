@@ -231,7 +231,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else if (site.Shell(town).doors.Count > 0)         // 3. doors, after the walls, so nobody is shut in
         {
-            var (at, faces) = site.Shell(town).doors.FirstOrDefault(d => !site.IsSkipped(d.pos));   // one that just failed waits its turn
+            var (at, faces) = site.NextDoor(town, npc.Id) ?? default;   // one that just failed waits its turn
             if (at == null) waiting = "waiting for the doorway to be clear";
             else if (Held(tp, IsDoor) > 0)
             {
@@ -244,7 +244,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else if (site.Top(town).roof.Count > 0)            // 4. the roof, a row at a time, from outside
         {
-            if (site.NextRoof(town, from) is not { } next) waiting = "waiting a moment to try the roof again";
+            if (site.NextRoof(town, npc.Id, from) is not { } next) waiting = "waiting a moment to try the roof again";
             else
             {
                 var piece = next.cell.Ridge ? "slantedroofingridge-thatch-" : "slantedroofing-thatch-";
@@ -262,7 +262,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else                                               // 5. beds, from inside, down the middle
         {
-            var (at, spot) = site.Top(town).beds.FirstOrDefault(b => !site.IsSkipped(b.pos));
+            var (at, spot) = site.NextBed(town, npc.Id) ?? default;
             System.Func<ItemStack, bool> isBed = s => IsGame(s, "bed-hay-head-");
             if (at == null) waiting = "waiting a moment to try the beds again";
             else if (Held(tp, isBed) > 0)

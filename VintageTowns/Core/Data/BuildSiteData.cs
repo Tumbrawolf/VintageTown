@@ -16,4 +16,6 @@ public class BuildSiteData
     [ProtoMember(5)] public int Level { get; set; }
     /// <summary>The townsperson appointed to build.</summary>
     [ProtoMember(6)] public string BuilderId { get; set; } = "";
+    /// <summary>A second builder, in a town big enough to spare one (decision 416).</summary>
+    [ProtoMember(7)] public string SecondBuilderId { get; set; } = "";
 }

@@ -624,6 +624,21 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("eight beds, inside, clear of the middle row", beds.Count == VintageTowns.Core.Building.RoofPlan.Beds && beds.All(b => b.X > 0 && b.X < 12 && (b.Z == 1 || b.Z == 5) && b.StandZ == 3));
 }
 
+{
+    Console.WriteLine("\nTwo builders");
+    var south = VintageTowns.Core.Layout.Facing.South;
+    var west = VintageTowns.Core.Layout.Facing.West;
+    foreach (var (r, faces) in new[] { (new VintageTowns.Core.Layout.Rect(0, 0, 13, 7), south), (new VintageTowns.Core.Layout.Rect(0, 0, 7, 13), west) })
+    {
+        int Half(int x, int z) => VintageTowns.Core.Building.Halves.Of(r, faces, x, z);
+        var walls = VintageTowns.Core.Building.WallPlan.Walls(r, faces).ToList();
+        var doors = VintageTowns.Core.Building.WallPlan.DoorsOf(r, faces);
+        var beds = VintageTowns.Core.Building.RoofPlan.BedsIn(r, faces).ToList();
+        Check($"facing {faces}: the walls split evenly between two builders", walls.Count(w => Half(w.x, w.z) == 0) == walls.Count(w => Half(w.x, w.z) == 1));
+        Check($"facing {faces}: a door and four beds each", Half(doors[0].x, doors[0].z) != Half(doors[1].x, doors[1].z) && beds.Count(b => Half(b.X, b.Z) == 0) == 4);
+    }
+}
+
 // ---- stockpile (0.1c-1 step 9) ----
 {
     Console.WriteLine("\nStockpile");
