@@ -556,7 +556,7 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("storage")
-                .WithDescription("Opens the storage window; with an area number and goods (firewood, sticks, stones, planks, none) sets what that area holds")
+                .WithDescription("Opens the storage window; with an area number and goods (firewood, sticks, stones, planks, none) sets what that area holds, or remove takes it away")
                 .RequiresPlayer()
                 .WithArgs(parsers.Word("town"), parsers.OptionalInt("area"), parsers.OptionalWord("goods"))
                 .HandleWith(args => WithTown(args, town =>
@@ -564,7 +564,15 @@ public static class Commands
                     var player = (IServerPlayer)args.Caller.Player;
                     if (args.Parsers[2].IsMissing == false)
                     {
-                        if (!StorageWindow.SetGoods(town, (int)args[1], ((string)args[2]).ToLowerInvariant()))
+                        string what = ((string)args[2]).ToLowerInvariant();
+                        if (what == "remove")
+                        {
+                            var areas = WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas;
+                            int n = (int)args[1];
+                            if (n < 1 || n > areas.Count) return TextCommandResult.Error("No such storage area.");
+                            mod.Markers?.RemoveArea(town, areas[n - 1]);
+                        }
+                        else if (!StorageWindow.SetGoods(town, (int)args[1], what))
                             return TextCommandResult.Error("No such storage area, or not a kind of goods it can hold.");
                     }
                     api.Network.GetChannel(TownWindow.Channel).SendPacket(StorageWindow.Build(api.World, town, player.Entity.Pos.AsBlockPos), player);

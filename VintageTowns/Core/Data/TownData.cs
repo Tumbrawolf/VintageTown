@@ -148,6 +148,8 @@ public class WorkMarker
     [ProtoMember(2)] public BlockCoord Pos { get; set; }
     /// <summary>For a storage area's corners: what it holds (see StorageAreas); "" until picked.</summary>
     [ProtoMember(3)] public string Goods { get; set; } = "";
+    /// <summary>0 for a marker block. Above 0 for a corner set with the surveyor's stick: the two corners with the same number are one area.</summary>
+    [ProtoMember(4)] public int Area { get; set; }
 }
 
 [ProtoContract]

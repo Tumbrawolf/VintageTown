@@ -8,6 +8,9 @@ namespace VintageTowns.Core;
 /// <summary>A rectangular work area between two corner markers, from bedrock to sky.</summary>
 public record WorkArea(string Job, int MinX, int MinZ, int MaxX, int MaxZ, BlockCoord CornerA, BlockCoord CornerB)
 {
+    /// <summary>Whether marker posts stand on the two corners (not for areas set with the surveyor's stick).</summary>
+    public bool Posts { get; init; } = true;
+
     public int Width => MaxX - MinX + 1;
     public int Depth => MaxZ - MinZ + 1;
     public bool Contains(int x, int z) => x >= MinX && x <= MaxX && z >= MinZ && z <= MaxZ;
@@ -37,7 +40,15 @@ public static class WorkAreas
 
     public static (List<WorkArea> areas, List<WorkMarker> unpaired) Pair(IEnumerable<WorkMarker> markers, string job)
     {
-        var list = markers.Where(m => m.Job == job).ToList();
+        var all = markers.Where(m => m.Job == job).ToList();
+        var areas = new List<WorkArea>();
+        // Corners set with the surveyor's stick say which belongs to which
+        foreach (var pair in all.Where(m => m.Area > 0).GroupBy(m => m.Area).Where(g => g.Count() == 2))
+        {
+            BlockCoord a = pair.First().Pos, b = pair.Last().Pos;
+            areas.Add(new WorkArea(job, Math.Min(a.X, b.X), Math.Min(a.Z, b.Z), Math.Max(a.X, b.X), Math.Max(a.Z, b.Z), a, b) { Posts = false });
+        }
+        var list = all.Where(m => m.Area == 0).ToList();
         var candidates = new List<(int i, int j, long d)>();
         for (int i = 0; i < list.Count; i++)
             for (int j = i + 1; j < list.Count; j++)
@@ -50,7 +61,6 @@ public static class WorkAreas
             }
 
         var used = new HashSet<int>();
-        var areas = new List<WorkArea>();
         foreach (var (i, j, _) in candidates.OrderBy(c => c.d).ThenBy(c => c.i).ThenBy(c => c.j))
         {
             if (used.Contains(i) || used.Contains(j)) continue;

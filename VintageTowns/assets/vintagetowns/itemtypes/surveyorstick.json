@@ -1,0 +1,10 @@
+{
+	"_comment": "Marks work and storage areas by clicking two opposite corners; no blocks are left in the world. Creative inventory only for now.",
+	code: "surveyorstick",
+	class: "VintageTowns.ItemSurveyStick",
+	maxStackSize: 1,
+	creativeinventory: { "general": ["*"] },
+	shape: { base: "game:item/stick" },
+	textures: { "oak": { base: "game:block/wood/debarked/oak" } },
+	guiTransform: { rotation: { x: -23, y: -45, z: 0 }, origin: { x: 0.5, y: 0.1, z: 0.5 }, scale: 2 }
+}

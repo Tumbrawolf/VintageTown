@@ -682,6 +682,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
         && !VintageTowns.Core.StorageAreas.Accepts("sticks", "game:stickyrice") && !VintageTowns.Core.StorageAreas.Accepts("", "game:stick"));
 }
 
+{
+    VintageTowns.Core.Data.WorkMarker Corner(int x, int z, int area) => new() { Job = "storage", Pos = new VintageTowns.Core.Data.BlockCoord(x, 5, z), Area = area };
+    var (made, loose) = VintageTowns.Core.WorkAreas.Pair(new[] { Corner(0, 0, 1), Corner(10, 10, 1), Corner(1, 1, 2), Corner(11, 11, 2) }, "storage");
+    Check("the stick's corners pair by their number, however near another area's corner is", made.Count == 2 && loose.Count == 0 && made.All(a => a.Width == 11 && !a.Posts));
+    Check("a stick-made storage area uses its corner places too", VintageTowns.Core.StorageAreas.Cells(made[0]).Contains((made[0].MinX, made[0].MinZ)));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

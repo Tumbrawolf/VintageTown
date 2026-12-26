@@ -28,12 +28,12 @@ public static class StorageAreas
 
     public static bool Accepts(string key, string code) => Kind(key)?.Matches(code) == true;
 
-    /// <summary>The columns stacks go in: every other row, starting with the north one, leaving out the two corner markers.</summary>
+    /// <summary>The columns stacks go in: every other row, starting with the north one, leaving out the corner marker posts.</summary>
     public static IEnumerable<(int x, int z)> Cells(WorkArea area)
     {
         for (int z = area.MinZ; z <= area.MaxZ; z += 2)
             for (int x = area.MinX; x <= area.MaxX; x++)
-                if (!(x == area.CornerA.X && z == area.CornerA.Z) && !(x == area.CornerB.X && z == area.CornerB.Z))
+                if (!area.Posts || !(x == area.CornerA.X && z == area.CornerA.Z) && !(x == area.CornerB.X && z == area.CornerB.Z))
                     yield return (x, z);
     }
 }

@@ -41,11 +41,15 @@ public class AreaHighlighter
     {
         foreach (var player in api.World.AllOnlinePlayers.OfType<IServerPlayer>())
         {
-            var held = player.InventoryManager?.ActiveHotbarSlot?.Itemstack?.Block as BlockWorkMarker;
+            var stack = player.InventoryManager?.ActiveHotbarSlot?.Itemstack;
+            string? job = (stack?.Block as BlockWorkMarker)?.Job ?? (stack?.Item is Items.ItemSurveyStick ? Items.ItemSurveyStick.JobOf(stack) : null);
             bool all = showAll.Contains(player.PlayerUID);
             var boxes = all ? WorkAreas.AllJobs.SelectMany(j => Boxes(j, player)).Take(MaxBoxesAll).ToList()
-                : held == null ? new List<(BlockPos min, BlockPos max, int color)>() : Boxes(held.Job, player);
-            string signature = all ? "all:" + string.Join(";", boxes.Select(b => $"{b.min}-{b.max}")) : held == null ? "" : held.Job + ":" + string.Join(";", boxes.Select(b => $"{b.min}-{b.max}"));
+                : job == null ? new List<(BlockPos min, BlockPos max, int color)>() : Boxes(job, player);
+            // The stick's first corner shows in red until the second is set
+            if (job != null && stack?.Item is Items.ItemSurveyStick && api.ModLoader.GetModSystem<VintageTownsModSystem>().Markers?.PendingCorner(player.PlayerUID, job) is { } first)
+                boxes.Add((new BlockPos(first.X, first.Y, first.Z), new BlockPos(first.X + 1, first.Y + 2, first.Z + 1), Unpaired));
+            string signature = (all ? "all:" : job == null ? "" : job + ":") + string.Join(";", boxes.Select(b => $"{b.min}-{b.max}"));
             shown.TryGetValue(player.PlayerUID, out var before);
             if (before.signature == signature) continue;
 

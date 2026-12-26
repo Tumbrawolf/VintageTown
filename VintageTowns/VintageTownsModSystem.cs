@@ -67,6 +67,7 @@ public class VintageTownsModSystem : ModSystem
         TownWindow.Register(api);
         api.RegisterEntity(EntityTownsperson.ClassName, typeof(EntityTownsperson));
         api.RegisterBlockClass(Integration.Blocks.BlockWorkMarker.ClassName, typeof(Integration.Blocks.BlockWorkMarker));
+        api.RegisterItemClass(Integration.Items.ItemSurveyStick.ClassName, typeof(Integration.Items.ItemSurveyStick));
         AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
         AiTaskRegistry.Register<AiTaskTownSleep>(AiTaskTownSleep.Code);
         AiTaskRegistry.Register<AiTaskTownWoodcutter>(AiTaskTownWoodcutter.Code);

@@ -27,6 +27,7 @@ public class StorageAreaRow
     [ProtoMember(1)] public int Number { get; set; }
     [ProtoMember(2)] public string Text { get; set; } = "";
     [ProtoMember(3)] public string Goods { get; set; } = "";
+    [ProtoMember(4)] public bool Removable { get; set; }
 }
 
 /// <summary>The server's side of the storage window (decision 418).</summary>
@@ -55,6 +56,7 @@ public static class StorageWindow
             {
                 Number = ++number,
                 Goods = goods,
+                Removable = !area.Posts,
                 Text = $"Area {number}: {area.Width} x {area.Depth} at {area.CornerA}{here}\n" +
                        $"Holds {StorageAreas.Kind(goods)?.Label.ToLowerInvariant() ?? "nothing yet"}; {stacks} of {places} places in use\n" + List(held, 4),
             });
@@ -157,11 +159,11 @@ public class GuiDialogStorage : GuiDialog
         at += 26;
         if (data.Areas.Count == 0)
         {
-            Body("None yet. Place two storage markers at opposite corners near the town, then open this window again.", at, AreaHeight);
+            Body("None yet. Click two opposite corners near the town with the surveyor's stick in storage mode, then open this window again.", at, AreaHeight);
             at += AreaHeight;
         }
         var choices = StorageAreas.Kinds.Select(k => (k.Key, k.Label)).Append(("none", "Nothing")).ToList();
-        double buttonWidth = (Width - (choices.Count - 1) * Gap) / choices.Count;
+        double buttonWidth = (Width - choices.Count * Gap) / (choices.Count + 1);   // one more for Remove
         foreach (var area in data.Areas)
         {
             Body(area.Text, at, TextHeight);
@@ -175,6 +177,15 @@ public class GuiDialogStorage : GuiDialog
                     capi.SendChatMessage($"/vt storage {data.Town.Replace(' ', '_')} {number} {key}");
                     return true;
                 }, Inside(i * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
+            }
+            if (area.Removable)
+            {
+                int gone = area.Number;
+                composer.AddSmallButton("Remove", () =>
+                {
+                    capi.SendChatMessage($"/vt storage {data.Town.Replace(' ', '_')} {gone} remove");
+                    return true;
+                }, Inside(choices.Count * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
             }
             at += AreaHeight;
         }

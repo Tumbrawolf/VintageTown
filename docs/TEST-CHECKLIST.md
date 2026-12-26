@@ -266,3 +266,10 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Carried goods of that kind are stacked there, every other row, a stack topped up before a new one
 - [ ] The builder and the pile haulers take from the stacks; an emptied stack leaves nothing behind
 - [ ] The ledger counts what is in the stacks; goods that do not fit go to chests
+
+## Surveyor's stick (decision 423)
+
+- [ ] The stick is in the creative inventory; F picks the kind of area
+- [ ] Two clicks make an area with no blocks left behind; its outline shows while the stick is held
+- [ ] Sneak and click inside takes it away; the storage window's Remove does too
+- [ ] A stick-made area is still there after reloading the world, and workers use it

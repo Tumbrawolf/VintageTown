@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
@@ -69,9 +70,69 @@ public class MarkerService
         {
             var p = new BlockPos(m.Pos.X, m.Pos.Y, m.Pos.Z);
             if (ba.GetChunkAtBlockPos(p) == null) return false;
+            if (m.Area > 0) return false;   // set with the surveyor's stick: there is no block to look for
             return ba.GetBlock(p) is not BlockWorkMarker marker || marker.Job != m.Job;
         });
         if (removed > 0) onChanged(town);
+    }
+
+    // ---- the surveyor's stick ---------------------------------------------------------------------------------------------------
+
+    private readonly Dictionary<string, (string job, BlockCoord at)> firstCorners = new();
+
+    /// <summary>The first corner this player has set for this kind of area, if the second is still to come.</summary>
+    public BlockCoord? PendingCorner(string playerUid, string job) =>
+        firstCorners.TryGetValue(playerUid, out var c) && c.job == job ? c.at : null;
+
+    /// <summary>A click with the stick: the first corner, then the opposite one. Sneaking drops a first corner, else takes away the area here.</summary>
+    public void Survey(IServerPlayer player, BlockPos pos, string job, bool sneak)
+    {
+        string name = JobName(job).ToLowerInvariant();
+        if (sneak)
+        {
+            if (firstCorners.Remove(player.PlayerUID)) { Tell(player, "First corner dropped."); return; }
+            foreach (var t in towns.Towns)
+                if (WorkAreas.Pair(t.Markers, job).areas.FirstOrDefault(a => !a.Posts && a.Contains(pos.X, pos.Z)) is { } here)
+                {
+                    RemoveArea(t, here);
+                    Tell(player, $"Took away {t.Name}'s {name} area ({here.Width} x {here.Depth}).");
+                    return;
+                }
+            Tell(player, $"No {name} area made with the stick here.");
+            return;
+        }
+
+        var coord = new BlockCoord(pos.X, pos.Y, pos.Z);
+        var town = towns.FindTownForMarker(pos.X, pos.Z);
+        if (town == null) { Tell(player, $"No town within {WorkAreas.MarkerReach} blocks."); return; }
+        if (PendingCorner(player.PlayerUID, job) is not { } first || towns.FindTownForMarker(first.X, first.Z) != town)
+        {
+            firstCorners[player.PlayerUID] = (job, coord);
+            Tell(player, $"First corner of a {name} area for {town.Name}. Now click the opposite corner.");
+            return;
+        }
+
+        int width = System.Math.Abs(coord.X - first.X) + 1, depth = System.Math.Abs(coord.Z - first.Z) + 1;
+        if (width > WorkAreas.MaxSide || depth > WorkAreas.MaxSide)
+        {
+            Tell(player, $"That would be {width} x {depth}; a side can be {WorkAreas.MaxSide} at most. Click a nearer corner.");
+            return;
+        }
+        int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
+        town.Markers.Add(new WorkMarker { Job = job, Pos = first, Area = id });
+        town.Markers.Add(new WorkMarker { Job = job, Pos = coord, Area = id });
+        firstCorners.Remove(player.PlayerUID);
+        onChanged(town);
+        string pick = job == WorkAreas.Storage ? " Pick what it holds in the storage window (menu, Ctrl+Shift+T)." : "";
+        Tell(player, $"{JobName(job)} area for {town.Name}: {width} x {depth} blocks.{pick}");
+    }
+
+    /// <summary>Takes away an area made with the stick (areas with marker posts go by breaking a post).</summary>
+    public void RemoveArea(TownData town, WorkArea area)
+    {
+        if (area.Posts) return;
+        town.Markers.RemoveAll(m => m.Area > 0 && m.Job == area.Job && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB)));
+        onChanged(town);
     }
 
     private static void Tell(IServerPlayer? player, string message) =>
