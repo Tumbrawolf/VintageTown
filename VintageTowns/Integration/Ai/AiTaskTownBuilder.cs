@@ -134,7 +134,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (TownCrafting.Ready(tp, recipe)) { making = recipe; return Go(Step.Make, Here(), "making a door"); }
         foreach (var (need, missing) in Recipes.Missing(recipe, TownCrafting.InBag(tp)))
             return Source(town, from, s => need.Matches(TownCrafting.CodeOf(s))) is { } source
-                ? Fetch(source, s => need.Matches(TownCrafting.CodeOf(s)), missing, "what a door is made of") : null;
+                ? Fetch(source, s => need.Matches(TownCrafting.CodeOf(s)), Held(tp, s => need.Matches(TownCrafting.CodeOf(s))) + missing, "what a door is made of") : null;
         // Everything but the tool is in hand
         return Source(town, from, s => TownCrafting.IsTool(s, recipe.Tool!)) is { } tool
             ? Fetch(tool, s => TownCrafting.IsTool(s, recipe.Tool!), 1, "an axe to make the door") : null;
@@ -155,7 +155,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         foreach (var (need, missing) in Recipes.Missing(recipe, TownCrafting.InBag(tp)))
         {
             System.Func<ItemStack, bool> match = s => need.Matches(TownCrafting.CodeOf(s));
-            if (Source(town, from, match) is { } source) return Fetch(source, match, missing, "what " + recipe.Name.ToLowerInvariant() + " is made of");
+            if (Source(town, from, match) is { } source) return Fetch(source, match, Held(tp, match) + missing, "what " + recipe.Name.ToLowerInvariant() + " is made of");
             return Recipes.Find("hay") is { } hay && recipe.Id != hay.Id && need.Matches(hay.Code) ? Make(town, tp, from, hay) : null;
         }
         return null;
@@ -356,7 +356,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 if (!Arrived(2.5)) return true;
                 int got = TownStorage.Take(world, target, tp.Carry, wanted, System.Math.Max(0, wantedCount - Held(tp, wanted)));
                 tp.SaveCarry();
-                Doing($"took {got} item(s) for the building", false);
+                if (got == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;   // nothing to take, or no room: not again at once
+                Doing(got == 0 ? $"could not take anything from storage at {target}; trying again shortly" : $"took {got} item(s) for the building", false);
                 return false;
             }
             case Step.Make:
