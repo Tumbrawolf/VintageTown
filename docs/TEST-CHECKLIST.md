@@ -252,3 +252,9 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] The builder gets thatch and beds from the pile, or makes them from hay or dry grass
 - [ ] Eight beds, four a side, heads to the long walls, with a way through between the doors
 - [ ] The stakes come up when the last bed is in
+
+## Running without a player (decision 422)
+
+- [ ] The log says how many chunk columns are held for the towns
+- [ ] Teleport far away for a few game hours: on return, work has moved on and nobody has stopped or fallen
+- [ ] No errors and no heavy slowdown while the towns are held

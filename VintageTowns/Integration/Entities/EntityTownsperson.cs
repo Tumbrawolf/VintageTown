@@ -39,6 +39,13 @@ public class EntityTownsperson : EntityVillager
     /// <summary>What the townsperson is doing, for /vt town info. Not saved.</summary>
     public string Activity { get; set; } = "";
 
+    /// <summary>Townspeople carry on with no player near (decision 422): the game would otherwise stop their AI.</summary>
+    public override bool AlwaysActive
+    {
+        get => base.AlwaysActive || Api?.ModLoader.GetModSystem<VintageTownsModSystem>()?.Config?.KeepTownsLoaded == true;
+        set => base.AlwaysActive = value;
+    }
+
     /// <summary>Until this time (ms) they could reach hardly anywhere from where they stand.</summary>
     public long TrappedUntilMs { get; set; }
 

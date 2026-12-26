@@ -200,6 +200,9 @@ public class VintageTownsModSystem : ModSystem
 
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
+        // Towns run on their own: their land stays loaded with nobody near (decision 422)
+        var keeper = new TownKeeper(api);
+        api.Event.RegisterGameTickListener(_ => { if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
 
         Commands.Register(api, this);
     }
@@ -228,7 +231,7 @@ public class VintageTownsModSystem : ModSystem
         double now = sapi.World.Calendar.TotalHours;
         foreach (var town in Towns.Towns)
         {
-            if (!Scanner.IsLoaded(town) || !PlayerNear(town)) continue;
+            if (!Scanner.IsLoaded(town) || !(Config.KeepTownsLoaded || PlayerNear(town))) continue;   // a town held loaded is awake
             double away = now - town.LastAwakeTotalHours;
             if (town.LastAwakeTotalHours > 0 && away > AwayAfterHours
                 && !TownFood.CatchUp(sapi.World, town, away / 24, Config)) continue;     // try again once its storage has loaded
