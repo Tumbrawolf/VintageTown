@@ -92,6 +92,7 @@ public class VintageTownsModSystem : ModSystem
             api.Logger.Error("[VintageTowns] vintagetowns.json is invalid, using defaults: {0}", e.Message);
             Config = new TownsConfig();
         }
+        VintageTowns.Core.WorkAreas.MarkerReach = System.Math.Clamp(Config.MarkerReach, 32, 1000);
         api.StoreModConfig(Config, "vintagetowns.json");
 
         api.Event.SaveGameLoaded += () => Towns.Load(store.Load());

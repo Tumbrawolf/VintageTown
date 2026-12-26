@@ -32,7 +32,7 @@ public static class WorkAreas
     public const int MaxSide = 64;
 
     /// <summary>How far (horizontally) from a town's center a marker may be to belong to it.</summary>
-    public const int MarkerReach = 96;
+    public static int MarkerReach = 320;   // set from the town settings (decision 421)
 
     public static (List<WorkArea> areas, List<WorkMarker> unpaired) Pair(IEnumerable<WorkMarker> markers, string job)
     {

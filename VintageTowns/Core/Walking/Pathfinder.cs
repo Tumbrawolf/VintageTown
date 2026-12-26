@@ -32,13 +32,15 @@ public static class Pathfinder
         open.Enqueue(start, H(start, goal, minCost));
         var closed = new HashSet<BlockCoord>();
         int expanded = 0;
+        // A long walk (a far work area) needs a longer search: up to four times the usual
+        int limit = profile.MaxNodes * Math.Clamp((Math.Abs(goal.X - start.X) + Math.Abs(goal.Z - start.Z)) / 96, 1, 4);
 
         while (open.Count > 0)
         {
             var cur = open.Dequeue();
             if (!closed.Add(cur)) continue;
             if (Reached(cur, goal, reach)) return Build(result, cur, start, from, best[cur], expanded);
-            if (++expanded > profile.MaxNodes) { result.Why = "gave up: too far or too tangled"; result.Expanded = expanded; return result; }
+            if (++expanded > limit) { result.Why = "gave up: too far or too tangled"; result.Expanded = expanded; return result; }
 
             foreach (var (n, move, cost) in Neighbours(w, cur, profile))
             {

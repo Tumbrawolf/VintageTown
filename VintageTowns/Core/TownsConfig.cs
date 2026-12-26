@@ -24,6 +24,9 @@ public class TownsConfig
     /// <summary>Each person walks a little faster or slower than the others, by up to this share either way (0 for everyone alike).</summary>
     public double WalkSpeedVariety { get; set; } = 0.15;
 
+    /// <summary>How far from a town's centre, in blocks, a work marker may stand and still belong to it (decision 421).</summary>
+    public int MarkerReach { get; set; } = 320;
+
     /// <summary>Days of food left untouched when a town eats from its stores for time no player was near.</summary>
     public double DaysOfFoodKeptWhileAway { get; set; } = 3;
 
