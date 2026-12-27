@@ -711,6 +711,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the longhouse design matches its old counts", lh.WallBlocks == VintageTowns.Core.Building.WallPlan.LonghouseBlocks && lh.Slopes == VintageTowns.Core.Building.RoofPlan.Slopes && lh.Ridges == VintageTowns.Core.Building.RoofPlan.Ridges && lh.Beds == VintageTowns.Core.Building.RoofPlan.Beds);
 }
 
+{
+    var r = new VintageTowns.Core.Layout.Rect(0, 0, 7, 7);
+    var yard = VintageTowns.Core.Building.Grounds.Yard(r).ToList();
+    Check("a yard is two blocks wide round the walls", yard.Count == 11 * 11 - 7 * 7 && yard.All(c => !r.Contains(c.x, c.z) && c.ring is 1 or 2));
+    var path = VintageTowns.Core.Building.Grounds.Path((3, -1), (x, z) => z == -6, (x, z) => !r.Contains(x, z) && !(z == -3 && x >= 0 && x <= 6));
+    Check("a path goes round what is in the way to the road", path != null && path[0] == (3, -1) && path[^1].z == -6 && path.All(p => !(p.z == -3 && p.x >= 0 && p.x <= 6)));
+    var h = VintageTowns.Core.Building.Grounds.Heights(new[] { 10, 10, 14, 14, 14, 11 }, 12, 11);
+    Check("a path starts at the floor, ends at the road and steps one block at most", h[0] == 12 && h[1] == 12 && h[^1] == 11 && Enumerable.Range(1, h.Length - 1).All(i => Math.Abs(h[i] - h[i - 1]) <= 1));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

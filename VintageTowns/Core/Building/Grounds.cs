@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using VintageTowns.Core.Layout;
+
+namespace VintageTowns.Core.Building;
+
+/// <summary>
+/// The ground round a building (decision 425): a level yard two blocks wide, and a path one block wide from each door to the road or the
+/// square, stepping at most one block at a time. Pure rules.
+/// </summary>
+public static class Grounds
+{
+    public const int YardWidth = 2;
+    private static readonly (int x, int z)[] Steps = { (1, 0), (-1, 0), (0, 1), (0, -1) };
+
+    /// <summary>The columns round a building, each with its distance from the walls (1 or 2).</summary>
+    public static IEnumerable<(int x, int z, int ring)> Yard(Rect r)
+    {
+        for (int z = r.Z - YardWidth; z <= r.MaxZ + YardWidth; z++)
+            for (int x = r.X - YardWidth; x <= r.MaxX + YardWidth; x++)
+            {
+                int ring = Math.Max(Math.Max(r.X - x, x - r.MaxX), Math.Max(r.Z - z, z - r.MaxZ));
+                if (ring >= 1) yield return (x, z, ring);
+            }
+    }
+
+    /// <summary>A yard column's height: the floor's next to the wall; further out, one step towards the ground as it lies.</summary>
+    public static int YardHeight(int floor, int ground, int ring) => ring <= 1 ? floor : floor + Math.Sign(ground - floor);
+
+    /// <summary>
+    /// The shortest way from <paramref name="start"/> to a column that is <paramref name="goal"/>, through columns that are
+    /// <paramref name="open"/>. The goal column is the last one. Null when there is none within <paramref name="most"/> steps.
+    /// </summary>
+    public static List<(int x, int z)>? Path((int x, int z) start, Func<int, int, bool> goal, Func<int, int, bool> open, int most = 96)
+    {
+        var from = new Dictionary<(int, int), (int, int)> { [start] = start };
+        var queue = new Queue<((int x, int z) at, int steps)>();
+        queue.Enqueue((start, 0));
+        while (queue.Count > 0)
+        {
+            var (at, steps) = queue.Dequeue();
+            if (goal(at.x, at.z))
+            {
+                var path = new List<(int, int)> { at };
+                while (from[path[^1]] != path[^1]) path.Add(from[path[^1]]);
+                path.Reverse();
+                return path;
+            }
+            if (steps >= most) continue;
+            foreach (var (dx, dz) in Steps)
+            {
+                var next = (x: at.x + dx, z: at.z + dz);
+                if (from.ContainsKey(next) || !(goal(next.x, next.z) || open(next.x, next.z))) continue;
+                from[next] = at;
+                queue.Enqueue((next, steps + 1));
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The height of each column of a path: as close to the ground as it can be while starting level with the floor (the first two,
+    /// which lie in the yard), ending at the road's height and never stepping more than one block.
+    /// </summary>
+    public static int[] Heights(IReadOnlyList<int> ground, int floor, int road)
+    {
+        int n = ground.Count;
+        var h = new int[n];
+        for (int i = 0; i < n; i++) h[i] = i < YardWidth ? floor : Math.Clamp(ground[i], h[i - 1] - 1, h[i - 1] + 1);
+        if (n == 0) return h;
+        h[n - 1] = road;
+        for (int i = n - 2; i >= 0; i--) h[i] = Math.Clamp(h[i], h[i + 1] - 1, h[i + 1] + 1);
+        return h;
+    }
+}

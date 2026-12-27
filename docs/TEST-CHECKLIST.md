@@ -291,3 +291,8 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] After the road, diggers lay packed earth over the 25 by 25 square from the middle outward, levelling it
 - [ ] With all earth down and stones and soil in store, stone path is made and laid over it
 - [ ] Chests, stakes and ground stacks on the square are left alone
+
+## Yards and door paths (decision 425)
+
+- [ ] A path of packed earth runs from every door to the road or square, with steps of one block at most
+- [ ] The ground next to each building is level with its floor, two blocks wide

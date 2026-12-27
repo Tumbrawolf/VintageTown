@@ -4,6 +4,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
+using VintageTowns.Core.Building;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Layout;
 
@@ -11,7 +12,7 @@ namespace VintageTowns.Integration;
 
 /// <summary>
 /// Laying the town's main road (decision 398) and then paving the square (decision 424: packed earth first, stone path over it once the
-/// town has the stone): the planned road's cells (see <see cref="RoadPlan"/>) that are not yet packed earth, in
+/// town has the stone), with a path to each door and a level yard round each building (decision 425): the planned road's cells (see <see cref="RoadPlan"/>) that are not yet packed earth, in
 /// order from the square outward. A cell is done when its top block is a road block (read from the world, so nothing is saved), and is
 /// left alone if it is wet, built on, or has a tree on it. Read at most every 30 seconds per town.
 /// </summary>
@@ -114,8 +115,54 @@ public class RoadWork
                     }
             }
 
+            var layout = TownLayout.FromData(data);
+            var square = layout.Square;
+
+            // One column to be brought to a height and surfaced, unless it already is
+            void Want(int x, int z, int height)
+            {
+                var probe = new BlockPos(x, 1, z);
+                if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) return;
+                var surface = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
+                total++;
+                if (ids.IsBlockIn("roadBlocks", ba.GetBlock(surface)))
+                {
+                    if (!Cluttered(surface)) { tidy.Remove(KeyOf(surface)); return; }
+                    cells.Add(surface); targets[KeyOf(surface)] = surface.Y; tidy.Add(KeyOf(surface));
+                }
+                else if (Plan(surface, height) != null) { cells.Add(surface); targets[KeyOf(surface)] = height; }
+                else blocked++;
+            }
+
+            // A path from each door to the road or the square, then the yards (decision 425)
+            var buildings = town.Built.Append(town.Site).Where(b => b is { Level: not 0 }).Select(b => (site: b!, area: new Rect(b!.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth))).ToList();
+            bool Indoors(int x, int z) => buildings.Any(b => b.area.Contains(x, z));
+            bool OnStreet(int x, int z) => square.Contains(x, z) || layout.RoadArms.Any(a => a.Contains(x, z));
+            int? GroundY(int x, int z)
+            {
+                var probe = new BlockPos(x, 1, z);
+                return ba.GetChunkAtBlockPos(probe) == null ? null : ba.GetTerrainMapheightAt(probe);
+            }
+            bool Open(int x, int z) => !Indoors(x, z) && GroundY(x, z) is { } y
+                && (CanPave(new BlockPos(x, y, z)) || ids.IsBlockIn("roadBlocks", ba.GetBlock(new BlockPos(x, y, z))));
+
+            foreach (var (site, area) in buildings)
+                foreach (var (dx, dz, outward) in WallPlan.DoorsOf(area, (Facing)site.Faces)[..Design.Of(site.Building).Doors])
+                {
+                    var (sx, sz) = WallPlan.Outward(area, dx, dz);
+                    var start = (x: dx + sx, z: dz + sz);
+                    if (Grounds.Path(start, OnStreet, Open) is not { Count: > 1 } path) continue;
+                    var end = path[^1];
+                    var grounds = path.Select(p => GroundY(p.x, p.z) ?? site.Level).ToList();
+                    var heights = Grounds.Heights(grounds, site.Level, grounds[^1]);
+                    for (int i = 0; i < path.Count - 1; i++) Want(path[i].x, path[i].z, heights[i]);   // the last column is the street's own
+                }
+            foreach (var (site, area) in buildings)
+                foreach (var (x, z, ring) in Grounds.Yard(area))
+                    if (!Indoors(x, z) && !OnStreet(x, z) && GroundY(x, z) is { } ground)
+                        Want(x, z, Grounds.YardHeight(site.Level, ground, ring));
+
             // The square, from the middle outward
-            var square = TownLayout.FromData(data).Square;
             var columns = from x in Enumerable.Range(square.X, square.Width)
                           from z in Enumerable.Range(square.Z, square.Depth)
                           orderby System.Math.Max(System.Math.Abs(x - square.MidX), System.Math.Abs(z - square.MidZ)), z, x
