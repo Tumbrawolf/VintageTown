@@ -303,3 +303,7 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Where the ground stands high, it is cut back and faced with rammed earth
 - [ ] The door path still reaches the raised building, and nobody is buried or stranded
 - [ ] Where the way to the road is too short to step down, a ladder hangs at the yard's edge and people climb it both ways
+
+## Chests into storage areas
+
+- [ ] With nothing else to do, a townsperson carries matching goods from the chests to the area until it is full or the chests have none

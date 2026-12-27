@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -42,6 +42,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private bool deliverNext;           // something was just made: take it to storage before anything else
     private string haulCode = "";       // goods being fetched from a chest for the building pile
     private int haulCount;
+    private string tidyCode = "";      // goods taken from a chest, on their way to a storage area
+    private const int TidyLoad = 64;
 
     public AiTaskTownGatherer(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -96,6 +98,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
         }
 
         var from = entity.Pos.XYZ;
+        if (tidyCode != "")
+        {
+            var load = tp.Carry.FirstOrDefault(s => !s.Empty && s.Itemstack.Collectible.Code.ToString() == tidyCode);
+            tidyCode = "";
+            if (load != null && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } place)
+            {
+                step = Step.Deliver;
+                target = place;
+                return Doing($"carrying goods to the storage area at {target}", true);
+            }
+        }
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
         bool foodFirst = mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
@@ -124,6 +137,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             return Doing($"bringing what it gathered to storage at {target}", true);
         }
         if (goal == null && foodFirst && PlanHaul(town, npc, tp, from) is { } idleHaul) return idleHaul;   // no food to be found: haul rather than stand about
+        if (goal == null && PlanTidy(town, tp, from) is { } tidying) return tidying;   // last of all: chests into storage areas
         if (goal == null) return Doing(NoWork(reason, Jobs.Gatherer), false);
 
         if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
@@ -202,6 +216,16 @@ public class AiTaskTownGatherer : AiTaskTownBase
             return (recipe, doable);
         }
         return (null, null);
+    }
+
+    /// <summary>The first move of carrying goods from a chest to a storage area (decision 418); null when there is none to move.</summary>
+    private bool? PlanTidy(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        if (!tp.Carry!.Any(s => s.Empty) || StorageStacks.NextToTidy(world, town, from) is not { } next) return null;
+        step = Step.FetchTidy;
+        target = next.chest;
+        haulCode = next.code;
+        return Doing($"going to fetch {next.code} from a chest for the storage area", true);
     }
 
     /// <summary>The first move of a haul to the building pile; null when there is nothing to carry or no room in the bag.</summary>
@@ -283,6 +307,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
             return false;
         }
 
+        if (step == Step.FetchTidy)
+        {
+            if (!Arrived(2.5)) return true;
+            int got = TownStorage.Take(world, target, tp.Carry, s => s.Collectible.Code.ToString() == haulCode, TidyLoad);
+            tp.SaveCarry();
+            if (got > 0) tidyCode = haulCode;
+            else retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
+            Doing(got > 0 ? $"took {got} {haulCode} from a chest for the storage area" : $"found no {haulCode} to take", false);
+            return false;
+        }
+
         if (step == Step.ToPile)
         {
             if (!Arrived(3.0)) return true;
@@ -299,6 +334,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 ? TownStorage.DepositWhereItBelongs(world, own, target, tp.Carry, entity.Pos.XYZ)
                 : TownStorage.Deposit(world, target, tp.Carry);
             tp.SaveCarry();
+            if (moved == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;   // nothing went in: not again at once
             Doing($"delivered {moved} item(s) to storage at {target}", false);
             return false;
         }

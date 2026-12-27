@@ -64,6 +64,28 @@ public static class StorageStacks
         return best;
     }
 
+    /// <summary>Goods lying in a chest that a storage area has room for: which chest, and what. Null when the chests hold none.</summary>
+    public static (BlockCoord chest, string code)? NextToTidy(IWorldAccessor world, TownData town, Vec3d from)
+    {
+        var kinds = WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas.Count == 0 ? new List<string>()
+            : town.Markers.Where(m => m.Job == WorkAreas.Storage && m.Goods != "").Select(m => m.Goods).Distinct().ToList();
+        if (kinds.Count == 0) return null;
+        var noRoom = new HashSet<string>();
+        foreach (var chest in town.Storage.OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
+        {
+            if (TownStorage.Inventory(world, chest) is not { } inv) continue;
+            foreach (var slot in inv)
+            {
+                if (slot.Empty) continue;
+                string code = slot.Itemstack.Collectible.Code.ToString();
+                if (noRoom.Contains(code) || !kinds.Any(k => StorageAreas.Accepts(k, code))) continue;
+                if (FindRoom(world, town, from, slot.Itemstack) != null) return (chest, code);
+                noRoom.Add(code);
+            }
+        }
+        return null;
+    }
+
     /// <summary>Lays what fits of the slot on the stack at this storage-area cell. Returns how many went on; 0 when it is no cell for them.</summary>
     public static int Put(IWorldAccessor world, TownData town, BlockCoord here, ItemSlot source)
     {
