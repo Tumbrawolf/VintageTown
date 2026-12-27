@@ -155,6 +155,8 @@ public class RoadWork
             var buildings = town.Built.Append(town.Site).Where(b => b is { Level: not 0 }).Select(b => (site: b!, area: new Rect(b!.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth))).ToList();
             bool Indoors(int x, int z) => buildings.Any(b => b.area.Contains(x, z));
             bool OnStreet(int x, int z) => square.Contains(x, z) || layout.RoadArms.Any(a => a.Contains(x, z));
+            var paving = new HashSet<(int, int)>(RoadPlan.Cells(layout));
+            bool OnRoad(int x, int z) => square.Contains(x, z) || paving.Contains((x, z));   // the paved strip, not the road's verges
             int? GroundY(int x, int z)
             {
                 var probe = new BlockPos(x, 1, z);
@@ -171,10 +173,12 @@ public class RoadWork
                 {
                     var (sx, sz) = WallPlan.Outward(area, dx, dz);
                     var start = (x: dx + sx, z: dz + sz);
-                    if (Grounds.Path(start, OnStreet, Open) is not { Count: > 1 } path) continue;
+                    if (Grounds.Path(start, OnRoad, Open) is not { Count: > 1 } path) continue;
                     var end = path[^1];
                     var grounds = path.Select(p => GroundY(p.x, p.z) ?? site.Level).ToList();
-                    var heights = Grounds.Heights(grounds, site.Level, grounds[^1]);
+                    // The road's height where the path meets it: what it is being brought to, if it is not there yet
+                    int road = targets.TryGetValue(KeyOf(new BlockPos(end.x, grounds[^1], end.z)), out int to) ? to : grounds[^1];
+                    var heights = Grounds.Heights(grounds, site.Level, road);
                     for (int i = 0; i < path.Count - 1; i++) Want(path[i].x, path[i].z, heights[i]);   // the last column is the street's own
                     foreach (var (at, against, low, high) in Grounds.Ladder(heights))
                     {
