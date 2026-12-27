@@ -302,3 +302,4 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] On a slope the floor and yard are filled up (up to 8 blocks), with a rammed earth wall holding the edge
 - [ ] Where the ground stands high, it is cut back and faced with rammed earth
 - [ ] The door path still reaches the raised building, and nobody is buried or stranded
+- [ ] Where the way to the road is too short to step down, a ladder hangs at the yard's edge and people climb it both ways

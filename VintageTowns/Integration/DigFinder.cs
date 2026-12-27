@@ -139,6 +139,8 @@ public class DigFinder
         return false;
     }
 
+    public static bool IsLadderBlock(Block b) => b.Code?.Path.StartsWith("ladder-") == true;
+
     public void Release(BlockPos pos, string owner) => reservations.Release(KeyOf(pos), owner);
 
     /// <summary>What digging this block yields: the game's own drops when they can be had without a player, else the block's plain soil.</summary>

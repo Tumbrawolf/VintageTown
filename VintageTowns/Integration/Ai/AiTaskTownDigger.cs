@@ -122,18 +122,15 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             var material = mod.Roads!.Material(town);
             int earthHave = tp.Carry.Where(s => material(s.Itemstack)).Sum(s => s.StackSize);
-            var earthInStore = earthHave < 3 ? TownStorage.FindNearest(world, town, from, s => material(s)) : null;
-            if (earthInStore == null && (earthHave > 0 || mod.Roads!.HasTidy(town)))
+            paveCell = earthHave > 0 || mod.Roads!.HasTidy(town) ? mod.Roads!.Next(town, npc.Id, from, earthHave) : null;
+            if (paveCell != null)
             {
-                paveCell = mod.Roads!.Next(town, npc.Id, from, earthHave);
-                if (paveCell != null)
-                {
-                    step = Step.Pave;
-                    target = new BlockCoord(paveCell.X, paveCell.Y, paveCell.Z);
-                    return Doing($"going to lay road at {target}", true);
-                }
+                step = Step.Pave;
+                target = new BlockCoord(paveCell.X, paveCell.Y, paveCell.Z);
+                return Doing($"going to lay road at {target}", true);
             }
-            else if (earthInStore is { } earth)
+            // Nothing in hand does the next cell: more of it from storage, if there is any
+            if (earthHave < EarthCarried && TownStorage.FindNearest(world, town, from, s => material(s)) is { } earth)
             {
                 step = Step.FetchEarth;
                 target = earth.storage;

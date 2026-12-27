@@ -730,6 +730,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a one-block difference is a step, not a wall", G(20, 19, 2) == (pave, 19) && G(20, 21, 3).Item1 == VintageTowns.Core.Building.Grounds.Work.None);
 }
 
+{
+    var h = VintageTowns.Core.Building.Grounds.Heights(new[] { 15, 15, 15, 15 }, 21, 15);
+    var rungs = VintageTowns.Core.Building.Grounds.Ladder(h).ToList();
+    Check("a way too short to step down gets one ladder at the yard's edge", h[0] == 21 && h[1] == 21 && h[2] == 15 && rungs.Count == 1 && rungs[0] == (2, 1, 15, 21));
+    Check("a gentle way needs no ladder", !VintageTowns.Core.Building.Grounds.Ladder(VintageTowns.Core.Building.Grounds.Heights(new[] { 12, 12, 11, 10, 10 }, 12, 10)).Any());
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

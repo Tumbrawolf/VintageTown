@@ -77,16 +77,32 @@ public static class Grounds
 
     /// <summary>
     /// The height of each column of a path: as close to the ground as it can be while starting level with the floor (the first two,
-    /// which lie in the yard), ending at the road's height and never stepping more than one block.
+    /// which lie in the yard), ending at the road's height and never stepping more than one block. Where the way is too short to step
+    /// down (or up) in, there is one face at the yard's edge instead, to be climbed by ladder (see <see cref="Ladder"/>).
     /// </summary>
     public static int[] Heights(IReadOnlyList<int> ground, int floor, int road)
     {
         int n = ground.Count;
         var h = new int[n];
-        for (int i = 0; i < n; i++) h[i] = i < YardWidth ? floor : Math.Clamp(ground[i], h[i - 1] - 1, h[i - 1] + 1);
         if (n == 0) return h;
+        bool steep = n > YardWidth && Math.Abs(road - floor) > n - YardWidth;
+        for (int i = 0; i < n; i++)
+            h[i] = i < YardWidth ? floor : steep && i == YardWidth ? ground[i] : Math.Clamp(ground[i], h[i - 1] - 1, h[i - 1] + 1);
         h[n - 1] = road;
-        for (int i = n - 2; i >= 0; i--) h[i] = Math.Clamp(h[i], h[i + 1] - 1, h[i + 1] + 1);
+        for (int i = n - 2; i >= (steep ? YardWidth : 0); i--) h[i] = Math.Clamp(h[i], h[i + 1] - 1, h[i + 1] + 1);
         return h;
+    }
+
+    /// <summary>
+    /// Where a path needs a ladder: between two columns more than a block apart. The ladder stands in the lower one (<c>at</c>), against
+    /// the higher (<c>against</c>), from just above <c>low</c> up to <c>high</c>.
+    /// </summary>
+    public static IEnumerable<(int at, int against, int low, int high)> Ladder(IReadOnlyList<int> h)
+    {
+        for (int i = 1; i < h.Count; i++)
+        {
+            if (h[i] - h[i - 1] > 1) yield return (i - 1, i, h[i - 1], h[i]);
+            else if (h[i - 1] - h[i] > 1) yield return (i, i - 1, h[i], h[i - 1]);
+        }
     }
 }

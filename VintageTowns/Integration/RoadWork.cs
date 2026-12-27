@@ -31,6 +31,8 @@ public class RoadWork
     private readonly HashSet<string> stone = new();
     /// <summary>Cells round buildings (they may be raised or cut further than a road), and those that are retaining wall.</summary>
     private readonly HashSet<string> deep = new(), walling = new(), wallPhase = new();
+    /// <summary>Ladders still to hang on steep paths, by the key of the ground they stand on: top rung and the side they hang on.</summary>
+    private readonly Dictionary<string, (int top, int side)> ladders = new();
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -81,6 +83,7 @@ public class RoadWork
             var seen = new HashSet<(int, int)>();
             var toStone = new List<BlockPos>();
             var walls = new List<(BlockPos cell, int height)>();
+            var rungs = new List<(BlockPos foot, int top, int side)>();
             foreach (var arm in RoadPlan.Rows(TownLayout.FromData(data)).GroupBy(r => r.Arm))
             {
                 var rows = arm.ToList();
@@ -127,7 +130,7 @@ public class RoadWork
             {
                 var probe = new BlockPos(x, 1, z);
                 if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) return;
-                var surface = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
+                var surface = new BlockPos(x, GroundY(x, z)!.Value, z);
                 total++;
                 string key = KeyOf(surface);
                 deep.Add(key);
@@ -155,7 +158,10 @@ public class RoadWork
             int? GroundY(int x, int z)
             {
                 var probe = new BlockPos(x, 1, z);
-                return ba.GetChunkAtBlockPos(probe) == null ? null : ba.GetTerrainMapheightAt(probe);
+                if (ba.GetChunkAtBlockPos(probe) == null) return null;
+                var p = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
+                while (p.Y > 1 && DigFinder.IsLadderBlock(ba.GetBlock(p))) p.Y--;   // the ground, not a ladder we hung over it
+                return p.Y;
             }
             bool Open(int x, int z) => !Indoors(x, z) && GroundY(x, z) is { } y
                 && (CanPave(new BlockPos(x, y, z)) || ids.IsBlockIn("roadBlocks", ba.GetBlock(new BlockPos(x, y, z))));
@@ -170,6 +176,14 @@ public class RoadWork
                     var grounds = path.Select(p => GroundY(p.x, p.z) ?? site.Level).ToList();
                     var heights = Grounds.Heights(grounds, site.Level, grounds[^1]);
                     for (int i = 0; i < path.Count - 1; i++) Want(path[i].x, path[i].z, heights[i]);   // the last column is the street's own
+                    foreach (var (at, against, low, high) in Grounds.Ladder(heights))
+                    {
+                        int side = path[against].x > path[at].x ? 1 : path[against].x < path[at].x ? 3 : path[against].z > path[at].z ? 2 : 0;
+                        var foot = new BlockPos(path[at].x, low, path[at].z);
+                        if (ba.GetChunkAtBlockPos(foot) == null) continue;
+                        if (Enumerable.Range(low + 1, high - low).Any(y => !DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(foot.X, y, foot.Z)))))
+                            rungs.Add((foot, high, side));
+                    }
                 }
             foreach (var (site, area) in buildings)
                 foreach (var (x, z, ring) in Grounds.Yard(area, Grounds.YardWidth + 1))
@@ -205,6 +219,10 @@ public class RoadWork
             wallPhase.Clear();
             if (cells.Count == 0)
                 foreach (var (p, height) in walls) { cells.Add(p); targets[KeyOf(p)] = height; wallPhase.Add(KeyOf(p)); }
+            // Ladders once the faces they hang on are up
+            ladders.Clear();
+            if (cells.Count == 0)
+                foreach (var (foot, top, side) in rungs) { cells.Add(foot); ladders[KeyOf(foot)] = (top, side); total++; }
             if (cells.Count == 0)
                 foreach (var p in toStone) { cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
@@ -221,13 +239,16 @@ public class RoadWork
     /// <summary>Whether the cells left are retaining wall.</summary>
     public bool Walling(TownData town) => Remaining(town).cells.Any(c => wallPhase.Contains(KeyOf(c)));
 
+    /// <summary>Whether the cells left are ladders to hang.</summary>
+    public bool Laddering(TownData town) => Remaining(town).cells.Any(c => ladders.ContainsKey(KeyOf(c)));
+
     public static bool IsStonePath(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("stonepath-");
 
     /// <summary>Whether the cells left are waiting for stone path rather than packed earth.</summary>
     public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
 
     /// <summary>What a road worker carries for the work there is now.</summary>
-    public System.Func<ItemStack?, bool> Material(TownData town) => Walling(town) ? IsRammed : Stoning(town) ? IsStonePath : IsEarth;
+    public System.Func<ItemStack?, bool> Material(TownData town) => Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
@@ -250,7 +271,7 @@ public class RoadWork
     }
 
     /// <summary>Packed earth this cell takes; 1 when unknown.</summary>
-    public int NeedOf(BlockPos surface) => tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
+    public int NeedOf(BlockPos surface) => ladders.TryGetValue(KeyOf(surface), out var l) ? System.Math.Max(1, l.top - surface.Y) : tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
 
     public int TargetOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? t : surface.Y;
 
@@ -293,6 +314,7 @@ public class RoadWork
     public bool Pave(TownData town, BlockPos surface, IReadOnlyList<ItemSlot> earth, List<ItemStack> dug, System.Func<BlockPos, ItemStack[]> dropsOf)
     {
         var ba = api.World.BlockAccessor;
+        if (ladders.TryGetValue(KeyOf(surface), out var rung)) return Hang(town, surface, rung.top, rung.side, earth);
         int target = TargetOf(surface), need = NeedOf(surface);
         if (tidy.Remove(KeyOf(surface)))   // already paved: just clear what stands on it
         {
@@ -355,6 +377,31 @@ public class RoadWork
         return true;
     }
 
+    /// <summary>Hangs ladders up a path's face, from just above the foot to the top, as far as the ladders in hand go.</summary>
+    private bool Hang(TownData town, BlockPos foot, int top, int side, IReadOnlyList<ItemSlot> goods)
+    {
+        var digging = api.ModLoader.GetModSystem<VintageTownsModSystem>().Digging;
+        var ba = api.World.BlockAccessor;
+        var p = foot.Copy();
+        for (p.Y = foot.Y + 1; p.Y <= top; p.Y++)
+        {
+            if (DigFinder.IsLadderBlock(ba.GetBlock(p))) continue;
+            var slot = goods.FirstOrDefault(s => !s.Empty);
+            if (slot == null) return false;
+            if (ba.GetBlock(p).Id != 0 && Clearable(ba.GetBlock(p))) ba.SetBlock(0, p);
+            if (digging?.PlaceLadder(p, side, slot.Itemstack) != true)
+            {
+                api.Logger.Notification("[VintageTowns] No ladder could be hung at {0} (side {1})", new BlockCoord(p.X, p.Y, p.Z), side);
+                return false;
+            }
+            slot.TakeOut(1);
+            slot.MarkDirty();
+        }
+        if (cache.TryGetValue(town.Id, out var c)) c.cells.RemoveAll(q => q.X == foot.X && q.Z == foot.Z);
+        ladders.Remove(KeyOf(foot));
+        return true;
+    }
+
     private static void Spend(IReadOnlyList<ItemSlot> goods, int count)
     {
         foreach (var slot in goods)
@@ -380,6 +427,15 @@ public class RoadWork
     {
         var (cells, _, _) = Remaining(town);
         if (Stoning(town)) { EnsureStoneOrder(town, cells.Count, orders); return; }
+        if (Laddering(town))
+        {
+            // Seven sticks make three; the town's sticks allow or not when someone comes to make them
+            int held = town.Holdings.Select(s => TownStorage.Inventory(api.World, s)).Where(i => i != null)
+                .Sum(i => i!.Where(s => DigFinder.IsLadder(s.Itemstack)).Sum(s => s.StackSize));
+            int short_ = cells.Sum(NeedOf) - held;
+            if (short_ > 0 && !orders.For(town).Any(o => o.RecipeId == "ladder")) orders.Add(town, "ladder", (short_ + 2) / 3);
+            return;
+        }
         if (Walling(town) && EnsureWallOrder(town, cells.Sum(NeedOf), orders)) return;
         if (cells.Count == 0 || orders.For(town).Any(o => o.RecipeId == "packeddirt")) return;
         var soilRule = Core.Crafting.Recipes.Find("packeddirt")!.Inputs[0];
