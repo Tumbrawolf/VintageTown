@@ -62,7 +62,9 @@ public abstract class AiTaskTownBase : AiTaskBase
         bool planned = Mod?.Config.PlannerAssignsJobs == true;
         if (planned && Mod!.Cover?.Override(npc.Id) is { } cover) return cover;
         // The builder of a staked site, unless the town is short of food (decision 409)
-        if (Membership() is { } m && !m.town.Rallying && Mod?.SiteWork?.IsBuilder(m.town, npc) == true) return Jobs.Builder;
+        if (Membership() is { } m && !m.town.Rallying && Mod?.SiteWork?.IsBuilder(m.town, npc) == true)
+            // Trees on the site come down first, by whoever is building it, if there is an axe to do it with
+            return Mod.SiteWork.TreesInTheWay(m.town).Count > 0 && HasToolFor(m.town, Jobs.Woodcutter) ? Jobs.Woodcutter : Jobs.Builder;
         return planned ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
     }
 

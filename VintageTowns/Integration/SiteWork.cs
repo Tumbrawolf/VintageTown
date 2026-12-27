@@ -38,7 +38,45 @@ public class SiteWork
     }
 
     private static string KeyOf(BlockPos p) => $"site:{p.X},{p.Z}";
-    public void Invalidate(TownData town) { cache.Remove(town.Id); shells.Remove(town.Id); tops.Remove(town.Id); }
+    public void Invalidate(TownData town) { cache.Remove(town.Id); inTheWay.Remove(town.Id); shells.Remove(town.Id); tops.Remove(town.Id); }
+
+    /// <summary>A trunk as it grew: never ground, and never built over or cleared away; it is felled first.</summary>
+    private static bool IsTrunk(Block b) => b.Code is { Domain: "game" } c
+        && (c.Path.StartsWith("log-grown") || c.Path.StartsWith("log-resin") || c.Path.StartsWith("logsection-grown"));
+
+    /// <summary>The woodcutting side, for the trees that stand where a building is to go.</summary>
+    public TreeFinder? Trees { get; set; }
+    private readonly Dictionary<string, (long at, List<BlockPos> bases)> inTheWay = new();
+
+    /// <summary>
+    /// The trees standing on the building's footprint or in its yard, by the foot of the trunk. Only trees the woodcutters may fell:
+    /// grown ones, not on claimed land, not touching placed logs. One nobody could get to is left out for a while.
+    /// </summary>
+    public List<BlockPos> TreesInTheWay(TownData town)
+    {
+        if (town.Site is not { } site || Trees == null) return new();
+        long now = api.World.ElapsedMilliseconds;
+        if (inTheWay.TryGetValue(town.Id, out var c) && now - c.at < RescanMs) return c.bases;
+        var found = new List<BlockPos>();
+        var ba = api.World.BlockAccessor;
+        int level = LevelOf(site), margin = Grounds.YardWidth + 1;
+        var area = AreaOf(site);
+        if (level != 0)
+            for (int z = area.Z - margin; z <= area.MaxZ + margin; z++)
+                for (int x = area.X - margin; x <= area.MaxX + margin; x++)
+                {
+                    var p = new BlockPos(x, level, z);
+                    if (ba.GetChunkAtBlockPos(p) == null) continue;
+                    for (p.Y = level - Search; p.Y <= level + Search; p.Y++)
+                    {
+                        if (!IsTrunk(ba.GetBlock(p)) || !Soil(ba.GetBlock(p.DownCopy()))) continue;
+                        if (!Trees.Shunned(p) && Trees.GetTree(town, p, false, out _) != null) found.Add(p.Copy());
+                        break;
+                    }
+                }
+        inTheWay[town.Id] = (now, found);
+        return found;
+    }
 
     private static bool IsStake(Block b) => b.Code is { Domain: "vintagetowns", Path: "workmarker-building" };
     private static bool IsFloor(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
@@ -61,7 +99,7 @@ public class SiteWork
         {
             p.Y = y;
             var b = ba.GetBlock(p);
-            if (!RoadWork.Clearable(b) && !Stays(b)) return y;
+            if (!RoadWork.Clearable(b) && !Stays(b) && !IsTrunk(b)) return y;
         }
         return null;
     }
@@ -91,6 +129,11 @@ public class SiteWork
         }
         p.Y = ground + 1;
         if (ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0) return null;
+        for (int y = ground + 1; y <= Math.Max(ground, level) + Clear; y++)    // a trunk standing here waits for the axe
+        {
+            p.Y = y;
+            if (IsTrunk(ba.GetBlock(p))) return null;
+        }
 
         var floor = new BlockPos(x, level, z);
         bool floored = ground >= level && IsFloor(ba.GetBlock(floor));
@@ -126,6 +169,7 @@ public class SiteWork
     public bool HasWork(TownData town)
     {
         if (town.Site == null) return false;
+        if (TreesInTheWay(town).Count > 0) return true;
         if (Remaining(town).cells.Count > 0) return true;
         var (walls, doors, built, _) = Shell(town);
         if (walls.Count > 0 || doors.Count > 0) return true;

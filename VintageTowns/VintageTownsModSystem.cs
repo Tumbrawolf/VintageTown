@@ -133,6 +133,8 @@ public class VintageTownsModSystem : ModSystem
             Books.DigWork = town => Piles.WantsRaw(town, "game:soil") || Roads.HasWork(town);
             Stakes = new Stakes(api);
             SiteWork = new SiteWork(api, Reservations);
+            SiteWork.Trees = Trees;
+            if (Trees != null) Trees.InTheWay = SiteWork.TreesInTheWay;
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
             api.Event.RegisterGameTickListener(_ => Beacons.Tick(), 500);
 

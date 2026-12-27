@@ -200,6 +200,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             if (step == Step.Chop && treeBase != null)
             {
                 unreachableUntil[TreeFinder.KeyOf(treeBase)] = world.ElapsedMilliseconds + UnreachableSkipMs;
+                Mod?.Trees?.Shun(treeBase);
                 Doing($"can't reach the tree at {target}; trying another", false);
             }
             ReleaseTree();
@@ -363,6 +364,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         string? wood = ba.GetBlock(treeBase).Variant["wood"];
         long fellStart = world.ElapsedMilliseconds;
         var trim = mod.Trees.LastTrim;
+        bool forBuilding = mod.Trees.IsInTheWay(town, treeBase);
         var set = new HashSet<BlockPos>(tree);
         int trunks = tree.Count(p => mod.Trees.IsLog(ba.GetBlock(p)) && !mod.Trees.IsLog(ba.GetBlock(p.DownCopy())));   // logs with no log under them: trunk bottoms and branch ends
         int bottoms = tree.Count(p => mod.Trees.IsLog(ba.GetBlock(p)) && !set.Contains(p.DownCopy()) && ba.GetBlock(p.DownCopy()).Id != 0 && !mod.Trees.IsLog(ba.GetBlock(p.DownCopy())));
@@ -410,9 +412,10 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             axe.MarkDirty();
         }
 
-        bool replanted = wood != null && Replant(tp, treeBase, wood);
+        bool replanted = !forBuilding && wood != null && Replant(tp, treeBase, wood);
         tp.SaveCarry();
         mod.Trees.Invalidate(town);
+        if (forBuilding) mod.SiteWork?.Invalidate(town);
         ReleaseTree();
         Doing($"felled a tree at {target}: {logs} logs{(replanted ? ", replanted" : "")}", false);
         DebugLog($"felling took {watch.ElapsedMilliseconds} ms for {tree.Count} blocks");

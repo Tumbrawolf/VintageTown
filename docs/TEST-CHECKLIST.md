@@ -307,3 +307,7 @@ decides whether the planner is ready to start handing out jobs.
 ## Chests into storage areas
 
 - [ ] With nothing else to do, a townsperson carries matching goods from the chests to the area until it is full or the chests have none
+
+## Trees on a building site
+
+- [ ] With a tree on the staked area or its yard and an axe in storage, the builder fells it first, does not replant it, and the floor comes out whole

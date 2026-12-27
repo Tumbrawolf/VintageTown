@@ -38,6 +38,18 @@ public class TreeFinder
 
     public static string KeyOf(BlockPos p) => $"tree:{p.X},{p.Y},{p.Z}";
 
+    /// <summary>Trees standing where a town is building: felled before any others, resin or not.</summary>
+    public System.Func<TownData, List<BlockPos>>? InTheWay { get; set; }
+
+    private readonly Dictionary<string, long> shunned = new();
+
+    /// <summary>Leaves a tree that could not be walked to out of the building work for ten minutes.</summary>
+    public void Shun(BlockPos treeBase) => shunned[KeyOf(treeBase)] = api.World.ElapsedMilliseconds + 10 * 60_000;
+
+    public bool Shunned(BlockPos treeBase) => shunned.TryGetValue(KeyOf(treeBase), out long until) && until > api.World.ElapsedMilliseconds;
+
+    public bool IsInTheWay(TownData town, BlockPos treeBase) => InTheWay?.Invoke(town).Contains(treeBase) == true;
+
     public void Invalidate(TownData town)
     {
         cache.Remove(town.Id);
@@ -54,7 +66,10 @@ public class TreeFinder
     public BlockPos? FindTreeFor(TownData town, string owner, Vec3d from, int radius, bool spareResinTrees,
         System.Func<BlockPos, bool> skip, out string reason)
     {
-        var bases = Candidates(town, radius);
+        var clearing = InTheWay?.Invoke(town);
+        bool site = clearing is { Count: > 0 };
+        var bases = site ? clearing! : Candidates(town, radius);
+        if (site) spareResinTrees = false;
         if (bases.Count == 0)
         {
             reason = "no trees " + (WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas.Count > 0
@@ -96,7 +111,7 @@ public class TreeFinder
     /// <param name="town">If given, resin trees inside the town's forestry areas are not spared: the player marked them for cutting.</param>
     public List<BlockPos>? GetTree(TownData? town, BlockPos treeBase, bool spareResinTrees, out string problem, bool trimToThisTree = false)
     {
-        if (spareResinTrees && town != null && InForestryArea(town, treeBase)) spareResinTrees = false;
+        if (spareResinTrees && town != null && (InForestryArea(town, treeBase) || IsInTheWay(town, treeBase))) spareResinTrees = false;
         var ba = api.World.BlockAccessor;
         if (ba.GetChunkAtBlockPos(treeBase) == null)
         {
