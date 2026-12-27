@@ -212,7 +212,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (site.Remaining(town).cells.Count > 0)          // 1. level and floor
         {
             cell = site.Next(town, npc.Id, from, Held(tp, RoadWork.IsEarth));
-            if (cell != null) return Go(Step.Lay, new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z), $"going to floor the site at {new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)}");
+            if (cell != null) return Go(Step.Lay, new BlockCoord(cell.Pos.X, cell.Ground + 1, cell.Pos.Z), $"going to floor the site at {new BlockCoord(cell.Pos.X, cell.Pos.Y, cell.Pos.Z)}");
             if (Source(town, from, RoadWork.IsEarth) is { } packed) return Go(Step.FetchEarth, packed, $"fetching packed earth for the floor at {packed}");
             if (PackSoil(town, tp, from) is { } packing) return packing;
             waiting = "waiting for soil or packed earth for the floor";
@@ -409,7 +409,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
             default:
             {
                 if (cell == null) return false;
-                if (!working && !Arrived(2.6)) return true;
+                double fx = cell.Pos.X + 0.5 - entity.Pos.X, fz = cell.Pos.Z + 0.5 - entity.Pos.Z;   // beside the column, however deep its foundation
+                if (!working && !((reached || fx * fx + fz * fz <= 2.6 * 2.6) && System.Math.Abs(entity.Pos.Y - cell.Ground - 1) <= Grounds.Foundation + 1)) return true;
                 Work();
                 workTime += dt * pace;
                 if (workTime < workSeconds) return true;

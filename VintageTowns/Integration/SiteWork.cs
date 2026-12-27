@@ -24,7 +24,7 @@ public record FloorCell(BlockPos Pos, int Ground, int Earth);
 /// </summary>
 public class SiteWork
 {
-    private const int Clear = 3, Search = 6;
+    private const int Clear = 3, Search = Grounds.Foundation + 1;
     private const long RescanMs = 5_000, ReserveMs = 30_000;
 
     private readonly ICoreServerAPI api;
@@ -82,7 +82,7 @@ public class SiteWork
     {
         done = false;
         var ba = api.World.BlockAccessor;
-        if (GroundAt(x, z, level) is not { } ground || Math.Abs(ground - level) > FloorPlan.MaxLevelling) return null;
+        if (GroundAt(x, z, level) is not { } ground || Math.Abs(ground - level) > Grounds.Foundation) return null;   // raised on a foundation, or cut in (decision 426)
         var p = new BlockPos(x, ground, z);
         for (int y = Math.Min(ground, level); y <= ground; y++)    // the ground, and everything to be cut, must be soil and dry
         {
@@ -401,7 +401,7 @@ public class SiteWork
         var about = api.World.LoadedEntities.Values.OfType<EntityTownsperson>()
             .Where(e => e.TownId == town.Id && e.Alive && e.State == EnumEntityState.Active).Select(e => e.NpcId).ToHashSet();
         var order = town.Npcs.Where(n => about.Contains(n.Id)).OrderBy(n => n.JobPinned ? 1 : 0)
-            .ThenBy(n => n.Job == Jobs.Digger ? 0 : n.Job == Jobs.Woodcutter ? 1 : n.Job == Jobs.Gatherer ? 2 : 3).ToList();
+            .ThenBy(n => n.Job == Jobs.Woodcutter ? 0 : n.Job == Jobs.Gatherer ? 1 : n.Job == Jobs.Farmer ? 2 : n.Job == Jobs.Digger ? 4 : 3).ToList();   // diggers last: the paths and yards are theirs
         string was = site.BuilderId + "," + site.SecondBuilderId;
         if (!about.Contains(site.BuilderId)) site.BuilderId = order.FirstOrDefault()?.Id ?? "";
         if (town.Npcs.Count < Halves.PeopleForTwo) site.SecondBuilderId = "";
@@ -475,6 +475,9 @@ public class SiteWork
         var packed = api.World.GetBlock(new AssetLocation("game:packeddirt"));
         if (packed == null) return false;
         int level = cell.Pos.Y;
+        // Nobody is built into a deep fill
+        for (int y = cell.Ground + 1; y < level; y++)
+            if (Occupied(new BlockPos(cell.Pos.X, y, cell.Pos.Z))) return false;
 
         var p = cell.Pos.Copy();
         for (int y = cell.Ground; y > level; y--)          // cut

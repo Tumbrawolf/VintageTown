@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
@@ -28,6 +29,8 @@ public class RoadWork
     private readonly HashSet<string> tidy = new();
     /// <summary>Square cells already in packed earth that are waiting for stone path.</summary>
     private readonly HashSet<string> stone = new();
+    /// <summary>Cells round buildings (they may be raised or cut further than a road), and those that are retaining wall.</summary>
+    private readonly HashSet<string> deep = new(), walling = new(), wallPhase = new();
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -77,6 +80,7 @@ public class RoadWork
             var ba = api.World.BlockAccessor;
             var seen = new HashSet<(int, int)>();
             var toStone = new List<BlockPos>();
+            var walls = new List<(BlockPos cell, int height)>();
             foreach (var arm in RoadPlan.Rows(TownLayout.FromData(data)).GroupBy(r => r.Arm))
             {
                 var rows = arm.ToList();
@@ -119,18 +123,28 @@ public class RoadWork
             var square = layout.Square;
 
             // One column to be brought to a height and surfaced, unless it already is
-            void Want(int x, int z, int height)
+            void Want(int x, int z, int height, bool wall = false)
             {
                 var probe = new BlockPos(x, 1, z);
                 if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) return;
                 var surface = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
                 total++;
+                string key = KeyOf(surface);
+                deep.Add(key);
+                walling.Remove(key);
+                if (IsRammedBlock(ba.GetBlock(surface))) return;   // retaining wall already up
+                if (wall)
+                {
+                    bool can = System.Math.Abs(height - surface.Y) <= Grounds.Foundation && (height > surface.Y ? CanPave(surface) : Paveable(ba.GetBlock(surface)));
+                    if (can) { walls.Add((surface, height)); walling.Add(key); } else blocked++;
+                    return;
+                }
                 if (ids.IsBlockIn("roadBlocks", ba.GetBlock(surface)))
                 {
                     if (!Cluttered(surface)) { tidy.Remove(KeyOf(surface)); return; }
                     cells.Add(surface); targets[KeyOf(surface)] = surface.Y; tidy.Add(KeyOf(surface));
                 }
-                else if (Plan(surface, height) != null) { cells.Add(surface); targets[KeyOf(surface)] = height; }
+                else if (Plan(surface, height, Grounds.Foundation) != null) { cells.Add(surface); targets[KeyOf(surface)] = height; }
                 else blocked++;
             }
 
@@ -158,9 +172,12 @@ public class RoadWork
                     for (int i = 0; i < path.Count - 1; i++) Want(path[i].x, path[i].z, heights[i]);   // the last column is the street's own
                 }
             foreach (var (site, area) in buildings)
-                foreach (var (x, z, ring) in Grounds.Yard(area))
+                foreach (var (x, z, ring) in Grounds.Yard(area, Grounds.YardWidth + 1))
                     if (!Indoors(x, z) && !OnStreet(x, z) && GroundY(x, z) is { } ground)
-                        Want(x, z, Grounds.YardHeight(site.Level, ground, ring));
+                    {
+                        var (work, height) = Grounds.Column(site.Level, ground, ring);
+                        if (work != Grounds.Work.None) Want(x, z, height, work == Grounds.Work.Wall);
+                    }
 
             // The square, from the middle outward
             var columns = from x in Enumerable.Range(square.X, square.Width)
@@ -184,7 +201,10 @@ public class RoadWork
                 else if (Plan(surface, data.SquareLevel) != null) { cells.Add(surface); targets[KeyOf(surface)] = data.SquareLevel; }
                 else blocked++;
             }
-            // Stone goes on only when all the earth is down, so the whole square is usable first
+            // Retaining walls follow the earth, and stone path follows both, so each load is one kind
+            wallPhase.Clear();
+            if (cells.Count == 0)
+                foreach (var (p, height) in walls) { cells.Add(p); targets[KeyOf(p)] = height; wallPhase.Add(KeyOf(p)); }
             if (cells.Count == 0)
                 foreach (var p in toStone) { cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
@@ -194,23 +214,30 @@ public class RoadWork
 
     private static bool IsFloorBlock(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
 
+    private static bool IsRammedBlock(Block b) => b.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
+
+    public static bool IsRammed(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
+
+    /// <summary>Whether the cells left are retaining wall.</summary>
+    public bool Walling(TownData town) => Remaining(town).cells.Any(c => wallPhase.Contains(KeyOf(c)));
+
     public static bool IsStonePath(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("stonepath-");
 
     /// <summary>Whether the cells left are waiting for stone path rather than packed earth.</summary>
     public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
 
     /// <summary>What a road worker carries for the work there is now.</summary>
-    public System.Func<ItemStack?, bool> Material(TownData town) => Stoning(town) ? IsStonePath : IsEarth;
+    public System.Func<ItemStack?, bool> Material(TownData town) => Walling(town) ? IsRammed : Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
     /// or null when it can't be done (wet, built on, too steep, or rock in the way of a cut).
     /// </summary>
-    private int? Plan(BlockPos surface, int target)
+    private int? Plan(BlockPos surface, int target, int most = RoadPlan.MaxLevelling)
     {
         var ba = api.World.BlockAccessor;
         int delta = target - surface.Y;
-        if (System.Math.Abs(delta) > RoadPlan.MaxLevelling) return null;
+        if (System.Math.Abs(delta) > most) return null;
         if (delta >= 0) return CanPave(surface) ? System.Math.Max(1, delta) : null;
         // A cut: every block from the surface down to the road's height must be soil that a shovel takes
         var p = surface.Copy();
@@ -223,7 +250,7 @@ public class RoadWork
     }
 
     /// <summary>Packed earth this cell takes; 1 when unknown.</summary>
-    public int NeedOf(BlockPos surface) => tidy.Contains(KeyOf(surface)) ? 0 : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
+    public int NeedOf(BlockPos surface) => tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
 
     public int TargetOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? t : surface.Y;
 
@@ -282,7 +309,25 @@ public class RoadWork
         if (earth.Sum(s => s.Empty ? 0 : s.StackSize) < need) return false;
         var block = earth.First(s => !s.Empty).Itemstack.Block;
         bool stoning = stone.Contains(KeyOf(surface));
-        if (block == null || (stoning ? !IsFloorBlock(ba.GetBlock(surface)) : Plan(surface, target) == null)) return false;
+        if (block == null) return false;
+        if (target > surface.Y && Buried(surface, target)) return false;   // nobody is built into the fill
+        if (wallPhase.Contains(KeyOf(surface)))
+        {
+            // A fill stands on the ground up to the height; a cut face turns the soil above the height into wall
+            int low = System.Math.Min(surface.Y, target) + 1, high = System.Math.Max(surface.Y, target);
+            var w = surface.Copy();
+            for (w.Y = low; w.Y <= high; w.Y++)
+            {
+                if (target < surface.Y) dug.AddRange(dropsOf(w));
+                ba.SetBlock(block.BlockId, w);
+            }
+            Spend(earth, need);
+            if (cache.TryGetValue(town.Id, out var built)) built.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
+            targets.Remove(KeyOf(surface));
+            wallPhase.Remove(KeyOf(surface));
+            return true;
+        }
+        if (stoning ? !IsFloorBlock(ba.GetBlock(surface)) : Plan(surface, target, deep.Contains(KeyOf(surface)) ? Grounds.Foundation : RoadPlan.MaxLevelling) == null) return false;
 
         var p = surface.Copy();
         if (target < surface.Y)
@@ -303,21 +348,29 @@ public class RoadWork
             p.Y = target + 1 + i;
             if (ba.GetBlock(p).Id != 0 && Clearable(ba.GetBlock(p))) ba.SetBlock(0, p);
         }
-        int left = need;
-        foreach (var slot in earth)
-        {
-            if (left == 0) break;
-            if (slot.Empty) continue;
-            int take = System.Math.Min(left, slot.StackSize);
-            slot.TakeOut(take);
-            slot.MarkDirty();
-            left -= take;
-        }
+        Spend(earth, need);
         if (cache.TryGetValue(town.Id, out var c)) c.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
         targets.Remove(KeyOf(surface));
         stone.Remove(KeyOf(surface));
         return true;
     }
+
+    private static void Spend(IReadOnlyList<ItemSlot> goods, int count)
+    {
+        foreach (var slot in goods)
+        {
+            if (count == 0) break;
+            if (slot.Empty) continue;
+            int take = System.Math.Min(count, slot.StackSize);
+            slot.TakeOut(take);
+            slot.MarkDirty();
+            count -= take;
+        }
+    }
+
+    private bool Buried(BlockPos surface, int top) => api.World.GetEntitiesAround(surface.ToVec3d().Add(0.5, 1, 0.5), 2, Grounds.Foundation + 1,
+            e => e is EntityAgent { Alive: true })
+        .Any(e => System.Math.Abs(e.Pos.X - surface.X - 0.5) < 0.8 && System.Math.Abs(e.Pos.Z - surface.Z - 0.5) < 0.8 && e.Pos.Y < top + 1 && e.Pos.Y + e.SelectionBox.Height > surface.Y + 1);
 
     /// <summary>
     /// Keeps packed earth coming for the road (decision 398): if road is left to pave and the chests hold soil that can be packed, order
@@ -327,6 +380,7 @@ public class RoadWork
     {
         var (cells, _, _) = Remaining(town);
         if (Stoning(town)) { EnsureStoneOrder(town, cells.Count, orders); return; }
+        if (Walling(town) && EnsureWallOrder(town, cells.Sum(NeedOf), orders)) return;
         if (cells.Count == 0 || orders.For(town).Any(o => o.RecipeId == "packeddirt")) return;
         var soilRule = Core.Crafting.Recipes.Find("packeddirt")!.Inputs[0];
         int packed = 0, soil = 0;
@@ -344,6 +398,22 @@ public class RoadWork
         if (need <= 0 || crafts <= 0) return;
         orders.Add(town, "packeddirt", crafts);
         api.Logger.Notification("[VintageTowns] Road: {0} cells to pave, {1} packed earth and {2} soil in store: ordered {3} batches of packed earth", cells.Count, packed, soil, crafts);
+    }
+
+    /// <summary>Rammed earth for retaining walls. False when there is too little packed earth for it, so that gets ordered first.</summary>
+    private bool EnsureWallOrder(TownData town, int need, Crafting.CraftOrders orders)
+    {
+        if (orders.For(town).Any(o => o.RecipeId == "rammed")) return true;
+        int made = 0, packed = 0;
+        foreach (var storage in town.Holdings)
+            if (TownStorage.Inventory(api.World, storage) is { } inv)
+                foreach (var slot in inv)
+                    if (!slot.Empty) { if (IsRammed(slot.Itemstack)) made += slot.StackSize; else if (IsEarth(slot.Itemstack)) packed += slot.StackSize; }
+        if (need <= made) return true;
+        int crafts = System.Math.Min(System.Math.Min((need - made + 5) / 6, packed / 6), 10);
+        if (crafts <= 0) return false;
+        orders.Add(town, "rammed", crafts);
+        return true;
     }
 
     /// <summary>Stone path for the square: four stones and a block of soil each, a few at a time as the stone comes in.</summary>

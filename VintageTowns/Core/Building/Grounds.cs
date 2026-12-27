@@ -11,13 +11,30 @@ namespace VintageTowns.Core.Building;
 public static class Grounds
 {
     public const int YardWidth = 2;
+    /// <summary>The most a building, its yard or its path is raised or cut into a slope (decision 426).</summary>
+    public const int Foundation = 8;
+    /// <summary>A drop or rise this big beside the yard is held by a retaining wall; less is a step.</summary>
+    public const int WallFrom = 2;
+
+    public enum Work { None, Pave, Wall }
+
+    /// <summary>
+    /// What one column round a building needs (distance 1 to 3 from the walls). Ring 2 over a drop is the retaining wall itself, raised
+    /// to the floor; ring 3 is only touched where the ground stands high above the floor, and its face becomes wall.
+    /// </summary>
+    public static (Work work, int height) Column(int floor, int ground, int ring)
+    {
+        if (ring > YardWidth) return ground - floor >= WallFrom ? (Work.Wall, floor) : (Work.None, ground);
+        if (ring == YardWidth && floor - ground >= WallFrom) return (Work.Wall, floor);
+        return (Work.Pave, YardHeight(floor, ground, ring));
+    }
     private static readonly (int x, int z)[] Steps = { (1, 0), (-1, 0), (0, 1), (0, -1) };
 
     /// <summary>The columns round a building, each with its distance from the walls (1 or 2).</summary>
-    public static IEnumerable<(int x, int z, int ring)> Yard(Rect r)
+    public static IEnumerable<(int x, int z, int ring)> Yard(Rect r, int width = YardWidth)
     {
-        for (int z = r.Z - YardWidth; z <= r.MaxZ + YardWidth; z++)
-            for (int x = r.X - YardWidth; x <= r.MaxX + YardWidth; x++)
+        for (int z = r.Z - width; z <= r.MaxZ + width; z++)
+            for (int x = r.X - width; x <= r.MaxX + width; x++)
             {
                 int ring = Math.Max(Math.Max(r.X - x, x - r.MaxX), Math.Max(r.Z - z, z - r.MaxZ));
                 if (ring >= 1) yield return (x, z, ring);
@@ -25,7 +42,7 @@ public static class Grounds
     }
 
     /// <summary>A yard column's height: the floor's next to the wall; further out, one step towards the ground as it lies.</summary>
-    public static int YardHeight(int floor, int ground, int ring) => ring <= 1 ? floor : floor + Math.Sign(ground - floor);
+    public static int YardHeight(int floor, int ground, int ring) => ring <= 1 || Math.Abs(ground - floor) >= WallFrom ? floor : floor + Math.Sign(ground - floor);
 
     /// <summary>
     /// The shortest way from <paramref name="start"/> to a column that is <paramref name="goal"/>, through columns that are

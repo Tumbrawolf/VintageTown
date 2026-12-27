@@ -28,7 +28,7 @@ public class AiTaskTownDigger : AiTaskTownBase
     private const int LaddersCarried = 9;
 
     private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp, bool keepEarth = false) =>
-        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack))));
+        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsRammed(s.Itemstack))));
 
     private bool spotLadder;
     private int spotWall = -1;
@@ -200,6 +200,13 @@ public class AiTaskTownDigger : AiTaskTownBase
         WalkTo(target, 1.6f);
     }
 
+    /// <summary>Near enough to work on a column: beside it, even when the fill or cut is well above or below.</summary>
+    private bool Beside(Vintagestory.API.MathTools.BlockPos p)
+    {
+        double dx = p.X + 0.5 - entity.Pos.X, dz = p.Z + 0.5 - entity.Pos.Z;
+        return (reached || dx * dx + dz * dz <= 2.6 * 2.6) && System.Math.Abs(entity.Pos.Y - p.Y) <= VintageTowns.Core.Building.Grounds.Foundation + 1;
+    }
+
     private bool Arrived(double within) =>
         reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
 
@@ -230,7 +237,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             if (!working)
             {
-                if (!Arrived(2.6)) return true;
+                if (!Beside(paveCell)) return true;
                 pathTraverser.Stop();
                 if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
                 workAnims = AnimationUtil.Start(entity, workAnimation);

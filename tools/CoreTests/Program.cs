@@ -721,6 +721,15 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a path starts at the floor, ends at the road and steps one block at most", h[0] == 12 && h[1] == 12 && h[^1] == 11 && Enumerable.Range(1, h.Length - 1).All(i => Math.Abs(h[i] - h[i - 1]) <= 1));
 }
 
+{
+    var G = (int floor, int ground, int ring) => VintageTowns.Core.Building.Grounds.Column(floor, ground, ring);
+    var wall = VintageTowns.Core.Building.Grounds.Work.Wall;
+    var pave = VintageTowns.Core.Building.Grounds.Work.Pave;
+    Check("a drop beside the yard is held by a wall", G(20, 15, 2) == (wall, 20) && G(20, 15, 1) == (pave, 20));
+    Check("high ground beyond the yard is faced, level ground there is left", G(20, 25, 3) == (wall, 20) && G(20, 20, 3).Item1 == VintageTowns.Core.Building.Grounds.Work.None && G(20, 25, 2) == (pave, 20));
+    Check("a one-block difference is a step, not a wall", G(20, 19, 2) == (pave, 19) && G(20, 21, 3).Item1 == VintageTowns.Core.Building.Grounds.Work.None);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
