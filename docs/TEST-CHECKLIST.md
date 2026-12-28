@@ -314,6 +314,6 @@ decides whether the planner is ready to start handing out jobs.
 
 ## Town cellar
 
-- [ ] "Dig the town cellar" picks a free lot; with 2 ladders and a solid trapdoor in storage the diggers dig it
-- [ ] The trapdoor lies flush with the ground and can be walked over; `/vt stake <town> info` says sealed and cool
+- [ ] "Dig the town cellar" picks a free lot; with 2 ladders and a hay block in storage the diggers dig it
+- [ ] The hay hatch is lifted when someone hands food in or out and put back after, and nobody falls in; `/vt stake <town> info` says sealed and cool
 - [ ] A chest or basket in storage gets carried down into it, and food then goes there; its block info shows a low perish speed

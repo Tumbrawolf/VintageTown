@@ -24,6 +24,13 @@ public static class CellarWork
 
     public static bool IsTrapdoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("trapdoor-solid-");
 
+    public static bool IsHay(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("hay-normal");
+
+    /// <summary>What closes the hatch: a solid trapdoor if the town holds one, else a block of hay.</summary>
+    public static bool IsHatch(ItemStack? s) => IsTrapdoor(s) || IsHay(s);
+
+    private static bool IsCover(Block b) => b.Code is { } c && (c.Path.StartsWith("trapdoor-") || c.Path.StartsWith("hay-normal"));
+
     public static bool IsContainer(ItemStack? s) => s?.Block != null && s.Collectible.Code is { Domain: "game" } c
         && (c.Path.StartsWith("chest-") || c.Path.StartsWith("stationarybasket-") || c.Path.StartsWith("storagevessel-") && !c.Path.EndsWith("-raw"));
 
@@ -36,21 +43,19 @@ public static class CellarWork
 
     public static BlockCoord HatchOf(TownData town) => town.Cellar!.Value;
 
-    private static bool IsTrapdoorBlock(Block b) => b.Code?.Path.StartsWith("trapdoor-") == true;
-
     /// <summary>The next thing to do, and where. Done when there is no cellar, or its land is not loaded.</summary>
     public static (Stage stage, BlockPos pos) Next(IBlockAccessor ba, TownData town)
     {
         var none = (Stage.Done, new BlockPos(0, 0, 0));
         if (town.Cellar is not { } k || ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null) return none;
         BlockPos At((int x, int y, int z) c) => new(c.x, c.y, c.z);
-        bool InTheWay(Block b) => b.Id != 0 && !IsTrapdoorBlock(b) && !DigFinder.IsLadderBlock(b) && b.EntityClass == null;
+        bool InTheWay(Block b) => b.Id != 0 && !DigFinder.IsLadderBlock(b) && b.EntityClass == null;
 
         foreach (var c in Cellar.Hatch(k.X, k.Y, k.Z))
-            if (InTheWay(ba.GetBlock(At(c)))) return (Stage.Dig, At(c));
+            if (InTheWay(ba.GetBlock(At(c))) && !(c.y == k.Y && IsCover(ba.GetBlock(At(c))))) return (Stage.Dig, At(c));
         for (int y = k.Y - Cellar.Depth; y < k.Y; y++)
             if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, y, k.Z)))) return (Stage.Ladder, new BlockPos(k.X, y, k.Z));
-        if (!IsTrapdoorBlock(ba.GetBlock(new BlockPos(k.X, k.Y, k.Z)))) return (Stage.Trapdoor, new BlockPos(k.X, k.Y, k.Z));
+        if (!town.CellarOpen && !IsCover(ba.GetBlock(new BlockPos(k.X, k.Y, k.Z)))) return (Stage.Trapdoor, new BlockPos(k.X, k.Y, k.Z));
         foreach (var c in Cellar.Room(k.X, k.Y, k.Z))
             if (InTheWay(ba.GetBlock(At(c)))) return (Stage.Dig, At(c));
         if (Containers(ba, town).Count() < Cellar.Containers)
@@ -82,7 +87,7 @@ public static class CellarWork
     public static System.Func<ItemStack?, bool> Material(Stage stage) => stage switch
     {
         Stage.Ladder => DigFinder.IsLadder,
-        Stage.Trapdoor => IsTrapdoor,
+        Stage.Trapdoor => IsHatch,
         Stage.Container => IsContainer,
         _ => RoadWork.IsEarth,
     };
@@ -120,12 +125,54 @@ public static class CellarWork
         else
         {
             ba.SetBlock(slot.Itemstack.Block.BlockId, pos, slot.Itemstack);
-            if (stage == Stage.Trapdoor) Flush(api, pos);
+            if (stage == Stage.Trapdoor && IsTrapdoor(slot.Itemstack)) Flush(api, pos);
         }
         ba.TriggerNeighbourBlockUpdate(pos);
         slot.TakeOut(1);
         slot.MarkDirty();
         return true;
+    }
+
+    private const int OpenMs = 2500;
+
+    private static bool Over(ICoreServerAPI api, BlockPos pos) => api.World.GetEntitiesAround(pos.ToVec3d().Add(0.5, 1, 0.5), 2, 3, e => e is EntityAgent { Alive: true })
+        .Any(e => Math.Abs(e.Pos.X - pos.X - 0.5) < 0.8 && Math.Abs(e.Pos.Z - pos.Z - 0.5) < 0.8 && e.Pos.Y < pos.Y + 2);
+
+    /// <summary>Where someone using the cellar makes for: two blocks to the side, so nobody is on the hatch when it is lifted.</summary>
+    public static BlockCoord Beside(IBlockAccessor ba, TownData town)
+    {
+        var k = town.Cellar!.Value;
+        int y = ba.GetTerrainMapheightAt(new BlockPos(k.X - 2, k.Y, k.Z));
+        return new BlockCoord(k.X - 2, y, k.Z);
+    }
+
+    /// <summary>Lifts the hay off the hatch while something is handed in or out; it goes back a moment later. A trapdoor stays shut.</summary>
+    public static void Open(ICoreServerAPI api, TownData town)
+    {
+        if (town.Cellar is not { } k) return;
+        var pos = new BlockPos(k.X, k.Y, k.Z);
+        var ba = api.World.BlockAccessor;
+        var hay = ba.GetBlock(pos);
+        if (hay.Code?.Path.StartsWith("hay-normal") != true || Over(api, pos)) return;
+        town.CellarOpen = true;
+        ba.SetBlock(0, pos);
+        api.World.PlaySoundAt(new AssetLocation("sounds/block/plant"), pos.X + 0.5, pos.Y + 0.5, pos.Z + 0.5);
+        api.World.RegisterCallback(_ => Close(api, town), OpenMs);
+    }
+
+    /// <summary>Puts back the hay a townsperson lifted. Also run on the storage tick, so it is never left off after a restart.</summary>
+    public static void Close(ICoreServerAPI api, TownData town)
+    {
+        if (!town.CellarOpen || town.Cellar is not { } k) return;
+        var pos = new BlockPos(k.X, k.Y, k.Z);
+        var ba = api.World.BlockAccessor;
+        if (ba.GetChunkAtBlockPos(pos) == null || Over(api, pos)) return;   // tried again at the next tick
+        if (ba.GetBlock(pos).Id == 0 && api.World.GetBlock(new AssetLocation("game:hay-normal-ud")) is { } hay)
+        {
+            ba.SetBlock(hay.BlockId, pos);
+            ba.TriggerNeighbourBlockUpdate(pos);
+        }
+        town.CellarOpen = false;
     }
 
     /// <summary>A trapdoor set from code lies against a side: this hangs it flat at the top of its block, level with the ground.</summary>
@@ -162,7 +209,7 @@ public static class CellarWork
             if (taken.Any(t => t.Overlaps(area, 1))) continue;
             if (Fits(ba, area) is not { } level) continue;
             town.Cellar = new BlockCoord(area.X + 1, level, area.Z + 1);
-            return $"{town.Name} will dig its cellar under {area}, hatch at {town.Cellar}. Diggers do the work: they need 2 ladders and a solid trapdoor in storage (or sticks and 9 planks to make them).";
+            return $"{town.Name} will dig its cellar under {area}, hatch at {town.Cellar}. Diggers do the work: they need 2 ladders and a hay block in storage (or sticks and dry grass to make them).";
         }
         return "No free lot has the ground for a cellar (dry soil, fairly level, no trees).";
     }
@@ -205,7 +252,7 @@ public static class CellarWork
         var room = api.ModLoader.GetModSystem<RoomRegistry>().GetRoomForPosition(new BlockPos(town.Cellar.Value.X + 2, town.Cellar.Value.Y - 1, town.Cellar.Value.Z + 2));
         int stored = Containers(api.World.BlockAccessor, town).Count();
         return $"Cellar at {town.Cellar}: " + (stage == Stage.Done ? "finished" : stage == Stage.Dig ? "being dug"
-            : !Supplied(api, town, stage) ? $"waiting for {(stage == Stage.Ladder ? "ladders" : stage == Stage.Trapdoor ? "a solid trapdoor" : "a chest, basket or fired storage vessel")}" : "being fitted out")
+            : !Supplied(api, town, stage) ? $"waiting for {(stage == Stage.Ladder ? "ladders" : stage == Stage.Trapdoor ? "a hay block" : "a chest, basket or fired storage vessel")}" : "being fitted out")
             + $", {stored} container(s), " + (room is { ExitCount: 0, IsSmallRoom: true } ? "sealed and cool." : "not sealed yet.");
     }
 }

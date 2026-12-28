@@ -134,13 +134,19 @@ public abstract class AiTaskTownBase : AiTaskBase
         reached = false;
         failed = false;
         // What is in the cellar is handed in and out at the hatch
-        if (Membership() is { } home && CellarWork.Inside(home.town, target)) { target = CellarWork.HatchOf(home.town); targetDistance = 1.6f; }
+        System.Action? atHatch = null;
+        if (Membership() is { } home && CellarWork.Inside(home.town, target) && entity.Api is Vintagestory.API.Server.ICoreServerAPI server)
+        {
+            target = CellarWork.Beside(entity.World.BlockAccessor, home.town);
+            targetDistance = 1f;
+            atHatch = () => CellarWork.Open(server, home.town);
+        }
         if (Mod?.Config.OwnPathfinder == true && Mod.Walkers is { } walkers && entity is EntityAgent agent)
         {
             // Our own walker: it needs a place to stand, so ask for any spot within reach of the target (a chest is not stood in)
             int reach = targetDistance < 0.5f ? 0 : System.Math.Max(1, (int)System.Math.Round(targetDistance));   // under half a block: that very spot
             bool ok = walkers.Start(agent, target, reach, speed,
-                () => { reached = true; DebugLog("reached " + target); },
+                () => { reached = true; atHatch?.Invoke(); DebugLog("reached " + target); },
                 () => { failed = true; DebugLog("stuck going to " + target); },
                 out string why);
             if (!ok) { failed = true; DebugLog($"no path to {target}: {why}"); }
@@ -148,7 +154,7 @@ public abstract class AiTaskTownBase : AiTaskBase
         }
         var targetPos = new Vec3d(target.X + 0.5, target.Y, target.Z + 0.5);
         bool started = pathTraverser.NavigateTo_Async(targetPos, speed, targetDistance,
-            () => { reached = true; DebugLog("reached " + target); },
+            () => { reached = true; atHatch?.Invoke(); DebugLog("reached " + target); },
             () => { failed = true; DebugLog("stuck going to " + target); },
             () => { failed = true; DebugLog("no path to " + target); },
             999, 1, null);

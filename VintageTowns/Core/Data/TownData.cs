@@ -120,6 +120,10 @@ public class TownData
     [ProtoMember(28)]
     public BlockCoord? Cellar { get; set; }
 
+    /// <summary>A townsperson has the hay off the cellar hatch; it is to be put back.</summary>
+    [ProtoMember(29)]
+    public bool CellarOpen { get; set; }
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

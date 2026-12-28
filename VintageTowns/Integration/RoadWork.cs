@@ -482,19 +482,13 @@ public class RoadWork
         api.Logger.Notification("[VintageTowns] Road: {0} cells to pave, {1} packed earth and {2} soil in store: ordered {3} batches of packed earth", cells.Count, packed, soil, crafts);
     }
 
-    /// <summary>Ladders and a trapdoor for the cellar, ordered when it is waiting for them.</summary>
+    /// <summary>Ladders and a hay block for the cellar, ordered when it is waiting for them.</summary>
     private void EnsureCellarOrder(TownData town, Crafting.CraftOrders orders)
     {
         var (stage, _) = CellarWork.Next(api.World.BlockAccessor, town);
         if (stage is CellarWork.Stage.Done or CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
         if (!CellarWork.Supplied(api, town, CellarWork.Stage.Ladder) && !orders.For(town).Any(o => o.RecipeId == "ladder")) orders.Add(town, "ladder", 1);
-        if (CellarWork.Supplied(api, town, CellarWork.Stage.Trapdoor) || orders.For(town).Any(o => o.RecipeId.StartsWith("trapdoor-"))) return;
-        // Whichever wood there are nine planks of
-        var wood = town.Holdings.Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!)
-            .Where(s => !s.Empty && s.Itemstack.Collectible.Code.Path.StartsWith("plank-"))
-            .GroupBy(s => s.Itemstack.Collectible.Code.Path.Substring("plank-".Length))
-            .FirstOrDefault(g => g.Sum(s => s.StackSize) >= 9)?.Key;
-        if (wood != null && Core.Crafting.Recipes.Find("trapdoor-" + wood) != null) orders.Add(town, "trapdoor-" + wood, 1);
+        if (!CellarWork.Supplied(api, town, CellarWork.Stage.Trapdoor) && !orders.For(town).Any(o => o.RecipeId == "hay")) orders.Add(town, "hay", 1);
     }
 
     /// <summary>Rammed earth for retaining walls. False when there is too little packed earth for it, so that gets ordered first.</summary>
