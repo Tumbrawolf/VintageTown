@@ -18,6 +18,34 @@ public static class ChestSorter
     /// <summary>Places where nothing could be moved after all are left alone for a while.</summary>
     private static readonly Dictionary<BlockCoord, long> shunned = new();
 
+    /// <summary>The day each chest was last gone through.</summary>
+    private static readonly Dictionary<BlockCoord, int> tidied = new();
+
+    /// <summary>
+    /// A townsperson has just put goods in a chest: once a day, the chests round it are sorted while the lid is open.
+    /// </summary>
+    public static void OnDelivery(IWorldAccessor world, TownData town, BlockCoord chest)
+    {
+        int today = (int)world.Calendar.TotalDays;
+        if (tidied.TryGetValue(chest, out int day) && day == today) return;
+        foreach (var c in Around(town, chest)) tidied[c] = today;
+        Report(world, town, Sort(world, town, chest));
+    }
+
+    /// <summary>Sorts every town chest at once (the menu button).</summary>
+    public static int SortAll(IWorldAccessor world, TownData town)
+    {
+        int moved = 0;
+        foreach (var chest in town.Storage.ToList()) moved += Sort(world, town, chest);
+        Report(world, town, moved);
+        return moved;
+    }
+
+    private static void Report(IWorldAccessor world, TownData town, int moved)
+    {
+        if (moved > 0) world.Logger.Notification("[VintageTowns] Chests of {0} tidied: {1} item(s) moved.", town.Name, moved);
+    }
+
     private static List<BlockCoord> Around(TownData town, BlockCoord at)
     {
         bool below = CellarWork.Inside(town, at);

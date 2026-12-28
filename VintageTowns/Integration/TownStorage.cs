@@ -88,6 +88,7 @@ public static class TownStorage
         foreach (var slot in list)
             if (FindNearestWithRoomFor(world, town, from, slot) is { } best && best.Equals(here)) moved += DepositSlot(world, here, slot);
         if (moved == 0) foreach (var slot in list) moved += DepositSlot(world, here, slot);
+        if (moved > 0) ChestSorter.OnDelivery(world, town, here);   // once a day (decision 430)
         return moved;
     }
 

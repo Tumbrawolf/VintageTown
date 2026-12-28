@@ -473,6 +473,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         }
         floatersCleared = floaters.Count;
         PickUpDrops(tp, treeBase, top, fellStart);
+        GiveSeeds(tp, wood);
         LogFelling(tp, wood, tree, trim, trunks, bottoms, (minX, maxX, minY, maxY, minZ, maxZ), logs);
         lastFell = treeBase.Copy();
         lastFellSince = fellStart;
@@ -493,6 +494,16 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         ReleaseTree();
         Doing($"felled a tree at {target}: {logs} logs{(replanted ? ", replanted" : "")}", false);
         DebugLog($"felling took {watch.ElapsedMilliseconds} ms for {tree.Count} blocks");
+    }
+
+    /// <summary>A few seeds of the tree just felled, on top of what its leaves gave, while the woodcutter is short of them.</summary>
+    private void GiveSeeds(EntityTownsperson tp, string? wood)
+    {
+        int extra = Mod?.Config.SeedsPerTree ?? 0;
+        if (extra <= 0 || wood == null || tp.Carry!.Where(s => IsTreeSeed(s.Itemstack)).Sum(s => s.StackSize) >= SeedsKept) return;
+        if (world.GetItem(new AssetLocation("game", $"treeseed-{wood}")) is not { } seed) return;
+        TownStorage.GiveOrDrop(world, tp.Carry!, new ItemStack(seed, extra), entity.Pos.XYZ);
+        tp.SaveCarry();
     }
 
     /// <summary>

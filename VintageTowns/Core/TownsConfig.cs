@@ -36,6 +36,9 @@ public class TownsConfig
     /// <summary>The most stone path laid on a town square in one game day; it is a long job, not a rushed one (decision 424). 0 = none.</summary>
     public int SquareStonePerDay { get; set; } = 8;
 
+    /// <summary>Extra tree seeds a woodcutter gets from each tree felled, so a town can plant its grove (decision 431). 0 = none.</summary>
+    public int SeedsPerTree { get; set; } = 2;
+
     /// <summary>Days of food left untouched when a town eats from its stores for time no player was near.</summary>
     public double DaysOfFoodKeptWhileAway { get; set; } = 3;
 
