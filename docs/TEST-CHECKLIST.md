@@ -440,3 +440,9 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Away with no food, a scout or prospector picks berries or mushrooms and eats
 
 - [ ] "Send all explorers out now" in the menu makes a scout who just got back set out again
+
+## Scaffolding
+
+- [ ] With sticks in storage, scaffolding goes up along both long walls before the roof, and the builder walks up its steps
+- [ ] The doors stay usable underneath
+- [ ] After the roof it is taken down and the sticks go back to storage

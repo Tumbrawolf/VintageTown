@@ -1,0 +1,12 @@
+{
+	"textureWidth": 16,
+	"textureHeight": 16,
+	"textures": { "wood": "game:block/wood/debarked/oak" },
+	"elements": [
+		{ "name": "post0", "from": [0, 0, 0], "to": [2, 14, 2], "faces": { "north": { "texture": "#wood", "uv": [0, 0, 2, 14] },"east": { "texture": "#wood", "uv": [0, 0, 2, 14] },"south": { "texture": "#wood", "uv": [0, 0, 2, 14] },"west": { "texture": "#wood", "uv": [0, 0, 2, 14] },"up": { "texture": "#wood", "uv": [0, 0, 2, 2] },"down": { "texture": "#wood", "uv": [0, 0, 2, 2] } } },
+		{ "name": "post1", "from": [14, 0, 0], "to": [16, 14, 2], "faces": { "north": { "texture": "#wood", "uv": [0, 0, 2, 14] },"east": { "texture": "#wood", "uv": [0, 0, 2, 14] },"south": { "texture": "#wood", "uv": [0, 0, 2, 14] },"west": { "texture": "#wood", "uv": [0, 0, 2, 14] },"up": { "texture": "#wood", "uv": [0, 0, 2, 2] },"down": { "texture": "#wood", "uv": [0, 0, 2, 2] } } },
+		{ "name": "post2", "from": [0, 0, 14], "to": [2, 14, 16], "faces": { "north": { "texture": "#wood", "uv": [0, 0, 2, 14] },"east": { "texture": "#wood", "uv": [0, 0, 2, 14] },"south": { "texture": "#wood", "uv": [0, 0, 2, 14] },"west": { "texture": "#wood", "uv": [0, 0, 2, 14] },"up": { "texture": "#wood", "uv": [0, 0, 2, 2] },"down": { "texture": "#wood", "uv": [0, 0, 2, 2] } } },
+		{ "name": "post3", "from": [14, 0, 14], "to": [16, 14, 16], "faces": { "north": { "texture": "#wood", "uv": [0, 0, 2, 14] },"east": { "texture": "#wood", "uv": [0, 0, 2, 14] },"south": { "texture": "#wood", "uv": [0, 0, 2, 14] },"west": { "texture": "#wood", "uv": [0, 0, 2, 14] },"up": { "texture": "#wood", "uv": [0, 0, 2, 2] },"down": { "texture": "#wood", "uv": [0, 0, 2, 2] } } },
+		{ "name": "deck", "from": [0, 14, 0], "to": [16, 16, 16], "faces": { "north": { "texture": "#wood", "uv": [0, 0, 16, 2] },"east": { "texture": "#wood", "uv": [0, 0, 16, 2] },"south": { "texture": "#wood", "uv": [0, 0, 16, 2] },"west": { "texture": "#wood", "uv": [0, 0, 16, 2] },"up": { "texture": "#wood", "uv": [0, 0, 16, 16] },"down": { "texture": "#wood", "uv": [0, 0, 16, 16] } } }
+	]
+}

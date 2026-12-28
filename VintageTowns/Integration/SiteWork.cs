@@ -22,7 +22,7 @@ public record FloorCell(BlockPos Pos, int Ground, int Earth);
 /// The work on a staked site (decision 409): which columns still have to be levelled and floored, who the town's builder is, and doing one
 /// column. Progress is never counted: the real blocks are compared with the floor each time, so damage and reloads sort themselves out.
 /// </summary>
-public class SiteWork
+public partial class SiteWork
 {
     private const int Clear = 3, Search = Grounds.Foundation + 1;
     private const long RescanMs = 5_000, ReserveMs = 30_000;
@@ -176,6 +176,7 @@ public class SiteWork
         if (walls.Count > 0 || doors.Count > 0) return true;
         var (roof, beds) = Top(town);
         if (roof.Count > 0 || beds.Count > 0) return true;
+        if (ScaffoldStanding(town).Count > 0) return true;
         if (built > 0) TakeUpStakes(town.Site);
         return false;
     }

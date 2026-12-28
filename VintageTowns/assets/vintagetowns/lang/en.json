@@ -1,4 +1,5 @@
 {
+	"block-scaffold": "Scaffolding",
 	"block-workmarker-forestry": "Forestry marker",
 	"blockdesc-workmarker-forestry": "Place two at opposite corners near a town: its woodcutters will fell trees only inside that area.",
 	"block-workmarker-farm": "Farm marker",

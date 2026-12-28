@@ -1,0 +1,19 @@
+{
+	"_comment": "Roof scaffolding (decision 455): a wooden frame with a deck, put up and taken down by builders. Sticks in, sticks back.",
+	code: "scaffold",
+	shape: { base: "vintagetowns:block/scaffold" },
+	textures: { wood: { base: "game:block/wood/debarked/oak" } },
+	creativeinventory: { "general": ["*"] },
+	blockmaterial: "Wood",
+	drawtype: "json",
+	renderpass: "OpaqueNoCull",
+	faceCullMode: "NeverCull",
+	sidesolid: { all: false, up: true },
+	sideopaque: { all: false },
+	lightAbsorption: 0,
+	resistance: 1,
+	collisionbox: { x1: 0, y1: 0, z1: 0, x2: 1, y2: 1, z2: 1 },
+	selectionbox: { x1: 0, y1: 0, z1: 0, x2: 1, y2: 1, z2: 1 },
+	drops: [ { type: "item", code: "game:stick", quantity: { avg: 2 } } ],
+	sounds: { place: "game:block/planks", break: "game:block/planks", hit: "game:block/planks", walk: "game:walk/wood" }
+}

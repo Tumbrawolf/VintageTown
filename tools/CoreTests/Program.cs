@@ -864,6 +864,12 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the way to a trace ends on it", to.Count == 5 && to[^1] == (100, 0));
 }
 
+{
+    var frame = VintageTowns.Core.Building.ScaffoldPlan.Columns(new Rect(0, 0, 7, 13), Facing.East).ToList();
+    Check("scaffolding runs along both long walls", frame.Count == 26 && frame.Count(c => c.X == -1) == 13 && frame.Count(c => c.X == 7) == 13);
+    Check("two steps up, then a walkway at wall height", frame.Where(c => c.X == -1).Take(4).Select(c => c.Height).SequenceEqual(new[] { 1, 2, 3, 3 }));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

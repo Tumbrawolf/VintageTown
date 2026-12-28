@@ -23,7 +23,10 @@ public class AiTaskTownBuilder : AiTaskTownBase
     public const string Code = "vintagetowns-builder";
     private const int EarthCarried = 24;
 
-    private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay, Fetch, Make, Wall, Door, Roof, Bed }
+    private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay, Fetch, Make, Wall, Door, Roof, Bed, Scaffold, Unscaffold }
+
+    // Roof spots the walkway could not be reached for: laid from the ground instead
+    private readonly HashSet<BlockPos> fromGround = new();
 
     private readonly double bedtimeHour, wakeHour;
     private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
@@ -173,7 +176,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
             floor ? RoadWork.IsEarth(s) || IsPackable(s)
             : walls ? IsPlank(s) || IsRammed(s) || RoadWork.IsEarth(s) || IsPackable(s)
             : doors ? IsDoor(s) || TownCrafting.IsTool(s, door.Tool!) || door.Inputs.Any(i => i.Matches(TownCrafting.CodeOf(s)))
-            : IsGame(s, "slantedroofing") || IsGame(s, "bed-hay-") || IsGame(s, "hay-") || IsGame(s, "drygrass");
+            : IsGame(s, "stick") || IsGame(s, "slantedroofing") || IsGame(s, "bed-hay-") || IsGame(s, "hay-") || IsGame(s, "drygrass");
         return tp.Carry!.Where(s => !s.Empty && !Needed(s.Itemstack));
     }
 
@@ -244,6 +247,20 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else if (site.Top(town).roof.Count > 0)            // 4. the roof, a row at a time, from outside
         {
+            // Scaffolding first, if the town has sticks for it (decision 455)
+            var missing = site.ScaffoldMissing(town);
+            System.Func<ItemStack, bool> isStick = s => IsGame(s, "stick");
+            if (missing.Count > 0 && site.NextScaffold(missing) is { } place)
+            {
+                if (Held(tp, isStick) >= ScaffoldPlan.SticksPerBlock)
+                {
+                    wall = place;
+                    var beside = site.ScaffoldBeside(town, place);
+                    return Go(Step.Scaffold, new BlockCoord(beside.X, beside.Y, beside.Z), $"going to put up scaffolding at {new BlockCoord(place.X, place.Y, place.Z)}");
+                }
+                if (Source(town, from, isStick) is { } sticks)
+                    return Fetch(sticks, isStick, System.Math.Min(64, missing.Count * ScaffoldPlan.SticksPerBlock), "sticks for scaffolding");
+            }
             if (site.NextRoof(town, npc.Id, from) is not { } next) waiting = "waiting a moment to try the roof again";
             else
             {
@@ -253,12 +270,22 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 {
                     wall = next.pos;
                     roofCell = next.cell;
-                    var by = site.RoofStandBy(town, next.pos);
+                    var by = (fromGround.Contains(next.pos) ? null : site.ScaffoldStand(town, next.pos)) ?? site.RoofStandBy(town, next.pos);
                     return Go(Step.Roof, new BlockCoord(by.X, by.Y, by.Z), $"going to thatch the roof at {new BlockCoord(wall.X, wall.Y, wall.Z)}");
                 }
                 if (GetPart(town, tp, from, Recipes.Find(next.cell.Ridge ? "ridge" : "roof")!, isPiece, 16, "thatch roofing") is { } getting) return getting;
                 waiting = "waiting for thatch, or dry grass for it, for the roof";
             }
+        }
+        else if (site.ScaffoldStanding(town) is { Count: > 0 } standing)   // the roof is on: the scaffolding comes down
+        {
+            if (site.NextScaffold(standing) is { } down)
+            {
+                wall = down;
+                var beside = site.ScaffoldBeside(town, down);
+                return Go(Step.Unscaffold, new BlockCoord(beside.X, beside.Y, beside.Z), $"going to take down scaffolding at {new BlockCoord(down.X, down.Y, down.Z)}");
+            }
+            waiting = "waiting a moment to take the scaffolding down";
         }
         else                                               // 5. beds, from inside, down the middle
         {
@@ -300,7 +327,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
     /// <summary>How far a builder can place a wall, door, roof or bed piece from: enough to do the roof from the ground with no scaffold.</summary>
     private const double Reach = 4.5;
 
-    private bool Placing => step is Step.Wall or Step.Door or Step.Roof or Step.Bed;
+    private bool Placing => step is Step.Wall or Step.Door or Step.Roof or Step.Bed or Step.Scaffold or Step.Unscaffold;
 
     /// <summary>Close enough to the block being placed, and not standing where it goes.</summary>
     private bool InReach()
@@ -309,8 +336,10 @@ public class AiTaskTownBuilder : AiTaskTownBase
         double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z, dy = wall.Y - entity.Pos.Y;
         // A ridge is six or more above the ground outside: the roof is reached higher and a little farther (decision 454)
         double far = step == Step.Roof ? Reach + 1 : Reach;
-        return dx * dx + dz * dz <= far * far && dy > -2 && dy < (step == Step.Roof ? 9 : 6) && Mod?.SiteWork?.Occupied(wall) == false;
+        return dx * dx + dz * dz <= far * far && dy > -2 && dy < (step == Step.Roof && !CanClimbTo(wall) ? 9 : 6) && (step == Step.Unscaffold || Mod?.SiteWork?.Occupied(wall) == false);
     }
+
+    private bool CanClimbTo(BlockPos roof) => !fromGround.Contains(roof) && Membership() is { } m && Mod?.SiteWork?.ScaffoldStand(m.town, roof) != null;
 
     private void Work()
     {
@@ -328,7 +357,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (failed || tp?.Carry == null || m == null)
         {
             if (cell != null && m != null) Mod?.SiteWork?.Release(cell, m.Value.npc.Id);
-            if (failed && wall != null && step is Step.Wall or Step.Door or Step.Roof or Step.Bed) Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
+            if (failed && wall != null && step == Step.Roof && !fromGround.Contains(wall)) fromGround.Add(wall);   // no way up: try from the ground
+            else if (failed && wall != null && Placing) Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
             return false;
         }
         var (town, npc) = m.Value;
@@ -390,6 +420,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
             case Step.Door:
             case Step.Roof:
             case Step.Bed:
+            case Step.Scaffold:
+            case Step.Unscaffold:
             {
                 if (wall == null) return false;
                 // From anywhere within reach, but never while standing where the block goes (that looped: refused, then picked again)
@@ -399,6 +431,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
                     if (!within && !reached) return true;
                     if (!within)
                     {
+                        if (step == Step.Roof && !fromGround.Contains(wall)) { fromGround.Add(wall); return false; }
                         Mod?.SiteWork?.Skip(wall);
                         Doing(Mod?.SiteWork?.Occupied(wall) == true ? "someone is in the way; trying again shortly" : "could not get to a good spot; trying another block", false);
                         return false;
@@ -413,11 +446,13 @@ public class AiTaskTownBuilder : AiTaskTownBase
                     Step.Door => HangDoor(town, tp),
                     Step.Roof => LayPart(tp, roofCell!.Ridge ? "slantedroofingridge-thatch-" : "slantedroofing-thatch-", () => Mod!.SiteWork!.PlaceRoof(town, wall!, roofCell!)),
                     Step.Bed => LayPart(tp, "bed-hay-head-", () => Mod!.SiteWork!.PlaceBed(town, wall!, bedSpot!)),
+                    Step.Scaffold => PutScaffold(tp),
+                    Step.Unscaffold => TakeScaffold(tp),
                     _ => BuildWall(town, tp),
                 };
                 if (!up) Mod?.SiteWork?.Skip(wall);
                 tp.SaveCarry();
-                Doing(!up ? "could not build there just now" : step switch { Step.Door => "hung a door", Step.Roof => "laid a piece of roof", Step.Bed => "made up a bed", _ => "put up a wall block" }, false);
+                Doing(!up ? "could not build there just now" : step switch { Step.Door => "hung a door", Step.Roof => "laid a piece of roof", Step.Bed => "made up a bed", Step.Scaffold => "put up scaffolding", Step.Unscaffold => "took down scaffolding", _ => "put up a wall block" }, false);
                 return false;
             }
             default:
@@ -454,6 +489,28 @@ public class AiTaskTownBuilder : AiTaskTownBase
             slot.MarkDirty();
             if ((left -= take) == 0) break;
         }
+        return true;
+    }
+
+    private bool PutScaffold(EntityTownsperson tp)
+    {
+        if (Held(tp, s => IsGame(s, "stick")) < ScaffoldPlan.SticksPerBlock || Mod?.SiteWork?.PlaceScaffold(wall!) != true) return false;
+        int left = ScaffoldPlan.SticksPerBlock;
+        foreach (var slot in tp.Carry!.Where(s => !s.Empty && IsGame(s.Itemstack, "stick")).ToList())
+        {
+            int take = System.Math.Min(left, slot.StackSize);
+            slot.TakeOut(take);
+            slot.MarkDirty();
+            if ((left -= take) == 0) break;
+        }
+        return true;
+    }
+
+    private bool TakeScaffold(EntityTownsperson tp)
+    {
+        if (Mod?.SiteWork?.RemoveScaffold(wall!) != true) return false;
+        if (world.GetItem(new AssetLocation("game:stick")) is { } stick)
+            TownStorage.GiveOrDrop(world, tp.Carry!, new ItemStack(stick, ScaffoldPlan.SticksPerBlock), entity.Pos.XYZ);
         return true;
     }
 
