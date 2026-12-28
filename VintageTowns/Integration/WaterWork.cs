@@ -21,6 +21,18 @@ public static class WaterWork
 
     public static bool IsBucket(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("woodbucket");
 
+    /// <summary>Jugs hold 3 litres each, so four make up the bucketful a source takes (decision 433).</summary>
+    public const int JugsForASource = 4;
+
+    public static bool IsJug(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("jug-") && c.Path.EndsWith("-fired");
+
+    public static bool IsVessel(ItemStack? s) => IsBucket(s) || IsJug(s);
+
+    public static int Jugs(IEnumerable<ItemSlot> slots) => slots.Sum(s => IsJug(s.Itemstack) ? s.StackSize : 0);
+
+    /// <summary>Whether these hold enough to carry a source: a bucket, or four jugs. Townspeople only; players still need a bucket.</summary>
+    public static bool Enough(IEnumerable<ItemSlot> slots) => slots.Any(s => IsBucket(s.Itemstack)) || Jugs(slots) >= JugsForASource;
+
     private static bool IsWater(IBlockAccessor ba, BlockPos p) => ba.GetBlock(p, BlockLayersAccess.Fluid) is { Id: not 0, LiquidCode: "water" };
 
     private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
@@ -80,8 +92,14 @@ public static class WaterWork
         return null;
     }
 
-    public static bool HasBucket(IWorldAccessor world, TownData town) =>
-        TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), IsBucket) != null;
+    /// <summary>Whether the town's goods, with what one person already carries, make up a bucket or four jugs.</summary>
+    public static bool HasVessels(IWorldAccessor world, TownData town, IEnumerable<ItemSlot>? carried = null)
+    {
+        var slots = (carried ?? Enumerable.Empty<ItemSlot>()).ToList();
+        foreach (var storage in town.Holdings)
+            if (TownStorage.Inventory(world, storage) is { } inv) slots.AddRange(inv);
+        return Enough(slots);
+    }
 
     /// <summary>A natural water source to fill from, within reach of the town; looked for again every few minutes.</summary>
     public static BlockPos? Source(IWorldAccessor world, TownData town)
@@ -124,6 +142,6 @@ public static class WaterWork
         if (town.WaterSpots.Contains(at)) return $"That block is already to be filled. {town.WaterSpots.Count} waiting.";
         if (!CanPour(ba, looking)) return "Water can't go there: it needs soil, sand or gravel with solid ground or water below and on all four sides, and open above.";
         town.WaterSpots.Add(at);
-        return $"A townsperson will fill that block with water ({town.WaterSpots.Count} waiting). It takes a wooden bucket in storage and natural water within {SourceRadius} blocks.";
+        return $"A townsperson will fill that block with water ({town.WaterSpots.Count} waiting). It takes a wooden bucket or {JugsForASource} jugs in storage, and natural water within {SourceRadius} blocks.";
     }
 }

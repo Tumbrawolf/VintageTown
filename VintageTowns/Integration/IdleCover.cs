@@ -59,7 +59,7 @@ public class IdleCover
         var jobs = new List<string>();
         if (StorageStacks.NextToTidy(mod.ServerApi!.World, town, new Vintagestory.API.MathTools.Vec3d(town.Center.X, town.Center.Y, town.Center.Z)) != null) jobs.Add(Jobs.Gatherer);   // chests to be emptied into storage areas
         if (ChestSorter.Next(mod.ServerApi!.World, town, new Vintagestory.API.MathTools.Vec3d(town.Center.X, town.Center.Y, town.Center.Z)) != null) jobs.Add(Jobs.Gatherer);   // chests to be tidied (decision 430)
-        if (WaterWork.Next(mod.ServerApi!.World.BlockAccessor, town) != null && WaterWork.HasBucket(mod.ServerApi!.World, town)) jobs.Add(Jobs.Farmer);   // water to be carried (decision 433)
+        if (WaterWork.Next(mod.ServerApi!.World.BlockAccessor, town) != null && WaterWork.HasVessels(mod.ServerApi!.World, town)) jobs.Add(Jobs.Farmer);   // water to be carried (decision 433)
         if (mod.Piles?.HasHaul(town) == true) jobs.Add(Jobs.Gatherer);   // goods waiting to be carried to the building pile (decision 405): anyone idle hauls
         if (mod.Piles?.WantsRaw(town, "game:soil") == true) jobs.Add(Jobs.Digger);
         if (mod.Piles?.WantsRaw(town, "game:drygrass") == true) jobs.Add(Jobs.Gatherer);

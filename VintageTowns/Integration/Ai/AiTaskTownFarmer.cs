@@ -179,21 +179,27 @@ public class AiTaskTownFarmer : AiTaskTownBase
     private bool? PlanWater(TownData town, string npcId, EntityTownsperson tp, Vec3d from)
     {
         if (WaterWork.Next(world.BlockAccessor, town) is not { } spot) return null;
-        bool carried = tp.Carry!.Any(s => WaterWork.IsBucket(s.Itemstack));
-        (BlockCoord storage, ItemSlot slot)? stored = carried ? null : TownStorage.FindNearest(world, town, from, WaterWork.IsBucket);
-        if (!carried && (stored == null || !tp.Carry!.Any(s => s.Empty))) return null;   // no bucket: get on with the field
+        bool carried = WaterWork.Enough(tp.Carry!);
+        (BlockCoord storage, ItemSlot slot)? stored = null;
+        if (!carried)
+        {
+            // A bucket if there is one, otherwise jugs until four are in the bag
+            if (!tp.Carry!.Any(s => s.Empty) || !WaterWork.HasVessels(world, town, tp.Carry)) return null;   // too few: get on with the field
+            stored = TownStorage.FindNearest(world, town, from, WaterWork.IsBucket) ?? TownStorage.FindNearest(world, town, from, WaterWork.IsJug);
+            if (stored == null) return null;
+        }
         if (WaterWork.Source(world, town) is not { } source) return null;
         if (stored != null)
         {
             step = Step.FetchBucket;
             target = stored.Value.storage;
-            return Doing($"fetching a bucket from storage at {target}", true);
+            return Doing($"fetching something to carry water in from storage at {target}", true);
         }
         if (Mod?.Reservations.TryReserve($"water:{spot.X},{spot.Z}", npcId, world.ElapsedMilliseconds, 2 * 60_000) != true) return null;
         pourAt = spot;
         step = Step.FillBucket;
         target = new BlockCoord(source.X, source.Y, source.Z);
-        return Doing($"filling a bucket at {target}", true);
+        return Doing($"filling up with water at {target}", true);
     }
 
     private bool Fetch(TownData town, Vec3d from, Step fetchStep, System.Func<ItemStack, bool> match, string what)
@@ -329,9 +335,10 @@ public class AiTaskTownFarmer : AiTaskTownBase
 
             case Step.FetchBucket:
                 if (!Arrived(2.5)) return true;
-                TownStorage.Take(world, target, tp.Carry, s => WaterWork.IsBucket(s), 1);
+                if (TownStorage.Take(world, target, tp.Carry, s => WaterWork.IsBucket(s), 1) == 0)
+                    TownStorage.Take(world, target, tp.Carry, s => WaterWork.IsJug(s), WaterWork.JugsForASource - WaterWork.Jugs(tp.Carry));
                 tp.SaveCarry();
-                Doing("took a bucket from storage", false);
+                Doing("took something to carry water in from storage", false);
                 return false;
 
             case Step.FillBucket:
@@ -339,7 +346,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
                 step = Step.PourBucket;
                 target = pourAt;
                 WalkTo(target, 2.0f);
-                Doing($"carrying a bucket of water to {target}", true);
+                Doing($"carrying water to {target}", true);
                 return true;
 
             case Step.PourBucket:

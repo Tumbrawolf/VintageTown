@@ -98,7 +98,7 @@ public class FieldPlanner
         var blocked = new HashSet<FieldTask>();
 
         // Where a watering hole is to go is left unfarmed, once there is a bucket to fill it with (decision 433)
-        var holes = WaterWork.HasBucket(api.World, town) ? WaterWork.FarmHoles(town).Select(c => (c.X, c.Z)).ToHashSet() : new HashSet<(int, int)>();
+        var holes = WaterWork.HasVessels(api.World, town) ? WaterWork.FarmHoles(town).Select(c => (c.X, c.Z)).ToHashSet() : new HashSet<(int, int)>();
 
         foreach (var area in areas)
         {
