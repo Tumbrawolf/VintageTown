@@ -80,9 +80,9 @@ public static class ChestMaker
         var held = TownCrafting.Held(world, town, tp);
         int need = Recipes.Find("basket")!.Inputs[0].Quantity;
         // What others have cut and not yet brought in counts too, or everyone goes cutting
-        int Carried(string code) => world.LoadedEntities.Values.OfType<EntityTownsperson>()
+        int Carried(string code) => (world as IServerWorldAccessor)?.LoadedEntities.Values.OfType<EntityTownsperson>()
             .Where(e => e != tp && e.TownId == town.Id && e.Alive && e.Carry != null)
-            .Sum(e => e.Carry!.Where(s => s.Itemstack?.Collectible.Code.ToString() == code).Sum(s => s.StackSize));
+            .Sum(e => e.Carry!.Where(s => s.Itemstack?.Collectible.Code.ToString() == code).Sum(s => s.StackSize)) ?? 0;
         return held.GetValueOrDefault("game:cattailtops") + Carried("game:cattailtops") < need
             && held.GetValueOrDefault("game:papyrustops") + Carried("game:papyrustops") < need;
     }
