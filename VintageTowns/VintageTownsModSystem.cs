@@ -206,6 +206,7 @@ public class VintageTownsModSystem : ModSystem
         });
 
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
+        api.Event.RegisterGameTickListener(_ => LabelPeople(), 2_000);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); } }, 5_000);
@@ -213,6 +214,19 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => { if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
 
         Commands.Register(api, this);
+    }
+
+    /// <summary>Each townsperson's name tag carries their job (decision 440), so it can be read by looking at them.</summary>
+    private void LabelPeople()
+    {
+        if (sapi == null) return;
+        foreach (var entity in sapi.World.LoadedEntities.Values)
+        {
+            if (entity is not EntityTownsperson person || Towns.FindNpc(person.TownId, person.NpcId) is not { } m) continue;
+            var tag = person.GetBehavior<EntityBehaviorNameTag>();
+            string label = m.npc.Job == Jobs.None ? m.npc.Name : $"{m.npc.Name} ({m.npc.Job})";
+            if (tag != null && tag.DisplayName != label) tag.SetName(label);
+        }
     }
 
     /// <summary>Called by a townsperson that just died, so the town knows.</summary>

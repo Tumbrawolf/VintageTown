@@ -387,3 +387,7 @@ decides whether the planner is ready to start handing out jobs.
 ## Hand every job back
 
 - [ ] Pin a few jobs, then "Let the town decide everyone's job": nothing stays pinned and the chat lists each person's job, with every role filled
+
+## Name tags
+
+- [ ] Looking at a townsperson shows their name and job; changing the job changes the tag within a couple of seconds
