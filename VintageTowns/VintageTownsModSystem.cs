@@ -209,6 +209,7 @@ public class VintageTownsModSystem : ModSystem
 
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
         api.Event.RegisterGameTickListener(_ => LabelPeople(), 2_000);
+        api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); } }, 5_000);
@@ -216,6 +217,24 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => { if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
 
         Commands.Register(api, this);
+    }
+
+    /// <summary>
+    /// The game only moves creatures that are near a player: farther off they still decide to walk but their bodies stay put, and
+    /// they were taken for stuck. Towns run with nobody near (decision 422), so those people are moved here instead.
+    /// </summary>
+    private void MoveUnwatched(float dt)
+    {
+        if (sapi == null || !Config.KeepTownsLoaded) return;
+        const float Step = 1f / 30f;
+        int steps = System.Math.Clamp((int)System.Math.Round(dt / Step), 1, 4);
+        foreach (var entity in sapi.World.LoadedEntities.Values.ToArray())
+        {
+            if (entity is not EntityTownsperson { Alive: true, IsTracked: 0 } person) continue;
+            if (person.SidedProperties.Behaviors.OfType<Vintagestory.API.Common.Entities.IPhysicsTickable>().FirstOrDefault() is not { } body) continue;
+            for (int i = 0; i < steps; i++) body.OnPhysicsTick(Step);
+            body.AfterPhysicsTick(steps * Step);
+        }
     }
 
     /// <summary>Each townsperson's name tag carries their job (decision 440), so it can be read by looking at them.</summary>

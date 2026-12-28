@@ -418,3 +418,7 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] With dry grass and sticks in storage, torches are made, then set round the square, along the road, by doors and inside buildings in the afternoon
 - [ ] After two days, burned-out torches are replaced
+
+## Moving while away
+
+- [ ] Go 200+ blocks from town for a few minutes and come back: people have moved about, and the log has few "got stuck" lines from that time
