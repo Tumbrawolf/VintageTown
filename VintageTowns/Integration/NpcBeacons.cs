@@ -4,6 +4,7 @@ using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
+using VintageTowns.Core;
 using VintageTowns.Core.Data;
 using VintageTowns.Integration.Entities;
 
@@ -11,7 +12,7 @@ namespace VintageTowns.Integration;
 
 /// <summary>
 /// Finding townspeople (decision 397): a tall coloured column over a person that follows them, shown to the player who asked, for
-/// a few minutes. Several people can be shown at once, each in their own colour.
+/// a few minutes. Several people can be shown at once, in the colour of their job.
 /// </summary>
 public class NpcBeacons
 {
@@ -21,11 +22,22 @@ public class NpcBeacons
     private readonly ICoreServerAPI api;
     private readonly Dictionary<string, (HashSet<string> npcIds, long untilMs, int shown)> byPlayer = new();
 
-    private static readonly int[] Colors =
+    /// <summary>A colour for each job (decision 440), matching the work area colours where there is one.</summary>
+    private static (string name, int color) Look(string job)
     {
-        unchecked((int)0xFFFFE030), unchecked((int)0xFFFF40C0), unchecked((int)0xFF40E0FF), unchecked((int)0xFFFF8030),
-        unchecked((int)0xFFA0FF40), unchecked((int)0xFFB070FF),
-    };
+        var (name, r, g, b) = job switch
+        {
+            Jobs.Farmer => ("yellow", 230, 200, 40),
+            Jobs.Gatherer => ("purple", 170, 90, 220),
+            Jobs.Woodcutter => ("green", 60, 190, 60),
+            Jobs.Builder => ("orange", 250, 130, 20),
+            Jobs.Digger => ("brown", 130, 80, 40),
+            Jobs.Prospector => ("red", 230, 50, 50),
+            Jobs.Scout => ("blue", 60, 130, 220),
+            _ => ("white", 230, 230, 230),
+        };
+        return (name, ColorUtil.ColorFromRgba(r, g, b, 200));
+    }
 
     public NpcBeacons(ICoreServerAPI api) => this.api = api;
 
@@ -59,19 +71,22 @@ public class NpcBeacons
             if (now > until) { Clear(player, shown, 0); byPlayer.Remove(uid); continue; }
 
             int n = 0;
+            var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
             foreach (var tp in api.World.LoadedEntities.Values.OfType<EntityTownsperson>())
             {
                 if (!ids.Contains(tp.NpcId) || n >= MaxBeacons) continue;
                 var p = tp.Pos.AsBlockPos;
                 api.World.HighlightBlocks(player, FirstSlot + n,
                     new List<BlockPos> { new BlockPos(p.X, p.Y, p.Z), new BlockPos(p.X + 1, p.Y + Height, p.Z + 1) },
-                    new List<int> { Colors[n % Colors.Length] }, Vintagestory.API.Client.EnumHighlightBlocksMode.Absolute, EnumHighlightShape.Cube, 1f);
+                    new List<int> { Look(mod.Towns.FindNpc(tp.TownId, tp.NpcId)?.npc.Job ?? "").color }, Vintagestory.API.Client.EnumHighlightBlocksMode.Absolute, EnumHighlightShape.Cube, 1f);
                 n++;
             }
             Clear(player, shown, n);
             byPlayer[uid] = (ids, until, n);
         }
     }
+
+    private static string Label(NpcData npc) => $"{npc.Name} ({Jobs.Describe(npc.Job)}, {Look(npc.Job).name})";
 
     /// <summary>Where each of these people is, for the player: spawn-relative coordinates (as on the map), how far, which way, and what they are doing.</summary>
     public string Describe(IServerPlayer player, IEnumerable<NpcData> people)
@@ -81,13 +96,13 @@ public class NpcBeacons
         var me = player.Entity.Pos;
         foreach (var npc in people)
         {
-            if (!loaded.TryGetValue(npc.Id, out var tp)) { lines.Add($"{npc.Name}: not in loaded land (too far away to see)"); continue; }
+            if (!loaded.TryGetValue(npc.Id, out var tp)) { lines.Add($"{Label(npc)}: not in loaded land (too far away to see)"); continue; }
             var at = tp.Pos.AsBlockPos;
             double dx = tp.Pos.X - me.X, dz = tp.Pos.Z - me.Z;
             double dist = Math.Sqrt(dx * dx + dz * dz);
             string[] points = { "east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east" };
             string way = points[(int)Math.Round(Math.Atan2(dz, dx) / (Math.PI / 4) + 8) % 8];
-            lines.Add($"{npc.Name}: {new BlockCoord(at.X, at.Y, at.Z)}, {dist:0} blocks {way}; {tp.Status}");
+            lines.Add($"{Label(npc)}: {new BlockCoord(at.X, at.Y, at.Z)}, {dist:0} blocks {way}; {tp.Status}");
         }
         return string.Join("\n", lines);
     }

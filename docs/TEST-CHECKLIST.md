@@ -391,3 +391,5 @@ decides whether the planner is ready to start handing out jobs.
 ## Name tags
 
 - [ ] Looking at a townsperson shows their name and job; changing the job changes the tag within a couple of seconds
+
+- [ ] "Find everyone (beacons)": each column is the colour of that person's job, and the list names the colour
