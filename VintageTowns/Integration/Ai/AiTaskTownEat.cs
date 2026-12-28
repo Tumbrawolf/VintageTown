@@ -30,6 +30,7 @@ public class AiTaskTownEat : AiTaskTownBase
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
 
+        if (npc.Away && System.Math.Abs(entity.Pos.X - town.Center.X) + System.Math.Abs(entity.Pos.Z - town.Center.Z) > 48) return Why("away from town: eating from the pack");
         if (Mod?.AwaitingCatchUp(town) == true) return Why("waiting for the town to settle time away");
         if (Needs.Hunger(npc, world.Calendar.TotalHours) < hungerThreshold) return Why("not hungry");
 

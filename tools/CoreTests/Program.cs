@@ -824,6 +824,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a find close to one already known is the same place", firstSight && !secondSight && known.Count == 1 && known[0].Count == 8);
 }
 
+{
+    var far = Exploration.Route(0, 0, 0, 3);
+    Check("with food for three days they go much further", far[^1] == (0, -648) && Exploration.Route(0, 0, 16, 3)[^1].z >= -Exploration.FurthestOut);
+    var away = new NpcData { Away = true, PackedDays = 3 };
+    Check("only a long trip is camped", away.Camping && !new NpcData { Away = true, PackedDays = 1 }.Camping);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
@@ -19,7 +20,7 @@ public class AiTaskTownSleep : AiTaskTownBase
     private readonly string sleepAnimation;
 
     private BlockCoord bed;
-    private bool asleep;
+    private bool asleep, camping;
     private List<string> sleepAnims = new();
 
     public AiTaskTownSleep(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -39,6 +40,8 @@ public class AiTaskTownSleep : AiTaskTownBase
         if (!PreconditionsSatisfied()) return Why("preconditions not met");
         var m = Membership();
         if (m == null) return Why("not linked to a town");
+        camping = m.Value.npc.Camping;
+        if (camping) return Why("bedtime, camping here", true);
         if (!m.Value.npc.HasBed) return Why("bedtime, but no bed assigned");
 
         bed = m.Value.npc.Bed;
@@ -53,7 +56,16 @@ public class AiTaskTownSleep : AiTaskTownBase
     {
         base.StartExecute();
         asleep = false;
-        WalkTo(bed, 1.5f);
+        if (!camping) { WalkTo(bed, 1.5f); return; }
+        // No bed out here: sleep where they stand, and feel it a little
+        reached = true;
+        failed = false;
+        if (Membership() is { } m)
+        {
+            int today = (int)world.Calendar.TotalDays;
+            if (!m.npc.Memories.Any(x => x.What == "slept rough" && (int)x.Day == today))
+                m.npc.Memories.Add(new MoodMemory { Day = today, Effect = -2, What = "slept rough" });
+        }
     }
 
     public override bool ContinueExecute(float dt)
@@ -62,7 +74,7 @@ public class AiTaskTownSleep : AiTaskTownBase
         if (asleep) return true;
         if (failed) return false;
 
-        bool close = bed.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= 2.0 * 2.0;
+        bool close = !camping && bed.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= 2.0 * 2.0;
         if (reached || close)
         {
             FallAsleep();
@@ -75,7 +87,7 @@ public class AiTaskTownSleep : AiTaskTownBase
         asleep = true;
         pathTraverser.Stop();
         if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
-        entity.TeleportToDouble(bed.X + 0.5, bed.Y + 0.6, bed.Z + 0.5);
+        if (!camping) entity.TeleportToDouble(bed.X + 0.5, bed.Y + 0.6, bed.Z + 0.5);
         sleepAnims = AnimationUtil.Start(entity, sleepAnimation);
     }
 

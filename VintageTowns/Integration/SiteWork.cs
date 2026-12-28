@@ -485,7 +485,7 @@ public class SiteWork
         // Only people who are about in the world: a job given to someone who isn't loaded is never done
         var about = api.World.LoadedEntities.Values.OfType<EntityTownsperson>()
             .Where(e => e.TownId == town.Id && e.Alive && e.State == EnumEntityState.Active).Select(e => e.NpcId).ToHashSet();
-        var order = town.Npcs.Where(n => about.Contains(n.Id) && !Jobs.Explores(n.Job)).OrderBy(n => n.JobPinned ? 1 : 0)
+        var order = town.Npcs.Where(n => about.Contains(n.Id) && !Jobs.Explores(n.Job) && !n.Away).OrderBy(n => n.JobPinned ? 1 : 0)
             .ThenBy(n => n.Job == Jobs.Woodcutter ? 0 : n.Job == Jobs.Gatherer ? 1 : n.Job == Jobs.Farmer ? 2 : n.Job == Jobs.Digger ? 4 : 3).ToList();   // diggers last: the paths and yards are theirs
         string was = site.BuilderId + "," + site.SecondBuilderId;
         if (!about.Contains(site.BuilderId)) site.BuilderId = order.FirstOrDefault()?.Id ?? "";

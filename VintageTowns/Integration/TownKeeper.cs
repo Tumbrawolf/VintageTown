@@ -75,7 +75,11 @@ public class TownKeeper
         if (town.Pile != null) places.Add(town.Pile.Chest);
         foreach (var at in places) { Box(at.X, at.Z, at.X, at.Z, 0); Way(at.X, at.Z); }
         if (town.Site is { } site) Box(site.Area.X, site.Area.Z, site.Area.X + site.Area.Width, site.Area.Z + site.Area.Depth, 1);
-        foreach (var (x, z) in Expeditions.Places(town.Id, town.Npcs.Select(n => n.Id).ToHashSet())) Box(x, z, x, z, 2);   // under those away exploring
+        foreach (var npc in town.Npcs.Where(n => n.Away))   // under those away exploring, and ahead of them
+        {
+            Box(npc.AwayX, npc.AwayZ, npc.AwayX, npc.AwayZ, 2);
+            Box(npc.AheadX, npc.AheadZ, npc.AheadX, npc.AheadZ, 2);
+        }
         return columns;
     }
 }

@@ -368,3 +368,9 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Set someone's job to scout (menu, "Set job (pin)") in the morning: they walk out about 100 blocks, come back, and "What the town knows of the land" lists what they saw
 - [ ] A prospector does the same and lists ore and loose nuggets
 - [ ] Both keep going when you are far away from the town
+
+## Camping trips
+
+- [ ] With plenty of food in storage (not winter), a scout takes about three days' food, walks far, sleeps where night finds them and comes back with finds; leftover food goes back to storage
+- [ ] With little food, they make a day trip as before
+- [ ] Restart the game while someone is away: they walk home

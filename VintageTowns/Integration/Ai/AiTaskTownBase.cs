@@ -59,6 +59,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     protected string JobToday(NpcData npc)
     {
         if (Mod?.Piles?.HasClaim(npc.Id) == true) return Jobs.Gatherer;       // a load for the pile is put down first
+        if (npc.Away) return Jobs.Explores(npc.Job) ? npc.Job : Jobs.Scout;   // a trip is finished, or at least walked home, first
         if (Jobs.Explores(npc.Job)) return npc.Job;   // away from town: not called to cover or to build
         bool planned = Mod?.Config.PlannerAssignsJobs == true;
         if (planned && Mod!.Cover?.Override(npc.Id) is { } cover) return cover;

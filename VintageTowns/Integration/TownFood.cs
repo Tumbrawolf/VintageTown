@@ -31,7 +31,12 @@ public static class TownFood
     public static bool EatMeal(IWorldAccessor world, BlockCoord storage, NpcData npc, Entity eater, double satietyPerDay)
     {
         var inventory = TownStorage.Inventory(world, storage);
-        if (inventory == null) return false;
+        return inventory != null && EatMeal(world, inventory, npc, eater, satietyPerDay);
+    }
+
+    /// <summary>The same from any inventory, such as the pack of someone away from town.</summary>
+    public static bool EatMeal(IWorldAccessor world, IInventory inventory, NpcData npc, Entity eater, double satietyPerDay)
+    {
         double now = world.Calendar.TotalHours;
         bool ate = false;
         foreach (var slot in inventory)

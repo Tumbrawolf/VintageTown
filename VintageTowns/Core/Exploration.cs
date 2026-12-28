@@ -15,11 +15,17 @@ public static class Exploration
     private static readonly string[] Headings = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
     private static readonly string[] Grades = { "poor", "medium", "rich", "bountiful" };
 
-    /// <summary>The points walked out on one trip: each trip takes the next of eight headings, going further every full round.</summary>
-    public static List<(int x, int z)> Route(int centreX, int centreZ, int trip)
+    /// <summary>The longest trip a town packs for (decision 437), and the furthest anyone goes.</summary>
+    public const int TripDays = 3, FurthestOut = 800;
+
+    /// <summary>
+    /// The points walked out on one trip: each trip takes the next of eight headings, going further every full round. With food for
+    /// more than a day they camp out, and go much further.
+    /// </summary>
+    public static List<(int x, int z)> Route(int centreX, int centreZ, int trip, int days = 1)
     {
         double angle = trip % 8 * Math.PI / 4;
-        int far = 96 + 48 * (trip / 8 % 3);
+        int far = days > 1 ? Math.Min(FurthestOut, 220 * days + 48 * (trip / 8 % 3)) : 96 + 48 * (trip / 8 % 3);
         var route = new List<(int, int)>();
         for (int d = LegLength; d <= far; d += LegLength)
             route.Add((centreX + (int)Math.Round(Math.Sin(angle) * d), centreZ - (int)Math.Round(Math.Cos(angle) * d)));

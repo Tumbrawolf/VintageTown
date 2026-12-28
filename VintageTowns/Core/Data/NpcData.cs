@@ -92,6 +92,19 @@ public class NpcData
     [ProtoMember(21)]
     public bool MoodPinned { get; set; }
 
+    /// <summary>Out exploring. Where they are and are heading is kept, so the land there stays loaded even after a restart.</summary>
+    [ProtoMember(22)] public bool Away { get; set; }
+    [ProtoMember(23)] public int AwayX { get; set; }
+    [ProtoMember(24)] public int AwayZ { get; set; }
+    [ProtoMember(25)] public int AheadX { get; set; }
+    [ProtoMember(26)] public int AheadZ { get; set; }
+    [ProtoMember(27)] public double AwaySince { get; set; }
+    /// <summary>Days the food they took allows.</summary>
+    [ProtoMember(28)] public int PackedDays { get; set; }
+
+    /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
+    public bool Camping => Away && PackedDays > 1;
+
     /// <summary>The need that work answers, for display.</summary>
     [ProtoMember(20)]
     public string DutyNeed { get; set; } = "";
