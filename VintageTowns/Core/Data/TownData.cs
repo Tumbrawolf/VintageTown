@@ -124,6 +124,10 @@ public class TownData
     [ProtoMember(29)]
     public bool CellarOpen { get; set; }
 
+    /// <summary>A corner of each planned area a player took away: nothing is planned over those places again.</summary>
+    [ProtoMember(30)]
+    public List<BlockCoord> Refused { get; set; } = new();
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 
@@ -162,6 +166,8 @@ public class WorkMarker
     [ProtoMember(3)] public string Goods { get; set; } = "";
     /// <summary>0 for a marker block. Above 0 for a corner set with the surveyor's stick: the two corners with the same number are one area.</summary>
     [ProtoMember(4)] public int Area { get; set; }
+    /// <summary>True for an area the town picked for itself (decision 428); the player's own do not count towards its quota.</summary>
+    [ProtoMember(5)] public bool Planned { get; set; }
 }
 
 [ProtoContract]

@@ -114,6 +114,8 @@ public class VintageTownsModSystem : ModSystem
             Spawner = new NpcSpawner(api, Towns);
             Trees = new TreeFinder(api, GameIds, Reservations);
             Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
+            var areas = new AreaWork(api, town => Trees.Invalidate(town));
+            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) areas.Run(town); }, 20_000);
             Fields = new FieldPlanner(api, Reservations, CropsFarmersSkip);
             if (Config.FreeFillDirt)
             {

@@ -317,3 +317,8 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] "Dig the town cellar" picks a free lot; with 2 ladders and a hay block in storage the diggers dig it
 - [ ] The hay hatch is lifted when someone hands food in or out and put back after, and nobody falls in; `/vt stake <town> info` says sealed and cool
 - [ ] A chest or basket in storage gets carried down into it, and food then goes there; its block info shows a low perish speed
+
+## The town's own work areas
+
+- [ ] Within half a minute a planned town has its own farm, digging and forestry areas (hold the surveyor's stick in manage mode to see them), clear of roads and lots
+- [ ] Farmers, diggers and woodcutters work them; sneak-clicking one with the stick takes it away for good

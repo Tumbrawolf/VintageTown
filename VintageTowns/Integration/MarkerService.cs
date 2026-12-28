@@ -131,6 +131,7 @@ public class MarkerService
     public void RemoveArea(TownData town, WorkArea area)
     {
         if (area.Posts) return;
+        if (area.Planned) town.Refused.Add(area.CornerA);
         town.Markers.RemoveAll(m => m.Area > 0 && m.Job == area.Job && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB)));
         onChanged(town);
     }

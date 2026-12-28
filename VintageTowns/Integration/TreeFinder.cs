@@ -191,7 +191,7 @@ public class TreeFinder
     public (int leavesFound, int leavesLeftOut, int woodBlocks) LastTrim { get; private set; }
 
     public static bool InForestryArea(TownData town, BlockPos pos) =>
-        WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas.Any(a => a.Contains(pos.X, pos.Z));
+        WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas.Any(a => !a.Planned && a.Contains(pos.X, pos.Z));   // resin trees are only cut where a player said so
 
     // Large enough for the game's biggest trees (an old kapok is ~13,000 wood blocks across ~30 blocks).
     private const int MaxTreeBlocks = 40000, MaxReach = 40, MaxHeight = 120;
