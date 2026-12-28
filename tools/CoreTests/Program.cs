@@ -813,6 +813,17 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the storage shed is a small building with a door and no beds", VintageTowns.Core.Building.Design.Of("shed") == shed && shed.Beds == 0 && shed.Doors == 1);
 }
 
+{
+    var route = Exploration.Route(0, 0, 0);
+    Check("the first trip walks north in legs of 24", route.Count == 4 && route[0] == (0, -24) && route[^1] == (0, -96) && Exploration.Route(0, 0, 2)[0] == (24, 0));
+    Check("headings are named", Exploration.Heading(0, -10) == "north" && Exploration.Heading(10, 0) == "east" && Exploration.Heading(-7, 7) == "south-west");
+    Check("ore is noted from rock and from nuggets", Exploration.ProspectorNotes("ore-poor-nativecopper-granite") == "nativecopper ore" && Exploration.ProspectorNotes("ore-lignite-sandstone") == "lignite ore" && Exploration.ProspectorNotes("looseores-cassiterite-granite-free") == "cassiterite (nuggets on the ground)" && Exploration.ProspectorNotes("soil-low-none") == null);
+    var known = new System.Collections.Generic.List<TownFind>();
+    bool firstSight = Exploration.Learn(known, new TownFind { Kind = "clay", Pos = new BlockCoord(0, 0, 0), Count = 3 });
+    bool secondSight = Exploration.Learn(known, new TownFind { Kind = "clay", Pos = new BlockCoord(10, 0, 5), Count = 8 });
+    Check("a find close to one already known is the same place", firstSight && !secondSight && known.Count == 1 && known[0].Count == 8);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

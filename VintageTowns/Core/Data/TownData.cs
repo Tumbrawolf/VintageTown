@@ -114,6 +114,14 @@ public class TownData
     [ProtoMember(31)]
     public List<BlockCoord> WaterSpots { get; set; } = new();
 
+    /// <summary>What scouts and prospectors have come back and told of.</summary>
+    [ProtoMember(32)]
+    public List<TownFind> Finds { get; set; } = new();
+
+    /// <summary>How many exploring trips have set out, so each goes somewhere new.</summary>
+    [ProtoMember(33)]
+    public int Trips { get; set; }
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
@@ -142,6 +150,15 @@ public class TownData
 }
 
 /// <summary>What was in a town's stores on one day.</summary>
+[ProtoContract]
+public class TownFind
+{
+    [ProtoMember(1)] public string Kind { get; set; } = "";
+    [ProtoMember(2)] public BlockCoord Pos { get; set; }
+    [ProtoMember(3)] public int Count { get; set; }
+    [ProtoMember(4)] public double Day { get; set; }
+}
+
 [ProtoContract]
 public class LedgerDay
 {

@@ -541,11 +541,12 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("stake")
-                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'food' the food building over it, 'shed' the storage shed, 'water' to fill the block you look at (nowater clears), 'info' says where, 'remove' takes them up")
+                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'food' the food building over it, 'shed' the storage shed, 'finds' what scouts and prospectors have learned, 'water' to fill the block you look at (nowater clears), 'info' says where, 'remove' takes them up")
                 .WithArgs(parsers.Word("town"), parsers.Word("what"))
                 .HandleWith(args => WithTown(args, town =>
                 {
                     if (mod.Stakes == null) return TextCommandResult.Error("Not ready.");
+                    if (((string)args[1]).ToLowerInvariant() == "finds") return Present(mod.ServerApi!, args, $"{town.Name}: what is known", Exploration.Describe(town));
                     return TextCommandResult.Success(((string)args[1]).ToLowerInvariant() switch
                     {
                         "set" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Longhouse),

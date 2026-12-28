@@ -14,8 +14,14 @@ public static class Jobs
     /// <summary>Not assigned by the planner or the player: one person takes it on while a staked site has work (decision 409).</summary>
     public const string Builder = "builder";
 
+    /// <summary>Both set out from the town and report what they saw when they return (decision 55).</summary>
+    public const string Scout = "scout";
+    public const string Prospector = "prospector";
+
+    public static bool Explores(string job) => job == Scout || job == Prospector;
+
     /// <summary>Jobs that can be assigned right now.</summary>
-    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Digger };
+    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Digger, Scout, Prospector };
 
     public static string? Parse(string text)
     {

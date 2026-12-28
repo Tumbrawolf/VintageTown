@@ -362,3 +362,9 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] "Stake out the storage shed" puts it on a lot near the square and the builder puts it up
 - [ ] When done it has firewood, sticks, stones and planks areas inside, and the town sets reed chests there when it has reeds
+
+## Scouts and prospectors
+
+- [ ] Set someone's job to scout (menu, "Set job (pin)") in the morning: they walk out about 100 blocks, come back, and "What the town knows of the land" lists what they saw
+- [ ] A prospector does the same and lists ore and loose nuggets
+- [ ] Both keep going when you are far away from the town
