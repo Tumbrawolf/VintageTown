@@ -185,10 +185,10 @@ public class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
-        if (areas.Count == 0)
+        if (areas.Count == 0 && !wantReeds)
         {
             reason = "no gathering area: mark one with two gathering markers";
             return null;
@@ -202,6 +202,14 @@ public class GatherFinder
         {
             candidates.Add(new GatherTarget(kind, pos));
         }
+        // Reeds for a chest the town wants are fetched from wherever they grow nearby, area or not (decision 432)
+        var forChest = new HashSet<BlockPos>();
+        if (wantReeds)
+            foreach (var pos in ReedsNear(town))
+            {
+                forChest.Add(pos);
+                candidates.Add(new GatherTarget(GatherKind.Reeds, pos));
+            }
         foreach (var area in areas)
         {
             int low = Math.Min(area.CornerA.Y, area.CornerB.Y), high = Math.Max(area.CornerA.Y, area.CornerB.Y);
@@ -226,7 +234,7 @@ public class GatherFinder
         }
         int skippedFull = 0;
         bool? grassOk = null;   // asked once, and only if grass is the next best thing to do
-        foreach (var t in candidates.OrderBy(t => t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
             if (t.Kind == GatherKind.Grass)
@@ -244,6 +252,27 @@ public class GatherFinder
         reason = foodOnly ? "no ripe berries or mushrooms in the gathering area (food comes first)" : "nothing ripe or lying around in the gathering area";
         if (skippedFull > 0) reason += $" ({skippedFull} food spot(s) left alone: the town already holds enough of that food)";
         return null;
+    }
+
+    private const int ReedRadius = 64;
+    private const long ReedRescanMs = 5 * 60_000;
+    private readonly Dictionary<string, (long atMs, List<BlockPos> spots)> reeds = new();
+
+    /// <summary>Cattails and papyrus still standing near the town.</summary>
+    private List<BlockPos> ReedsNear(TownData town)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        if (reeds.TryGetValue(town.Id, out var c) && now - c.atMs < ReedRescanMs) return c.spots;
+        var found = new List<BlockPos>();
+        var at = town.Center;
+        api.World.BlockAccessor.WalkBlocks(new BlockPos(at.X - ReedRadius, Math.Max(1, at.Y - 12), at.Z - ReedRadius), new BlockPos(at.X + ReedRadius, at.Y + 8, at.Z + ReedRadius),
+            (block, x, y, z) =>
+            {
+                var path = block.Code?.Path;
+                if (path != null && (path.StartsWith("tallplant-coopersreed-") || path.StartsWith("tallplant-papyrus-")) && path.Contains("-normal-")) found.Add(new BlockPos(x, y, z));
+            });
+        reeds[town.Id] = (now, found);
+        return found;
     }
 
     private List<(GatherKind, BlockPos)> Spots(TownData town, List<WorkArea> areas)

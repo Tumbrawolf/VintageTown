@@ -35,6 +35,11 @@ public class CraftOrders
         if (o != null && --o.Remaining <= 0) list.Remove(o);
     }
 
+    public void Remove(TownData town, string recipeId)
+    {
+        if (byTown.TryGetValue(town.Id, out var list)) list.RemoveAll(o => o.RecipeId == recipeId);
+    }
+
     public void Clear(TownData town) => byTown.Remove(town.Id);
 }
 
@@ -145,7 +150,10 @@ public static class TownCrafting
         var loc = new AssetLocation(r.Code);
         if (r.IsItem) { var item = world.GetItem(loc); return item == null ? null : new ItemStack(item, r.Quantity); }
         var block = world.GetBlock(loc);
-        return block == null ? null : new ItemStack(block, r.Quantity);
+        if (block == null) return null;
+        var stack = new ItemStack(block, r.Quantity);
+        if (r.Type != null) stack.Attributes.SetString("type", r.Type);   // the game's containers keep their material here
+        return stack;
     }
 
     /// <summary>Uses up the inputs from the bag and puts the product in it. Says what happened.</summary>

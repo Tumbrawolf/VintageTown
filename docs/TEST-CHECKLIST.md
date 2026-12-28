@@ -333,3 +333,8 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] With the same item split over chests standing together, an idle townsperson merges it into one and the others are freed
 - [ ] New deliveries go to the chest that already holds that item
 - [ ] The town's areas sit close by the square, roads and lots, and woodcutters plant tree seeds from storage in rows in the forestry area
+
+## Reed chests
+
+- [ ] With storage nearly full (under 6 free slots) and cattails nearby, a gatherer cuts them, weaves a reed chest and sets it beside the others
+- [ ] With a dug cellar and no container in it, the town makes one and it ends up in the cellar

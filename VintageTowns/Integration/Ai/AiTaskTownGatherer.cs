@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -124,8 +124,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
             }
         }
         if (!foodFirst && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
+        if (!foodFirst && PlanChest(town, tp, from) is { } placing) return placing;
         if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
-        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock);
+        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, ChestMaker.NeedsReeds(world, town, tp));
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
         if (carried != null && goal == null)
@@ -156,6 +157,24 @@ public class AiTaskTownGatherer : AiTaskTownBase
         return Doing("going to gather " + goal, true);
     }
 
+    /// <summary>A reed chest to set down among the town's chests (decision 432): from the bag, or fetched from storage first.</summary>
+    private bool? PlanChest(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        if (tp.Carry!.Any(s => ChestMaker.IsBasket(s.Itemstack)))
+        {
+            if (!ChestMaker.StoreShort(world, town) || ChestMaker.Spot(world, town) is not { } spot) return null;   // otherwise it goes to storage
+            deliverNext = false;
+            step = Step.PlaceChest;
+            target = spot;
+            return Doing($"going to set down a reed chest at {target}", true);
+        }
+        if (!tp.Carry!.Any(s => s.Empty) || !ChestMaker.StoreShort(world, town)
+            || TownStorage.FindNearest(world, town, from, ChestMaker.IsBasket) is not { } stored) return null;
+        step = Step.FetchChest;
+        target = stored.storage;
+        return Doing($"fetching a reed chest from storage at {target}", true);
+    }
+
     /// <summary>
     /// Whether there is something to make that the town can make now (an order, or a tool the planner wants), and the first move
     /// towards it. Null when there is nothing to make, or something is still missing that gathering must supply first.
@@ -165,9 +184,11 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var orders = Mod?.CraftOrders;
         if (orders == null) return null;
         Mod?.Roads?.EnsureEarthOrder(town, orders);
+        ChestMaker.EnsureOrder(world, town, tp, orders);
         Recipe? wanted = null;
         string orderId = "";
-        var order = orders.For(town).FirstOrDefault();
+        // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
+        var order = orders.For(town).FirstOrDefault(o => Recipes.Find(o.RecipeId) is { } r && TownCrafting.Doable(world, town, tp, r) != null);
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
         if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
         var doable = wanted == null ? null : TownCrafting.Doable(world, town, tp, wanted);
@@ -322,6 +343,30 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (got > 0) tidyCode = haulCode;
             else retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
             Doing(got > 0 ? $"took {got} {haulCode} from a chest for the storage area" : $"found no {haulCode} to take", false);
+            return false;
+        }
+
+        if (step == Step.FetchChest)
+        {
+            if (!Arrived(2.5)) return true;
+            if (Person?.Carry is { } bag)
+            {
+                TownStorage.Take(world, target, bag, s => ChestMaker.IsBasket(s), 1);
+                Person.SaveCarry();
+                Doing("took a reed chest from storage", false);
+            }
+            return false;
+        }
+
+        if (step == Step.PlaceChest)
+        {
+            if (!Arrived(2.5)) return true;
+            if (Person?.Carry?.FirstOrDefault(s => ChestMaker.IsBasket(s.Itemstack)) is { } basket && Membership()?.town is { } home && entity.Api is Vintagestory.API.Server.ICoreServerAPI sapi)
+            {
+                bool placed = ChestMaker.Place(sapi, home, basket, target);
+                Person.SaveCarry();
+                Doing(placed ? $"set down a reed chest at {target}" : $"could not set the chest down at {target}", false);
+            }
             return false;
         }
 

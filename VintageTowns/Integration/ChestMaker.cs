@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using VintageTowns.Core;
+using VintageTowns.Core.Crafting;
+using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
+using VintageTowns.Integration.Crafting;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// The town making its own reed chests (decision 432): when storage is nearly full, or the cellar has nothing to hold food,
+/// it orders one, gathers the reeds, weaves it and sets it down beside its other chests.
+/// </summary>
+public static class ChestMaker
+{
+    private const int FreeWanted = 6, MostChests = 16;
+
+    public static bool IsBasket(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("stationarybasket-");
+
+    private static bool CellarEmpty(IWorldAccessor world, TownData town) =>
+        town.Cellar != null && !CellarWork.Containers(world.BlockAccessor, town).Any();
+
+    /// <summary>Whether a chest should be set down among the others (the cellar fills itself from storage).</summary>
+    public static bool StoreShort(IWorldAccessor world, TownData town)
+    {
+        var above = town.Storage.Where(c => !CellarWork.Inside(town, c)).ToList();
+        if (above.Count >= MostChests) return false;
+        int free = 0;
+        foreach (var c in above)
+            if (TownStorage.Inventory(world, c) is { } inv) free += inv.Count(s => s.Empty);
+            else return false;   // not loaded: don't judge
+        return free < FreeWanted;
+    }
+
+    /// <summary>Whether one more reed chest is wanted and none is already made and waiting.</summary>
+    public static bool Wanted(IWorldAccessor world, TownData town) =>
+        (StoreShort(world, town) || CellarEmpty(world, town))
+        && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), IsBasket) == null;
+
+    public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders)
+    {
+        bool wanted = Wanted(world, town) && !tp.Carry!.Any(s => IsBasket(s.Itemstack));
+        var held = TownCrafting.Held(world, town, tp);
+        string id = held.GetValueOrDefault("game:papyrustops") > held.GetValueOrDefault("game:cattailtops") ? "basket-papyrus" : "basket";
+        orders.Remove(town, id == "basket" ? "basket-papyrus" : "basket");
+        if (!wanted) orders.Remove(town, id);
+        else if (orders.For(town).All(o => o.RecipeId != id)) orders.Add(town, id, 1);
+    }
+
+    /// <summary>Whether reeds should be cut for a chest the town wants.</summary>
+    public static bool NeedsReeds(IWorldAccessor world, TownData town, EntityTownsperson tp)
+    {
+        if (!Wanted(world, town) || tp.Carry!.Any(s => IsBasket(s.Itemstack))) return false;
+        var held = TownCrafting.Held(world, town, tp);
+        int need = Recipes.Find("basket")!.Inputs[0].Quantity;
+        return held.GetValueOrDefault("game:cattailtops") < need && held.GetValueOrDefault("game:papyrustops") < need;
+    }
+
+    /// <summary>A free place for a new chest: beside one the town has, else near the centre.</summary>
+    public static BlockCoord? Spot(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        var keepOff = new List<Rect>();
+        foreach (var b in town.Built.Append(town.Site))
+            if (b != null) keepOff.Add(new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth));
+        if (town.Cellar is { } k) keepOff.Add(new Rect(k.X - 1, k.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
+        if (town.Layout is { Valid: true } data) keepOff.AddRange(TownLayout.FromData(data).RoadArms);
+        var stored = StorageStacks.Cells(world, town).Select(c => (c.cell.X, c.cell.Z)).ToHashSet();
+
+        bool Open(BlockPos p)
+        {
+            var here = ba.GetBlock(p);
+            return (here.Id == 0 || here.Replaceable >= 6000 && !here.IsLiquid()) && ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index];
+        }
+        bool Good(BlockPos p) => ba.GetChunkAtBlockPos(p) != null && Open(p) && !stored.Contains((p.X, p.Z))
+            && !keepOff.Any(r => r.Contains(p.X, p.Z))
+            && BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) >= 3;   // never wall anyone or any chest in
+
+        foreach (var c in town.Storage.Where(c => !CellarWork.Inside(town, c)))
+            for (int step = 1; step <= 3; step++)
+                foreach (var f in BlockFacing.HORIZONTALS)
+                {
+                    var p = new BlockPos(c.X + f.Normali.X * step, c.Y, c.Z + f.Normali.Z * step);
+                    if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
+                }
+        for (int r = 3; r <= 10; r++)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
+                    var p = new BlockPos(town.Center.X + dx, 1, town.Center.Z + dz);
+                    if (ba.GetChunkAtBlockPos(p) == null) continue;
+                    p.Y = ba.GetTerrainMapheightAt(p) + 1;
+                    if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
+                }
+        return null;
+    }
+
+    /// <summary>Sets the chest down from the bag and makes it town storage. False when it could not go there.</summary>
+    public static bool Place(ICoreServerAPI api, TownData town, ItemSlot slot, BlockCoord at)
+    {
+        if (!IsBasket(slot.Itemstack) || slot.Itemstack.Block == null) return false;
+        var ba = api.World.BlockAccessor;
+        var pos = new BlockPos(at.X, at.Y, at.Z);
+        var here = ba.GetBlock(pos);
+        if (here.Id != 0 && here.Replaceable < 6000) return false;
+        ba.SetBlock(slot.Itemstack.Block.BlockId, pos, slot.Itemstack);
+        if (ba.GetBlockEntity(pos) is not IBlockEntityContainer) return false;
+        ba.TriggerNeighbourBlockUpdate(pos);
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        if (!town.Owned.Contains(at)) town.Owned.Add(at);
+        if (!town.Storage.Contains(at)) town.Storage.Add(at);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, "A new reed chest was set down.");
+        return true;
+    }
+}

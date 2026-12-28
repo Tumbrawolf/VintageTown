@@ -19,7 +19,7 @@ public enum Tier { Basic, Metal }
 /// One thing a townsperson can make. The numbers come from the game's own recipes (knapping, then the tool grid), so the
 /// mini-games are skipped but the real goods are spent. <see cref="Tool"/> is something held and worn, not used up.
 /// </summary>
-public record Recipe(string Id, string Name, string Output, int Quantity, Ingredient[] Inputs, string? Tool = null, Tier Tier = Tier.Basic)
+public record Recipe(string Id, string Name, string Output, int Quantity, Ingredient[] Inputs, string? Tool = null, Tier Tier = Tier.Basic, string? Type = null)
 {
     public bool IsItem => Output.StartsWith("item:");
 
@@ -58,6 +58,10 @@ public static class Recipes
 
         // Ladders for climbing out of dig pits: seven sticks make three
         new("ladder", "Stick ladders", "block:game:ladder-stick-north", 3, new[] { Ingredient.Of(7, "game:stick") }),
+
+        // Reed chests (decision 432): 24 tops of one kind of reed, no tools or metal
+        new("basket", "Reed chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:cattailtops") }, Type: "reed"),
+        new("basket-papyrus", "Papyrus chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:papyrustops") }, Type: "papyrus"),
 
         // A crude door: two logs and three sticks, worked with an axe
         new("door", "Crude door", "block:game:door-crude", 1,

@@ -779,6 +779,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("chests already in order are left alone", VintageTowns.Core.ChestTidy.Plan(sorted).Count == 0);
 }
 
+{
+    var basket = VintageTowns.Core.Crafting.Recipes.Find("basket")!;
+    Check("a reed chest takes 24 cattail tops and no tool", basket.Inputs[0].Quantity == 24 && basket.Tool == null && basket.Type == "reed");
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
