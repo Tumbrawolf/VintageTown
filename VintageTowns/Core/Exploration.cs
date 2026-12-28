@@ -25,7 +25,7 @@ public static class Exploration
     public static List<(int x, int z)> Route(int centreX, int centreZ, int trip, int days = 1)
     {
         double angle = trip % 8 * Math.PI / 4;
-        int far = days > 1 ? Math.Min(FurthestOut, 220 * days + 48 * (trip / 8 % 3)) : 96 + 48 * (trip / 8 % 3);
+        int far = days > 1 ? Math.Min(FurthestOut, 220 * days + 48 * (trip / 8 % 3)) : 264 + 48 * (trip / 8 % 3);   // eleven legs: a day there and back
         var route = new List<(int, int)>();
         for (int d = LegLength; d <= far; d += LegLength)
             route.Add((centreX + (int)Math.Round(Math.Sin(angle) * d), centreZ - (int)Math.Round(Math.Cos(angle) * d)));
