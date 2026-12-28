@@ -934,3 +934,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 468 | Townspeople carry twice as much a trip (user choice): paving earth, cover and fences 64, a builder's earth 48, ladders 18, torches 16. |
 | 469 | The building pile moves, goods and all, beside each newly staked site, and collects nothing when nothing is staked (user choice). It had fallen back to the longhouse's parts. |
 | 470 | The building pile goes on the outer verge of the road, at the point nearest the site, so there is nearly always room (user request). Beside the site only when no road spot will do. |
+| 471 | Scaffolding is worked from a spot there is a way to, and a block that cannot be done is set aside for two minutes. Both builders had picked the same unreachable spot every half minute. |

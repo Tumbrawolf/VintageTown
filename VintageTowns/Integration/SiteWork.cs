@@ -390,7 +390,7 @@ public partial class SiteWork
     private readonly Dictionary<string, long> skipped = new();
 
     /// <summary>Leaves a spot alone for a while after it could not be built on, so it is not tried over and over.</summary>
-    public void Skip(BlockPos p) => skipped[WallKey(p)] = api.World.ElapsedMilliseconds + 20_000;
+    public void Skip(BlockPos p) => skipped[WallKey(p)] = api.World.ElapsedMilliseconds + 2 * 60_000;   // longer than a worker's retry wait, or the same spot came up again
 
     public bool IsSkipped(BlockPos p) => Skipped(p, api.World.ElapsedMilliseconds);
 

@@ -254,9 +254,12 @@ public class AiTaskTownBuilder : AiTaskTownBase
             {
                 if (Held(tp, isStick) >= ScaffoldPlan.SticksPerBlock)
                 {
-                    wall = place;
-                    var beside = site.ScaffoldBeside(town, place);
-                    return Go(Step.Scaffold, new BlockCoord(beside.X, beside.Y, beside.Z), $"going to put up scaffolding at {new BlockCoord(place.X, place.Y, place.Z)}");
+                    if (ReachableStand(site.ScaffoldBeside(town, place), place) is { } stand)
+                    {
+                        wall = place;
+                        return Go(Step.Scaffold, stand, $"going to put up scaffolding at {new BlockCoord(place.X, place.Y, place.Z)}");
+                    }
+                    site.Skip(place);   // nowhere to do it from: another one next time
                 }
                 if (Source(town, from, isStick) is { } sticks)
                     return Fetch(sticks, isStick, System.Math.Min(64, missing.Count * ScaffoldPlan.SticksPerBlock), "sticks for scaffolding");
@@ -281,9 +284,12 @@ public class AiTaskTownBuilder : AiTaskTownBase
         {
             if (site.NextScaffold(standing) is { } down)
             {
-                wall = down;
-                var beside = site.ScaffoldBeside(town, down);
-                return Go(Step.Unscaffold, new BlockCoord(beside.X, beside.Y, beside.Z), $"going to take down scaffolding at {new BlockCoord(down.X, down.Y, down.Z)}");
+                if (ReachableStand(site.ScaffoldBeside(town, down), down) is { } stand)
+                {
+                    wall = down;
+                    return Go(Step.Unscaffold, stand, $"going to take down scaffolding at {new BlockCoord(down.X, down.Y, down.Z)}");
+                }
+                site.Skip(down);
             }
             waiting = "waiting a moment to take the scaffolding down";
         }
@@ -303,6 +309,28 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         if (spare != null) return Deliver(town, from, spare);
         return Doing(NoWork(waiting, Jobs.Builder), false);
+    }
+
+    /// <summary>
+    /// Somewhere to work on <paramref name="at"/> from that there is a way to (decision 471): the usual spot if it can be walked
+    /// to, else the nearest other within reach, inside or out. Null when there is none.
+    /// </summary>
+    private BlockCoord? ReachableStand(BlockPos usual, BlockPos at)
+    {
+        var first = new BlockCoord(usual.X, usual.Y, usual.Z);
+        if (Mod?.Config.OwnPathfinder != true || Mod.Walkers is not { } walkers || walkers.StartOf(entity) is not { } from) return first;
+        if (walkers.Plan(from, first).Found) return first;
+        var spots = new List<BlockCoord>();
+        for (int dx = -4; dx <= 4; dx++)
+            for (int dz = -4; dz <= 4; dz++)
+            {
+                if (dx == 0 && dz == 0 || dx * dx + dz * dz > 16) continue;
+                for (int y = at.Y; y >= at.Y - 5; y--)
+                    if (walkers.Standable(at.X + dx, y, at.Z + dz)) { spots.Add(new BlockCoord(at.X + dx, y, at.Z + dz)); break; }
+            }
+        foreach (var spot in spots.OrderBy(s => System.Math.Abs(s.X - usual.X) + System.Math.Abs(s.Z - usual.Z)).Take(12))
+            if (walkers.Plan(from, spot).Found) return spot;
+        return null;
     }
 
     /// <summary>Walk to the ground beside the wall, outside, and work on it from there.</summary>
