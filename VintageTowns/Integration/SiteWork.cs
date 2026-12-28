@@ -303,7 +303,8 @@ public class SiteWork
         return true;
     }
 
-    private readonly Dictionary<string, int> repairsChecked = new();
+    private const long RepairLookMs = 30_000;
+    private readonly Dictionary<string, long> repairsChecked = new();
 
     private bool Damaged(TownData town)
     {
@@ -313,34 +314,44 @@ public class SiteWork
     }
 
     /// <summary>
-    /// Once a day (or when asked) the town looks over its finished buildings; a damaged one becomes the site again, and the builder
-    /// mends it as it was built (decisions 84, 434). The floor is left alone, as people keep things on it.
+    /// The town looks over its buildings often (decisions 84, 434). A damaged one comes before new work: whatever was going up is set
+    /// aside with its stakes, the builder mends the damage, then goes back to it. A finished building has no stakes left, which is how
+    /// the two are told apart. The floor is left alone, as people keep things on it.
     /// </summary>
     public string CheckRepairs(TownData town, bool now = false)
     {
-        int today = (int)api.World.Calendar.TotalDays;
-        if (!now && repairsChecked.TryGetValue(town.Id, out int day) && day == today) return "";
-        repairsChecked[town.Id] = today;
+        long ms = api.World.ElapsedMilliseconds;
+        if (!now && repairsChecked.TryGetValue(town.Id, out long last) && ms - last < RepairLookMs) return "";
+        repairsChecked[town.Id] = ms;
         Invalidate(town);
-        if (town.Site != null && HasWork(town)) return $"The builder is still at work on the {Design.Of(town.Site.Building).Name}.";
-        foreach (var b in town.Built.ToList())
+        bool busy = town.Site != null && HasWork(town);
+        if (busy && town.Site!.Stakes.Count == 0) return $"The builder is mending the {Design.Of(town.Site.Building).Name}.";
+
+        // Damage first; then, with the builder free, anything that was set aside half built
+        foreach (bool setAside in new[] { false, true })
         {
-            var current = town.Site;
-            town.Built.Remove(b);
-            if (current != null) town.Built.Add(current);
-            town.Site = b;
-            Invalidate(town);
-            if (Damaged(town))
+            if (setAside && busy) break;
+            foreach (var b in town.Built.Where(x => x.Stakes.Count > 0 == setAside).ToList())
             {
-                TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The {Design.Of(b.Building).Name} is damaged; the builder is mending it.");
-                return $"The {Design.Of(b.Building).Name} is damaged: the builder will mend it.";
+                var current = town.Site;
+                town.Built.Remove(b);
+                if (current != null) town.Built.Add(current);
+                town.Site = b;
+                Invalidate(town);
+                if (Damaged(town))
+                {
+                    string name = Design.Of(b.Building).Name;
+                    TownRegistry.Record(town, api.World.Calendar.TotalDays,
+                        setAside ? $"The builder is back at work on the {name}." : $"The {name} is damaged; the builder is mending it before anything else.");
+                    return setAside ? $"The builder is back at work on the {name}." : $"The {name} is damaged: the builder will mend it first.";
+                }
+                if (current != null) town.Built.Remove(current);
+                town.Built.Add(b);
+                town.Site = current;
+                Invalidate(town);
             }
-            if (current != null) town.Built.Remove(current);
-            town.Built.Add(b);
-            town.Site = current;
-            Invalidate(town);
         }
-        return "Nothing needs mending.";
+        return busy ? $"Nothing needs mending; the builder is at work on the {Design.Of(town.Site!.Building).Name}." : "Nothing needs mending.";
     }
 
     /// <summary>When nothing is left to do the stakes come up (decision 415). The site is kept: damage is still mended.</summary>

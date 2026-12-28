@@ -354,7 +354,7 @@ decides whether the planner is ready to start handing out jobs.
 
 ## Repairs, deeds and moving out
 
-- [ ] Break a wall block of a finished building, then "Check buildings for damage now": the builder puts it back (it is also checked once a day)
+- [ ] Break a wall block of a finished building, then "Check buildings for damage now": the builder puts it back (also noticed by itself within half a minute), even with another building half built, and then goes back to that one
 - [ ] Make a house deed (stick and dry grass) and right-click inside a closed hut: its beds and chests become the town's
 - [ ] When a hut bed is free, someone sleeping in the longhouse moves to it
 
