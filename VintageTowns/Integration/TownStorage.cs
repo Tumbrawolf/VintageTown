@@ -40,6 +40,29 @@ public static class TownStorage
     }
 
     /// <summary>
+    /// Whether a slot would really take some of this. Asking the game for its best-suited slot can name one that then takes nothing.
+    /// </summary>
+    private static bool Takes(IInventory inv, ItemSlot source) => source.Itemstack is { } goods && inv.Any(s =>
+        s.Itemstack is { } there ? there.Collectible.GetMergableQuantity(there, goods, EnumMergePriority.AutoMerge) > 0 : s.CanTakeFrom(source));
+
+    // Stores that took nothing of something, and until when to leave them be (decision 466)
+    private const long RefusedMs = 10 * 60_000;
+    private static readonly System.Collections.Generic.Dictionary<(BlockCoord, string), long> refused = new();
+
+    private static bool Refused(IWorldAccessor world, BlockCoord at, ItemSlot source) =>
+        source.Itemstack?.Collectible?.Code is { } code && refused.TryGetValue((at, code.ToString()), out long until) && world.ElapsedMilliseconds < until;
+
+    /// <summary>A delivery moved nothing: whatever the reason, nobody is sent back there with the same goods for a while.</summary>
+    private static void Refuse(IWorldAccessor world, BlockCoord at, System.Collections.Generic.List<ItemSlot> goods)
+    {
+        var codes = goods.Where(s => !s.Empty).Select(s => s.Itemstack!.Collectible.Code.ToString()).Distinct().ToList();
+        foreach (var code in codes) refused[(at, code)] = world.ElapsedMilliseconds + RefusedMs;
+        var inv = Inventory(world, at);
+        world.Logger.Notification("[VintageTowns] The store at {0} ({1}, {2} of {3} slots empty) took none of {4}; looking elsewhere for a while", at,
+            world.BlockAccessor.GetBlock(new BlockPos(at.X, at.Y, at.Z)).Code, inv?.Count(s => s.Empty) ?? 0, inv?.Count ?? 0, string.Join(", ", codes));
+    }
+
+    /// <summary>
     /// The best storage for a stack (decisions 386, 430): one that already holds the same thing, so goods stay together; then the one
     /// with the most empty slots, so the chests fill evenly; then the nearest. A chest with no empty slot is used only to top up stacks.
     /// </summary>
@@ -49,7 +72,7 @@ public static class TownStorage
         bool keeps = town.Cellar != null && CellarWork.Keeps(world, source.Itemstack);
         if (keeps)
             foreach (var c in town.Storage.Where(c => CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
-                if (Inventory(world, c) is { } below && (below.GetBestSuitedSlot(source, null, null)?.slot != null || below.Any(s => s.Empty && s.CanTakeFrom(source)))) return c;   // an empty slot that refuses it is no room
+                if (Inventory(world, c) is { } below && !Refused(world, c, source) && Takes(below, source)) return c;
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack) return stack;
         var code = source.Itemstack?.Collectible?.Code;
@@ -57,10 +80,10 @@ public static class TownStorage
         (int apart, int filled, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
         foreach (var storage in town.Storage)
         {
-            if (CellarWork.Inside(town, storage)) continue;
+            if (CellarWork.Inside(town, storage) || Refused(world, storage, source)) continue;
             var inv = Inventory(world, storage);
             if (inv == null) continue;
-            bool room = inv.GetBestSuitedSlot(source, null, null)?.slot != null || inv.Any(s => s.Empty);
+            bool room = Takes(inv, source);
             if (!room) continue;
             bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code.Equals(code));
             int emptySlots = inv.Count(s => s.Empty);
@@ -88,6 +111,7 @@ public static class TownStorage
         foreach (var slot in list)
             if (FindNearestWithRoomFor(world, town, from, slot) is { } best && best.Equals(here)) moved += DepositSlot(world, here, slot);
         if (moved == 0) foreach (var slot in list) moved += DepositSlot(world, here, slot);
+        if (moved == 0 && list.Count > 0) Refuse(world, here, list);
         if (moved > 0) ChestSorter.OnDelivery(world, town, here);   // once a day (decision 430)
         return moved;
     }
