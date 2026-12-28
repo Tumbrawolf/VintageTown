@@ -35,7 +35,11 @@ public class TownPlanner
         var calendar = api.World.Calendar;
         int today = (int)calendar.TotalDays;
         double hours = calendar.TotalHours;
+        bool wasShort = town.Rallying;
         town.FoodDaysNow = view.Stores.FoodDays(town.Npcs.Count, mod.Config.SatietyPerDay);
+        if (town.Rallying != wasShort)
+            api.Logger.Notification("[VintageTowns] {0}: {1:0.#} days of food; {2}", town.Name, town.FoodDaysNow,
+                town.Rallying ? "food is short, building is on hold (decision 409)" : "enough again, building goes on");
         Morale.UpTo(town, today, p => Needs.Hunger(p, hours), rng);
 
         foreach (var change in Adviser.JobChanges(view))

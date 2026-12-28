@@ -95,6 +95,8 @@ public static class Commands
             sb.AppendLine($"Road: {total - left.Count - blocked} of {total} cells paved, {left.Count} to pave, {blocked} left alone (wet, built on or treed)");
         }
         if (town.Site != null && mod.SiteWork != null) sb.AppendLine(mod.SiteWork.Describe(town));
+        if (town.Site != null && town.Rallying)
+            sb.AppendLine($"BUILDING IS ON HOLD: food is short. The town last counted {town.FoodDaysNow:0.#} days and builds again at {TownData.RallyBelowFoodDays:0}. Its builders are out after food and other work.");
         if (town.Pile != null && mod.Piles != null) sb.AppendLine(mod.Piles.Describe(town));
         double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
         if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
