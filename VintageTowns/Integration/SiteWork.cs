@@ -594,6 +594,7 @@ public class SiteWork
                 if (ba.GetBlock(p).Id != 0 && !RoadWork.Clearable(ba.GetBlock(p))) dug.AddRange(dropsOf(p));
                 ba.SetBlock(packed.BlockId, p);
             }
+        if (cell.Earth > 0) Unbury.Above(api.World, new BlockPos(cell.Pos.X, level, cell.Pos.Z));   // whoever stood there steps up onto it
 
         for (int i = 1; i <= Clear; i++)
         {

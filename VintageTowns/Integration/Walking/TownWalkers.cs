@@ -112,6 +112,7 @@ public class TownWalkers
     {
         Cancel(entity);
         why = "";
+        Unbury.Lift(api.World, entity);
         var start = StartOf(entity);
         if (start == null) { why = "not standing anywhere a route can start from"; return false; }
         var path = Plan(start.Value, goal, reach);
