@@ -35,6 +35,19 @@ public class RoadWork
     private readonly Dictionary<string, (int top, int side)> ladders = new();
     /// <summary>The towns whose next job is the cellar: its step, keyed by town.</summary>
     private readonly Dictionary<string, (CellarWork.Stage stage, BlockPos pos, string key)> cellars = new();
+    /// <summary>Stone path laid today, by town. Not saved: a restart starts the day's share again.</summary>
+    private readonly Dictionary<string, (int day, int laid)> stoned = new();
+
+    /// <summary>How much stone path the town may still lay today: none while a building or the cellar is being made.</summary>
+    private int StoneLeft(TownData town)
+    {
+        var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
+        if (mod.SiteWork?.HasWork(town) == true) return 0;
+        if (CellarWork.Next(api.World.BlockAccessor, town).stage is not (CellarWork.Stage.Done or CellarWork.Stage.Container)) return 0;
+        int laid = stoned.TryGetValue(town.Id, out var s) && s.day == (int)api.World.Calendar.TotalDays ? s.laid : 0;
+        return System.Math.Max(0, mod.Config.SquareStonePerDay - laid);
+    }
+
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -230,7 +243,8 @@ public class RoadWork
             if (cells.Count == 0)
                 foreach (var (foot, top, side) in rungs) { cells.Add(foot); ladders[KeyOf(foot)] = (top, side); total++; }
             if (cells.Count == 0)
-                foreach (var p in toStone) { cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
+                foreach (var p in toStone.Take(StoneLeft(town))) {   // a few a day, when there is nothing else (user choice)
+                    cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
         // The cellar goes first while the town has what its next step takes: one job, done from the hatch (decision 427)
         cellars.Remove(town.Id);
@@ -397,7 +411,12 @@ public class RoadWork
         Spend(earth, need);
         if (cache.TryGetValue(town.Id, out var c)) c.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
         targets.Remove(KeyOf(surface));
-        stone.Remove(KeyOf(surface));
+        if (stone.Remove(KeyOf(surface)))
+        {
+            int day = (int)api.World.Calendar.TotalDays;
+            stoned[town.Id] = (day, (stoned.TryGetValue(town.Id, out var s) && s.day == day ? s.laid : 0) + 1);
+            cache.Remove(town.Id);
+        }
         return true;
     }
 

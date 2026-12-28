@@ -30,6 +30,9 @@ public class TownsConfig
     /// <summary>Keep each town's land loaded and its people at work with no player near (decision 422).</summary>
     public bool KeepTownsLoaded { get; set; } = true;
 
+    /// <summary>The most stone path laid on a town square in one game day; it is a long job, not a rushed one (decision 424). 0 = none.</summary>
+    public int SquareStonePerDay { get; set; } = 8;
+
     /// <summary>Days of food left untouched when a town eats from its stores for time no player was near.</summary>
     public double DaysOfFoodKeptWhileAway { get; set; } = 3;
 
