@@ -880,6 +880,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
             Check("first detour is to one side", VintageTowns.Core.Exploration.Detour(0, 0, 100, 0, 1) == (100, 12));
             Check("second detour is to the other", VintageTowns.Core.Exploration.Detour(0, 0, 100, 0, 2) == (100, -12));
         }
+{
+    var ring = VintageTowns.Core.PitPlan.Fence(0, 0, 4, 4, 100, 2);
+    Check("one gate, on the side facing town", ring.Count(p => p.gate) == 1 && ring[0] == (6, 2, "w", true));
+    Check("the fence goes all the way round", ring.Count == 32);
+    Check("corners join their two sides", ring.Contains((-2, -2, "es", false)) && ring.Contains((6, 6, "nw", false)));
+    Check("the rim is the middle height round the pit", VintageTowns.Core.PitPlan.Rim(new[] { 108, 111, 111, 111, 112 }) == 111);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

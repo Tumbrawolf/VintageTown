@@ -14,6 +14,36 @@ public static class PitPlan
     public static PitUse Choose(int width, int depth, double soilShare, bool storageShort) =>
         width < FarmSide || depth < FarmSide || soilShare < SoilNeeded || storageShort ? PitUse.Store : PitUse.Farm;
 
+    /// <summary>How far the fence stands out from a pit: one clear block inside it to walk on (decision 463).</summary>
+    public const int FenceOut = 2;
+
+    /// <summary>The ground level round a pit: the middle one of the heights just outside it, so one odd column does not set it.</summary>
+    public static int Rim(IEnumerable<int> around)
+    {
+        var sorted = around.OrderBy(h => h).ToList();
+        return sorted[sorted.Count / 2];
+    }
+
+    /// <summary>
+    /// The fence round a pit, with one gate in the middle of the side nearest <paramref name="towardX"/>, <paramref name="towardZ"/>.
+    /// The shape is the game's: the sides each post joins (in the order n, e, s, w), or for the gate the way it lies (n or w).
+    /// </summary>
+    public static List<(int x, int z, string shape, bool gate)> Fence(int minX, int minZ, int maxX, int maxZ, int towardX, int towardZ)
+    {
+        int x0 = minX - FenceOut, x1 = maxX + FenceOut, z0 = minZ - FenceOut, z1 = maxZ + FenceOut;
+        double dx = towardX - (minX + maxX) / 2.0, dz = towardZ - (minZ + maxZ) / 2.0;
+        var gate = System.Math.Abs(dx) >= System.Math.Abs(dz)
+            ? (x: dx > 0 ? x1 : x0, z: (minZ + maxZ) / 2, shape: "w")
+            : (x: (minX + maxX) / 2, z: dz > 0 ? z1 : z0, shape: "n");
+        bool On(int x, int z) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && (x == x0 || x == x1 || z == z0 || z == z1);
+        var posts = new List<(int, int, string, bool)> { (gate.x, gate.z, gate.shape, true) };
+        for (int x = x0; x <= x1; x++)
+            for (int z = z0; z <= z1; z++)
+                if (On(x, z) && (x, z) != (gate.x, gate.z))
+                    posts.Add((x, z, (On(x, z - 1) ? "n" : "") + (On(x + 1, z) ? "e" : "") + (On(x, z + 1) ? "s" : "") + (On(x - 1, z) ? "w" : ""), false));
+        return posts;
+    }
+
     /// <summary>The cover goes on from the edge inward, so each piece is laid from the rim or from cover already down.</summary>
     public static IEnumerable<(int x, int z)> CoverOrder(int minX, int minZ, int maxX, int maxZ) =>
         from x in Enumerable.Range(minX, maxX - minX + 1)

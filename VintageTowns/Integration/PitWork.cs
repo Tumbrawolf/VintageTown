@@ -23,11 +23,14 @@ public static class PitWork
         if (looked.TryGetValue(town.Id, out long last) && now - last < LookMs) return;
         looked[town.Id] = now;
         var ba = world.BlockAccessor;
+        Repair(world, town);
         List<(DigColumn col, int floorY)>? left = null;
 
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
         {
-            int surface = Math.Min(area.CornerA.Y, area.CornerB.Y) - 1;   // the ground before digging; markers stand on it
+            // The ground before digging. Markers can end up down in the hole, so the land round the pit has a say (decision 461)
+            int surface = Math.Max(Math.Min(area.CornerA.Y, area.CornerB.Y) - 1,
+                Rim(ba, area.MinX, area.MinZ, area.MaxX, area.MaxZ) ?? 0);
             var floors = new List<BlockPos>();
             int dug = 0, columns = 0;
             bool loaded = true;
@@ -36,7 +39,7 @@ public static class PitWork
                 {
                     if (ba.GetChunkAtBlockPos(new BlockPos(x, surface, z)) == null) { loaded = false; break; }
                     var p = new BlockPos(x, surface + 1, z);
-                    while (p.Y > surface - Digging.MaxDepth && !Ground(ba.GetBlock(p))) p.Y--;
+                    while (p.Y > surface - Digging.MaxDepth - 4 && !Ground(ba.GetBlock(p))) p.Y--;
                     floors.Add(p);
                     columns++;
                     if (p.Y < surface) dug++;
@@ -76,6 +79,61 @@ public static class PitWork
             string what = use == PitUse.Farm ? "a field in the bottom" : "a store, to be roofed over";
             TownRegistry.Record(town, world.Calendar.TotalDays, $"The dig pit is worked out and is now {what}.");
             world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} is used up; made into {2}", town.Name, area, what);
+        }
+    }
+
+    /// <summary>The ground level just outside an area; null when any of it is not loaded.</summary>
+    public static int? Rim(IBlockAccessor ba, int minX, int minZ, int maxX, int maxZ)
+    {
+        var around = new List<int>();
+        for (int x = minX - 2; x <= maxX + 2; x++)
+            for (int z = minZ - 2; z <= maxZ + 2; z++)
+            {
+                if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) continue;
+                if (GroundAt(ba, x, z) is not { } y) return null;
+                around.Add(y);
+            }
+        return PitPlan.Rim(around);
+    }
+
+    /// <summary>The top of the ground in a column, under any fence, torch or plant.</summary>
+    public static int? GroundAt(IBlockAccessor ba, int x, int z)
+    {
+        var p = new BlockPos(x, 1, z);
+        if (ba.GetChunkAtBlockPos(p) == null) return null;
+        p.Y = ba.GetTerrainMapheightAt(p);
+        while (p.Y > 1 && !Ground(ba.GetBlock(p))) p.Y--;
+        return p.Y;
+    }
+
+    /// <summary>A store whose cover height was taken from markers down in the hole: the hay comes up off its floor.</summary>
+    private static void Repair(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        foreach (var pit in town.PitStores)
+        {
+            if (Rim(ba, pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ) is not { } rim || rim < pit.RimY + 2) continue;
+            int taken = 0;
+            for (int x = pit.MinX; x <= pit.MaxX; x++)
+                for (int z = pit.MinZ; z <= pit.MaxZ; z++)
+                {
+                    var p = new BlockPos(x, pit.RimY, z);
+                    var block = ba.GetBlock(p);
+                    if (block.Id == 0 || !RoadWork.IsHay(new ItemStack(block))) continue;
+                    var goods = new DummySlot(new ItemStack(block));
+                    foreach (var at in town.Holdings)
+                    {
+                        if (TownStorage.Inventory(world, at) is not { } inv) continue;
+                        foreach (var slot in inv)
+                            if (!goods.Empty && goods.TryPutInto(world, slot, 1) > 0) slot.MarkDirty();
+                        if (goods.Empty) break;
+                    }
+                    if (!goods.Empty) continue;   // no room anywhere: it stays where it is
+                    ba.SetBlock(0, p);
+                    taken++;
+                }
+            world.Logger.Notification("[VintageTowns] {0}: a pit cover was at {1}, the ground round it is {2}; {3} hay block(s) taken back", town.Name, pit.RimY, rim, taken);
+            pit.RimY = rim;
         }
     }
 

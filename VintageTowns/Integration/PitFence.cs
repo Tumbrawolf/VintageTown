@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+
+namespace VintageTowns.Integration;
+
+/// <summary>A place where a pit's fence or gate is still to go: the ground it stands on and the game's shape for it.</summary>
+public record FencePost(BlockPos Ground, string Shape, bool Gate);
+
+/// <summary>Fences and a gate round every hole the town has dug (decision 463), read from the world so nothing is saved.</summary>
+public static class PitFence
+{
+    public static bool IsGate(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("roughhewnfencegate-");
+    public static bool IsFence(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("roughhewnfence-");
+
+    /// <summary>What still has to be put up. A pit's posts wait for its gate, so nobody is shut in.</summary>
+    public static List<FencePost> Missing(IBlockAccessor ba, TownData town, GameIds ids)
+    {
+        var pits = town.PitStores.Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ))
+            .Concat(WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)))
+            .Concat(WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)))   // a field in an old pit
+            .ToList();
+        var result = new List<FencePost>();
+        foreach (var (minX, minZ, maxX, maxZ) in pits)
+        {
+            if (PitWork.Rim(ba, minX, minZ, maxX, maxZ) is not { } rim || !Sunk(ba, minX, minZ, maxX, maxZ, rim)) continue;
+            var posts = new List<FencePost>();
+            bool gateless = false;
+            foreach (var (x, z, shape, gate) in PitPlan.Fence(minX, minZ, maxX, maxZ, town.Center.X, town.Center.Z))
+            {
+                if (pits.Any(o => x >= o.MinX && x <= o.MaxX && z >= o.MinZ && z <= o.MaxZ)) continue;   // another pit there
+                if (PitWork.GroundAt(ba, x, z) is not { } y || System.Math.Abs(y - rim) > 2) continue;
+                var ground = new BlockPos(x, y, z);
+                var above = ba.GetBlock(ground.UpCopy());
+                if (above.Code?.Path.StartsWith("roughhewnfence") == true) continue;   // up already
+                if (ids.IsBlockIn("roadBlocks", ba.GetBlock(ground)) || !RoadWork.Clearable(above) || above.Code?.Path.StartsWith("torch") == true
+                    || ba.GetBlock(ground.UpCopy(), BlockLayersAccess.Fluid).Id != 0) continue;   // the road stays open
+                posts.Add(new FencePost(ground, shape, gate));
+                gateless |= gate;
+            }
+            result.AddRange(gateless ? posts.Where(p => p.Gate) : posts);
+        }
+        return result;
+    }
+
+    private static bool Sunk(IBlockAccessor ba, int minX, int minZ, int maxX, int maxZ, int rim)
+    {
+        for (int x = minX; x <= maxX; x++)
+            for (int z = minZ; z <= maxZ; z++)
+                if (PitWork.GroundAt(ba, x, z) <= rim - 2) return true;
+        return false;
+    }
+}

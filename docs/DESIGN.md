@@ -924,3 +924,6 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 458 | A walking townsperson's gait is sent again every two seconds and restarted if it was dropped, so someone coming up on a far walker does not see them sliding. |
 | 459 | Land the town stops holding is only taken off the game's keep-loaded list; the game unloads it itself. Forcing the unload removed chunks under the player without saving them. |
 | 460 | An explorer's trip is saved with them (route, way walked, how far along, finds so far) and carries on after a restart instead of turning for home. |
+| 461 | A pit's cover height comes from the ground round it, not only its digging markers, which can sit down in the hole. Covers already laid on a floor are taken back into storage. |
+| 462 | Townspeople open and close fence gates by activating them, the way the game does for a player. |
+| 463 | Every dug hole gets a rough-hewn fence two blocks out with one gate on the town side: logs, sticks and an axe, made when nothing is being built, gate first, laid by diggers. Roads are left open. |

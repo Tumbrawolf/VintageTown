@@ -72,7 +72,15 @@ public static class Recipes
 
         // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
     }.Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.Select(w =>
-        new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal))).ToList();
+        new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal)))
+        // Rough-hewn fences and gates need only logs, sticks and an axe (decision 463)
+        .Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.SelectMany(w => new[]
+        {
+            new Recipe("fence-" + w, "Rough fence (" + w + ")", "block:game:roughhewnfence-" + w + "-ew-free", 8,
+                new[] { Ingredient.Of(2, "game:log-placed-" + w + "-ud"), Ingredient.Of(2, "game:stick") }, Tool: "axe"),
+            new Recipe("gate-" + w, "Rough gate (" + w + ")", "block:game:roughhewnfencegate-" + w + "-n-closed-free", 2,
+                new[] { Ingredient.Of(4, "game:log-placed-" + w + "-ud"), Ingredient.Of(4, "game:stick") }, Tool: "axe"),
+        })).ToList();
 
     public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 

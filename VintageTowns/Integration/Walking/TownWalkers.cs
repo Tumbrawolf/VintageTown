@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.GameContent;
 using Vintagestory.API.MathTools;
@@ -419,7 +420,7 @@ public class TownWalkers
     private void SetDoor(BlockPos bp, bool open)
     {
         var d = DoorAt(bp);
-        if (d == null) { Log($"no door behaviour at {bp}"); return; }
+        if (d == null) { SetGate(bp, open); return; }
         if (d.Opened == open) return;
         try
         {
@@ -429,6 +430,21 @@ public class TownWalkers
             Log($"door at {bp}: now {(d.Opened ? "open" : "closed")}");
         }
         catch (Exception e) { api.Logger.Warning("[VintageTowns walk] could not move door at {0}: {1}", bp, e.Message); }
+    }
+
+    /// <summary>Fence gates are not doors to the game: they are opened and shut by activating the block (decision 462).</summary>
+    private void SetGate(BlockPos bp, bool open)
+    {
+        var block = api.World.BlockAccessor.GetBlock(bp);
+        if (block?.Code?.Path.Contains("fencegate") != true) { Log($"no door or gate at {bp}"); return; }
+        try
+        {
+            var want = new TreeAttribute();
+            want.SetBool("opened", open);
+            block.Activate(api.World, new Caller(), new BlockSelection { Position = bp.Copy() }, want);
+            api.World.PlaySoundAt(new AssetLocation("game", "sounds/block/door"), bp.X + 0.5, bp.InternalY + 0.5, bp.Z + 0.5, null, true, 32f, 1f);
+        }
+        catch (Exception e) { api.Logger.Warning("[VintageTowns walk] could not move gate at {0}: {1}", bp, e.Message); }
     }
 
     // ---- Traffic: queue at ladders and doors, step around people (decision 319)
