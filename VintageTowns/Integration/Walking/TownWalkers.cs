@@ -107,13 +107,37 @@ public class TownWalkers
         return null;
     }
 
+    /// <summary>
+    /// Someone wedged where no route can start (in terrain, or in a block put where they stood) is moved to the nearest place to
+    /// stand, and what was round them is written down. Without this they stay there for good.
+    /// </summary>
+    private BlockCoord? Free(EntityAgent e)
+    {
+        var p = e.Pos;
+        int x = (int)Math.Floor(p.X), y = (int)Math.Floor(p.Y + 0.05), z = (int)Math.Floor(p.Z);
+        world.Clear();
+        for (int r = 0; r <= 4; r++)
+            foreach (int dy in new[] { 0, -1, -2, 1, 2, 3 })
+                for (int ox = -r; ox <= r; ox++)
+                    for (int oz = -r; oz <= r; oz++)
+                    {
+                        if (Math.Max(Math.Abs(ox), Math.Abs(oz)) != r || !Pathfinder.Standable(world, x + ox, y + dy, z + oz, profile)) continue;
+                        var spot = new BlockCoord(x + ox, y + dy, z + oz);
+                        api.Logger.Notification("[VintageTowns] {0} was wedged at {1:0.00}, {2:0.00}, {3:0.00} ({4}) and was moved to {5}",
+                            e.GetName(), p.X, p.Y, p.Z, Surroundings(x, z, y), spot);
+                        e.TeleportToDouble(spot.X + 0.5, spot.Y, spot.Z + 0.5);
+                        return spot;
+                    }
+        return null;
+    }
+
     /// <summary>Begins a walk. Returns false (and calls nothing) if no route exists at all.</summary>
     public bool Start(EntityAgent entity, BlockCoord goal, int reach, float speed, Action? reached, Action? failed, out string why, bool exclusive = false)
     {
         Cancel(entity);
         why = "";
         Unbury.Lift(api.World, entity);
-        var start = StartOf(entity);
+        var start = StartOf(entity) ?? Free(entity);
         if (start == null) { why = "not standing anywhere a route can start from"; return false; }
         var path = Plan(start.Value, goal, reach);
         if (!path.Found)
@@ -286,6 +310,7 @@ public class TownWalkers
         // On a narrow way, aim again every quarter second so a nudge sideways is corrected before it reaches the edge
         var narrowSteps = NarrowFlags(w);
         bool aimAgain = w.Index < narrowSteps.Length && narrowSteps[w.Index] && now - w.LastIssueMs > 250;
+        aimAgain |= !e.Controls.Forward && now - w.LastIssueMs > 500;   // told once and stopped: tell them again
         if (w.IssuedFor != w.Index || aimAgain)
         {
             w.IssuedFor = w.Index;
