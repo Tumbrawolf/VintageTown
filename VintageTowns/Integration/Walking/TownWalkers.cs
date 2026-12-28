@@ -437,7 +437,7 @@ public class TownWalkers
         {
             var s = w.Path.Steps[i];
             if (s.Move == Move.Climb) needed.Add(('L', s.Pos.X, s.Pos.Z));
-            else if (s.Move == Move.Door) needed.Add(('D', s.Pos.X, s.Pos.Z));
+            else if (s.Move == Move.Door && !TownspeoplePassOnNarrow) needed.Add(('D', s.Pos.X, s.Pos.Z));
         }
         foreach (var k in w.Claimed.Where(k => !needed.Contains(k)).ToList())
         {
@@ -468,6 +468,8 @@ public class TownWalkers
         {
             var flags = NarrowFlags(w);
             bool onNarrow = (w.Index < flags.Length && flags[w.Index]) || (w.Index > 0 && w.Index - 1 < flags.Length && flags[w.Index - 1]);
+            // Doorways too, and the spot either side of one, or a crowd at a door holds itself up (decision 443)
+            for (int i = Math.Max(0, w.Index - 2); i < Math.Min(w.Path.Steps.Count, w.Index + 2); i++) onNarrow |= w.Path.Steps[i].Move == Move.Door;
             if (onNarrow) blockers = blockers.Where(b => b is not Entities.EntityTownsperson).ToList();
         }
         if (blockers.Count == 0) { w.BlockedSince = 0; return false; }

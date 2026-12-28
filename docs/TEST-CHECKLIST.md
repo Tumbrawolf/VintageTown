@@ -401,3 +401,7 @@ decides whether the planner is ready to start handing out jobs.
 ## Builder not buried
 
 - [ ] While a floor is being laid, nobody gets stuck or jumps about ("got stuck" lines in the log should be rare for the builder)
+
+## Doorways
+
+- [ ] Several townspeople going through one door walk past each other without queuing
