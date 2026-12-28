@@ -250,7 +250,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
             // Scaffolding first, if the town has sticks for it (decision 455)
             var missing = site.ScaffoldMissing(town);
             System.Func<ItemStack, bool> isStick = s => IsGame(s, "stick");
-            if (missing.Count > 0 && site.NextScaffold(missing) is { } place)
+            if (missing.Count > 0 && site.NextScaffold(missing, npc.Id) is { } place)
             {
                 if (Held(tp, isStick) >= ScaffoldPlan.SticksPerBlock)
                 {
@@ -282,7 +282,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else if (site.ScaffoldStanding(town) is { Count: > 0 } standing)   // the roof is on: the scaffolding comes down
         {
-            if (site.NextScaffold(standing) is { } down)
+            if (site.NextScaffold(standing, npc.Id) is { } down)
             {
                 if (ReachableStand(site.ScaffoldBeside(town, down), down) is { } stand)
                 {

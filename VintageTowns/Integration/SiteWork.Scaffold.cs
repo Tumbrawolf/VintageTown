@@ -52,7 +52,15 @@ public partial class SiteWork
         return ScaffoldPlaces(town).Where(c => IsScaffold(ba.GetBlock(c.pos))).OrderByDescending(c => c.along).ThenByDescending(c => c.pos.Y).Select(c => c.pos).ToList();
     }
 
-    public BlockPos? NextScaffold(List<BlockPos> from) => from.FirstOrDefault(p => !Skipped(p, api.World.ElapsedMilliseconds));
+    /// <summary>The next column block for this builder. Each claims a column, so two do not go for the same one (decision 475).</summary>
+    public BlockPos? NextScaffold(List<BlockPos> from, string owner)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        static string Column(BlockPos p) => $"scaffold:{p.X},{p.Z}";
+        var next = from.FirstOrDefault(p => !Skipped(p, now) && !reservations.IsTakenByOther(Column(p), owner, now));
+        if (next != null) reservations.TryReserve(Column(next), owner, now, ReserveMs);
+        return next;
+    }
 
     /// <summary>The ground one step further out than a scaffold column, to build it or take it down from.</summary>
     public BlockPos ScaffoldBeside(TownData town, BlockPos at)
