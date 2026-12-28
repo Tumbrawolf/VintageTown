@@ -29,24 +29,31 @@ public class AreaWork
     {
         if (town.Layout is not { Valid: true } data) return;
         int people = town.Npcs.Count;
+        var layout = TownLayout.FromData(data);
+        var plan = new List<Rect> { layout.Square };
+        plan.AddRange(layout.RoadArms);
+        plan.AddRange(layout.Lots.Select(l => l.Area));
+        if (layout.Civic is { } civic) plan.Add(civic);
+
+        // An area of the town's own that lies away from the plan is given up and picked again
+        var far = AreaPlanner.Planned.SelectMany(j => WorkAreas.Pair(town.Markers, j).areas)
+            .Where(a => a.Planned && AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan) > AreaPlanner.MaxGap).ToList();
+        foreach (var a in far) town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
+        if (far.Count > 0) onChanged(town);
         var have = AreaPlanner.Planned.ToDictionary(j => j, j => town.Markers.Where(m => m.Planned && m.Job == j).Select(m => m.Area).Distinct().Count());
         if (AreaPlanner.Planned.All(j => have[j] >= AreaPlanner.Quota(j, people))) return;
         long now = api.World.ElapsedMilliseconds;
         if (looked.TryGetValue(town.Id, out var last) && last.people == people && now - last.at < RetryMs) return;
         looked[town.Id] = (now, people);
 
-        var layout = TownLayout.FromData(data);
-        var taken = new List<Rect> { layout.Square };
-        taken.AddRange(layout.RoadArms);
-        taken.AddRange(layout.Lots.Select(l => l.Area));
-        if (layout.Civic is { } civic) taken.Add(civic);
+        var taken = plan.ToList();
         taken.AddRange(town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)));
         foreach (var job in WorkAreas.AllJobs)
             taken.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Rect(a.MinX, a.MinZ, a.Width, a.Depth)));
 
         var map = new LandMap(town.Center.X, town.Center.Z, Radius);
         map.Build(new GameLandSource(api.World.BlockAccessor));
-        var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, town.Refused.Select(r => (r.X, r.Z)).ToList());
+        var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, town.Refused.Select(r => (r.X, r.Z)).ToList(), plan);
         foreach (var area in found)
         {
             int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;

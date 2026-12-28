@@ -20,7 +20,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-woodcutter";
 
-    private enum Step { Deliver, FetchAxe, Chop, Collect, Clear }
+    private enum Step { Deliver, FetchAxe, Chop, Collect, Clear, FetchSeeds, Plant }
 
     /// <summary>How far a woodcutter can clear floating leaves from, in blocks (decision 391): they reach up into the crown with the axe.</summary>
     private const double LeafReach = 10.5;
@@ -169,6 +169,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (tree == null)
         {
             // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)
+            if (PlanPlanting(town, npc.Id, tp, from) is { } planting) return planting;
             clutter = mod.Clutter?.Find(town, npc.Id, from);
             if (clutter == null) return Doing(NoWork(reason + "; nothing left to clear either (bushes, floating leaves, leftover logs)", Jobs.Woodcutter), false);
             step = Step.Clear;
@@ -179,6 +180,53 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         treeBase = tree;
         target = new BlockCoord(tree.X, tree.Y, tree.Z);
         return Doing($"going to fell the tree at {target}", true);
+    }
+
+    private const int GroveSpacing = 4, SeedsTaken = 8;
+
+    /// <summary>Planting up the town's own forestry area (decision 431): a free spot in it and a seed, from the bag or from storage.</summary>
+    private bool? PlanPlanting(TownData town, string npcId, EntityTownsperson tp, Vintagestory.API.MathTools.Vec3d from)
+    {
+        if (GroveSpot(town, npcId) is not { } spot) return null;
+        if (tp.Carry!.Any(s => IsTreeSeed(s.Itemstack)))
+        {
+            step = Step.Plant;
+            treeBase = spot;
+            target = new BlockCoord(spot.X, spot.Y, spot.Z);
+            return Doing($"going to plant a tree at {target}", true);
+        }
+        if (!tp.Carry!.Any(s => s.Empty) || TownStorage.FindNearest(world, town, from, IsTreeSeed) is not { } seeds) return null;
+        step = Step.FetchSeeds;
+        target = seeds.storage;
+        return Doing($"fetching tree seeds from storage at {target}", true);
+    }
+
+    /// <summary>The next empty place in the town's forestry areas, set out in rows.</summary>
+    private BlockPos? GroveSpot(TownData town, string npcId)
+    {
+        var ba = world.BlockAccessor;
+        long now = world.ElapsedMilliseconds;
+        foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas.Where(a => a.Planned))
+            for (int z = area.MinZ + 2; z <= area.MaxZ - 1; z += GroveSpacing)
+                for (int x = area.MinX + 2; x <= area.MaxX - 1; x += GroveSpacing)
+                {
+                    var p = new BlockPos(x, 1, z);
+                    if (ba.GetChunkAtBlockPos(p) == null) continue;
+                    p.Y = ba.GetTerrainMapheightAt(p) + 1;
+                    var here = ba.GetBlock(p);
+                    if (here.Id != 0 && (here.Replaceable < 6000 || here.IsLiquid()) || ba.GetBlock(p.DownCopy()).Fertility <= 0) continue;
+                    bool grown = false;
+                    for (int dx = -1; dx <= 1 && !grown; dx++)
+                        for (int dz = -1; dz <= 1 && !grown; dz++)
+                        {
+                            var near = ba.GetBlock(p.AddCopy(dx, 0, dz)).Code?.Path ?? "";
+                            grown = near.StartsWith("sapling-") || near.StartsWith("log-");
+                        }
+                    if (grown || unreachableUntil.TryGetValue(TreeFinder.KeyOf(p), out long until) && until > now) continue;
+                    if (Mod?.Reservations.TryReserve("plant:" + TreeFinder.KeyOf(p), npcId, now, 60_000) != true) continue;
+                    return p;
+                }
+        return null;
     }
 
     public override void StartExecute()
@@ -203,6 +251,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
                 Mod?.Trees?.Shun(treeBase);
                 Doing($"can't reach the tree at {target}; trying another", false);
             }
+            if (step == Step.Plant && treeBase != null) unreachableUntil[TreeFinder.KeyOf(treeBase)] = world.ElapsedMilliseconds + UnreachableSkipMs;
             ReleaseTree();
             return false;
         }
@@ -227,6 +276,28 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             case Step.FetchAxe:
                 if (!Arrived(2.5)) return true;
                 TakeAxe();
+                return false;
+
+            case Step.FetchSeeds:
+                if (!Arrived(2.5)) return true;
+                if (Person?.Carry != null)
+                {
+                    int got = TownStorage.Take(world, target, Person.Carry, s => IsTreeSeed(s), SeedsTaken);
+                    Person.SaveCarry();
+                    Doing($"took {got} tree seed(s)", false);
+                }
+                return false;
+
+            case Step.Plant:
+                if (!Arrived(2.5)) return true;
+                if (Person?.Carry?.FirstOrDefault(s => IsTreeSeed(s.Itemstack)) is { } seed && treeBase != null)
+                {
+                    string kind = seed.Itemstack.Collectible.Code.Path.Substring("treeseed-".Length);
+                    bool planted = Replant(Person, treeBase, kind);
+                    if (!planted) unreachableUntil[TreeFinder.KeyOf(treeBase)] = world.ElapsedMilliseconds + UnreachableSkipMs;   // no sapling for that seed, or no room
+                    Person.SaveCarry();
+                    Doing(planted ? $"planted a {kind} at {target}" : $"could not plant at {target}", false);
+                }
                 return false;
 
             case Step.Clear:

@@ -759,6 +759,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var picked = VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, none, 8);
     Check("a town of 8 plans two fields, a digging area and a forestry area", picked.Count(a => a.Job == "farm") == 2 && picked.Count(a => a.Job == "digging") == 1 && picked.Count(a => a.Job == "forestry") == 1);
     Check("planned areas keep off the square and each other", picked.All(a => !a.Area.Overlaps(square) && picked.All(b => ReferenceEquals(a, b) || !a.Area.Overlaps(b.Area))));
+    Check("planned areas lie close against the plan", picked.All(a => VintageTowns.Core.Layout.AreaPlanner.Gap(a.Area, new[] { square }) <= VintageTowns.Core.Layout.AreaPlanner.MaxGap));
     var full = new Dictionary<string, int> { ["farm"] = 2, ["digging"] = 1, ["forestry"] = 1 };
     Check("a full quota plans nothing more, and a bigger town wants more", VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, full, 8).Count == 0
         && VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, full, 20).Count > 0);

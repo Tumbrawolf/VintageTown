@@ -16,6 +16,12 @@ public static class AreaPlanner
     public const int FarmSide = 9, DigSide = 10, ForestSide = 24;
     /// <summary>Columns of field for each townsperson.</summary>
     public const int FieldPerPerson = 12;
+    /// <summary>The most ground between a planned area and the nearest part of the town plan (square, road or lot).</summary>
+    public const int MaxGap = 16;
+
+    /// <summary>The blocks of ground between a rectangle and the nearest of the others (0 when touching).</summary>
+    public static int Gap(Rect area, IEnumerable<Rect> others) => others.Select(o =>
+        Math.Max(0, Math.Max(Math.Max(o.X - area.MaxX, area.X - o.MaxX), Math.Max(o.Z - area.MaxZ, area.Z - o.MaxZ)) - 1)).DefaultIfEmpty(0).Min();
 
     public static int Quota(string job, int people) => people <= 0 ? 0 : job switch
     {
@@ -29,24 +35,26 @@ public static class AreaPlanner
 
     /// <summary>
     /// The areas still missing from the quota, given how many of each the town has planned already. <paramref name="taken"/> is
-    /// everything to keep off; <paramref name="refused"/> are places a player took an area away from.
+    /// everything to keep off; <paramref name="refused"/> are places a player took an area away from. Each area lies within
+    /// <see cref="MaxGap"/> of <paramref name="plan"/>, the town's square, roads and lots (all that is taken, if not said).
     /// </summary>
     public static List<PlannedArea> Plan(LandMap map, (int x, int z) centre, IReadOnlyList<Rect> taken, IReadOnlyDictionary<string, int> have,
-        int people, IReadOnlyList<(int x, int z)>? refused = null)
+        int people, IReadOnlyList<(int x, int z)>? refused = null, IReadOnlyList<Rect>? plan = null)
     {
+        var near = plan ?? taken;
         var used = taken.ToList();
         var result = new List<PlannedArea>();
         foreach (var job in Planned)
             for (int n = have.GetValueOrDefault(job); n < Quota(job, people); n++)
             {
-                if (Best(map, job, centre, used, refused) is not { } found) break;
+                if (Best(map, job, centre, near, used, refused) is not { } found) break;
                 result.Add(found);
                 used.Add(found.Area);
             }
         return result;
     }
 
-    private static PlannedArea? Best(LandMap map, string job, (int x, int z) centre, List<Rect> used, IReadOnlyList<(int x, int z)>? refused)
+    private static PlannedArea? Best(LandMap map, string job, (int x, int z) centre, IReadOnlyList<Rect> near, List<Rect> used, IReadOnlyList<(int x, int z)>? refused)
     {
         int side = job == WorkAreas.Farm ? FarmSide : job == WorkAreas.Digging ? DigSide : ForestSide;
         int margin = job == WorkAreas.Digging ? 5 : 3;   // pits keep well off roads and buildings
@@ -57,21 +65,21 @@ public static class AreaPlanner
             {
                 var area = new Rect(x, z, side, side);
                 if (used.Any(u => u.Overlaps(area, margin)) || refused?.Any(r => area.Contains(r.x, r.z)) == true) continue;
+                int gap = Gap(area, near);
+                if (gap > MaxGap) continue;
                 var fit = map.Fit(x, z, side, side);
                 if (!fit.AllKnown || fit.Built > 0 || fit.Ruins > 0) continue;
                 double away = Math.Sqrt(Math.Pow(area.MidX - centre.x, 2) + Math.Pow(area.MidZ - centre.z, 2));
-                double score;
-                if (job == WorkAreas.Forestry)
-                {
-                    if (fit.Trees < 20) continue;
-                    score = away - fit.Trees * 0.2;
-                }
+                // Close against the plan above all; then what suits the work
+                if (fit.Wet > 0 || fit.Filled > 0 || fit.Range > (job == WorkAreas.Farm ? 1 : 2) || !AllSoil(map, area)) continue;
+                double score = gap * 4 + away * 0.5;
+                if (job == WorkAreas.Forestry) score += fit.LevelCost * 0.1 - fit.Trees * 0.2;   // bare ground is planted up
                 else
                 {
-                    if (fit.Wet > 0 || fit.Filled > 0 || fit.Trees > 0 || fit.Range > (job == WorkAreas.Farm ? 1 : 2) || !AllSoil(map, area)) continue;
+                    if (fit.Trees > 0) continue;
                     bool water = Water(map, area, job == WorkAreas.Farm ? 4 : 3);
                     if (job == WorkAreas.Digging && water) continue;   // a pit beside water floods
-                    score = away + fit.LevelCost * (job == WorkAreas.Farm ? 2 : 0.5) - (water ? 30 : 0);
+                    score += fit.LevelCost * (job == WorkAreas.Farm ? 1 : 0.5) - (water ? 10 : 0);
                 }
                 if (score < bestScore) { bestScore = score; best = new PlannedArea(job, area, fit.Level); }
             }

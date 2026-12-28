@@ -418,7 +418,6 @@ public class TreeFinder
         var center = town.Center;
         var found = new List<BlockPos>();
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas;
-        if (areas.Count > 0)
         {
             foreach (var area in areas)
             {
@@ -428,7 +427,8 @@ public class TreeFinder
                     (x, z) => true, found);
             }
         }
-        else
+        // The town's own grove is added to the wild trees; an area a player marked takes their place
+        if (areas.All(a => a.Planned))
         {
             int r2 = radius * radius, inside2 = town.Radius * town.Radius;
             CollectBases(new BlockPos(center.X - radius, Math.Max(1, center.Y - Below), center.Z - radius),
