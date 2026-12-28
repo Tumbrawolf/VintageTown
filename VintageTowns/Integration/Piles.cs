@@ -176,7 +176,7 @@ public class Piles
         if (TownStorage.Inventory(api.World, pile.Chest) is { } old && TownStorage.Inventory(api.World, moved) is { } inv)
         {
             for (int i = 0; i < old.Count && i < inv.Count; i++)
-                if (!old[i].Empty) { old[i].TryPutInto(api.World, inv[i], old[i].StackSize); old[i].MarkDirty(); inv[i].MarkDirty(); }
+                if (old[i] is { Empty: false } from && inv[i] is { } into) { from.TryPutInto(api.World, into, from.StackSize); from.MarkDirty(); into.MarkDirty(); }
             if (old.All(s => s.Empty)) ba.SetBlock(0, Pos(pile.Chest));
         }
         int cell = 0;
