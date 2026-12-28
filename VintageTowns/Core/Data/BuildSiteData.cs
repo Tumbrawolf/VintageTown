@@ -18,4 +18,6 @@ public class BuildSiteData
     [ProtoMember(6)] public string BuilderId { get; set; } = "";
     /// <summary>A second builder, in a town big enough to spare one (decision 416).</summary>
     [ProtoMember(7)] public string SecondBuilderId { get; set; } = "";
+    /// <summary>Its sign has been put up (decision 456).</summary>
+    [ProtoMember(8)] public bool Signed { get; set; }
 }

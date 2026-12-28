@@ -870,6 +870,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("two steps up, then a walkway at wall height", frame.Where(c => c.X == -1).Take(4).Select(c => c.Height).SequenceEqual(new[] { 1, 2, 3, 3 }));
 }
 
+{
+    var (sx, sz, ox, oz) = VintageTowns.Core.Building.SignPlan.Spot(new Rect(0, 0, 7, 13), Facing.East);
+    Check("a sign stands outside the front door, beside the way in", (sx, sz, ox, oz) == (7, 7, 1, 0));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
