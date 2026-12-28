@@ -40,6 +40,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Make hungry", "/vt npc hungry {town}"),
             ("Set job (pin)", "/vt npc job {town} {person} {job}"),
             ("Job: auto", "/vt npc job {town} {person} auto"),
+            ("Let the town decide everyone's job", "/vt npc job {town} all auto"),
         }),
         ("Time", new[]
         {

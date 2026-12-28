@@ -370,6 +370,19 @@ public static class Commands
                     .HandleWith(args => WithTown(args, town =>
                     {
                         string name = (string)args[1];
+                        if (string.Equals(name, "all", System.StringComparison.OrdinalIgnoreCase)
+                            && string.Equals((string)args[2], "auto", System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var p in town.Npcs)
+                            {
+                                p.JobPinned = false;
+                                p.JobSetDay = api.World.Calendar.TotalDays - Adviser.JobLockDays;   // free to change now
+                            }
+                            town.DutyDay = -1;   // and today's duties are handed out again
+                            mod.Planner?.Run(town);
+                            return TextCommandResult.Success((mod.Planner?.Enabled == true ? "The town has decided everyone's job: " : "Nobody is pinned now, but the planner is turned off: ")
+                                + string.Join(", ", town.Npcs.Select(p => $"{p.Name} ({Jobs.Describe(p.Job)})")) + ".");
+                        }
                         var npc = town.Npcs.FirstOrDefault(n => string.Equals(n.Name, name, System.StringComparison.OrdinalIgnoreCase));
                         if (npc == null)
                         {

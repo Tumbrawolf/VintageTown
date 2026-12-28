@@ -383,3 +383,7 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] With 7 or more unpinned people, the plan shows at least one of each job, scout and prospector included
 - [ ] An explorer works around town when food is short, or the day they get back
+
+## Hand every job back
+
+- [ ] Pin a few jobs, then "Let the town decide everyone's job": nothing stays pinned and the chat lists each person's job, with every role filled
