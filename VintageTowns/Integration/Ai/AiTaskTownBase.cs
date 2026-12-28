@@ -62,12 +62,21 @@ public abstract class AiTaskTownBase : AiTaskBase
         if (npc.Away) return Jobs.Explores(npc.Job) ? npc.Job : Jobs.Scout;   // a trip is finished, or at least walked home, first
         if (Jobs.Explores(npc.Job)) return npc.Job;   // away from town: not called to cover or to build
         bool planned = Mod?.Config.PlannerAssignsJobs == true;
+        // A builder builds whenever there is building; otherwise lends a hand (decision 438)
+        if (npc.Job == Jobs.Builder)
+            return Building(npc) ?? (planned ? Mod!.Cover?.Override(npc.Id) : null) ?? Jobs.Gatherer;
         if (planned && Mod!.Cover?.Override(npc.Id) is { } cover) return cover;
-        // The builder of a staked site, unless the town is short of food (decision 409)
-        if (Membership() is { } m && !m.town.Rallying && Mod?.SiteWork?.IsBuilder(m.town, npc) == true)
-            // Trees on the site come down first, by whoever is building it, if there is an axe to do it with
-            return Mod.SiteWork.TreesInTheWay(m.town).Count > 0 && HasToolFor(m.town, Jobs.Woodcutter) ? Jobs.Woodcutter : Jobs.Builder;
+        if (Building(npc) is { } building) return building;
         return planned ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
+    }
+
+    /// <summary>What this person does on the building site today, or null when they are not one of its builders.</summary>
+    private string? Building(NpcData npc)
+    {
+        // The builder of a staked site, unless the town is short of food (decision 409)
+        if (Membership() is not { } m || m.town.Rallying || Mod?.SiteWork?.IsBuilder(m.town, npc) != true) return null;
+        // Trees on the site come down first, by whoever is building it, if there is an axe to do it with
+        return Mod.SiteWork.TreesInTheWay(m.town).Count > 0 && HasToolFor(m.town, Jobs.Woodcutter) ? Jobs.Woodcutter : Jobs.Builder;
     }
 
     /// <summary>Idle people are only sent to a job that needs a tool when one is free for them: in storage, or already on them.</summary>

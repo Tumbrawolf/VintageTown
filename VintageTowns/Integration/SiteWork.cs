@@ -496,13 +496,18 @@ public class SiteWork
         // Only people who are about in the world: a job given to someone who isn't loaded is never done
         var about = api.World.LoadedEntities.Values.OfType<EntityTownsperson>()
             .Where(e => e.TownId == town.Id && e.Alive && e.State == EnumEntityState.Active).Select(e => e.NpcId).ToHashSet();
-        var order = town.Npcs.Where(n => about.Contains(n.Id) && !Jobs.Explores(n.Job) && !n.Away).OrderBy(n => n.JobPinned ? 1 : 0)
+        var order = town.Npcs.Where(n => about.Contains(n.Id) && !Jobs.Explores(n.Job) && !n.Away).OrderBy(n => n.Job == Jobs.Builder ? 0 : n.JobPinned ? 2 : 1)
             .ThenBy(n => n.Job == Jobs.Woodcutter ? 0 : n.Job == Jobs.Gatherer ? 1 : n.Job == Jobs.Farmer ? 2 : n.Job == Jobs.Digger ? 4 : 3).ToList();   // diggers last: the paths and yards are theirs
         string was = site.BuilderId + "," + site.SecondBuilderId;
+        // Those given the job take it over from anyone borrowed for it
+        bool Given(string id) => order.Any(n => n.Id == id && n.Job == Jobs.Builder);
+        var given = order.Where(n => n.Job == Jobs.Builder).ToList();
+        if (given.Count > 0 && !Given(site.BuilderId)) site.BuilderId = given[0].Id;
+        if (given.Count > 1 && !Given(site.SecondBuilderId)) site.SecondBuilderId = given.First(n => n.Id != site.BuilderId).Id;
         if (!about.Contains(site.BuilderId)) site.BuilderId = order.FirstOrDefault()?.Id ?? "";
         if (town.Npcs.Count < Halves.PeopleForTwo) site.SecondBuilderId = "";
         else if (site.SecondBuilderId == site.BuilderId || !about.Contains(site.SecondBuilderId))
-            site.SecondBuilderId = order.FirstOrDefault(n => n.Id != site.BuilderId && !n.JobPinned)?.Id ?? "";
+            site.SecondBuilderId = order.FirstOrDefault(n => n.Id != site.BuilderId && (!n.JobPinned || n.Job == Jobs.Builder))?.Id ?? "";
         if (was != site.BuilderId + "," + site.SecondBuilderId)
             api.Logger.Notification("[VintageTowns] {0}: builders are now {1}", town.Name,
                 string.Join(" and ", town.Npcs.Where(n => n.Id == site.BuilderId || n.Id == site.SecondBuilderId).Select(n => n.Name)));

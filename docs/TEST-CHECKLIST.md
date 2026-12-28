@@ -374,3 +374,7 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] With plenty of food in storage (not winter), a scout takes about three days' food, walks far, sleeps where night finds them and comes back with finds; leftover food goes back to storage
 - [ ] With little food, they make a day trip as before
 - [ ] Restart the game while someone is away: they walk home
+
+## Builder job
+
+- [ ] "Set job (pin)" with job "builder": that person does the building and repairs, and gathers when there is nothing to build
