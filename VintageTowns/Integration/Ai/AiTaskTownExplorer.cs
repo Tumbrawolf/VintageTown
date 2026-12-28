@@ -19,6 +19,9 @@ public class AiTaskTownExplorer : AiTaskTownBase
     public const string Code = "vintagetowns-explorer";
     private const int Look = 20, ScoutDepth = 8, ProspectDepth = 30, LegMs = 3 * 60_000, Unknown = 0;
 
+    /// <summary>Days of food the town holds before anyone takes several away with them.</summary>
+    private const double FoodDaysToPack = 10;
+
     private enum Errand { Walk, Pack, Unpack }
 
     private readonly double bedtimeHour, wakeHour;
@@ -77,7 +80,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
     {
         packing = true;
         var pos = entity.Pos;
-        bool spare = !town.Rallying && world.Calendar.GetSeason(entity.Pos.AsBlockPos) != EnumSeason.Winter;
+        bool spare = town.FoodDaysNow >= FoodDaysToPack && world.Calendar.GetSeason(entity.Pos.AsBlockPos) != EnumSeason.Winter;
         if (spare && packTries < 3 && Packed() < Exploration.TripDays * PerDay && Person!.Carry!.Any(s => s.Empty)
             && TownStorage.FindNearest(world, town, pos.XYZ, s => TownFood.Satiety(world, s, entity) > 0) is { } food)
         {
@@ -296,6 +299,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
             $"{entity.GetName()} came back: " + (kinds.Count == 0 ? "found nothing of note." : $"saw {string.Join(", ", kinds)} ({fresh} new place(s))."));
         world.Logger.Notification("[VintageTowns] {0} is back from exploring with {1} find(s), {2} new", entity.GetName(), seen.Count, fresh);
         npc.Away = false;
+        npc.BackOnDayPlusOne = (int)world.Calendar.TotalDays + 1;
         npc.PackedDays = 0;
         trail.Clear();
         route.Clear();

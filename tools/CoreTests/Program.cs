@@ -80,6 +80,7 @@ TownView Town(double foodDays, string[] jobs, int beds = 5, Season? season = nul
     return new TownView { People = jobs.Select((j, i) => Person("P" + i, j)).ToList(), Stores = l, Season = season ?? spring, UsableBeds = beds, StorageCount = 2, FieldPlots = plots, HasGatheringArea = true };
 }
 string[] five = { "farmer", "gatherer", "woodcutter", "farmer", "gatherer" };
+string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "prospector", "scout" };
 string Top(TownView v) => Adviser.Needs(v).First().Code;
 Check("a healthy town thinks about growing", Top(Town(30, five)) == "growth");
 Check("2 days of food is an emergency", Adviser.Needs(Town(2, five)).First() is { Code: "food", Urgency: 1 });
@@ -99,18 +100,13 @@ Check("and change when something is clearly worse", Adviser.Choose(new[] { N("fo
 Check("and at once when food runs out", Adviser.Choose(new[] { N("food", 1), N("shelter", 0.95) }, "shelter")!.Code == "food");
 Check("and when the old need is met", Adviser.Choose(new[] { N("food", 0.3) }, "shelter")!.Code == "food");
 
-Check("a balanced town keeps its jobs", Adviser.JobChanges(Town(30, five)).Count == 0);
+Check("a town with every role filled keeps its jobs", Adviser.JobChanges(Town(30, roles)).Count == 0);
+Check("doubled jobs give up people to empty roles at once", Adviser.JobChanges(Town(30, five)).Select(c => c.Job).ToHashSet().SetEquals(new[] { "builder", "digger" }));
+Check("seven idle people take seven roles", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "" })).Select(c => c.Job).ToHashSet().SetEquals(roles));
 var idle = Adviser.JobChanges(Town(30, new[] { "", "", "" }));
 Check("three idle people cover three jobs", idle.Select(c => c.Job).ToHashSet().SetEquals(new[] { "farmer", "gatherer", "woodcutter" }));
 var doubled = Adviser.JobChanges(Town(30, new[] { "farmer", "farmer", "farmer", "farmer" }));
-Check("too many farmers: two move, two stay", doubled.Count == 2 && doubled.Select(c => c.Person.Id).Distinct().Count() == 2 && doubled.Select(c => c.Job).ToHashSet().SetEquals(new[] { "gatherer", "woodcutter" }));
-
-var eight = new[] { "farmer", "gatherer", "woodcutter", "farmer", "gatherer", "farmer", "gatherer", "woodcutter" };
-TownView WithDig(TownView t, bool dig) => new TownView { People = t.People, Stores = t.Stores, Season = t.Season, UsableBeds = t.UsableBeds, StorageCount = t.StorageCount, FieldPlots = t.FieldPlots, DigWork = dig };
-Check("with digging to do, a farmer's slot becomes a digger", Adviser.JobChanges(WithDig(Town(30, eight), true)).Count(c => c.Job == "digger") == 1);
-Check("no digger without digging", Adviser.JobChanges(WithDig(Town(30, eight), false)).Count == 0);
-Check("a tiny town doesn't spare a digger", Adviser.JobChanges(WithDig(Town(30, new[] { "farmer", "gatherer", "woodcutter" }), true)).Count == 0);
-Check("none while food is short", Adviser.JobChanges(WithDig(Town(1, eight), true)).Count == 0);
+Check("too many farmers: three move, one stays", doubled.Count == 3 && doubled.Select(c => c.Person.Id).Distinct().Count() == 3 && doubled.Select(c => c.Job).ToHashSet().SetEquals(new[] { "gatherer", "woodcutter", "builder" }));
 
 // ---- Moods
 double Settle(double nature, double life, double company = 50, double steady = 1, double from = 50, int days = 200)
@@ -144,11 +140,13 @@ Check("variety helps, but only up to four kinds", Moods.Food(0, 1) < Moods.Food(
     Check("nobody moves when everyone is pinned", Adviser.JobChanges(pinnedAll).Count == 0);
 
     var recent = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, today: 100, tweak: ps => ps.ForEach(x => x.JobSetDay = 95));
-    Check("a job set 5 days ago isn't changed again", Adviser.JobChanges(recent).Count == 0);
+    Check("a job set 5 days ago is still changed to fill an empty role", Adviser.JobChanges(recent).Count == 3);
+    foreach (var c in Adviser.JobChanges(recent)) { c.Person.Job = c.Job; c.Person.JobSetDay = 100; }
+    Check("and then they stay put", Adviser.JobChanges(recent).Count == 0);
     var aSeason = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, today: 100, tweak: ps => ps.ForEach(x => x.JobSetDay = 100 - Adviser.JobLockDays));
-    Check("a season later it can be", Adviser.JobChanges(aSeason).Count == 2);
+    Check("a season later it can be", Adviser.JobChanges(aSeason).Count == 3);
     var afterLoss = Jobbed(new[] { "farmer", "farmer", "farmer", "farmer" }, today: 100, lastLoss: 98, tweak: ps => ps.ForEach(x => x.JobSetDay = 95));
-    Check("a death since it was set frees it to fill the gap", Adviser.JobChanges(afterLoss).Count == 2);
+    Check("a death since it was set frees it to fill the gap", Adviser.JobChanges(afterLoss).Count == 3);
     var idleRecent = Jobbed(new[] { "", "" }, today: 100, tweak: ps => ps.ForEach(x => x.JobSetDay = 99));
     Check("someone with no job is never held back", Adviser.JobChanges(idleRecent).Count == 2);
     Check("a quarter of a 108-day year", Near(Adviser.JobLockDays, 27));

@@ -60,7 +60,13 @@ public abstract class AiTaskTownBase : AiTaskBase
     {
         if (Mod?.Piles?.HasClaim(npc.Id) == true) return Jobs.Gatherer;       // a load for the pile is put down first
         if (npc.Away) return Jobs.Explores(npc.Job) ? npc.Job : Jobs.Scout;   // a trip is finished, or at least walked home, first
-        if (Jobs.Explores(npc.Job)) return npc.Job;   // away from town: not called to cover or to build
+        if (Jobs.Explores(npc.Job))
+        {
+            // No trip today: short of food, just home, or too late to set out. They work around town instead (decision 439)
+            bool stayIn = Membership()?.town.Rallying == true || npc.BackOnDayPlusOne == (int)world.Calendar.TotalDays + 1
+                || world.Calendar.HourOfDay >= 14;
+            return stayIn ? (Mod?.Config.PlannerAssignsJobs == true ? Mod.Cover?.Override(npc.Id) : null) ?? Jobs.Gatherer : npc.Job;
+        }
         bool planned = Mod?.Config.PlannerAssignsJobs == true;
         // A builder builds whenever there is building; otherwise lends a hand (decision 438)
         if (npc.Job == Jobs.Builder)

@@ -378,3 +378,8 @@ decides whether the planner is ready to start handing out jobs.
 ## Builder job
 
 - [ ] "Set job (pin)" with job "builder": that person does the building and repairs, and gathers when there is nothing to build
+
+## Every role filled
+
+- [ ] With 7 or more unpinned people, the plan shows at least one of each job, scout and prospector included
+- [ ] An explorer works around town when food is short, or the day they get back

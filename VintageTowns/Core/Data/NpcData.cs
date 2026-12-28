@@ -102,6 +102,9 @@ public class NpcData
     /// <summary>Days the food they took allows.</summary>
     [ProtoMember(28)] public int PackedDays { get; set; }
 
+    /// <summary>The game day they last got back, plus one; they stay in that day.</summary>
+    [ProtoMember(29)] public int BackOnDayPlusOne { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

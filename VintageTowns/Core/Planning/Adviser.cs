@@ -145,19 +145,21 @@ public static class Adviser
         return top.Urgency >= now.Urgency + SwitchMargin ? top : now;
     }
 
-    /// <summary>A town this size can spare a digger, as long as it isn't short of food.</summary>
-    public const int PeopleForDigger = 4;
+    /// <summary>
+    /// Every role has someone, filled in this order when there are too few people (decision 439). Whoever's role has nothing to do
+    /// drops to other work on the day, so the job itself stays filled.
+    /// </summary>
+    private static readonly string[] EveryRole = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Builder, Jobs.Digger, Jobs.Prospector, Jobs.Scout };
 
-    /// <summary>The order main jobs are filled in. A digger takes the place of the second farmer while there is digging to do.
-    /// Building has no slot: a builder is appointed per staked site (decision 409). Other roles have no work in the game yet.</summary>
-    private static readonly string[] JobOrder = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Farmer, Jobs.Gatherer };
+    /// <summary>Once every role is filled, further people go round these.</summary>
+    private static readonly string[] Extra = { Jobs.Farmer, Jobs.Gatherer, Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter };
 
     /// <summary>Main jobs the town would change, moving as few people as possible.</summary>
     public static List<JobChange> JobChanges(TownView v)
     {
-        var want = Enumerable.Range(0, v.People.Count).Select(i => JobOrder[i % JobOrder.Length]).ToList();
-        if (v.DigWork && v.People.Count >= PeopleForDigger && v.Stores.FoodDays(v.People.Count, v.SatietyPerDay) >= FoodEmergencyDays)
-            want[3] = Jobs.Digger;
+        var want = Enumerable.Range(0, v.People.Count)
+            .Select(i => i < EveryRole.Length ? EveryRole[i] : Extra[(i - EveryRole.Length) % Extra.Length]).ToList();
+        var roles = want.Distinct().ToList();
         // People who can't change (pinned, or changed lately) hold their jobs first, so the rest fill what's left
         foreach (var p in v.People.Where(p => !CanChangeJob(p, v))) want.Remove(p.Job);
         var free = new List<NpcData>();
@@ -165,11 +167,22 @@ public static class Adviser
 
         // People without a job first, then whoever is doubled up
         var changes = new List<JobChange>();
-        foreach (var p in free.OrderBy(p => p.Job == Jobs.None ? 0 : 1).Take(want.Count))
+        var job = v.People.ToDictionary(p => p, p => p.Job);
+        void Give(NpcData p, string to)
         {
-            string job = want[changes.Count];
-            bool nobody = v.People.All(o => o.Job != job) && changes.All(c => c.Job != job);
-            changes.Add(new JobChange(p, job, nobody ? $"nobody is {Article(job)}" : $"the town needs another {job}"));
+            bool nobody = job.Values.All(j => j != to);
+            job[p] = to;
+            changes.Add(new JobChange(p, to, nobody ? $"nobody is {Article(to)}" : $"the town needs another {to}"));
+        }
+        foreach (var p in free.OrderBy(p => p.Job == Jobs.None ? 0 : 1).Take(want.Count).ToList()) Give(p, want[changes.Count]);
+
+        // A role still empty is filled from a job that has two or more, however lately they took it up
+        foreach (var role in roles)
+        {
+            if (job.Values.Contains(role)) continue;
+            var spare = v.People.Where(p => !p.JobPinned && changes.All(c => c.Person != p) && job[p] != Jobs.None && job.Values.Count(j => j == job[p]) > 1)
+                .OrderByDescending(p => job.Values.Count(j => j == job[p])).FirstOrDefault();
+            if (spare != null) Give(spare, role);
         }
         return changes;
     }
