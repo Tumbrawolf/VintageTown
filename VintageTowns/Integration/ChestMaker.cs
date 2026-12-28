@@ -14,7 +14,7 @@ using VintageTowns.Integration.Entities;
 namespace VintageTowns.Integration;
 
 /// <summary>
-/// The town making its own reed chests (decision 432): when storage is nearly full, or the cellar has nothing to hold food,
+/// The town making its own reed chests (decision 432): when storage is nearly full, or the cellar's are full,
 /// it orders one, gathers the reeds, weaves it and sets it down beside its other chests.
 /// </summary>
 public static class ChestMaker
@@ -23,8 +23,14 @@ public static class ChestMaker
 
     public static bool IsBasket(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("stationarybasket-");
 
-    private static bool CellarEmpty(IWorldAccessor world, TownData town) =>
-        town.Cellar != null && !CellarWork.Containers(world.BlockAccessor, town).Any();
+    /// <summary>Whether the cellar has room for another chest and hardly any free slot in the ones it has (decision 467).</summary>
+    private static bool CellarShort(IWorldAccessor world, TownData town)
+    {
+        if (town.Cellar == null) return false;
+        var down = CellarWork.Containers(world.BlockAccessor, town).ToList();
+        return down.Count < Core.Building.Cellar.Containers
+            && down.Sum(c => TownStorage.Inventory(world, c)?.Count(s => s.Empty) ?? 0) < FreeWanted;
+    }
 
     /// <summary>Whether a chest should be set down among the others (the cellar fills itself from storage).</summary>
     public static bool StoreShort(IWorldAccessor world, TownData town)
@@ -54,7 +60,7 @@ public static class ChestMaker
 
     /// <summary>Whether one more reed chest is wanted and none is already made and waiting.</summary>
     public static bool Wanted(IWorldAccessor world, TownData town) =>
-        (StoreShort(world, town) || CellarEmpty(world, town) || ShedSpot(world, town) != null)
+        (StoreShort(world, town) || CellarShort(world, town) || ShedSpot(world, town) != null)
         && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), IsBasket) == null;
 
     public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders)

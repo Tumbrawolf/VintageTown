@@ -458,3 +458,4 @@ The hay comes off the pit floor and a cover goes on at ground level (461). A fen
 A gatherer picks a ripe bush once and moves on (decision 464).
 A digger with something the cellar will not take stores it elsewhere and does not loop at the hatch (decision 465).
 Nobody stands at the cellar hatch delivering over and over (decision 466).
+With the cellar nearly full, a new chest is woven and set down there (decision 467).

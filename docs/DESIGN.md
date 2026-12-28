@@ -930,3 +930,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 464 | A berry bush is ripe only when its growth state says so. The harvest check used before answered for cuttings, so a townsperson with a knife picked the same bush endlessly. |
 | 465 | A cellar store counts as having room only if a slot will take the goods, and a digger who could put nothing away waits before trying again. They had looped at the cellar, lifting and replacing its hay. |
 | 466 | A store that takes nothing of a delivery is left alone for those goods for ten minutes, whoever is carrying them, and a store counts as having room only if a slot would really take some. A cellar spot refusing cranberries had farmers and diggers looping at the hatch. |
+| 467 | The town makes another chest for the cellar whenever its chests are nearly full, up to the eight it is meant to hold. It only made one for an empty cellar. |
