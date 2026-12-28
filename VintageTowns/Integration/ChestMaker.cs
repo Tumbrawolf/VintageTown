@@ -79,7 +79,12 @@ public static class ChestMaker
         if (!Wanted(world, town) || tp.Carry!.Any(s => IsBasket(s.Itemstack))) return false;
         var held = TownCrafting.Held(world, town, tp);
         int need = Recipes.Find("basket")!.Inputs[0].Quantity;
-        return held.GetValueOrDefault("game:cattailtops") < need && held.GetValueOrDefault("game:papyrustops") < need;
+        // What others have cut and not yet brought in counts too, or everyone goes cutting
+        int Carried(string code) => world.LoadedEntities.Values.OfType<EntityTownsperson>()
+            .Where(e => e != tp && e.TownId == town.Id && e.Alive && e.Carry != null)
+            .Sum(e => e.Carry!.Where(s => s.Itemstack?.Collectible.Code.ToString() == code).Sum(s => s.StackSize));
+        return held.GetValueOrDefault("game:cattailtops") + Carried("game:cattailtops") < need
+            && held.GetValueOrDefault("game:papyrustops") + Carried("game:papyrustops") < need;
     }
 
     /// <summary>A free place for a new chest: beside one the town has, else near the centre.</summary>

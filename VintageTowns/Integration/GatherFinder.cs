@@ -242,6 +242,7 @@ public class GatherFinder
                 if (grassOk != true) continue;
             }
             if (foodOnly && t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) continue;   // a food emergency: no sticks and stones
+            if (t.Kind == GatherKind.Reeds && !wantReeds) continue;   // only chests are made of them: none are cut for stock (decision 479)
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
             if (!IsStillThere(t, gatherer, hand)) { if (t.Kind == GatherKind.Berries) Diagnose(t, gatherer, hand); continue; }
             reservations.TryReserve(KeyOf(t), owner, now, ReserveMs);
