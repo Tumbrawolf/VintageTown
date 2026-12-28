@@ -96,7 +96,7 @@ public class GuiDialogTownMenu : GuiDialog
         }),
         ("Building pile", new[]
         {
-            ("Start pile at civic site", "/vt stock {town} start"),
+            ("Start pile at the building site", "/vt stock {town} start"),
             ("Start pile beside me", "/vt stock {town} here"),
             ("What the pile holds and needs", "/vt stock {town} info"),
             ("Remove the pile", "/vt stock {town} remove"),

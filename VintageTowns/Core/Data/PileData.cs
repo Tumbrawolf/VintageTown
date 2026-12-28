@@ -14,4 +14,7 @@ public class PileData
     [ProtoMember(2)] public List<BlockCoord> Cells { get; set; } = new();
     /// <summary>What the pile is for ("longhouse"); picks the parts list.</summary>
     [ProtoMember(3)] public string Building { get; set; } = "longhouse";
+    /// <summary>The corner of the site it stands beside (decision 469); both 0 = not yet noted.</summary>
+    [ProtoMember(4)] public int SiteX { get; set; }
+    [ProtoMember(5)] public int SiteZ { get; set; }
 }

@@ -33,9 +33,10 @@ public class Piles
 
     // ---- setting up -------------------------------------------------------------------------------------------------------------
 
-    /// <summary>The first longhouse's parts. Provisional until the real design (decision 374).</summary>
+    /// <summary>The parts of whatever is staked (decision 374).</summary>
     public IReadOnlyList<Part> PartsOf(TownData town)
     {
+        if (town.Site == null) return System.Array.Empty<Part>();   // nothing staked, nothing collected (decision 469)
         var parts = Stockpile.For(Design.Of(town.Site?.Building ?? ""), WallsArePlanks(town));
         // A staked site also needs packed earth for its floor, and needs it first (decision 409)
         var work = api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork;
@@ -72,44 +73,129 @@ public class Piles
     private bool WallsArePlanks(TownData town) =>
         Held(town).Keys.Any(IsPlank) || Stored(town).Keys.Any(IsPlank) || HasSaw(town);
 
-    /// <summary>Starts the pile: beside the civic site if the town has one (just outside its west edge), else beside <paramref name="near"/>.</summary>
+    /// <summary>Starts the pile: beside the staked site, else beside the civic site, or beside <paramref name="near"/>.</summary>
     public string Start(TownData town, BlockPos near, bool here)
     {
         if (town.Pile != null) return $"{town.Name} already has a pile (chest at {town.Pile.Chest}). Remove it first to move it.";
         var ba = api.World.BlockAccessor;
-        BlockPos origin; int dx, dz;
-        if (!here && town.Layout is { Valid: true } ld && TownLayout.FromData(ld).Civic is { } civic)
-        {
-            origin = new BlockPos(civic.X - 3, 0, civic.Z + 1);
-            dx = 0; dz = 1;
-        }
-        else
-        {
-            origin = new BlockPos(near.X + 2, 0, near.Z);
-            dx = 1; dz = 0;
-        }
-        if (ba.GetChunkAtBlockPos(origin) == null) return "The place for the pile is not loaded.";
+        (BlockPos chest, List<BlockCoord> cells)? spot = null;
+        if (!here && town.Site != null) spot = BesideSite(town, 2);
+        else if (!here && town.Layout is { Valid: true } ld && TownLayout.FromData(ld).Civic is { } civic)
+            spot = Lay(new BlockPos(civic.X - 3, 0, civic.Z + 1), 0, 1, new(), 2);
+        else spot = Lay(new BlockPos(near.X + 2, 0, near.Z), 1, 0, new(), 2);
+        if (spot is not { } found) return "There is no free, flat ground there for the pile chest and two stacks.";
+        if (api.World.GetBlock(new AssetLocation("game:chest-east")) is not { } chestBlock) return "No chest block in this game.";
+
+        ba.SetBlock(chestBlock.BlockId, found.chest);
+        town.Pile = new PileData { Chest = new BlockCoord(found.chest.X, found.chest.Y, found.chest.Z), Cells = found.cells };
+        Note(town);
+        planCache.Clear();
+        return $"Pile started: chest at {town.Pile.Chest}, {found.cells.Count} stack cell(s). "
+            + (town.Site == null ? "Nothing is staked, so nothing is collected until something is." : $"It is collecting for the {town.Pile.Building}.");
+    }
+
+    private void Note(TownData town)
+    {
+        if (town.Pile == null || town.Site == null) return;
+        town.Pile.Building = town.Site.Building;
+        town.Pile.SiteX = town.Site.Area.X;
+        town.Pile.SiteZ = town.Site.Area.Z;
+    }
+
+    /// <summary>A chest and at least <paramref name="need"/> stack cells in a line from <paramref name="origin"/>, off the keep-off ground.</summary>
+    private (BlockPos chest, List<BlockCoord> cells)? Lay(BlockPos origin, int dx, int dz, List<Rect> keepOff, int need)
+    {
+        var ba = api.World.BlockAccessor;
+        if (ba.GetChunkAtBlockPos(origin) == null || keepOff.Any(r => r.Contains(origin.X, origin.Z))) return null;
         origin.Y = ba.GetTerrainMapheightAt(origin) + 1;
-
-        var chestBlock = api.World.GetBlock(new AssetLocation("game:chest-east"));
-        if (chestBlock == null) return "No chest block in this game.";
-        if (!Clear(ba, origin)) return $"The spot for the pile chest at {new BlockCoord(origin.X, origin.Y, origin.Z)} is not free (built on or wet).";
-
+        if (!Clear(ba, origin) || !ba.GetBlock(origin.DownCopy()).SideSolid[BlockFacing.UP.Index]) return null;
         var cells = new List<BlockCoord>();
         for (int i = 2; i <= 14 && cells.Count < WantedCells; i++)
         {
             var p = new BlockPos(origin.X + dx * i, 0, origin.Z + dz * i);
             if (ba.GetChunkAtBlockPos(p) == null) break;
+            if (keepOff.Any(r => r.Contains(p.X, p.Z))) continue;
             p.Y = ba.GetTerrainMapheightAt(p) + 1;
             if (Math.Abs(p.Y - origin.Y) > 1 || !Clear(ba, p)) continue;
             if (!ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
             cells.Add(new BlockCoord(p.X, p.Y, p.Z));
         }
-        if (cells.Count < 2) return "Not enough flat free ground beside the chest for the stacks (needs 2 cells at least).";
+        return cells.Count < need ? null : (origin, cells);
+    }
 
-        ba.SetBlock(chestBlock.BlockId, origin);
-        town.Pile = new PileData { Chest = new BlockCoord(origin.X, origin.Y, origin.Z), Cells = cells };
-        return $"Pile started for the {town.Pile.Building}: chest at {town.Pile.Chest}, {cells.Count} stack cell(s) at " + string.Join("; ", cells) + ".";
+    /// <summary>A place for the pile along one side of the staked site: west first, then east, north and south.</summary>
+    private (BlockPos chest, List<BlockCoord> cells)? BesideSite(TownData town, int need)
+    {
+        var a = town.Site!.Area;
+        var keepOff = town.Built.Append(town.Site!).Select(b => new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth)).ToList();
+        if (town.Cellar is { } k) keepOff.Add(new Rect(k.X - 1, k.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
+        if (town.Layout is { Valid: true } data)
+        {
+            var layout = TownLayout.FromData(data);
+            keepOff.AddRange(layout.RoadArms);
+            keepOff.Add(layout.Square);
+        }
+        foreach (int out_ in new[] { 3, 4, 5 })
+            foreach (var (x, z, dx, dz) in new[]
+            {
+                (a.X - out_, a.Z, 0, 1), (a.X + a.Width - 1 + out_, a.Z, 0, 1),
+                (a.X, a.Z - out_, 1, 0), (a.X, a.Z + a.Depth - 1 + out_, 1, 0),
+            })
+                if (Lay(new BlockPos(x, 0, z), dx, dz, keepOff, need) is { } found) return found;
+        return null;
+    }
+
+    private string complained = "";
+
+    /// <summary>
+    /// Moves the pile, goods and all, to a newly staked site (decision 469). It waits where it is until there is a place with room
+    /// for every stack, so nothing is left behind.
+    /// </summary>
+    public void Follow(TownData town)
+    {
+        if (town.Pile is not { } pile || town.Site is not { } site) return;
+        if (pile.SiteX == site.Area.X && pile.SiteZ == site.Area.Z) return;
+        var ba = api.World.BlockAccessor;
+        if (ba.GetChunkAtBlockPos(Pos(pile.Chest)) == null || ba.GetChunkAtBlockPos(new BlockPos(site.Area.X, pile.Chest.Y, site.Area.Z)) == null) return;
+
+        int dx = pile.Chest.X - (site.Area.X + site.Area.Width / 2), dz = pile.Chest.Z - (site.Area.Z + site.Area.Depth / 2);
+        if (Math.Abs(dx) <= site.Area.Width / 2 + 6 && Math.Abs(dz) <= site.Area.Depth / 2 + 6) { Note(town); planCache.Clear(); return; }   // already beside it
+
+        var full = pile.Cells.Where(c => GroundStacks.Slot(ba, Pos(c)) != null).ToList();
+        if (BesideSite(town, Math.Max(2, full.Count)) is not { } spot
+            || api.World.GetBlock(new AssetLocation("game:chest-east")) is not { } chestBlock)
+        {
+            string key = town.Id + site.Area.X + "," + site.Area.Z;
+            if (complained != key) api.Logger.Notification("[VintageTowns] {0}: no room beside the {1} for the building pile; it stays put", town.Name, site.Building);
+            complained = key;
+            return;
+        }
+
+        ba.SetBlock(chestBlock.BlockId, spot.chest);
+        var moved = new BlockCoord(spot.chest.X, spot.chest.Y, spot.chest.Z);
+        if (TownStorage.Inventory(api.World, pile.Chest) is { } old && TownStorage.Inventory(api.World, moved) is { } inv)
+        {
+            for (int i = 0; i < old.Count && i < inv.Count; i++)
+                if (!old[i].Empty) { old[i].TryPutInto(api.World, inv[i], old[i].StackSize); old[i].MarkDirty(); inv[i].MarkDirty(); }
+            if (old.All(s => s.Empty)) ba.SetBlock(0, Pos(pile.Chest));
+        }
+        int cell = 0;
+        foreach (var from in full)
+        {
+            if (GroundStacks.Take(api.World, Pos(from), 999) is not { } goods) continue;
+            var to = spot.cells[cell++];
+            int laid = GroundStacks.Add(api.World, Pos(to), goods.Clone(), out _);
+            goods.StackSize -= laid;
+            if (goods.StackSize <= 0) continue;
+            var rest = new DummySlot(goods);
+            TownStorage.DepositSlot(api.World, moved, rest);
+            if (!rest.Empty) api.World.SpawnItemEntity(rest.Itemstack, spot.chest.ToVec3d().Add(0.5, 1, 0.5));
+        }
+        pile.Chest = moved;
+        pile.Cells = spot.cells;
+        Note(town);
+        planCache.Clear();
+        api.Logger.Notification("[VintageTowns] {0}: the building pile moved to {1}, beside the {2}", town.Name, moved, pile.Building);
     }
 
     /// <summary>Whether a cell can take a block: empty air, or a plant that is cleared away first.</summary>
@@ -201,7 +287,9 @@ public class Piles
         var held = Held(town);
         var sb = new System.Text.StringBuilder();
         int need = PartsOf(town).Sum(p => p.Count), have = PartsOf(town).Sum(p => Math.Min(p.Count, held.GetValueOrDefault(p.Code)));
-        sb.AppendLine($"Pile for the {town.Pile.Building} at {town.Pile.Chest}: {have} of {need} parts in place, {held.Values.Sum()} goods held in all");
+        sb.AppendLine(town.Site == null
+            ? $"Pile at {town.Pile.Chest}: nothing is staked, so nothing is being collected. {held.Values.Sum()} goods held"
+            : $"Pile for the {town.Site.Building} at {town.Pile.Chest}: {have} of {need} parts in place, {held.Values.Sum()} goods held in all");
         foreach (var kv in held.OrderBy(k => k.Key, StringComparer.Ordinal)) sb.AppendLine($"  holds {kv.Value} {kv.Key}");
         foreach (var (code, n) in plan.Haul) sb.AppendLine($"  to carry over from the chests: {n} {code}");
         foreach (var (id, batches) in plan.Make) sb.AppendLine($"  to make on site: {batches} batch(es) of {id}");

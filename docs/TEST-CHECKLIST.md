@@ -459,3 +459,4 @@ A gatherer picks a ripe bush once and moves on (decision 464).
 A digger with something the cellar will not take stores it elsewhere and does not loop at the hatch (decision 465).
 Nobody stands at the cellar hatch delivering over and over (decision 466).
 With the cellar nearly full, a new chest is woven and set down there (decision 467).
+Stake a new building some way from the pile: the pile moves beside it within a few seconds with its goods. With nothing staked it collects nothing (decision 469).

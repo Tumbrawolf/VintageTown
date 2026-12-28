@@ -932,3 +932,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 466 | A store that takes nothing of a delivery is left alone for those goods for ten minutes, whoever is carrying them, and a store counts as having room only if a slot would really take some. A cellar spot refusing cranberries had farmers and diggers looping at the hatch. |
 | 467 | The town makes another chest for the cellar whenever its chests are nearly full, up to the eight it is meant to hold. It only made one for an empty cellar. |
 | 468 | Townspeople carry twice as much a trip (user choice): paving earth, cover and fences 64, a builder's earth 48, ladders 18, torches 16. |
+| 469 | The building pile moves, goods and all, beside each newly staked site, and collects nothing when nothing is staked (user choice). It had fallen back to the longhouse's parts. |
