@@ -943,3 +943,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 477 | A pit cover that has been begun is finished before paving and fences, so a store is not left with a hole in its roof for days. |
 | 478 | Ladders the diggers left under a pit store's cover are taken back to storage and the cover closes over them; a room two or more deep keeps one way down. |
 | 479 | Cattails and papyrus are cut only for a chest the town wants, and what others are carrying counts. A patch in the gathering area was stripped bare for nothing, its stumps hidden under the water. |
+| 480 | Farm areas are fenced too, one block out from the field, with a gate on the side facing town. They go up after paving, like the pit fences. |

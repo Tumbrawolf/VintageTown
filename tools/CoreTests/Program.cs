@@ -887,6 +887,10 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("corners join their two sides", ring.Contains((-2, -2, "es", false)) && ring.Contains((6, 6, "nw", false)));
     Check("the rim is the middle height round the pit", VintageTowns.Core.PitPlan.Rim(new[] { 108, 111, 111, 111, 112 }) == 111);
 }
+{
+    var field = VintageTowns.Core.PitPlan.Fence(0, 0, 4, 4, 100, 2, 1);
+    Check("a field's fence stands one out, with its gate to town", field.Count == 24 && field[0] == (5, 2, "w", true) && field.Contains((-1, -1, "es", false)));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

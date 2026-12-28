@@ -28,9 +28,9 @@ public static class PitPlan
     /// The fence round a pit, with one gate in the middle of the side nearest <paramref name="towardX"/>, <paramref name="towardZ"/>.
     /// The shape is the game's: the sides each post joins (in the order n, e, s, w), or for the gate the way it lies (n or w).
     /// </summary>
-    public static List<(int x, int z, string shape, bool gate)> Fence(int minX, int minZ, int maxX, int maxZ, int towardX, int towardZ)
+    public static List<(int x, int z, string shape, bool gate)> Fence(int minX, int minZ, int maxX, int maxZ, int towardX, int towardZ, int outBy = FenceOut)
     {
-        int x0 = minX - FenceOut, x1 = maxX + FenceOut, z0 = minZ - FenceOut, z1 = maxZ + FenceOut;
+        int x0 = minX - outBy, x1 = maxX + outBy, z0 = minZ - outBy, z1 = maxZ + outBy;
         double dx = towardX - (minX + maxX) / 2.0, dz = towardZ - (minZ + maxZ) / 2.0;
         var gate = System.Math.Abs(dx) >= System.Math.Abs(dz)
             ? (x: dx > 0 ? x1 : x0, z: (minZ + maxZ) / 2, shape: "w")
