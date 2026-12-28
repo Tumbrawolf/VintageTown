@@ -96,6 +96,7 @@ public class VintageTownsModSystem : ModSystem
             Config = new TownsConfig();
         }
         VintageTowns.Core.WorkAreas.MarkerReach = System.Math.Clamp(Config.MarkerReach, 32, 1000);
+        if (Config.WalkSpeedFactor == 1.25) Config.WalkSpeedFactor = 2.0;   // the old default, raised in decision 442
         api.StoreModConfig(Config, "vintagetowns.json");
 
         api.Event.SaveGameLoaded += () => Towns.Load(store.Load());

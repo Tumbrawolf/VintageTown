@@ -19,7 +19,7 @@ public class TownsConfig
     public double SatietyPerDay { get; set; } = 500;
 
     /// <summary>How fast townspeople walk compared with the base speed in their definition (decision 396). 1 = as before.</summary>
-    public double WalkSpeedFactor { get; set; } = 1.25;
+    public double WalkSpeedFactor { get; set; } = 2.0;
 
     /// <summary>Each person walks a little faster or slower than the others, by up to this share either way (0 for everyone alike).</summary>
     public double WalkSpeedVariety { get; set; } = 0.15;
