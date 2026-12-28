@@ -875,6 +875,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a sign stands outside the front door, beside the way in", (sx, sz, ox, oz) == (7, 7, 1, 0));
 }
 
+        {
+            Check("no detour before a miss", VintageTowns.Core.Exploration.Detour(0, 0, 100, 0, 0) == (100, 0));
+            Check("first detour is to one side", VintageTowns.Core.Exploration.Detour(0, 0, 100, 0, 1) == (100, 12));
+            Check("second detour is to the other", VintageTowns.Core.Exploration.Detour(0, 0, 100, 0, 2) == (100, -12));
+        }
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

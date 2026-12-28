@@ -68,6 +68,15 @@ public static class Exploration
     public static bool Confirms(TownFind trace, IEnumerable<TownFind> seen) =>
         seen.Any(s => s.Kind == TraceMetal(trace.Kind) + " ore" && Math.Abs(s.Pos.X - trace.Pos.X) <= SameSpot && Math.Abs(s.Pos.Z - trace.Pos.Z) <= SameSpot);
 
+    /// <summary>A point beside a leg that could not be walked: left then right of the line out, wider each time.</summary>
+    public static (int x, int z) Detour(int centreX, int centreZ, int x, int z, int misses)
+    {
+        double dx = x - centreX, dz = z - centreZ, length = Math.Sqrt(dx * dx + dz * dz);
+        if (misses == 0 || length == 0) return (x, z);
+        int aside = (misses + 1) / 2 * 12 * (misses % 2 == 1 ? 1 : -1);
+        return (x + (int)Math.Round(-dz / length * aside), z + (int)Math.Round(dx / length * aside));
+    }
+
     /// <summary>Legs straight to a place.</summary>
     public static List<(int x, int z)> RouteTo(int centreX, int centreZ, int x, int z)
     {

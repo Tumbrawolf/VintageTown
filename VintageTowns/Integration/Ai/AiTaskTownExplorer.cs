@@ -17,7 +17,7 @@ namespace VintageTowns.Integration.Ai;
 public class AiTaskTownExplorer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-explorer";
-    private const int Look = 20, ScoutDepth = 8, ProspectDepth = 30, LegMs = 3 * 60_000, Unknown = 0;
+    private const int Look = 20, ScoutDepth = 8, ProspectDepth = 30, LegMs = 3 * 60_000, Unknown = 0, MostMisses = 6;
 
     /// <summary>Days of food the town holds before anyone takes several away with them.</summary>
     private const double FoodDaysToPack = 10;
@@ -159,7 +159,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
     /// <summary>Picks the next place to walk to, or reports in when the trip is over.</summary>
     private bool NextTarget(TownData town, NpcData npc)
     {
-        if (!homeward && (leg >= route.Count || misses >= 2 || waits > 20)) TurnBack();
+        if (!homeward && (leg >= route.Count || misses >= MostMisses || waits > 20)) TurnBack();
         if (homeward && leg < 0) { Report(town, npc); return false; }
         var (x, z) = homeward ? (trail[leg].X, trail[leg].Z) : route[leg];
         npc.AheadX = x;
@@ -172,17 +172,23 @@ public class AiTaskTownExplorer : AiTaskTownBase
             restUntil = world.ElapsedMilliseconds + 5_000;
             return false;
         }
-        int sideways = misses * 8;   // a second try goes round
-        if (Ground(x + sideways, z - sideways) is not { } spot)
+        if (!homeward) (x, z) = Exploration.Detour(town.Center.X, town.Center.Z, x, z, misses);   // another try goes round
+        if (Ground(x, z) is not { } spot)
         {
             if (homeward) leg--;
-            else if (++misses < 2) leg++;
+            else Miss();
             restUntil = world.ElapsedMilliseconds + 2_000;
             return false;
         }
         waits = 0;
         target = spot;
         return true;
+    }
+
+    /// <summary>A leg that could not be walked: try either side of it, then aim for the one beyond (decision 457).</summary>
+    private void Miss()
+    {
+        if (++misses % 3 == 0) leg++;
     }
 
     /// <summary>Somewhere to stand at or near this column; null when it is not loaded or there is nowhere.</summary>
@@ -219,7 +225,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
             else if (errand == Errand.Pack) packTries++;
             else if (errand == Errand.Unpack) unpack = false;
             else if (homeward) leg--;                 // skip that point and make for the one before
-            else if (++misses < 2) leg++;
+            else Miss();
             return false;
         }
         if (!reached) return true;

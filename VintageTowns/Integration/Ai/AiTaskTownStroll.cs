@@ -25,6 +25,7 @@ public class AiTaskTownStroll : AiTaskTownBase
         if (now < nextMs) return false;
         nextMs = now + 6000 + world.Rand.Next(14000);
         if (Mod?.Config.OwnPathfinder != true || Mod.Walkers is not { } walkers || Membership() is not { } m) return false;
+        if (m.npc.Away) return false;   // a stroll heads back to town: not on a trip (decision 457)
         if (walkers.StartOf(entity) is not { } from) return false;
 
         var centre = m.town.Center;

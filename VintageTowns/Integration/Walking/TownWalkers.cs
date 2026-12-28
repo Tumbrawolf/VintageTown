@@ -60,6 +60,7 @@ public class TownWalkers
         public int IssuedFor = -1; public long Started;
         public List<BlockPos> OpenedDoors = new();
         public List<string>? WalkAnims;
+        public long AnimShownMs;
         public HashSet<(char, int, int)> Claimed = new();
         public long WaitStart, BlockedSince, PauseUntil; public int Sidesteps, Retreats;
         public BlockCoord? RetreatCell; public bool ResumePending;
@@ -175,7 +176,15 @@ public class TownWalkers
 
     private static void StartWalkAnim(Walk w)
     {
-        if (w.WalkAnims != null) return;
+        if (w.WalkAnims != null)
+        {
+            // Sent again now and then, and restarted if something dropped it: a player coming up mid-walk saw no gait (decision 458)
+            long now = w.Entity.World.ElapsedMilliseconds;
+            if (now - w.AnimShownMs < 2000 || w.Entity.AnimManager is not { } manager) return;
+            w.AnimShownMs = now;
+            if (w.WalkAnims.Any(manager.ActiveAnimationsByAnimCode.ContainsKey)) { manager.AnimationsDirty = true; return; }
+            w.WalkAnims = null;
+        }
         try { w.WalkAnims = VintageTowns.Integration.Ai.AnimationUtil.Start(w.Entity, "walk"); } catch { w.WalkAnims = new List<string>(); }
     }
 
