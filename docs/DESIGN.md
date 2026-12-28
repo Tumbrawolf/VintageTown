@@ -940,3 +940,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 474 | Building signs hang on the wall beside the front door, with any grass in front cleared; signs already on posts move there. A post stands on the ground only where there is no wall. |
 | 475 | Each builder claims a column of scaffolding, so two do not go for the same block and one find it done. |
 | 476 | A craft order is worked by no more people than it has things left to make, and fence and gate orders count those still in bags. Six people had each made a pair of gates for one gate. |
+| 477 | A pit cover that has been begun is finished before paving and fences, so a store is not left with a hole in its roof for days. |

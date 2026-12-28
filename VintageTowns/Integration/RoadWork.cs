@@ -275,6 +275,25 @@ public class RoadWork
                 foreach (var p in toStone.OrderBy(p => VintageTowns.Core.Layout.Patches.Order(p.X, p.Z)).Take(StoneLeft(town))) {   // a few a day, when there is nothing else (user choice)
                     cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
+        // A cover already begun is finished before paving and fences, while there is hay or grass for it (decision 477)
+        var half = new List<BlockPos>();
+        var bulk = api.World.BlockAccessor;
+        foreach (var pit in town.PitStores)
+        {
+            var whole = VintageTowns.Core.PitPlan.CoverOrder(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ).Select(c => new BlockPos(c.x, pit.RimY, c.z))
+                .Where(p => bulk.GetChunkAtBlockPos(p) != null).ToList();
+            if (!whole.Any(p => IsHay(new ItemStack(bulk.GetBlock(p))))) continue;
+            half.AddRange(whole.Where(p => !IsHay(new ItemStack(bulk.GetBlock(p))) && Clearable(bulk.GetBlock(p))
+                && !DigFinder.IsLadderBlock(bulk.GetBlock(p)) && !DigFinder.IsLadderBlock(bulk.GetBlock(p.DownCopy()))));
+        }
+        if (half.Count > 0 && (Stored(town, IsHay) > 0 || Stored(town, s => s?.Collectible?.Code?.Path == "drygrass") >= 8
+            || api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>().Any(e => e.TownId == town.Id && e.Alive && e.Carry?.Any(s => IsHay(s.Itemstack)) == true)))
+        {
+            cells = half;
+            fences.Clear();
+            covering.Clear();
+            foreach (var p in half) { covering.Add(KeyOf(p)); targets.Remove(KeyOf(p)); tidy.Remove(KeyOf(p)); }
+        }
         // The cellar goes first while the town has what its next step takes: one job, done from the hatch (decision 427)
         cellars.Remove(town.Id);
         var (stage, spot) = CellarWork.Next(api.World.BlockAccessor, town);
