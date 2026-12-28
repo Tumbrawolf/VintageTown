@@ -327,3 +327,8 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] With the cellar dug, "Stake out the food building" puts stakes round it; floor, walls, door and roof go up and the hatch stays
 - [ ] When it is done a firewood storage area is inside, and townspeople still use the hatch from the middle of the room
+
+## Chest tidying
+
+- [ ] With the same item split over chests standing together, an idle townsperson merges it into one and the others are freed
+- [ ] New deliveries go to the chest that already holds that item

@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -221,7 +221,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
     /// <summary>The first move of carrying goods from a chest to a storage area (decision 418); null when there is none to move.</summary>
     private bool? PlanTidy(TownData town, EntityTownsperson tp, Vec3d from)
     {
-        if (!tp.Carry!.Any(s => s.Empty) || StorageStacks.NextToTidy(world, town, from) is not { } next) return null;
+        if (!tp.Carry!.Any(s => s.Empty) || StorageStacks.NextToTidy(world, town, from) is not { } next)
+        {
+            // Nothing to carry off: sort the chests where they stand (decision 430)
+            if (ChestSorter.Next(world, town, from) is not { } messy) return null;
+            step = Step.SortChests;
+            target = messy;
+            return Doing($"going to tidy the chests at {target}", true);
+        }
         step = Step.FetchTidy;
         target = next.chest;
         haulCode = next.code;
@@ -315,6 +322,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (got > 0) tidyCode = haulCode;
             else retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
             Doing(got > 0 ? $"took {got} {haulCode} from a chest for the storage area" : $"found no {haulCode} to take", false);
+            return false;
+        }
+
+        if (step == Step.SortChests)
+        {
+            if (!Arrived(2.5)) return true;
+            int sorted = Membership()?.town is { } mine ? ChestSorter.Sort(world, mine, target) : 0;
+            Doing($"tidied the chests: {sorted} item(s) moved", false);
             return false;
         }
 

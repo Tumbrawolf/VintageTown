@@ -769,6 +769,15 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("the food building fits over the cellar, with a door and no beds", VintageTowns.Core.Building.Design.Of("food") == food && food.Across == VintageTowns.Core.Building.Cellar.Outline && food.Beds == 0 && food.Doors == 1);
 }
 
+{
+    VintageTowns.Core.ChestSlot S(int chest, int slot, string code, int n) => new(chest, slot, code, n, n == 0 ? 0 : 64);
+    var slots = new[] { S(0, 0, "stick", 10), S(0, 1, "", 0), S(1, 0, "stick", 40), S(1, 1, "", 0), S(1, 2, "flint", 5), S(0, 2, "flint", 2) };
+    var moves = VintageTowns.Core.ChestTidy.Plan(slots);
+    Check("part stacks are merged into the chest that holds most", moves.Any(m => m.From == 0 && m.To == 2 && m.Count == 10) && moves.Any(m => m.From == 5 && m.To == 4 && m.Count == 2) && moves.Count == 2);
+    var sorted = new[] { S(0, 0, "", 0), S(1, 0, "stick", 50), S(1, 1, "flint", 7), S(0, 1, "", 0) };
+    Check("chests already in order are left alone", VintageTowns.Core.ChestTidy.Plan(sorted).Count == 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

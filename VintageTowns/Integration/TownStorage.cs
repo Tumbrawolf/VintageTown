@@ -40,8 +40,8 @@ public static class TownStorage
     }
 
     /// <summary>
-    /// The best storage for a stack (decision 386): the one with the most empty slots, so the chests fill evenly; then one that already
-    /// holds the same thing; then the nearest. A chest with no empty slot is used only to top up stacks.
+    /// The best storage for a stack (decisions 386, 430): one that already holds the same thing, so goods stay together; then the one
+    /// with the most empty slots, so the chests fill evenly; then the nearest. A chest with no empty slot is used only to top up stacks.
     /// </summary>
     public static BlockCoord? FindNearestWithRoomFor(IWorldAccessor world, TownData town, Vec3d from, ItemSlot source)
     {
@@ -54,7 +54,7 @@ public static class TownStorage
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack) return stack;
         var code = source.Itemstack?.Collectible?.Code;
         BlockCoord? best = null;
-        (int same, int free, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
+        (int apart, int filled, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
         foreach (var storage in town.Storage)
         {
             if (CellarWork.Inside(town, storage)) continue;
@@ -62,10 +62,10 @@ public static class TownStorage
             if (inv == null) continue;
             bool room = inv.GetBestSuitedSlot(source, null, null)?.slot != null || inv.Any(s => s.Empty);
             if (!room) continue;
-            bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code == code && s.StackSize < s.Itemstack.Collectible.MaxStackSize);
+            bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code.Equals(code));
             int emptySlots = inv.Count(s => s.Empty);
-            var key = (same: -emptySlots, free: holdsSame ? 0 : 1, dist: storage.DistanceSq(from.X, from.Y, from.Z));
-            if (best == null || key.CompareTo(bestKey) < 0) { best = storage; bestKey = (key.same, key.free, key.dist); }
+            var key = (apart: holdsSame ? 0 : 1, filled: -emptySlots, dist: storage.DistanceSq(from.X, from.Y, from.Z));
+            if (best == null || key.CompareTo(bestKey) < 0) { best = storage; bestKey = key; }
         }
         return best;
     }
