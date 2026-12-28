@@ -367,7 +367,7 @@ public class RoadWork
             return true;
         }
         if (earth.Sum(s => s.Empty ? 0 : s.StackSize) < need) return false;
-        var block = earth.First(s => !s.Empty).Itemstack.Block;
+        var block = earth.First(s => !s.Empty).Itemstack!.Block;
         bool stoning = stone.Contains(KeyOf(surface));
         if (block == null) return false;
         if (target > surface.Y && Buried(surface, target)) return false;   // nobody is built into the fill
@@ -432,7 +432,7 @@ public class RoadWork
             var slot = goods.FirstOrDefault(s => !s.Empty);
             if (slot == null) return false;
             if (ba.GetBlock(p).Id != 0 && Clearable(ba.GetBlock(p))) ba.SetBlock(0, p);
-            if (digging?.PlaceLadder(p, side, slot.Itemstack) != true)
+            if (digging?.PlaceLadder(p, side, slot.Itemstack!) != true)
             {
                 api.Logger.Notification("[VintageTowns] No ladder could be hung at {0} (side {1})", new BlockCoord(p.X, p.Y, p.Z), side);
                 return false;

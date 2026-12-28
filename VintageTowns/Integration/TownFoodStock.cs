@@ -52,7 +52,7 @@ public class TownFoodStock
                 {
                     double s = TownFood.Satiety(world, slot.Itemstack, null);
                     if (s <= 0) continue;
-                    string code = slot.Itemstack.Collectible.Code.ToString();
+                    string code = slot.Itemstack!.Collectible.Code.ToString();
                     map[code] = map.GetValueOrDefault(code) + s * slot.StackSize;
                 }
         cache[town.Id] = (now, map);

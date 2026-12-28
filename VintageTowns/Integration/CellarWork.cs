@@ -121,11 +121,11 @@ public static class CellarWork
         if (slot == null) return false;
         if (stage == Stage.Ladder)
         {
-            if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Digging?.PlaceLadder(pos, 0, slot.Itemstack) != true) return false;   // on the north wall
+            if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Digging?.PlaceLadder(pos, 0, slot.Itemstack!) != true) return false;   // on the north wall
         }
         else
         {
-            ba.SetBlock(slot.Itemstack.Block.BlockId, pos, slot.Itemstack);
+            ba.SetBlock(slot.Itemstack!.Block.BlockId, pos, slot.Itemstack);
             if (stage == Stage.Trapdoor && IsTrapdoor(slot.Itemstack)) Flush(api, pos);
         }
         ba.TriggerNeighbourBlockUpdate(pos);
@@ -169,13 +169,10 @@ public static class CellarWork
             _ => (r.MaxX - 1, r.Z + 1, r.MaxX - 1, r.MaxZ - 1),
         };
         var first = new BlockCoord(x1, b.Level + 1, z1);
-        if (town.Refused.Contains(first) || town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Pos.Equals(first))) return;
         if (api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(r.MidX, b.Level, r.MidZ)) == null) return;
         if (b == town.Site && api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.HasWork(town) != false) return;
-        int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
-        town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = first, Area = id, Planned = true, Goods = "firewood" });
-        town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = new BlockCoord(x2, b.Level + 1, z2), Area = id, Planned = true, Goods = "firewood" });
-        TownRegistry.Record(town, api.World.Calendar.TotalDays, "The food building has its firewood store.");
+        if (ShedWork.MarkStore(town, first, new BlockCoord(x2, b.Level + 1, z2), "firewood"))
+            TownRegistry.Record(town, api.World.Calendar.TotalDays, "The food building has its firewood store.");
     }
 
     /// <summary>Lifts the hay off the hatch while something is handed in or out; it goes back a moment later. A trapdoor stays shut.</summary>

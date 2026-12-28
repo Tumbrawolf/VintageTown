@@ -87,7 +87,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
 
     /// <summary>A wood this person holds enough planks of for one wall block, or null.</summary>
     private static string? PlankWood(IEnumerable<ItemSlot> slots) => slots.Where(s => !s.Empty && IsPlank(s.Itemstack))
-        .GroupBy(s => s.Itemstack.Collectible.Code.Path.Substring("plank-".Length))
+        .GroupBy(s => s.Itemstack!.Collectible.Code.Path.Substring("plank-".Length))
         .FirstOrDefault(g => g.Sum(s => s.StackSize) >= WallPlan.PlanksPerBlock)?.Key;
 
     private bool Fetch(BlockCoord from, System.Func<ItemStack, bool> match, int count, string what)
@@ -430,7 +430,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
     {
         string? wood = PlankWood(tp.Carry!);
         var block = wood != null ? world.GetBlock(new AssetLocation("game:planks-" + wood + "-ud"))
-            : tp.Carry!.FirstOrDefault(s => IsRammed(s.Itemstack))?.Itemstack.Block;
+            : tp.Carry!.FirstOrDefault(s => IsRammed(s.Itemstack))?.Itemstack!.Block;
         if (block == null || Mod?.SiteWork?.PlaceWall(town, wall!, block) != true) return false;
         int left = wood != null ? WallPlan.PlanksPerBlock : 1;
         foreach (var slot in tp.Carry!.Where(s => !s.Empty && (wood != null ? s.Itemstack.Collectible.Code.Path == "plank-" + wood : IsRammed(s.Itemstack))).ToList())
@@ -457,7 +457,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
     private bool HangDoor(TownData town, EntityTownsperson tp)
     {
         var slot = tp.Carry!.FirstOrDefault(s => IsDoor(s.Itemstack));
-        if (slot == null || Mod?.SiteWork?.PlaceDoor(town, wall!, doorFaces, slot.Itemstack) != true) return false;
+        if (slot == null || Mod?.SiteWork?.PlaceDoor(town, wall!, doorFaces, slot.Itemstack!) != true) return false;
         slot.TakeOut(1);
         slot.MarkDirty();
         return true;

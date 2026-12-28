@@ -287,7 +287,7 @@ public class Piles
         {
             if (source.Empty) break;
             var there = GroundStacks.Slot(ba, Pos(cell));
-            if (there != null && there.Itemstack.Collectible.Code != source.Itemstack.Collectible.Code) continue;
+            if (there != null && there.Itemstack!.Collectible.Code != source.Itemstack!.Collectible.Code) continue;
             int n = GroundStacks.Add(api.World, Pos(cell), source.Itemstack.Clone(), out string why);
             if (n > 0) { source.TakeOut(n); moved += n; }
             else if (why.Contains("cannot lie")) break;     // not a ground-stack good: the chest takes it

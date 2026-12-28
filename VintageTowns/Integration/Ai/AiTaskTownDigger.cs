@@ -332,7 +332,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         string laddered = "";
         if (ladderSlot != null)
         {
-            if (mod.Digging.PlaceLadder(pos, spotWall, ladderSlot.Itemstack)) { ladderSlot.TakeOut(1); ladderSlot.MarkDirty(); laddered = ", ladder hung"; }
+            if (mod.Digging.PlaceLadder(pos, spotWall, ladderSlot.Itemstack!)) { ladderSlot.TakeOut(1); ladderSlot.MarkDirty(); laddered = ", ladder hung"; }
             else entity.Api.Logger.Warning("[VintageTowns] {0} could not hang a ladder at {1} (wall side {2})", entity.GetName(), new BlockCoord(pos.X, pos.Y, pos.Z), spotWall);
         }
         ba.TriggerNeighbourBlockUpdate(pos);

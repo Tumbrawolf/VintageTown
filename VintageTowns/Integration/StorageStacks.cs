@@ -57,7 +57,7 @@ public static class StorageStacks
         {
             if (!StorageAreas.Accepts(kind, code)) continue;
             var there = GroundStacks.Slot(ba, Pos(cell));
-            if (there != null && (there.Itemstack.Collectible.Code.ToString() != code || !GroundStacks.HasRoom(ba, Pos(cell)))) continue;
+            if (there != null && (there.Itemstack!.Collectible.Code.ToString() != code || !GroundStacks.HasRoom(ba, Pos(cell)))) continue;
             var key = (empty: there == null ? 1 : 0, dist: cell.DistanceSq(from.X, from.Y, from.Z));
             if (best == null || key.CompareTo(bestKey) < 0) { best = cell; bestKey = key; }
         }
@@ -72,7 +72,7 @@ public static class StorageStacks
         if (cellar.Any(c => TownStorage.Inventory(world, c)?.Any(s => s.Empty) == true))
             foreach (var chest in town.Storage.Where(c => !CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
                 if (TownStorage.Inventory(world, chest)?.FirstOrDefault(s => CellarWork.Keeps(world, s.Itemstack)) is { } food)
-                    return (chest, food.Itemstack.Collectible.Code.ToString());
+                    return (chest, food.Itemstack!.Collectible.Code.ToString());
 
         var kinds = WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas.Count == 0 ? new List<string>()
             : town.Markers.Where(m => m.Job == WorkAreas.Storage && m.Goods != "").Select(m => m.Goods).Distinct().ToList();

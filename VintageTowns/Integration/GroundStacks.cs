@@ -51,7 +51,7 @@ public static class GroundStacks
         if (be.StorageProps == null)
         {
             slot.Itemstack = before == 0 ? null : slot.Itemstack;
-            if (before > 0) slot.Itemstack.StackSize = before;
+            if (before > 0) slot.Itemstack!.StackSize = before;
             if (created) ba.SetBlock(0, pos);
             why = $"{goods.Collectible.Code} cannot lie in a ground stack (the game only stacks sticks, planks, thatch, shingles and the like on the ground)";
             return 0;

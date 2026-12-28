@@ -361,8 +361,8 @@ public static class DevTest
             var loc = new AssetLocation(contents[i].code);
             CollectibleObject? what = (CollectibleObject?)api.World.GetItem(loc) ?? api.World.GetBlock(loc);
             if (what == null) { api.Logger.Warning(Prefix + "No item/block {0}", loc); continue; }
-            inv[i].Itemstack = new ItemStack(what, contents[i].count);
-            inv[i].MarkDirty();
+            inv[i]!.Itemstack = new ItemStack(what, contents[i].count);
+            inv[i]!.MarkDirty();
         }
         return pos;
     }

@@ -59,7 +59,7 @@ public static class StorageWindow
                 places++;
                 if (GroundStacks.Slot(world.BlockAccessor, new BlockPos(cell.X, cell.Y, cell.Z)) is not { } slot) continue;
                 stacks++;
-                Count(held, slot.Itemstack);
+                Count(held, slot.Itemstack!);
             }
             string here = area.Contains(at.X, at.Z) ? " (you are here)" : "";
             packet.Areas.Add(new StorageAreaRow

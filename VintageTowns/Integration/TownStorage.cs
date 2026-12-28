@@ -162,7 +162,7 @@ public static class TownStorage
                     target = empty;
                 }
                 taken += n;
-                target.MarkDirty();
+                target!.MarkDirty();
             }
             slot.MarkDirty();
         }

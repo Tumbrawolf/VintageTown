@@ -295,7 +295,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
                 if (!Arrived(2.5)) return true;
                 if (Person?.Carry?.FirstOrDefault(s => IsTreeSeed(s.Itemstack)) is { } seed && treeBase != null)
                 {
-                    string kind = seed.Itemstack.Collectible.Code.Path.Substring("treeseed-".Length);
+                    string kind = seed.Itemstack!.Collectible.Code.Path.Substring("treeseed-".Length);
                     bool planted = Replant(Person, treeBase, kind);
                     if (!planted) unreachableUntil[TreeFinder.KeyOf(treeBase)] = world.ElapsedMilliseconds + UnreachableSkipMs;   // no sapling for that seed, or no room
                     Person.SaveCarry();
@@ -538,7 +538,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
                     for (int dx = -4; dx <= 4 && !supported; dx++)
                         for (int dy = -4; dy <= 4 && !supported; dy++)
                             for (int dz = -4; dz <= 4 && !supported; dz++)
-                                if (mod.Trees.IsLog(ba.GetBlock(x + dx, y + dy, z + dz))) supported = true;
+                                if (mod.Trees!.IsLog(ba.GetBlock(new BlockPos(x + dx, y + dy, z + dz)))) supported = true;
                     if (!supported) floating++;
                 }
         int seeds = tp.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path.StartsWith("treeseed-") == true).Sum(s => s.StackSize);

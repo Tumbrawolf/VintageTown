@@ -31,6 +31,16 @@ public static class ShedWork
         if ((Facing)b.Faces != Facing.East) yield return new BlockCoord(b.Area.X + 5, b.Level + 1, b.Area.Z + 3);
     }
 
+    /// <summary>A storage area the town marks itself, unless it is there already or a player took it away.</summary>
+    public static bool MarkStore(TownData town, BlockCoord first, BlockCoord last, string goods)
+    {
+        if (town.Refused.Contains(first) || town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Pos.Equals(first))) return false;
+        int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
+        town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = first, Area = id, Planned = true, Goods = goods });
+        town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = last, Area = id, Planned = true, Goods = goods });
+        return true;
+    }
+
     public static void Furnish(ICoreServerAPI api, TownData town)
     {
         if (Shed(api, town) is not { } b) return;
@@ -39,11 +49,8 @@ public static class ShedWork
         foreach (var (goods, x, z) in new[] { ("firewood", 1, 1), ("sticks", 4, 1), ("stones", 1, 5), ("planks", 4, 5) })
         {
             var first = new BlockCoord(b.Area.X + x, y, b.Area.Z + z);
-            if (town.Refused.Contains(first) || town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Pos.Equals(first))) continue;
-            int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
-            town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = first, Area = id, Planned = true, Goods = goods });
-            town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = new BlockCoord(first.X + 1, y, first.Z), Area = id, Planned = true, Goods = goods });
-            TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The storage shed has a place for {goods}.");
+            if (MarkStore(town, first, new BlockCoord(first.X + 1, y, first.Z), goods))
+                TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The storage shed has a place for {goods}.");
         }
     }
 }

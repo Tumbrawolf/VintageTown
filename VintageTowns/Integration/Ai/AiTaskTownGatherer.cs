@@ -144,7 +144,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
         {
             var cutter = TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s));
-            Mod.Gathering.Release(goal, npc.Id);
+            Mod!.Gathering!.Release(goal, npc.Id);
             goal = null;
             if (cutter == null) return Doing(NoWork("needs a knife or scythe from storage to cut grass, but there is none", Jobs.Gatherer), false);
             step = Step.FetchCutter;
@@ -522,7 +522,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         {
             // It could not be picked up: say why in the log, and leave it alone for a while rather than trying again every second
             string what = itemEntity is EntityItem ei ? $"{ei.Itemstack?.StackSize}x {ei.Itemstack?.Collectible?.Code}" : "gone";
-            string bag = string.Join(", ", tp.Carry!.Where(s => !s.Empty).Select(s => $"{s.StackSize}x {s.Itemstack.Collectible.Code}"));
+            string bag = string.Join(", ", tp.Carry!.Where(s => !s.Empty).Select(s => $"{s.StackSize}x {s.Itemstack!.Collectible.Code}"));
             double dist = itemEntity == null ? -1 : itemEntity.Pos.XYZ.DistanceTo(entity.Pos.XYZ);
             entity.Api.Logger.Notification("[VintageTowns] {0} could not pick up {1} at {2} (item {3}, {4:0.0} blocks away; bag: {5}). Leaving it for 5 minutes.",
                 entity.GetName(), g, g.Pos, what, dist, bag.Length == 0 ? "empty" : bag);

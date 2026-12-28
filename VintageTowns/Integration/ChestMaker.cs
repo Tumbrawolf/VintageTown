@@ -120,7 +120,7 @@ public static class ChestMaker
     /// <summary>Sets the chest down from the bag and makes it town storage. False when it could not go there.</summary>
     public static bool Place(ICoreServerAPI api, TownData town, ItemSlot slot, BlockCoord at)
     {
-        if (!IsBasket(slot.Itemstack) || slot.Itemstack.Block == null) return false;
+        if (!IsBasket(slot.Itemstack) || slot.Itemstack!.Block == null) return false;
         var ba = api.World.BlockAccessor;
         var pos = new BlockPos(at.X, at.Y, at.Z);
         var here = ba.GetBlock(pos);
