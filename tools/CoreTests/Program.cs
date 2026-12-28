@@ -764,6 +764,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
         && VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, full, 20).Count > 0);
 }
 
+{
+    var food = VintageTowns.Core.Building.Design.Food;
+    Check("the food building fits over the cellar, with a door and no beds", VintageTowns.Core.Building.Design.Of("food") == food && food.Across == VintageTowns.Core.Building.Cellar.Outline && food.Beds == 0 && food.Doors == 1);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

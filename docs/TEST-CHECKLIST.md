@@ -322,3 +322,8 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] Within half a minute a planned town has its own farm, digging and forestry areas (hold the surveyor's stick in manage mode to see them), clear of roads and lots
 - [ ] Farmers, diggers and woodcutters work them; sneak-clicking one with the stick takes it away for good
+
+## Food building
+
+- [ ] With the cellar dug, "Stake out the food building" puts stakes round it; floor, walls, door and roof go up and the hatch stays
+- [ ] When it is done a firewood storage area is inside, and townspeople still use the hatch from the middle of the room

@@ -157,6 +157,7 @@ public class SiteWork
         if (level != 0)
             foreach (var (x, z) in FloorPlan.Cells(AreaOf(site)))
             {
+                if (town.Cellar is { } k && x == k.X && z == k.Z) continue;   // the cellar hatch stays in the floor
                 total++;
                 var cell = Plan(x, z, level, out bool done);
                 if (cell == null) blocked++;

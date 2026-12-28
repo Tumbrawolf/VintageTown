@@ -28,6 +28,13 @@ public class Stakes
         }
         if (design == Design.Longhouse && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
             return $"{town.Name} already has a longhouse.";
+        if (design == Design.Food)
+        {
+            if (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)) return $"{town.Name} already has a food building.";
+            if (town.Cellar == null) return $"The food building goes over the cellar. Dig the cellar first.";
+            if (CellarWork.Next(ba, town).stage is not (CellarWork.Stage.Done or CellarWork.Stage.Container))
+                return $"The cellar is not dug yet: the food building goes up once it is. {CellarWork.Describe(api, town)}";
+        }
         if (town.Layout is not { Valid: true } data) return $"{town.Name} has no planned layout. Plan the town layout first.";
         var layout = TownLayout.FromData(data);
         var stake = api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-building"));
@@ -35,7 +42,14 @@ public class Stakes
 
         // Where it may go: the civic site for the longhouse; for a hut the small lots, then any other, nearest the square first
         var places = new List<(Rect area, Facing faces)>();
-        if (design == Design.Longhouse)
+        if (design == Design.Food)
+        {
+            var under = town.Cellar!.Value;
+            var area = new Rect(under.X - 1, under.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline);
+            var lot = layout.Lots.FirstOrDefault(l => l.Area.Contains(area.MidX, area.MidZ));
+            places.Add((area, lot?.Faces ?? Facing.South));
+        }
+        else if (design == Design.Longhouse)
         {
             if (layout.Civic is not { } civic) return $"{town.Name} has no civic site. Plan the town layout first.";
             places.Add((Footprint.Place(design, civic, layout.CivicFaces), layout.CivicFaces));
@@ -49,7 +63,7 @@ public class Stakes
             }
 
         var taken = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
-        if (town.Cellar is { } cellar) taken.Add(new Rect(cellar.X - 1, cellar.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
+        if (design != Design.Food && town.Cellar is { } cellar) taken.Add(new Rect(cellar.X - 1, cellar.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
         string why = "no lot is big enough";
         foreach (var (area, faces) in places)
         {
@@ -75,6 +89,7 @@ public class Stakes
                 Area = new RectData { X = area.X, Z = area.Z, Width = area.Width, Depth = area.Depth },
                 Faces = (int)faces,
                 Stakes = spots.Select(p => new BlockCoord(p.X, p.Y, p.Z)).ToList(),
+                Level = design == Design.Food ? town.Cellar!.Value.Y : 0,   // its floor is the cellar's ceiling
             };
             siteWork?.Invalidate(town);
             return Describe(town);

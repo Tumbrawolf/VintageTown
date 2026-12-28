@@ -7,6 +7,7 @@ using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
+using VintageTowns.Core;
 using VintageTowns.Core.Building;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Layout;
@@ -142,8 +143,39 @@ public static class CellarWork
     public static BlockCoord Beside(IBlockAccessor ba, TownData town)
     {
         var k = town.Cellar!.Value;
+        // Once the food building is staked over it, the middle of the room: inside the walls, clear of the hatch
+        if (FoodBuilding(town) != null) return new BlockCoord(k.X + 2, k.Y, k.Z + 2);
         int y = ba.GetTerrainMapheightAt(new BlockPos(k.X - 2, k.Y, k.Z));
         return new BlockCoord(k.X - 2, y, k.Z);
+    }
+
+    private static BuildSiteData? FoodBuilding(TownData town) =>
+        town.Built.Append(town.Site).FirstOrDefault(b => b?.Building == Design.Food.Key);
+
+    /// <summary>
+    /// Once the food building is up, the side away from the door becomes its firewood store: a storage area the town marks itself.
+    /// </summary>
+    public static void Furnish(ICoreServerAPI api, TownData town)
+    {
+        if (FoodBuilding(town) is not { Level: not 0 } b) return;
+        var r = new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth);
+        var faces = (Facing)b.Faces;
+        // The hatch is in the north-west corner of the room, so the row that would hold it starts one along
+        var (x1, z1, x2, z2) = faces switch
+        {
+            Facing.South => (r.X + 2, r.Z + 1, r.MaxX - 1, r.Z + 1),
+            Facing.North => (r.X + 1, r.MaxZ - 1, r.MaxX - 1, r.MaxZ - 1),
+            Facing.East => (r.X + 1, r.Z + 2, r.X + 1, r.MaxZ - 1),
+            _ => (r.MaxX - 1, r.Z + 1, r.MaxX - 1, r.MaxZ - 1),
+        };
+        var first = new BlockCoord(x1, b.Level + 1, z1);
+        if (town.Refused.Contains(first) || town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Pos.Equals(first))) return;
+        if (api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(r.MidX, b.Level, r.MidZ)) == null) return;
+        if (b == town.Site && api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.HasWork(town) != false) return;
+        int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
+        town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = first, Area = id, Planned = true, Goods = "firewood" });
+        town.Markers.Add(new WorkMarker { Job = WorkAreas.Storage, Pos = new BlockCoord(x2, b.Level + 1, z2), Area = id, Planned = true, Goods = "firewood" });
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, "The food building has its firewood store.");
     }
 
     /// <summary>Lifts the hay off the hatch while something is handed in or out; it goes back a moment later. A trapdoor stays shut.</summary>

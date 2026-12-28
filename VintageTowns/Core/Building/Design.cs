@@ -12,7 +12,10 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
     /// <summary>A hut for a family: 5 by 5 inside, one door, 4 beds (BUILDER.md section 2).</summary>
     public static readonly Design Hut = new("hut", "hut", 7, 7, 1, new[] { 1, 5 });
 
-    public static Design Of(string key) => key == Hut.Key ? Hut : Longhouse;
+    /// <summary>The food building that stands over the cellar (decision 427): the cellar's outline, one door, no beds.</summary>
+    public static readonly Design Food = new("food", "food building", Cellar.Outline, Cellar.Outline, 1, System.Array.Empty<int>());
+
+    public static Design Of(string key) => key == Hut.Key ? Hut : key == Food.Key ? Food : Longhouse;
 
     /// <summary>A bed against each long side at every place along.</summary>
     public int Beds => BedsAlong.Length * 2;
