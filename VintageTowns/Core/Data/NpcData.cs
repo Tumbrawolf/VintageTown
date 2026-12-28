@@ -108,12 +108,29 @@ public class NpcData
 
     [ProtoMember(29)] public int BackOnDayPlusOne { get; set; }
 
+    /// <summary>The trip they are on, so a restart does not end it (decision 460).</summary>
+    [ProtoMember(30)] public TripData? Trip { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 
     /// <summary>The need that work answers, for display.</summary>
     [ProtoMember(20)]
     public string DutyNeed { get; set; } = "";
+}
+
+/// <summary>An explorer's trip: the way out, the way walked, and what has been seen and not yet told.</summary>
+[ProtoContract]
+public class TripData
+{
+    [ProtoMember(1)] public List<BlockCoord> Trail { get; set; } = new();
+    [ProtoMember(2)] public List<BlockCoord> Route { get; set; } = new();
+    [ProtoMember(3)] public int Leg { get; set; }
+    [ProtoMember(4)] public bool Homeward { get; set; }
+    [ProtoMember(5)] public List<TownFind> Seen { get; set; } = new();
+    /// <summary>The trace a prospector is checking; no kind = none.</summary>
+    [ProtoMember(6)] public string AimKind { get; set; } = "";
+    [ProtoMember(7)] public BlockCoord Aim { get; set; }
 }
 
 /// <summary>Something that lifted or lowered a person's spirits, fading over time.</summary>

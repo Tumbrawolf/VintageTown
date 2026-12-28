@@ -923,3 +923,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 457 | Explorers hold their line: no idle strolls (which head for town) while away, and a leg that cannot be walked is tried to either side, then skipped; they give up after six misses in a row instead of two. |
 | 458 | A walking townsperson's gait is sent again every two seconds and restarted if it was dropped, so someone coming up on a far walker does not see them sliding. |
 | 459 | Land the town stops holding is only taken off the game's keep-loaded list; the game unloads it itself. Forcing the unload removed chunks under the player without saving them. |
+| 460 | An explorer's trip is saved with them (route, way walked, how far along, finds so far) and carries on after a restart instead of turning for home. |

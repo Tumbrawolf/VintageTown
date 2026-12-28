@@ -66,7 +66,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         {
             Where(npc);
             if (Needs.Hunger(npc, world.Calendar.TotalHours) >= 0.6 && TownFood.EatMeal(world, Person.Carry, npc, entity, PerDay)) Person.SaveCarry();
-            if (trail.Count == 0) Resume(town, npc);
+            if (trail.Count == 0 && !Restore(town, npc)) Resume(town, npc);
             if (!homeward && ShouldTurnBack(npc, hour)) TurnBack();
             if (Forage(npc)) return Why($"picking food at {target}", true);
         }
@@ -118,7 +118,33 @@ public class AiTaskTownExplorer : AiTaskTownBase
         Where(npc);
     }
 
-    /// <summary>After a restart the trip is forgotten: walk home in a straight line.</summary>
+    /// <summary>Notes the trip with the townsperson, to be saved with the town.</summary>
+    private void Keep(NpcData npc)
+    {
+        if (!npc.Away || trail.Count == 0) return;
+        npc.Trip = new TripData
+        {
+            Trail = trail.ToList(), Route = route.Select(p => new BlockCoord(p.x, Unknown, p.z)).ToList(), Leg = leg, Homeward = homeward,
+            Seen = seen.ToList(), AimKind = aim?.Kind ?? "", Aim = aim?.Pos ?? default,
+        };
+    }
+
+    /// <summary>Takes up a saved trip where it was left; false when there is none.</summary>
+    private bool Restore(TownData town, NpcData npc)
+    {
+        if (npc.Trip is not { Trail.Count: > 0 } trip) return false;
+        trail = trip.Trail.ToList();
+        route = trip.Route.Select(p => (p.X, p.Z)).ToList();
+        leg = trip.Leg;
+        homeward = trip.Homeward;
+        seen.Clear();
+        seen.AddRange(trip.Seen);
+        aim = town.Finds.FirstOrDefault(f => f.Kind == trip.AimKind && f.Pos.Equals(trip.Aim));
+        waits = misses = 0;
+        return true;
+    }
+
+    /// <summary>A trip saved without its details: walk home in a straight line.</summary>
     private void Resume(TownData town, NpcData npc)
     {
         var c = town.Center;
@@ -161,6 +187,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
     {
         if (!homeward && (leg >= route.Count || misses >= MostMisses || waits > 20)) TurnBack();
         if (homeward && leg < 0) { Report(town, npc); return false; }
+        Keep(npc);
         var (x, z) = homeward ? (trail[leg].X, trail[leg].Z) : route[leg];
         npc.AheadX = x;
         npc.AheadZ = z;
@@ -229,6 +256,13 @@ public class AiTaskTownExplorer : AiTaskTownBase
             return false;
         }
         if (!reached) return true;
+        Arrive(m.town, m.npc);
+        Keep(m.npc);
+        return false;
+    }
+
+    private void Arrive(TownData town, NpcData npc)
+    {
         switch (errand)
         {
             case Errand.Forage:
@@ -238,10 +272,10 @@ public class AiTaskTownExplorer : AiTaskTownBase
                 Take();
                 break;
             case Errand.Unpack:
-                Store(m.town);
+                Store(town);
                 break;
             default:
-                Where(m.npc);
+                Where(npc);
                 if (homeward) leg--;
                 else
                 {
@@ -252,7 +286,6 @@ public class AiTaskTownExplorer : AiTaskTownBase
                 }
                 break;
         }
-        return false;
     }
 
     /// <summary>Out of food on the road: ripe berries or a mushroom that is safe to eat, close by. True while there is one to walk to.</summary>
@@ -388,6 +421,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
             $"{entity.GetName()} came back: " + (kinds.Count == 0 ? "found nothing of note." : $"saw {string.Join(", ", kinds)} ({fresh} new place(s))."));
         world.Logger.Notification("[VintageTowns] {0} is back from exploring with {1} find(s), {2} new", entity.GetName(), seen.Count, fresh);
         npc.Away = false;
+        npc.Trip = null;
         npc.BackOnDayPlusOne = (int)world.Calendar.TotalDays + 1;
         npc.PackedDays = 0;
         trail.Clear();
