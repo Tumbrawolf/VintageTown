@@ -87,6 +87,13 @@ public class GatherFinder
     /// </summary>
     public static void HarvestBerries(IWorldAccessor world, IBlockAccessor ba, BlockPos pos)
     {
+        var at = new Vec3d(pos.X + 0.5, pos.Y + 0.5, pos.Z + 0.5);
+        foreach (var stack in PickBerries(world, ba, pos)) world.SpawnItemEntity(stack, at);
+    }
+
+    /// <summary>The same, handing over the fruit instead of dropping it.</summary>
+    public static ItemStack[] PickBerries(IWorldAccessor world, IBlockAccessor ba, BlockPos pos)
+    {
         var be = ba.GetBlockEntity(pos);
         var bh = be?.GetBehavior<BEBehaviorFruitingBush>() ?? throw new InvalidOperationException("no fruiting bush here");
         ItemStack[]? drops = null;
@@ -97,11 +104,10 @@ public class GatherFinder
             var fruit = world.GetItem(new AssetLocation("game:fruit-" + type));
             if (fruit != null) drops = new[] { new ItemStack(fruit, 3) };
         }
-        var at = new Vec3d(pos.X + 0.5, pos.Y + 0.5, pos.Z + 0.5);
-        foreach (var stack in drops ?? Array.Empty<ItemStack>()) world.SpawnItemEntity(stack, at);
         typeof(BEBehaviorFruitingBush).GetMethod("setGrowthState", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
             ?.Invoke(bh, new object[] { EnumFruitingBushGrowthState.Mature });
         be!.MarkDirty(true);
+        return drops ?? Array.Empty<ItemStack>();
     }
 
     /// <summary>Whether the target is still worth going for (ripe, not yet taken).</summary>

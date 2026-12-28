@@ -432,3 +432,9 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] A dig area dug out to its floor: the markers come up; a large soil one is tilled and sown by farmers
 - [ ] A small one gets storage areas inside and a hay cover laid from the edge inward, with the ladders left open
 - [ ] The town marks a new digging area
+
+## Traces and foraging
+
+- [ ] A scout returns reporting traces where loose nuggets lie; the finds list says "not checked yet"
+- [ ] The next prospector trip walks to it, and the record says ore confirmed or not
+- [ ] Away with no food, a scout or prospector picks berries or mushrooms and eats

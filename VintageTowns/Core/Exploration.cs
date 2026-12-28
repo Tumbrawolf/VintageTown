@@ -47,15 +47,44 @@ public static class Exploration
         if (path.StartsWith("log-resin")) return "a resin tree";
         if (path.StartsWith("crop-")) return "wild crops";
         if (path.StartsWith("looseflints")) return "flint";
+        var parts = path.Split('-');
+        if (parts.Length > 1 && parts[0] == "looseores") return parts[1] + Trace;   // a sign of ore, for a prospector to check
         return null;
     }
+
+    private const string Trace = " traces";
+
+    /// <summary>The ore a trace hints at, or null when this find is not a trace.</summary>
+    public static string? TraceMetal(string kind) => kind.EndsWith(Trace) ? kind[..^Trace.Length] : null;
+
+    /// <summary>The nearest trace nobody has checked yet, within reach of this trip.</summary>
+    public static TownFind? NextTrace(IEnumerable<TownFind> known, BlockCoord centre, int reach)
+    {
+        double Away(TownFind f) => Math.Sqrt(Math.Pow(f.Pos.X - centre.X, 2) + Math.Pow(f.Pos.Z - centre.Z, 2));
+        return known.Where(f => !f.Checked && TraceMetal(f.Kind) != null && Away(f) <= reach).OrderBy(Away).FirstOrDefault();
+    }
+
+    /// <summary>Whether ore of the trace's kind was seen in the rock near it.</summary>
+    public static bool Confirms(TownFind trace, IEnumerable<TownFind> seen) =>
+        seen.Any(s => s.Kind == TraceMetal(trace.Kind) + " ore" && Math.Abs(s.Pos.X - trace.Pos.X) <= SameSpot && Math.Abs(s.Pos.Z - trace.Pos.Z) <= SameSpot);
+
+    /// <summary>Legs straight to a place.</summary>
+    public static List<(int x, int z)> RouteTo(int centreX, int centreZ, int x, int z)
+    {
+        double dx = x - centreX, dz = z - centreZ;
+        int legs = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(dx * dx + dz * dz) / LegLength));
+        return Enumerable.Range(1, legs).Select(i => (centreX + (int)Math.Round(dx * i / legs), centreZ + (int)Math.Round(dz * i / legs))).ToList();
+    }
+
+    /// <summary>How far out a trip with this much food goes to look at one place.</summary>
+    public static int Reach(int days) => days > 1 ? Math.Min(FurthestOut, 220 * days + 96) : 360;
 
     /// <summary>What a prospector notes a block as: ore in the rock, or the loose nuggets that lie over it.</summary>
     public static string? ProspectorNotes(string path)
     {
         var parts = path.Split('-');
         if (parts.Length < 2) return null;
-        if (parts[0] == "looseores") return parts[1] + " (nuggets on the ground)";
+        if (parts[0] == "looseores") return parts[1] + Trace;
         if (parts[0] != "ore") return null;
         return Grades.Contains(parts[1]) ? parts.Length > 2 ? parts[2] + " ore" : null : parts[1] + " ore";
     }
@@ -81,7 +110,8 @@ public static class Exploration
         var lines = town.Finds.OrderBy(f => f.Kind).Select(f =>
         {
             int dx = f.Pos.X - town.Center.X, dz = f.Pos.Z - town.Center.Z;
-            return $"  {f.Kind}: {f.Count} at {f.Pos} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)}), day {(int)f.Day}";
+            return $"  {f.Kind}: {f.Count} at {f.Pos} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)}), day {(int)f.Day}"
+                + (TraceMetal(f.Kind) == null ? "" : !f.Checked ? ", not checked yet" : Confirms(f, town.Finds) ? ", ore confirmed" : ", no ore found under it");
         });
         return $"What {town.Name} knows of the land round it:\n" + string.Join("\n", lines);
     }

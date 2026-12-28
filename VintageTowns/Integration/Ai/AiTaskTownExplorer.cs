@@ -22,7 +22,13 @@ public class AiTaskTownExplorer : AiTaskTownBase
     /// <summary>Days of food the town holds before anyone takes several away with them.</summary>
     private const double FoodDaysToPack = 10;
 
-    private enum Errand { Walk, Pack, Unpack }
+    private enum Errand { Walk, Pack, Unpack, Forage }
+
+    // Food picked on the way once the pack is empty, and the trace a prospector has gone to check (decision 451)
+    private bool foraging;
+    private BlockPos? bite;
+    private readonly HashSet<BlockPos> passed = new();
+    private TownFind? aim;
 
     private readonly double bedtimeHour, wakeHour;
 
@@ -62,6 +68,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
             if (Needs.Hunger(npc, world.Calendar.TotalHours) >= 0.6 && TownFood.EatMeal(world, Person.Carry, npc, entity, PerDay)) Person.SaveCarry();
             if (trail.Count == 0) Resume(town, npc);
             if (!homeward && ShouldTurnBack(npc, hour)) TurnBack();
+            if (Forage(npc)) return Why($"picking food at {target}", true);
         }
         else
         {
@@ -99,6 +106,10 @@ public class AiTaskTownExplorer : AiTaskTownBase
         npc.AwaySince = world.Calendar.TotalDays;
         npc.Away = true;
         route = Exploration.Route(town.Center.X, town.Center.Z, town.Trips++, npc.PackedDays);
+        aim = JobToday(npc) == Jobs.Prospector ? Exploration.NextTrace(town.Finds, town.Center, Exploration.Reach(npc.PackedDays)) : null;
+        if (aim != null) route = Exploration.RouteTo(town.Center.X, town.Center.Z, aim.Pos.X, aim.Pos.Z);
+        passed.Clear();
+        foraging = false;
         trail = new() { town.Center };
         seen.Clear();
         leg = misses = waits = 0;
@@ -113,6 +124,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         double dx = entity.Pos.X - c.X, dz = entity.Pos.Z - c.Z;
         int steps = Math.Max(1, (int)(Math.Sqrt(dx * dx + dz * dz) / Exploration.LegLength));
         trail = new() { c };
+        aim = null;
         for (int i = 1; i < steps; i++) trail.Add(new BlockCoord(c.X + (int)(dx * i / steps), Unknown, c.Z + (int)(dz * i / steps)));
         trail.Add(new BlockCoord((int)entity.Pos.X, (int)entity.Pos.Y, (int)entity.Pos.Z));
         homeward = true;
@@ -202,7 +214,8 @@ public class AiTaskTownExplorer : AiTaskTownBase
         if (Membership() is not { } m) return false;
         if (failed || world.ElapsedMilliseconds - legStarted > LegMs)
         {
-            if (errand == Errand.Pack) packTries++;
+            if (errand == Errand.Forage) { if (bite != null) passed.Add(bite); }
+            else if (errand == Errand.Pack) packTries++;
             else if (errand == Errand.Unpack) unpack = false;
             else if (homeward) leg--;                 // skip that point and make for the one before
             else if (++misses < 2) leg++;
@@ -211,6 +224,9 @@ public class AiTaskTownExplorer : AiTaskTownBase
         if (!reached) return true;
         switch (errand)
         {
+            case Errand.Forage:
+                Pick();
+                break;
             case Errand.Pack:
                 Take();
                 break;
@@ -230,6 +246,64 @@ public class AiTaskTownExplorer : AiTaskTownBase
                 break;
         }
         return false;
+    }
+
+    /// <summary>Out of food on the road: ripe berries or a mushroom that is safe to eat, close by. True while there is one to walk to.</summary>
+    private bool Forage(NpcData npc)
+    {
+        if (Packed() <= 0 && Needs.Hunger(npc, world.Calendar.TotalHours) >= 0.6) foraging = true;
+        if (!foraging) return false;
+        if (Packed() >= PerDay / 2 || Person!.Carry!.All(s => !s.Empty)) return foraging = false;
+        var ba = world.BlockAccessor;
+        var at = entity.Pos.AsBlockPos;
+        var found = new List<BlockPos>();
+        ba.WalkBlocks(new BlockPos(at.X - 16, Math.Max(1, at.Y - 4), at.Z - 16), new BlockPos(at.X + 16, at.Y + 6, at.Z + 16), (block, x, y, z) =>
+        {
+            if (block.Id == 0 || block.Code?.Path is not { } path) return;
+            if (path.StartsWith("fruitingbush") || path.StartsWith("mushroom-") && TownFood.Satiety(world, new ItemStack(block), entity) > 0)
+                found.Add(new BlockPos(x, y, z));
+        });
+        foreach (var p in found.OrderBy(p => p.DistanceSqTo(at.X, at.Y, at.Z)))
+        {
+            if (passed.Contains(p) || ba.GetBlock(p).Code.Path.StartsWith("fruitingbush") && !GatherFinder.BushIsRipe(ba, p, Hand, entity)) continue;
+            if (Ground(p.X, p.Z) is not { } stand || Math.Abs(stand.Y - p.Y) > 2) { passed.Add(p); continue; }
+            bite = p;
+            target = stand;
+            errand = Errand.Forage;
+            return true;
+        }
+        return false;
+    }
+
+    private ItemSlot Hand => Person?.RightHandItemSlot ?? new DummySlot();
+
+    private void Pick()
+    {
+        if (bite is not { } p || Person?.Carry is not { } bag) return;
+        passed.Add(p);
+        var ba = world.BlockAccessor;
+        var block = ba.GetBlock(p);
+        ItemStack[] drops = Array.Empty<ItemStack>();
+        try
+        {
+            if (block.Code.Path.StartsWith("fruitingbush"))
+            {
+                if (GatherFinder.BushIsRipe(ba, p, Hand, entity)) drops = GatherFinder.PickBerries(world, ba, p);
+            }
+            else if (block.Code.Path.StartsWith("mushroom-"))
+            {
+                drops = new[] { new ItemStack(block) };
+                ba.SetBlock(0, p);
+            }
+        }
+        catch (Exception e) { world.Logger.Warning("[VintageTowns] Foraging failed at {0}: {1}", p, e.Message); }
+        foreach (var stack in drops)
+        {
+            var from = new DummySlot(stack);
+            foreach (var slot in bag)
+                if (!from.Empty) from.TryPutInto(world, slot, from.StackSize);
+        }
+        Person.SaveCarry();
     }
 
     /// <summary>Takes food from the chest until the pack holds enough.</summary>
@@ -294,6 +368,14 @@ public class AiTaskTownExplorer : AiTaskTownBase
     private void Report(TownData town, NpcData npc)
     {
         int fresh = seen.Count(f => Exploration.Learn(town.Finds, f));
+        if (aim != null && trail.Any(t => Math.Abs(t.X - aim.Pos.X) <= Look && Math.Abs(t.Z - aim.Pos.Z) <= Look))
+        {
+            aim.Checked = true;
+            TownRegistry.Record(town, world.Calendar.TotalDays, Exploration.Confirms(aim, seen)
+                ? $"{entity.GetName()} confirmed {Exploration.TraceMetal(aim.Kind)} ore under the traces."
+                : $"{entity.GetName()} found no {Exploration.TraceMetal(aim.Kind)} ore under the traces.");
+        }
+        aim = null;
         var kinds = seen.Select(f => f.Kind).Distinct().ToList();
         TownRegistry.Record(town, world.Calendar.TotalDays,
             $"{entity.GetName()} came back: " + (kinds.Count == 0 ? "found nothing of note." : $"saw {string.Join(", ", kinds)} ({fresh} new place(s))."));

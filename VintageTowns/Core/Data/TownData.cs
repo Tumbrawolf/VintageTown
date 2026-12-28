@@ -161,6 +161,8 @@ public class TownFind
     [ProtoMember(2)] public BlockCoord Pos { get; set; }
     [ProtoMember(3)] public int Count { get; set; }
     [ProtoMember(4)] public double Day { get; set; }
+    /// <summary>For an ore trace: a prospector has been and looked (decision 451).</summary>
+    [ProtoMember(5)] public bool Checked { get; set; }
 }
 
 [ProtoContract]

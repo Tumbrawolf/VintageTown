@@ -815,7 +815,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var route = Exploration.Route(0, 0, 0);
     Check("the first trip walks north in legs of 24", route.Count == 11 && route[0] == (0, -24) && route[^1] == (0, -264) && Exploration.Route(0, 0, 2)[0] == (24, 0));
     Check("headings are named", Exploration.Heading(0, -10) == "north" && Exploration.Heading(10, 0) == "east" && Exploration.Heading(-7, 7) == "south-west");
-    Check("ore is noted from rock and from nuggets", Exploration.ProspectorNotes("ore-poor-nativecopper-granite") == "nativecopper ore" && Exploration.ProspectorNotes("ore-lignite-sandstone") == "lignite ore" && Exploration.ProspectorNotes("looseores-cassiterite-granite-free") == "cassiterite (nuggets on the ground)" && Exploration.ProspectorNotes("soil-low-none") == null);
+    Check("ore is noted from rock and from nuggets", Exploration.ProspectorNotes("ore-poor-nativecopper-granite") == "nativecopper ore" && Exploration.ProspectorNotes("ore-lignite-sandstone") == "lignite ore" && Exploration.ProspectorNotes("looseores-cassiterite-granite-free") == "cassiterite traces" && Exploration.ProspectorNotes("soil-low-none") == null);
     var known = new System.Collections.Generic.List<TownFind>();
     bool firstSight = Exploration.Learn(known, new TownFind { Kind = "clay", Pos = new BlockCoord(0, 0, 0), Count = 3 });
     bool secondSight = Exploration.Learn(known, new TownFind { Kind = "clay", Pos = new BlockCoord(10, 0, 5), Count = 8 });
@@ -852,6 +852,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a small or rocky one, or a town out of room, a store", PitPlan.Choose(5, 10, 0.9, false) == PitUse.Store && PitPlan.Choose(10, 10, 0.3, false) == PitUse.Store && PitPlan.Choose(10, 10, 0.9, true) == PitUse.Store);
     var cover = PitPlan.CoverOrder(0, 0, 4, 4).ToList();
     Check("a pit is covered from the edge inward", cover.Count == 25 && cover[^1] == (2, 2) && cover[0].x == 0);
+}
+
+{
+    var centre = new BlockCoord(0, 0, 0);
+    TownFind near = new() { Kind = "nativecopper traces", Pos = new BlockCoord(100, 0, 0) }, far = new() { Kind = "galena traces", Pos = new BlockCoord(500, 0, 0) };
+    Check("a scout notes loose nuggets as traces", Exploration.ScoutNotes("looseores-nativecopper-granite-free") == "nativecopper traces");
+    Check("a prospector goes to the nearest unchecked trace in reach", Exploration.NextTrace(new[] { far, near }, centre, 360) == near && Exploration.NextTrace(new[] { far }, centre, 360) == null);
+    Check("ore in the rock near it confirms a trace", Exploration.Confirms(near, new[] { new TownFind { Kind = "nativecopper ore", Pos = new BlockCoord(110, 0, 5) } }) && !Exploration.Confirms(near, new[] { new TownFind { Kind = "galena ore", Pos = near.Pos } }));
+    var to = Exploration.RouteTo(0, 0, 100, 0);
+    Check("the way to a trace ends on it", to.Count == 5 && to[^1] == (100, 0));
 }
 
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
