@@ -79,9 +79,9 @@ public class Piles
         if (town.Pile != null) return $"{town.Name} already has a pile (chest at {town.Pile.Chest}). Remove it first to move it.";
         var ba = api.World.BlockAccessor;
         (BlockPos chest, List<BlockCoord> cells)? spot = null;
-        if (!here && town.Site != null) spot = BesideSite(town, 2);
+        if (!here && town.Site != null) spot = BySite(town, 2);
         else if (!here && town.Layout is { Valid: true } ld && TownLayout.FromData(ld).Civic is { } civic)
-            spot = Lay(new BlockPos(civic.X - 3, 0, civic.Z + 1), 0, 1, new(), 2);
+            spot = RoadSpot(town, civic.MidX, civic.MidZ, 2) ?? Lay(new BlockPos(civic.X - 3, 0, civic.Z + 1), 0, 1, new(), 2);
         else spot = Lay(new BlockPos(near.X + 2, 0, near.Z), 1, 0, new(), 2);
         if (spot is not { } found) return "There is no free, flat ground there for the pile chest and two stacks.";
         if (api.World.GetBlock(new AssetLocation("game:chest-east")) is not { } chestBlock) return "No chest block in this game.";
@@ -103,11 +103,12 @@ public class Piles
     }
 
     /// <summary>A chest and at least <paramref name="need"/> stack cells in a line from <paramref name="origin"/>, off the keep-off ground.</summary>
-    private (BlockPos chest, List<BlockCoord> cells)? Lay(BlockPos origin, int dx, int dz, List<Rect> keepOff, int need)
+    private (BlockPos chest, List<BlockCoord> cells)? Lay(BlockPos origin, int dx, int dz, List<Rect> keepOff, int need, bool offPaths = false)
     {
         var ba = api.World.BlockAccessor;
         if (ba.GetChunkAtBlockPos(origin) == null || keepOff.Any(r => r.Contains(origin.X, origin.Z))) return null;
         origin.Y = ba.GetTerrainMapheightAt(origin) + 1;
+        if (offPaths && Paved(ba, origin.DownCopy())) return null;
         if (!Clear(ba, origin) || !ba.GetBlock(origin.DownCopy()).SideSolid[BlockFacing.UP.Index]) return null;
         var cells = new List<BlockCoord>();
         for (int i = 2; i <= 14 && cells.Count < WantedCells; i++)
@@ -117,24 +118,59 @@ public class Piles
             if (keepOff.Any(r => r.Contains(p.X, p.Z))) continue;
             p.Y = ba.GetTerrainMapheightAt(p) + 1;
             if (Math.Abs(p.Y - origin.Y) > 1 || !Clear(ba, p)) continue;
-            if (!ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
+            if (!ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index] || offPaths && Paved(ba, p.DownCopy())) continue;
             cells.Add(new BlockCoord(p.X, p.Y, p.Z));
         }
         return cells.Count < need ? null : (origin, cells);
+    }
+
+    private static bool Paved(IBlockAccessor ba, BlockPos p) =>
+        ba.GetBlock(p).Code?.Path is { } path && (path == "packeddirt" || path.StartsWith("stonepath"));
+
+    /// <summary>Ground the pile stays off: buildings, the site, the cellar and the square.</summary>
+    private static List<Rect> KeepOff(TownData town)
+    {
+        var keepOff = town.Built.Append(town.Site!).Where(b => b != null).Select(b => new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth)).ToList();
+        if (town.Cellar is { } k) keepOff.Add(new Rect(k.X - 1, k.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
+        if (town.Layout is { Valid: true } data) keepOff.Add(TownLayout.FromData(data).Square);
+        return keepOff;
+    }
+
+    /// <summary>
+    /// A place on the road's outer verge, as near (<paramref name="x"/>, <paramref name="z"/>) as there is one (decision 470). The
+    /// verges are never built on, so there is nearly always room; the outer row keeps off the paving and the torches.
+    /// </summary>
+    private (BlockPos chest, List<BlockCoord> cells)? RoadSpot(TownData town, int x, int z, int need)
+    {
+        if (town.Layout is not { Valid: true } data) return null;
+        var keepOff = KeepOff(town);
+        var starts = new List<(int x, int z, int dx, int dz)>();
+        foreach (var arm in TownLayout.FromData(data).RoadArms)
+        {
+            bool along = arm.Width >= arm.Depth;
+            if (along)
+                for (int a = arm.X; a <= arm.MaxX - 3; a++) { starts.Add((a, arm.Z, 1, 0)); starts.Add((a, arm.MaxZ, 1, 0)); }
+            else
+                for (int a = arm.Z; a <= arm.MaxZ - 3; a++) { starts.Add((arm.X, a, 0, 1)); starts.Add((arm.MaxX, a, 0, 1)); }
+        }
+        foreach (var s in starts.OrderBy(s => Math.Abs(s.x - x) + Math.Abs(s.z - z)))
+            if (Lay(new BlockPos(s.x, 0, s.z), s.dx, s.dz, keepOff, need, true) is { } found) return found;
+        return null;
+    }
+
+    /// <summary>The road first; along a side of the staked site where there is no road to use.</summary>
+    private (BlockPos chest, List<BlockCoord> cells)? BySite(TownData town, int need)
+    {
+        var a = town.Site!.Area;
+        return RoadSpot(town, a.X + a.Width / 2, a.Z + a.Depth / 2, need) ?? BesideSite(town, need);
     }
 
     /// <summary>A place for the pile along one side of the staked site: west first, then east, north and south.</summary>
     private (BlockPos chest, List<BlockCoord> cells)? BesideSite(TownData town, int need)
     {
         var a = town.Site!.Area;
-        var keepOff = town.Built.Append(town.Site!).Select(b => new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth)).ToList();
-        if (town.Cellar is { } k) keepOff.Add(new Rect(k.X - 1, k.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
-        if (town.Layout is { Valid: true } data)
-        {
-            var layout = TownLayout.FromData(data);
-            keepOff.AddRange(layout.RoadArms);
-            keepOff.Add(layout.Square);
-        }
+        var keepOff = KeepOff(town);
+        if (town.Layout is { Valid: true } data) keepOff.AddRange(TownLayout.FromData(data).RoadArms);
         foreach (int out_ in new[] { 3, 4, 5 })
             foreach (var (x, z, dx, dz) in new[]
             {
@@ -158,11 +194,8 @@ public class Piles
         var ba = api.World.BlockAccessor;
         if (ba.GetChunkAtBlockPos(Pos(pile.Chest)) == null || ba.GetChunkAtBlockPos(new BlockPos(site.Area.X, pile.Chest.Y, site.Area.Z)) == null) return;
 
-        int dx = pile.Chest.X - (site.Area.X + site.Area.Width / 2), dz = pile.Chest.Z - (site.Area.Z + site.Area.Depth / 2);
-        if (Math.Abs(dx) <= site.Area.Width / 2 + 6 && Math.Abs(dz) <= site.Area.Depth / 2 + 6) { Note(town); planCache.Clear(); return; }   // already beside it
-
         var full = pile.Cells.Where(c => GroundStacks.Slot(ba, Pos(c)) != null).ToList();
-        if (BesideSite(town, Math.Max(2, full.Count)) is not { } spot
+        if (BySite(town, Math.Max(2, full.Count)) is not { } spot
             || api.World.GetBlock(new AssetLocation("game:chest-east")) is not { } chestBlock)
         {
             string key = town.Id + site.Area.X + "," + site.Area.Z;
@@ -170,6 +203,9 @@ public class Piles
             complained = key;
             return;
         }
+        // Not worth moving for a few blocks
+        int Away(int x, int z) => Math.Abs(x - (site.Area.X + site.Area.Width / 2)) + Math.Abs(z - (site.Area.Z + site.Area.Depth / 2));
+        if (Away(pile.Chest.X, pile.Chest.Z) <= Away(spot.chest.X, spot.chest.Z) + 8) { Note(town); planCache.Clear(); return; }
 
         ba.SetBlock(chestBlock.BlockId, spot.chest);
         var moved = new BlockCoord(spot.chest.X, spot.chest.Y, spot.chest.Z);
