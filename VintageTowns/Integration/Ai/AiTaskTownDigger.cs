@@ -21,11 +21,11 @@ public class AiTaskTownDigger : AiTaskTownBase
     private enum Step { Deliver, Dig, FetchShovel, FetchLadders, FetchEarth, Pave }
 
     /// <summary>Packed earth the digger carries to lay the road (decision 398).</summary>
-    private const int EarthCarried = 32;
+    private const int EarthCarried = 64;
     private BlockPos? paveCell;
 
     /// <summary>Ladders the digger carries to hang in its pit (decision 395); they are not put back in storage with the soil.</summary>
-    private const int LaddersCarried = 9;
+    private const int LaddersCarried = 18;
 
     private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp, bool keepEarth = false) =>
         tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));

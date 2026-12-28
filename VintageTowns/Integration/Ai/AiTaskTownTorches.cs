@@ -13,7 +13,7 @@ public class AiTaskTownTorches : AiTaskTownBase
 {
     public const string Code = "vintagetowns-torches";
     private const double FromHour = 12, ToHour = 20;
-    private const int Load = 8;
+    private const int Load = 16;
 
     private bool fetching;
     private BlockCoord target;

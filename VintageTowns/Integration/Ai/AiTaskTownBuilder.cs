@@ -21,7 +21,7 @@ namespace VintageTowns.Integration.Ai;
 public class AiTaskTownBuilder : AiTaskTownBase
 {
     public const string Code = "vintagetowns-builder";
-    private const int EarthCarried = 24;
+    private const int EarthCarried = 48;
 
     private enum Step { Deliver, FetchEarth, FetchSoil, Pack, Lay, Fetch, Make, Wall, Door, Roof, Bed, Scaffold, Unscaffold }
 
