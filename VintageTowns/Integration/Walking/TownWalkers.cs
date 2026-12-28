@@ -739,6 +739,8 @@ public class TownWalkers
             Log($"#{e.EntityId} STUCK REPORT: at {p.X:0.00},{p.Y:0.00},{p.Z:0.00} (cell {px},{py},{pz}), onGround {e.OnGround}, heading for {step.Pos} ({step.Move}), step {w.Index}/{w.Path.Steps.Count - 1}");
             Log($"   here  {Surroundings(px, pz, py)}");
             Log($"   target {Surroundings(step.Pos.X, step.Pos.Z, step.Pos.Y)}");
+            var near = api.World.GetEntitiesAround(p.XYZ, 1.5f, 2f, o => o != e);
+            Log($"   body forward {e.Controls.Forward}, motion {p.Motion.X:0.000},{p.Motion.Z:0.000}, walled {e.CollidedHorizontally}, state {e.State}, near: {string.Join(", ", near.Select(o => o.Code?.Path))}");
         }
         w.LastMoveMs = api.World.ElapsedMilliseconds;
         w.LastPos = e.Pos.XYZ.Clone();

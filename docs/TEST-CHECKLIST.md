@@ -405,3 +405,7 @@ decides whether the planner is ready to start handing out jobs.
 ## Doorways
 
 - [ ] Several townspeople going through one door walk past each other without queuing
+
+## Builder reach
+
+- [ ] The builder places several blocks from one spot, without jumping about, and the roof goes on from the ground

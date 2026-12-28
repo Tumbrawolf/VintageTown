@@ -291,10 +291,24 @@ public class AiTaskTownBuilder : AiTaskTownBase
         working = false;
         workTime = 0;
         if (step is Step.Pack or Step.Make) { reached = true; failed = false; return; }
-        WalkTo(target, step is Step.Wall or Step.Door or Step.Roof or Step.Bed ? 0.4f : 1.6f);   // building wants the spot itself, not somewhere near it
+        if (Placing && InReach()) { reached = true; failed = false; return; }   // near enough to build from here (decision 444)
+        WalkTo(target, Placing ? 0.4f : 1.6f);   // building wants the spot itself, not somewhere near it
     }
 
     private bool Arrived(double within) => reached || target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) <= within * within;
+
+    /// <summary>How far a builder can place a wall, door, roof or bed piece from: enough to do the roof from the ground with no scaffold.</summary>
+    private const double Reach = 4.5;
+
+    private bool Placing => step is Step.Wall or Step.Door or Step.Roof or Step.Bed;
+
+    /// <summary>Close enough to the block being placed, and not standing where it goes.</summary>
+    private bool InReach()
+    {
+        if (wall == null) return false;
+        double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z, dy = wall.Y - entity.Pos.Y;
+        return dx * dx + dz * dz <= Reach * Reach && dy > -2 && dy < 6 && Mod?.SiteWork?.Occupied(wall) == false;
+    }
 
     private void Work()
     {
@@ -376,20 +390,18 @@ public class AiTaskTownBuilder : AiTaskTownBase
             case Step.Bed:
             {
                 if (wall == null) return false;
-                // Only from the spot outside, and never while standing where the block goes (that looped: the block was refused, then picked again)
+                // From anywhere within reach, but never while standing where the block goes (that looped: refused, then picked again)
                 if (!working)
                 {
-                    double dx = target.X + 0.5 - entity.Pos.X, dz = target.Z + 0.5 - entity.Pos.Z;
-                    bool near = dx * dx + dz * dz <= 1.1 * 1.1 && System.Math.Abs(entity.Pos.Y - target.Y) < 0.6;
-                    if (!reached && !near) return true;
-                    // The walker stops a little short, with a shoulder still where the block goes: step to the middle of the spot
-                    if (near) entity.TeleportToDouble(target.X + 0.5, entity.Pos.Y, target.Z + 0.5);
-                    if (!near || Mod?.SiteWork?.Occupied(wall, near ? entity : null) != false)
+                    bool within = InReach();
+                    if (!within && !reached) return true;
+                    if (!within)
                     {
                         Mod?.SiteWork?.Skip(wall);
-                        Doing(near ? "someone is in the way; trying again shortly" : "could not get to a good spot; trying another block", false);
+                        Doing(Mod?.SiteWork?.Occupied(wall) == true ? "someone is in the way; trying again shortly" : "could not get to a good spot; trying another block", false);
                         return false;
                     }
+                    Mod?.Walkers?.Cancel(entity);
                 }
                 Work();
                 workTime += dt * pace;
@@ -410,7 +422,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
             {
                 if (cell == null) return false;
                 double fx = cell.Pos.X + 0.5 - entity.Pos.X, fz = cell.Pos.Z + 0.5 - entity.Pos.Z;   // beside the column, however deep its foundation
-                if (!working && !((reached || fx * fx + fz * fz <= 2.6 * 2.6) && System.Math.Abs(entity.Pos.Y - cell.Ground - 1) <= Grounds.Foundation + 1)) return true;
+                if (!working && !((reached || fx * fx + fz * fz <= Reach * Reach) && System.Math.Abs(entity.Pos.Y - cell.Ground - 1) <= Grounds.Foundation + 1)) return true;
                 Work();
                 workTime += dt * pace;
                 if (workTime < workSeconds) return true;
