@@ -426,3 +426,9 @@ decides whether the planner is ready to start handing out jobs.
 ## Weeding
 
 - [ ] Farmers with nothing else to do clear grass from empty tilled plots
+
+## Used-up pits
+
+- [ ] A dig area dug out to its floor: the markers come up; a large soil one is tilled and sown by farmers
+- [ ] A small one gets storage areas inside and a hay cover laid from the edge inward, with the ladders left open
+- [ ] The town marks a new digging area

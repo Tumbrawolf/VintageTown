@@ -122,6 +122,10 @@ public class TownData
     [ProtoMember(33)]
     public int Trips { get; set; }
 
+    /// <summary>Old dig pits made into stores, which are to have a cover over them (decision 449).</summary>
+    [ProtoMember(34)]
+    public List<PitStoreData> PitStores { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
@@ -213,4 +217,16 @@ public struct BlockCoord
     public static int MapOffsetX, MapOffsetZ;
 
     public override string ToString() => $"{X - MapOffsetX}, {Y}, {Z - MapOffsetZ}";
+}
+
+/// <summary>A pit used as a store: its sides, and the height of the cover (level with the ground round it).</summary>
+[ProtoContract]
+public class PitStoreData
+{
+    [ProtoMember(1)] public int MinX { get; set; }
+    [ProtoMember(2)] public int MinZ { get; set; }
+    [ProtoMember(3)] public int MaxX { get; set; }
+    [ProtoMember(4)] public int MaxZ { get; set; }
+    [ProtoMember(5)] public int RimY { get; set; }
+    [ProtoMember(6)] public int FloorY { get; set; }
 }

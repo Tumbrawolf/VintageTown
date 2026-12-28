@@ -847,6 +847,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("and on alternate road verges", spots.Where(s => s.x > 24).Select(s => s.z).SequenceEqual(new[] { 10, 14, 10 }));
 }
 
+{
+    Check("a big soil pit becomes a field", PitPlan.Choose(10, 10, 0.9, false) == PitUse.Farm);
+    Check("a small or rocky one, or a town out of room, a store", PitPlan.Choose(5, 10, 0.9, false) == PitUse.Store && PitPlan.Choose(10, 10, 0.3, false) == PitUse.Store && PitPlan.Choose(10, 10, 0.9, true) == PitUse.Store);
+    var cover = PitPlan.CoverOrder(0, 0, 4, 4).ToList();
+    Check("a pit is covered from the edge inward", cover.Count == 25 && cover[^1] == (2, 2) && cover[0].x == 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

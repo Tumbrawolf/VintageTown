@@ -58,6 +58,12 @@ public static class TorchWork
                 if (corners.Any(p => Burning(world, p))) continue;
                 if (corners.FirstOrDefault(p => CanStand(ba, p)) is { } free) dark.Add(free);
             }
+            // And one at the bottom of each pit store, or it is dark under its cover
+            foreach (var pit in town.PitStores)
+            {
+                var at = new BlockPos((pit.MinX + pit.MaxX) / 2, pit.FloorY + 1, (pit.MinZ + pit.MaxZ) / 2);
+                if (ba.GetChunkAtBlockPos(at) != null) Want(at);
+            }
         }
         cache[town.Id] = (now, dark);
         return dark;
