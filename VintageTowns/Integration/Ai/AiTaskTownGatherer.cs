@@ -189,7 +189,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
         Recipe? wanted = null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
-        var order = orders.For(town).FirstOrDefault(o => Recipes.Find(o.RecipeId) is { } r && TownCrafting.Doable(world, town, tp, r) != null);
+        var order = orders.For(town).FirstOrDefault(o => orders.Free(town, o, npc.Id, world.ElapsedMilliseconds)
+            && Recipes.Find(o.RecipeId) is { } r && TownCrafting.Doable(world, town, tp, r) != null);
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
         if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
         var doable = wanted == null ? null : TownCrafting.Doable(world, town, tp, wanted);
@@ -202,6 +203,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (wanted == null || doable == null) return null;
         crafting = doable;
         craftingOrder = doable.Id == orderId ? orderId : "";
+        if (orderId != "") orders.Claim(town, orderId, npc.Id, world.ElapsedMilliseconds);
         craftingForDuty = orderId == "" && wanted.Id == doable.Id;
 
         if (TownCrafting.Ready(tp, doable))
@@ -434,7 +436,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             var (ok, message) = TownCrafting.Craft(world, tp, crafting);
             if (ok)
             {
-                if (craftingOrder != "" && Membership()?.town is { } own) Mod?.CraftOrders?.Made(own, craftingOrder);
+                if (craftingOrder != "" && Membership() is { } own) Mod?.CraftOrders?.Made(own.town, craftingOrder, own.npc.Id);
                 deliverNext = true;
                 if (craftingForDuty) toolMadeDay = (int)world.Calendar.TotalDays;
             }

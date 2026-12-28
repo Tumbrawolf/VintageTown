@@ -370,8 +370,11 @@ public class RoadWork
         if (orders.For(town).Any(o => o.RecipeId.StartsWith("gate-") || o.RecipeId.StartsWith("fence-"))) return;
         var posts = PitFence.Missing(api.World.BlockAccessor, town, ids);
         if (posts.Count == 0) return;
-        bool gate = posts.Any(p => p.Gate) && Stored(town, PitFence.IsGate) < posts.Count(p => p.Gate);
-        int lacking = gate ? 1 : (posts.Count(p => !p.Gate) - Stored(town, PitFence.IsFence) + 7) / 8;
+        // Those just made are still in someone's bag
+        int Had(System.Func<ItemStack?, bool> match) => Stored(town, match) + api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
+            .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null).Sum(e => e.Carry!.Where(s => match(s.Itemstack)).Sum(s => s.StackSize));
+        bool gate = posts.Any(p => p.Gate) && Had(PitFence.IsGate) < posts.Count(p => p.Gate);
+        int lacking = gate ? 1 : (posts.Count(p => !p.Gate) - Had(PitFence.IsFence) + 7) / 8;
         if (lacking <= 0) return;
         var (wood, logs) = new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }
             .Select(w => (w, Stored(town, s => s?.Collectible?.Code?.ToString() == "game:log-placed-" + w + "-ud")))

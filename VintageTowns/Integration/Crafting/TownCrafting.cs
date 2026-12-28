@@ -28,8 +28,23 @@ public class CraftOrders
         if (existing != null) existing.Remaining += count; else list.Add(new CraftOrder { RecipeId = recipeId, Remaining = count });
     }
 
-    public void Made(TownData town, string recipeId)
+    // Who is on each order, and until when: an order for one thing is made by one person (decision 476)
+    private readonly Dictionary<(string town, string recipe), Dictionary<string, long>> makers = new();
+    private const long ClaimMs = 2 * 60_000;
+
+    /// <summary>Whether this person may work on the order: fewer others are at it than there are still to make.</summary>
+    public bool Free(TownData town, CraftOrder order, string npc, long now) =>
+        !makers.TryGetValue((town.Id, order.RecipeId), out var on) || on.Count(m => m.Key != npc && m.Value > now) < order.Remaining;
+
+    public void Claim(TownData town, string recipeId, string npc, long now)
     {
+        if (!makers.TryGetValue((town.Id, recipeId), out var on)) makers[(town.Id, recipeId)] = on = new();
+        on[npc] = now + ClaimMs;
+    }
+
+    public void Made(TownData town, string recipeId, string npc)
+    {
+        if (makers.TryGetValue((town.Id, recipeId), out var on)) on.Remove(npc);
         if (!byTown.TryGetValue(town.Id, out var list)) return;
         var o = list.FirstOrDefault(x => x.RecipeId == recipeId);
         if (o != null && --o.Remaining <= 0) list.Remove(o);
