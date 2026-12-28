@@ -225,7 +225,7 @@ public static class DevTest
             typeof(BEBehaviorFruitingBush).GetMethod("setGrowthState", BindingFlags.NonPublic | BindingFlags.Instance)
                 ?.Invoke(bushBh, new object[] { EnumFruitingBushGrowthState.Ripe });
             var who = town.Npcs.Count > 0 ? api.World.GetEntityById(town.Npcs[0].EntityId) : null;
-            ripeAtStart = who != null && GatherFinder.Harvestable(ba, bushPos)?.IsHarvestable(new DummySlot(), who) == true;
+            ripeAtStart = who != null && GatherFinder.BushIsRipe(ba, bushPos);
             api.Logger.Notification(Prefix + "Berry bush ripe: {0} (behaviour found: {1})", ripeAtStart, bushBh != null);
         }, 3000);
 
@@ -247,7 +247,7 @@ public static class DevTest
         {
             if (!ripeAtStart) return "test couldn't make the bush ripe";
             if (ba.GetBlock(bushPos).Id != bush.BlockId) return "the bush is gone";
-            return GatherFinder.Harvestable(ba, bushPos)?.IsHarvestable(new DummySlot(), gatherer!) == false ? null : "still ripe";
+            return !GatherFinder.BushIsRipe(ba, bushPos) ? null : "still ripe";
         }));
         checks.Add(("gather: reeds cut, root left", () => ba.GetBlock(reedsPos).Variant["state"] == "harvested" ? null : ba.GetBlock(reedsPos).Code?.Path ?? "air"));
         checks.Add(("gather: mushroom picked", () => ba.GetBlock(mushroomPos).Id == 0 ? null : ba.GetBlock(mushroomPos).Code?.Path));

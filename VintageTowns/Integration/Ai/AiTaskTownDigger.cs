@@ -260,6 +260,12 @@ public class AiTaskTownDigger : AiTaskTownBase
                 ? TownStorage.DepositWhereItBelongs(world, own, target, Deliverable(tp, Mod?.Roads?.HasWork(own) == true).ToList(), entity.Pos.XYZ)
                 : TownStorage.Deposit(world, target, tp.Carry);
             tp.SaveCarry();
+            if (moved == 0)
+            {
+                retryAfterMs = entity.World.ElapsedMilliseconds + 30_000;   // never straight back to a store that took nothing (decision 465)
+                world.Logger.Notification("[VintageTowns] {0} could put nothing away at {1}, carrying {2}", entity.GetName(), target,
+                    string.Join(", ", Deliverable(tp).Select(s => s.Itemstack!.Collectible.Code.ToString())));
+            }
             Doing($"delivered {moved} item(s) to storage at {target}", false);
             return false;
         }

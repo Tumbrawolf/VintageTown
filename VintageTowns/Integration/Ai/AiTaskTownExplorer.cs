@@ -305,7 +305,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         });
         foreach (var p in found.OrderBy(p => p.DistanceSqTo(at.X, at.Y, at.Z)))
         {
-            if (passed.Contains(p) || ba.GetBlock(p).Code.Path.StartsWith("fruitingbush") && !GatherFinder.BushIsRipe(ba, p, Hand, entity)) continue;
+            if (passed.Contains(p) || ba.GetBlock(p).Code.Path.StartsWith("fruitingbush") && !GatherFinder.BushIsRipe(ba, p)) continue;
             if (Ground(p.X, p.Z) is not { } stand || Math.Abs(stand.Y - p.Y) > 2) { passed.Add(p); continue; }
             bite = p;
             target = stand;
@@ -328,7 +328,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         {
             if (block.Code.Path.StartsWith("fruitingbush"))
             {
-                if (GatherFinder.BushIsRipe(ba, p, Hand, entity)) drops = GatherFinder.PickBerries(world, ba, p);
+                if (GatherFinder.BushIsRipe(ba, p)) drops = GatherFinder.PickBerries(world, ba, p);
             }
             else if (block.Code.Path.StartsWith("mushroom-"))
             {

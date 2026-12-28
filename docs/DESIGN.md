@@ -927,3 +927,5 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 461 | A pit's cover height comes from the ground round it, not only its digging markers, which can sit down in the hole. Covers already laid on a floor are taken back into storage. |
 | 462 | Townspeople open and close fence gates by activating them, the way the game does for a player. |
 | 463 | Every dug hole gets a rough-hewn fence two blocks out with one gate on the town side: logs, sticks and an axe, made when nothing is being built, gate first, laid by diggers. Roads are left open. |
+| 464 | A berry bush is ripe only when its growth state says so. The harvest check used before answered for cuttings, so a townsperson with a knife picked the same bush endlessly. |
+| 465 | A cellar store counts as having room only if a slot will take the goods, and a digger who could put nothing away waits before trying again. They had looped at the cellar, lifting and replacing its hay. |

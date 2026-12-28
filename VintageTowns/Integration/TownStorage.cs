@@ -49,7 +49,7 @@ public static class TownStorage
         bool keeps = town.Cellar != null && CellarWork.Keeps(world, source.Itemstack);
         if (keeps)
             foreach (var c in town.Storage.Where(c => CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
-                if (Inventory(world, c) is { } below && (below.GetBestSuitedSlot(source, null, null)?.slot != null || below.Any(s => s.Empty))) return c;
+                if (Inventory(world, c) is { } below && (below.GetBestSuitedSlot(source, null, null)?.slot != null || below.Any(s => s.Empty && s.CanTakeFrom(source)))) return c;   // an empty slot that refuses it is no room
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack) return stack;
         var code = source.Itemstack?.Collectible?.Code;

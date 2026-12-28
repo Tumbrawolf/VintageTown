@@ -67,19 +67,11 @@ public class GatherFinder
     }
 
     /// <summary>
-    /// Whether a berry bush has ripe fruit. The game's own <c>IsHarvestable</c> says no to townspeople for wild bushes that are
-    /// plainly ripe (seen in play), so we also read the bush's growth state directly.
+    /// Whether a berry bush has ripe fruit, read from its growth state (decision 464). The game's <c>IsHarvestable</c> is about taking
+    /// a cutting with a knife: it said yes to anyone holding one, and the same bush was picked over and over.
     /// </summary>
-    public static bool BushIsRipe(IBlockAccessor ba, BlockPos pos, ItemSlot hand, Entity gatherer)
-    {
-        try
-        {
-            var be = ba.GetBlockEntity(pos);
-            if (be?.GetBehavior<BEBehaviorFruitingBush>()?.BState?.Growthstate == EnumFruitingBushGrowthState.Ripe) return true;
-            return Harvestable(ba, pos)?.IsHarvestable(hand, gatherer) == true;
-        }
-        catch { return false; }
-    }
+    public static bool BushIsRipe(IBlockAccessor ba, BlockPos pos) =>
+        ba.GetBlockEntity(pos)?.GetBehavior<BEBehaviorFruitingBush>()?.BState?.Growthstate == EnumFruitingBushGrowthState.Ripe;
 
     /// <summary>
     /// Picks a bush ourselves: the game's own harvest call crashes for wild bushes when no player is involved.
@@ -96,6 +88,7 @@ public class GatherFinder
     {
         var be = ba.GetBlockEntity(pos);
         var bh = be?.GetBehavior<BEBehaviorFruitingBush>() ?? throw new InvalidOperationException("no fruiting bush here");
+        if (!BushIsRipe(ba, pos)) return Array.Empty<ItemStack>();
         ItemStack[]? drops = null;
         try { drops = bh.GetRipeDrops(null!); } catch { /* fall back below */ }
         if (drops == null || drops.Length == 0)
@@ -119,7 +112,7 @@ public class GatherFinder
             case GatherKind.Item:
                 return api.World.GetEntityById(t.EntityId) is EntityItem { Alive: true };
             case GatherKind.Berries:
-                return BushIsRipe(ba, t.Pos, hand, gatherer);
+                return BushIsRipe(ba, t.Pos);
             default:
                 return Kind(ba.GetBlock(t.Pos)) == t.Kind;
         }

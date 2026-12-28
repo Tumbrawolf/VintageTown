@@ -455,3 +455,5 @@ Walk up to an explorer far from town: they are animated (decision 458).
 Follow an explorer a long way out and stay behind them: the ground does not vanish (decision 459).
 Reopen the game with an explorer out: they carry on the same way (decision 460).
 The hay comes off the pit floor and a cover goes on at ground level (461). A fence with one gate goes up round each pit, and townspeople open the gate, pass and close it (462, 463). Needs logs, sticks and an axe.
+A gatherer picks a ripe bush once and moves on (decision 464).
+A digger with something the cellar will not take stores it elsewhere and does not loop at the hatch (decision 465).
