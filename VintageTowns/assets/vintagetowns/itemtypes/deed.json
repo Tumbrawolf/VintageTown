@@ -1,0 +1,10 @@
+{
+	"_comment": "Hands a player-built house to a town (decisions 75, 78).",
+	code: "deed",
+	class: "VintageTowns.ItemDeed",
+	maxStackSize: 8,
+	creativeinventory: { "general": ["*"] },
+	shape: { base: "game:item/stick" },
+	textures: { "oak": { base: "game:block/wood/planks/aged1" } },
+	guiTransform: { rotation: { x: -23, y: -45, z: 0 }, origin: { x: 0.5, y: 0.1, z: 0.5 }, scale: 2 }
+}

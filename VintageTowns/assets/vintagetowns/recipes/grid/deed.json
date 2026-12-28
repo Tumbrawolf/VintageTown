@@ -1,0 +1,11 @@
+{
+	ingredientPattern: "SG",
+	ingredients: {
+		"S": { type: "item", code: "game:stick" },
+		"G": { type: "item", code: "game:drygrass" }
+	},
+	width: 2,
+	height: 1,
+	shapeless: true,
+	output: { type: "item", code: "vintagetowns:deed" }
+}

@@ -5,6 +5,8 @@
 	"blockdesc-workmarker-farm": "Place two at opposite corners near a town: its farmers will level, till, plant and harvest that area. The field is level with the ground under the lower marker.",
 	"block-workmarker-gathering": "Gathering marker",
 	"blockdesc-workmarker-gathering": "Place two at opposite corners near a town: its gatherers will pick ripe berries, reeds, mushrooms, loose sticks, stones and flint, and items lying on the ground in that area.",
+	"item-deed": "House deed",
+	"itemdesc-deed": "Right-click inside a closed house you built, near a town: its beds and containers become the town's. Made from a stick and dry grass.",
 	"item-surveyorstick": "Surveyor's stick",
 	"itemdesc-surveyorstick": "Right-click two opposite corners near a town to mark an area; F picks the kind (forestry, farm, gathering, digging, storage). Sneak and right-click inside an area to take it away. In manage mode, right-click inside an area for its settings.",
 	"block-workmarker-storage": "Storage marker",

@@ -53,6 +53,49 @@ public class TownScanner
         return Scan(town);
     }
 
+    private const int MostRoom = 400;
+
+    /// <summary>The cells of the closed room round <paramref name="start"/>; null when it is open to the air or too big for a house.</summary>
+    private List<BlockPos>? RoomCells(BlockPos start)
+    {
+        if (RoomCheck.Check(new BlockCoord(start.X, start.Y, start.Z), Wall).enclosed != true) return null;
+        var cells = new List<BlockPos> { start.Copy() };
+        var seen = new HashSet<(int, int, int)> { (start.X, start.Y, start.Z) };
+        for (int i = 0; i < cells.Count; i++)
+            foreach (var face in BlockFacing.ALLFACES)
+            {
+                var next = cells[i].AddCopy(face);
+                if (seen.Contains((next.X, next.Y, next.Z))
+                    || Wall(new BlockCoord(cells[i].X, cells[i].Y, cells[i].Z), new BlockCoord(next.X, next.Y, next.Z)) != false) continue;
+                seen.Add((next.X, next.Y, next.Z));
+                cells.Add(next);
+                if (cells.Count > MostRoom) return null;
+            }
+        return cells;
+    }
+
+    /// <summary>Gives the town every bed and container in a player's house (a deed, decision 78).</summary>
+    public (string message, bool given) GiveHouse(TownData town, BlockPos clicked, BlockPos beside)
+    {
+        var cells = RoomCells(beside) ?? RoomCells(clicked.UpCopy()) ?? RoomCells(clicked);
+        if (cells == null) return ("The deed needs a closed house: walls, roof and a door, no bigger than a large room.", false);
+        int beds = 0, chests = 0;
+        foreach (var p in cells)
+        {
+            var block = api.World.BlockAccessor.GetBlock(p);
+            var pos = new BlockCoord(p.X, p.Y, p.Z);
+            if (town.Owned.Contains(pos)) continue;
+            if (ids.IsBlockIn("bedHeads", block)) beds++;
+            else if (IsStorage(block, pos)) chests++;
+            else continue;
+            town.Owned.Add(pos);
+        }
+        if (beds + chests == 0) return ("There is no bed or container in that house for the town to take.", false);
+        Scan(town);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, $"A house was given to the town: {beds} bed(s), {chests} container(s).", lasting: true);
+        return ($"{town.Name} took the house: {beds} bed(s) and {chests} container(s).", true);
+    }
+
     /// <summary>Gives the town one bed or storage container. Returns what it was, or null if it's neither.</summary>
     public string? Give(TownData town, BlockPos at)
     {

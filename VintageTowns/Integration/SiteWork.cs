@@ -303,6 +303,46 @@ public class SiteWork
         return true;
     }
 
+    private readonly Dictionary<string, int> repairsChecked = new();
+
+    private bool Damaged(TownData town)
+    {
+        var (walls, doors, _, _) = Shell(town);
+        var (roof, beds) = Top(town);
+        return walls.Count > 0 || doors.Count > 0 || roof.Count > 0 || beds.Count > 0;
+    }
+
+    /// <summary>
+    /// Once a day (or when asked) the town looks over its finished buildings; a damaged one becomes the site again, and the builder
+    /// mends it as it was built (decisions 84, 434). The floor is left alone, as people keep things on it.
+    /// </summary>
+    public string CheckRepairs(TownData town, bool now = false)
+    {
+        int today = (int)api.World.Calendar.TotalDays;
+        if (!now && repairsChecked.TryGetValue(town.Id, out int day) && day == today) return "";
+        repairsChecked[town.Id] = today;
+        Invalidate(town);
+        if (town.Site != null && HasWork(town)) return $"The builder is still at work on the {Design.Of(town.Site.Building).Name}.";
+        foreach (var b in town.Built.ToList())
+        {
+            var current = town.Site;
+            town.Built.Remove(b);
+            if (current != null) town.Built.Add(current);
+            town.Site = b;
+            Invalidate(town);
+            if (Damaged(town))
+            {
+                TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The {Design.Of(b.Building).Name} is damaged; the builder is mending it.");
+                return $"The {Design.Of(b.Building).Name} is damaged: the builder will mend it.";
+            }
+            if (current != null) town.Built.Remove(current);
+            town.Built.Add(b);
+            town.Site = current;
+            Invalidate(town);
+        }
+        return "Nothing needs mending.";
+    }
+
     /// <summary>When nothing is left to do the stakes come up (decision 415). The site is kept: damage is still mended.</summary>
     private void TakeUpStakes(BuildSiteData site)
     {

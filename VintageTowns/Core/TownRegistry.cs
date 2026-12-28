@@ -105,15 +105,28 @@ public class TownRegistry
     {
         var free = new HashSet<(int, int, int)>(town.Beds.Select(b => (b.X, b.Y, b.Z)));
 
+        // The longhouse is the overflow (decision 435): anyone who can have a bed elsewhere moves out of it
+        var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == "longhouse").Select(b => b!.Area).ToList();
+        bool Overflow((int x, int y, int z) bed) => longhouses.Any(a => bed.x >= a.X && bed.x < a.X + a.Width && bed.z >= a.Z && bed.z < a.Z + a.Depth);
+
         foreach (var npc in town.Npcs.Where(n => n.HasBed))
         {
             if (!free.Remove((npc.Bed.X, npc.Bed.Y, npc.Bed.Z))) npc.HasBed = false;
         }
 
+        foreach (var npc in town.Npcs.Where(n => n.HasBed && Overflow((n.Bed.X, n.Bed.Y, n.Bed.Z))))
+        {
+            var better = free.Where(b => !Overflow(b)).Take(1).ToList();
+            if (better.Count == 0) break;
+            free.Remove(better[0]);
+            free.Add((npc.Bed.X, npc.Bed.Y, npc.Bed.Z));
+            npc.Bed = new BlockCoord(better[0].Item1, better[0].Item2, better[0].Item3);
+        }
+
         foreach (var npc in town.Npcs.Where(n => !n.HasBed))
         {
             if (free.Count == 0) break;
-            var bed = free.First();
+            var bed = free.OrderBy(b => Overflow(b) ? 1 : 0).First();
             free.Remove(bed);
             npc.Bed = new BlockCoord(bed.Item1, bed.Item2, bed.Item3);
             npc.HasBed = true;

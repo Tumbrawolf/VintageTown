@@ -794,6 +794,20 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("watering holes reach every block of bigger fields", Covers(3, 3) && Covers(10, 9) && Covers(20, 31));
 }
 
+{
+    var moveTown = new TownData();
+    moveTown.Built.Add(new BuildSiteData { Building = "longhouse", Area = new RectData { X = 0, Z = 0, Width = 7, Depth = 13 } });
+    var longBed = new BlockCoord(2, 5, 2);
+    moveTown.Beds.Add(longBed);
+    moveTown.Npcs.Add(new NpcData { Id = "a" });
+    TownRegistry.AssignBeds(moveTown);
+    bool inLong = moveTown.Npcs[0].HasBed && moveTown.Npcs[0].Bed.Equals(longBed);
+    var hut = new BlockCoord(40, 5, 40);
+    moveTown.Beds.Add(hut);
+    TownRegistry.AssignBeds(moveTown);
+    Check("people move out of the longhouse when a bed elsewhere is free", inLong && moveTown.Npcs[0].Bed.Equals(hut));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

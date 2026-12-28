@@ -551,6 +551,7 @@ public static class Commands
                         "set" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Longhouse),
                         "hut" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Hut),
                         "food" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Food),
+                        "repair" => mod.SiteWork?.CheckRepairs(town, now: true) ?? "Not ready.",
                         "tidy" => $"Tidied {town.Name}'s chests: {ChestSorter.SortAll(mod.ServerApi!.World, town)} item(s) moved.",
                         "water" or "nowater" => WaterWork.Pick(mod.ServerApi!.World.BlockAccessor, town, args.Caller.Player?.CurrentBlockSelection?.Position,
                             ((string)args[1]).ToLowerInvariant() == "nowater"),
