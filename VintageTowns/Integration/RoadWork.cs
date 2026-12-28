@@ -73,7 +73,7 @@ public class RoadWork
         if (ba.GetBlock(surface, BlockLayersAccess.Fluid).Id != 0 || ba.GetBlock(surface.UpCopy(), BlockLayersAccess.Fluid).Id != 0) return false;
         var p = surface.UpCopy();
         for (int i = 0; i < ClearHeight; i++, p.Y++)
-            if (!Clearable(ba.GetBlock(p))) return false;   // a tree trunk, a wall: the cell is left alone
+            if (!Clearable(ba.GetBlock(p)) && !IsStake(ba.GetBlock(p))) return false;   // a tree trunk, a wall: the cell is left alone
         return true;
     }
 
@@ -344,6 +344,34 @@ public class RoadWork
     /// <paramref name="dug"/>), a low one is filled with packed earth. The earth slots give up what is laid; false when it can't be done.
     /// </summary>
     public bool Pave(TownData town, BlockPos surface, IReadOnlyList<ItemSlot> earth, List<ItemStack> dug, System.Func<BlockPos, ItemStack[]> dropsOf)
+    {
+        var ba = api.World.BlockAccessor;
+        // A stake in this column comes out of the way and goes back on top of the new ground (decision 445)
+        BlockPos? stake = null;
+        for (int i = 1; i <= ClearHeight && stake == null; i++)
+            if (IsStake(ba.GetBlock(surface.UpCopy(i)))) stake = surface.UpCopy(i);
+        int top = TargetOf(surface);
+        bool wall = wallPhase.Contains(KeyOf(surface));
+        if (!PaveColumn(town, surface, earth, dug, dropsOf)) return false;
+        if (stake != null) Restake(town, stake, wall ? System.Math.Max(top, surface.Y) : top);
+        return true;
+    }
+
+    private static bool IsStake(Block b) => b.Code is { Domain: "vintagetowns", Path: "workmarker-building" };
+
+    private void Restake(TownData town, BlockPos was, int ground)
+    {
+        var ba = api.World.BlockAccessor;
+        var to = new BlockPos(was.X, ground + 1, was.Z);
+        if (api.World.GetBlock(new AssetLocation("vintagetowns:workmarker-building")) is not { } block) return;
+        if (IsStake(ba.GetBlock(was))) ba.SetBlock(0, was);
+        ba.SetBlock(block.BlockId, to);
+        foreach (var site in town.Built.Append(town.Site).Where(s => s != null))
+            for (int i = 0; i < site!.Stakes.Count; i++)
+                if (site.Stakes[i].X == was.X && site.Stakes[i].Z == was.Z) site.Stakes[i] = new BlockCoord(to.X, to.Y, to.Z);
+    }
+
+    private bool PaveColumn(TownData town, BlockPos surface, IReadOnlyList<ItemSlot> earth, List<ItemStack> dug, System.Func<BlockPos, ItemStack[]> dropsOf)
     {
         var ba = api.World.BlockAccessor;
         if (cellars.TryGetValue(town.Id, out var k) && k.key == KeyOf(surface))

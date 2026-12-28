@@ -409,3 +409,7 @@ decides whether the planner is ready to start handing out jobs.
 ## Builder reach
 
 - [ ] The builder places several blocks from one spot, without jumping about, and the roof goes on from the ground
+
+## Stakes in the yard
+
+- [ ] A corner stake in a low spot is raised as the yard is filled, leaving no pit
