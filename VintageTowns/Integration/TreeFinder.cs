@@ -48,6 +48,21 @@ public class TreeFinder
 
     public bool Shunned(BlockPos treeBase) => shunned.TryGetValue(KeyOf(treeBase), out long until) && until > api.World.ElapsedMilliseconds;
 
+    private const int TangleRadius = 8;
+    private const long OutOfReachMs = 60 * 60_000;
+    private readonly List<(int x, int z, long until)> outOfReach = new();
+
+    /// <summary>A tree nobody could walk to: it and those round it are left by every woodcutter for an hour.</summary>
+    public void CannotReach(BlockPos treeBase)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        outOfReach.RemoveAll(o => o.until < now);
+        outOfReach.Add((treeBase.X, treeBase.Z, now + OutOfReachMs));
+    }
+
+    public bool OutOfReach(BlockPos treeBase) => outOfReach.Any(o => o.until > api.World.ElapsedMilliseconds
+        && System.Math.Abs(o.x - treeBase.X) <= TangleRadius && System.Math.Abs(o.z - treeBase.Z) <= TangleRadius);
+
     public bool IsInTheWay(TownData town, BlockPos treeBase) => InTheWay?.Invoke(town).Contains(treeBase) == true;
 
     public void Invalidate(TownData town)

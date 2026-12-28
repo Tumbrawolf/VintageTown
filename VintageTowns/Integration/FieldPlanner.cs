@@ -130,7 +130,7 @@ public class FieldPlanner
 
         var notes = new List<string>();
         if (blocked.Contains(FieldTask.Till)) notes.Add("needs a hoe in storage to till");
-        if (blocked.Contains(FieldTask.Plant)) notes.Add("needs seeds that can ripen before frost");
+        if (blocked.Contains(FieldTask.Plant)) notes.Add("needs seeds that can ripen before frost (none are sown in winter)");
         if (blocked.Contains(FieldTask.Fill)) notes.Add("needs soil in storage to fill dips");
         if (blocked.Contains(FieldTask.Water)) notes.Add("dry plots: needs a watering can in storage");
         if (blocked.Contains(FieldTask.Fertilise)) notes.Add("poor plots: needs compost or other fertiliser in storage");
@@ -257,7 +257,13 @@ public class FieldPlanner
         return Farming.ChooseCrop(farmland.Nutrients, last, lastNutrient, options);
     }
 
-    /// <summary>Whether the crop would ripen before the forecast says frost damages it (25% safety margin).</summary>
+    /// <summary>Degrees kept between the coldest night forecast and what damages a crop: real nights run colder than the forecast.</summary>
+    private const float ColdMargin = 3f;
+
+    /// <summary>
+    /// Whether the crop would ripen before cold damages it. Nothing is sown in winter; otherwise every night until it would be ripe
+    /// (with half as long again for poor soil and dry days) has to stay clear of its limit.
+    /// </summary>
     public bool CanRipen(string type, BlockCropProperties props, BlockPos pos)
     {
         var calendar = api.World.Calendar;
@@ -265,18 +271,26 @@ public class FieldPlanner
         if (forecastCache.TryGetValue((type, today), out bool ok)) return ok;
         if (forecastCache.Count > 500) forecastCache.Clear();
 
-        double days = props.TotalGrowthDays > 0 ? props.TotalGrowthDays : props.TotalGrowthMonths * calendar.DaysPerMonth;
-        int horizon = (int)Math.Ceiling(days * 1.25) + 1;
+        if (calendar.GetSeason(pos) == EnumSeason.Winter)
+        {
+            api.Logger.Notification("[VintageTowns] Not sowing {0}: it is winter.", type);
+            return forecastCache[(type, today)] = false;
+        }
+
+        // The game's own growing time, counted the way its farmland counts it
+        double days = props.TotalGrowthDays > 0 ? props.TotalGrowthDays / 12.0 * calendar.DaysPerMonth : props.TotalGrowthMonths * calendar.DaysPerMonth;
+        int horizon = (int)Math.Ceiling(days * 1.5) + 2;
         var lows = new List<float>();
         for (int d = 0; d <= horizon; d++)
         {
             // Around 4 in the morning, the coldest time of day.
             var climate = api.World.BlockAccessor.GetClimateAt(pos, EnumGetClimateMode.ForSuppliedDate_TemperatureOnly,
-                today + d + 4 / 24.0);
+                today + d + 4.0 / calendar.HoursPerDay);
             if (climate != null) lows.Add(climate.Temperature);
         }
-        ok = lows.Count > 0 && Farming.SurvivesForecast(lows, props.ColdDamageBelow);
-        forecastCache[(type, today)] = ok;
-        return ok;
+        ok = lows.Count > 0 && Farming.SurvivesForecast(lows, props.ColdDamageBelow + ColdMargin);
+        if (!ok && lows.Count > 0)
+            api.Logger.Notification("[VintageTowns] Not sowing {0}: coldest night in the next {1} days is {2:0.0}, it is damaged below {3}.", type, horizon, lows.Min(), props.ColdDamageBelow);
+        return forecastCache[(type, today)] = ok;
     }
 }

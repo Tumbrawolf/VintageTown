@@ -168,7 +168,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         // 4. Find a tree.
         long now = world.ElapsedMilliseconds;
         var tree = mod.Trees.FindTreeFor(town, npc.Id, from, workRadius, spareResinTrees,
-            b => unreachableUntil.TryGetValue(TreeFinder.KeyOf(b), out long until) && until > now, out string reason);
+            b => mod.Trees.OutOfReach(b) || unreachableUntil.TryGetValue(TreeFinder.KeyOf(b), out long until) && until > now, out string reason);
         if (tree == null)
         {
             // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)
@@ -250,6 +250,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             if (step == Step.Chop && treeBase != null)
             {
                 unreachableUntil[TreeFinder.KeyOf(treeBase)] = world.ElapsedMilliseconds + UnreachableSkipMs;
+                Mod?.Trees?.CannotReach(treeBase);
                 Mod?.Trees?.Shun(treeBase);
                 Doing($"can't reach the tree at {target}; trying another", false);
             }

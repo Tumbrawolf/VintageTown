@@ -32,8 +32,8 @@ public static class Pathfinder
         open.Enqueue(start, H(start, goal, minCost));
         var closed = new HashSet<BlockCoord>();
         int expanded = 0;
-        // A long walk (a far work area) needs a longer search: up to four times the usual
-        int limit = profile.MaxNodes * Math.Clamp((Math.Abs(goal.X - start.X) + Math.Abs(goal.Z - start.Z)) / 96, 1, 4);
+        // A long walk (a far work area, a tree in thick forest) needs a longer search: up to six times the usual
+        int limit = profile.MaxNodes * Math.Clamp((Math.Abs(goal.X - start.X) + Math.Abs(goal.Z - start.Z)) / 48, 1, 6);
 
         while (open.Count > 0)
         {

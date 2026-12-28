@@ -406,6 +406,9 @@ public class AiTaskTownFarmer : AiTaskTownBase
             {
                 var crop = ba.GetBlock(up);
                 string? type = crop is BlockCrop ? crop.Variant["type"] : null;
+                if (ba.GetBlockEntity(up) is BlockEntityDeadCrop dead)   // why it died, to check the frost rule against
+                    world.Logger.Notification("[VintageTowns] Dead crop at {0}: {1}, {2}; now {3:0.0} degrees", up, dead.Inventory?[0]?.Itemstack?.Collectible?.Code?.Path ?? "unknown",
+                        dead.deathReason, ba.GetClimateAt(up, EnumGetClimateMode.NowValues)?.Temperature ?? 0f);
                 ba.BreakBlock(up, null, 1f);
                 TownStorage.PickUp(world, tp.Carry!, around, 3, 3, since);
                 if (type != null) town.PlotCrops[Farming.PlotKey(pos.X, pos.Y, pos.Z)] = type;

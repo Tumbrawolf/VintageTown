@@ -343,3 +343,8 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] With a wooden bucket in storage and natural water within 64 blocks, a farmer fills it and pours a source in the middle of a dry field; farmland round it gets moist
 - [ ] "Fill the block I'm looking at with water" fills that block, and refuses one where water would run out
+
+## Winter and far trees
+
+- [ ] No crops are sown in winter; clearing a dead crop logs what killed it
+- [ ] A woodcutter that cannot reach a tree moves on to trees away from it, not the next one in the same tangle
