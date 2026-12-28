@@ -936,3 +936,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 470 | The building pile goes on the outer verge of the road, at the point nearest the site, so there is nearly always room (user request). Beside the site only when no road spot will do. |
 | 471 | Scaffolding is worked from a spot there is a way to, and a block that cannot be done is set aside for two minutes. Both builders had picked the same unreachable spot every half minute. |
 | 472 | The town status says when building is on hold for want of food, with the count, and the log notes each change. An idle builder's status had only shown the last other job it tried. |
+| 473 | Reed chests and baskets are town storage in the hourly scan too. The scan dropped them just before the food count, so a cellar of baskets read as a shortage and stopped all building, while the status window, counting later, showed plenty. |

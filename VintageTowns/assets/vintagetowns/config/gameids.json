@@ -15,7 +15,7 @@
 	"populatedSkeps": [ "game:skep-*-populated-*" ],
 	"beds": [ "game:bed-*" ],
 	"bedHeads": [ "game:bed-*-head-*" ],
-	"storage": [ "game:chest-*", "game:labeledchest*", "game:trunk*", "game:storagevessel*" ],
+	"storage": [ "game:chest-*", "game:labeledchest*", "game:trunk*", "game:storagevessel*", "game:stationarybasket*" ],
 	"troughs": [ "game:trough-*" ],
 	"henboxes": [ "game:henbox*" ],
 	"gatherGrass": [ "game:tallgrass-*-free" ],

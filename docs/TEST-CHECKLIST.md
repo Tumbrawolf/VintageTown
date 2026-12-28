@@ -462,3 +462,4 @@ With the cellar nearly full, a new chest is woven and set down there (decision 4
 Stake a new building some way from the pile: the pile moves beside it within a few seconds with its goods. With nothing staked it collects nothing (decision 469).
 The pile sits on the grass at the edge of the road near the site, leaving the paving and the walkway clear (decision 470).
 Builders put up all the scaffolding without standing about (decision 471).
+With the cellar full, builders finish the building, and the town does not say building is on hold (decision 473).
