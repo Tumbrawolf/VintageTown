@@ -829,6 +829,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("only a long trip is camped", away.Camping && !new NpcData { Away = true, PackedDays = 1 }.Camping);
 }
 
+{
+    var order = (from x in Enumerable.Range(0, 25) from z in Enumerable.Range(0, 25) select (x, z))
+        .OrderBy(c => VintageTowns.Core.Layout.Patches.Order(c.x, c.z)).ToList();
+    var early = order.Take(125).ToHashSet();
+    int Part(int x, int z) => early.Count(c => c.x * 3 / 25 == x && c.z * 3 / 25 == z);
+    Check("the first stones are spread over the whole square", Enumerable.Range(0, 9).All(i => Part(i % 3, i / 3) >= 3));
+    double touching = early.Average(c => new[] { (c.x + 1, c.z), (c.x - 1, c.z), (c.x, c.z + 1), (c.x, c.z - 1) }.Count(early.Contains));
+    Check($"and in clumps, not single specks ({touching:0.0} stone neighbours)", touching > 1.2);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

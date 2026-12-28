@@ -243,7 +243,7 @@ public class RoadWork
             if (cells.Count == 0)
                 foreach (var (foot, top, side) in rungs) { cells.Add(foot); ladders[KeyOf(foot)] = (top, side); total++; }
             if (cells.Count == 0)
-                foreach (var p in toStone.Take(StoneLeft(town))) {   // a few a day, when there is nothing else (user choice)
+                foreach (var p in toStone.OrderBy(p => VintageTowns.Core.Layout.Patches.Order(p.X, p.Z)).Take(StoneLeft(town))) {   // a few a day, when there is nothing else (user choice)
                     cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
         // The cellar goes first while the town has what its next step takes: one job, done from the hatch (decision 427)
