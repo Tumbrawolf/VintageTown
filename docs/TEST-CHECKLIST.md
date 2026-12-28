@@ -338,3 +338,8 @@ decides whether the planner is ready to start handing out jobs.
 
 - [ ] With storage nearly full (under 6 free slots) and cattails nearby, a gatherer cuts them, weaves a reed chest and sets it beside the others
 - [ ] With a dug cellar and no container in it, the town makes one and it ends up in the cellar
+
+## Carrying water
+
+- [ ] With a wooden bucket in storage and natural water within 64 blocks, a farmer fills it and pours a source in the middle of a dry field; farmland round it gets moist
+- [ ] "Fill the block I'm looking at with water" fills that block, and refuses one where water would run out

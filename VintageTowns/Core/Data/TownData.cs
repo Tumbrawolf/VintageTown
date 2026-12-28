@@ -110,6 +110,10 @@ public class TownData
     public List<BlockCoord> Stacks { get; set; } = new();
 
     /// <summary>Everywhere goods can be counted and taken from: the chests, then the storage-area stacks.</summary>
+    /// <summary>Blocks a player picked to be filled with water (decision 433).</summary>
+    [ProtoMember(31)]
+    public List<BlockCoord> WaterSpots { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

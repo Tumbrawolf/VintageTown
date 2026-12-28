@@ -21,7 +21,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-farmer";
 
-    private enum Step { Deliver, FetchHoe, FetchSeeds, FetchSoil, FetchCan, Refill, FetchFertiliser, Work }
+    private enum Step { Deliver, FetchHoe, FetchSeeds, FetchSoil, FetchCan, Refill, FetchFertiliser, Work, FetchBucket, FillBucket, PourBucket }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -114,6 +114,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         }
 
         var from = entity.Pos.XYZ;
+        if (PlanWater(town, npc.Id, tp, from) is { } watering) return watering;
         var supplies = Supplies(town, tp);
         job = mod.Fields.FindWork(town, npc.Id, from, supplies, out string reason);
 
@@ -170,6 +171,29 @@ public class AiTaskTownFarmer : AiTaskTownBase
         step = Step.Work;
         target = new BlockCoord(job.Pos.X, job.Pos.Y, job.Pos.Z);
         return Doing("going to " + job, true);
+    }
+
+    private BlockCoord pourAt;
+
+    /// <summary>Water to be carried (decision 433): fetch a bucket, fill it at a natural source, pour it where it is wanted.</summary>
+    private bool? PlanWater(TownData town, string npcId, EntityTownsperson tp, Vec3d from)
+    {
+        if (WaterWork.Next(world.BlockAccessor, town) is not { } spot) return null;
+        bool carried = tp.Carry!.Any(s => WaterWork.IsBucket(s.Itemstack));
+        (BlockCoord storage, ItemSlot slot)? stored = carried ? null : TownStorage.FindNearest(world, town, from, WaterWork.IsBucket);
+        if (!carried && (stored == null || !tp.Carry!.Any(s => s.Empty))) return null;   // no bucket: get on with the field
+        if (WaterWork.Source(world, town) is not { } source) return null;
+        if (stored != null)
+        {
+            step = Step.FetchBucket;
+            target = stored.Value.storage;
+            return Doing($"fetching a bucket from storage at {target}", true);
+        }
+        if (Mod?.Reservations.TryReserve($"water:{spot.X},{spot.Z}", npcId, world.ElapsedMilliseconds, 2 * 60_000) != true) return null;
+        pourAt = spot;
+        step = Step.FillBucket;
+        target = new BlockCoord(source.X, source.Y, source.Z);
+        return Doing($"filling a bucket at {target}", true);
     }
 
     private bool Fetch(TownData town, Vec3d from, Step fetchStep, System.Func<ItemStack, bool> match, string what)
@@ -301,6 +325,26 @@ public class AiTaskTownFarmer : AiTaskTownBase
                 int fert = TownStorage.Take(world, target, tp.Carry, s => s.Collectible.Code.ToShortString() == fetchFertiliser, 16);
                 tp.SaveCarry();
                 Doing($"took {fert} {fetchFertiliser} from storage", false);
+                return false;
+
+            case Step.FetchBucket:
+                if (!Arrived(2.5)) return true;
+                TownStorage.Take(world, target, tp.Carry, s => WaterWork.IsBucket(s), 1);
+                tp.SaveCarry();
+                Doing("took a bucket from storage", false);
+                return false;
+
+            case Step.FillBucket:
+                if (!Arrived(3.0)) return true;
+                step = Step.PourBucket;
+                target = pourAt;
+                WalkTo(target, 2.0f);
+                Doing($"carrying a bucket of water to {target}", true);
+                return true;
+
+            case Step.PourBucket:
+                if (!Arrived(3.0)) return true;
+                Doing(WaterWork.Pour(world, new BlockPos(target.X, target.Y, target.Z)) ? $"poured water at {target}" : $"could not pour water at {target}", false);
                 return false;
 
             case Step.Refill:

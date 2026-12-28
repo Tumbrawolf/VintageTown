@@ -784,6 +784,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a reed chest takes 24 cattail tops and no tool", basket.Inputs[0].Quantity == 24 && basket.Tool == null && basket.Type == "reed");
 }
 
+{
+    bool Covers(int w, int d)
+    {
+        var holes = VintageTowns.Core.Layout.Irrigation.Holes(0, 0, w, d);
+        return Enumerable.Range(0, w).All(x => Enumerable.Range(0, d).All(z => holes.Any(h => Math.Abs(h.x - x) <= 4 && Math.Abs(h.z - z) <= 4)));
+    }
+    Check("one watering hole in the middle serves a 9 by 9 field", VintageTowns.Core.Layout.Irrigation.Holes(10, 20, 9, 9) is [(14, 24)]);
+    Check("watering holes reach every block of bigger fields", Covers(3, 3) && Covers(10, 9) && Covers(20, 31));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

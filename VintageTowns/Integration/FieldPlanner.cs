@@ -97,6 +97,9 @@ public class FieldPlanner
         int obstacles = 0, unloaded = 0;
         var blocked = new HashSet<FieldTask>();
 
+        // Where a watering hole is to go is left unfarmed, once there is a bucket to fill it with (decision 433)
+        var holes = WaterWork.HasBucket(api.World, town) ? WaterWork.FarmHoles(town).Select(c => (c.X, c.Z)).ToHashSet() : new HashSet<(int, int)>();
+
         foreach (var area in areas)
         {
             int y = SurfaceY(area);
@@ -106,6 +109,7 @@ public class FieldPlanner
                     var pos = new BlockPos(x, y, z);
                     if (api.World.BlockAccessor.GetChunkAtBlockPos(pos) == null) { unloaded++; continue; }
                     if (reservations.IsTakenByOther(KeyOf(pos), owner, now)) continue;
+                    if (holes.Contains((x, z)) || api.World.BlockAccessor.GetBlock(pos, BlockLayersAccess.Fluid).LiquidCode == "water") continue;
                     var job = ColumnJob(town, pos, supplies, blocked, ref obstacles);
                     if (job == null) continue;
                     double d = from.SquareDistanceTo(job.Pos.X + 0.5, job.Pos.Y, job.Pos.Z + 0.5);

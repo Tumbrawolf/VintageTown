@@ -83,6 +83,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Stake out a hut", "/vt stake {town} hut"),
             ("Dig the town cellar", "/vt stake {town} cellar"),
             ("Stake out the food building", "/vt stake {town} food"),
+            ("Fill the block I'm looking at with water", "/vt stake {town} water"),
             ("Where the stakes are", "/vt stake {town} info"),
             ("Take the stakes up", "/vt stake {town} remove"),
         }),
