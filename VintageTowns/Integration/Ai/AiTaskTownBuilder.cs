@@ -307,7 +307,9 @@ public class AiTaskTownBuilder : AiTaskTownBase
     {
         if (wall == null) return false;
         double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z, dy = wall.Y - entity.Pos.Y;
-        return dx * dx + dz * dz <= Reach * Reach && dy > -2 && dy < 6 && Mod?.SiteWork?.Occupied(wall) == false;
+        // A ridge is six or more above the ground outside: the roof is reached higher and a little farther (decision 454)
+        double far = step == Step.Roof ? Reach + 1 : Reach;
+        return dx * dx + dz * dz <= far * far && dy > -2 && dy < (step == Step.Roof ? 9 : 6) && Mod?.SiteWork?.Occupied(wall) == false;
     }
 
     private void Work()
