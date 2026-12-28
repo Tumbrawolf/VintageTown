@@ -541,7 +541,7 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("stake")
-                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'food' the food building over it, 'water' to fill the block you look at (nowater clears), 'info' says where, 'remove' takes them up")
+                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'food' the food building over it, 'shed' the storage shed, 'water' to fill the block you look at (nowater clears), 'info' says where, 'remove' takes them up")
                 .WithArgs(parsers.Word("town"), parsers.Word("what"))
                 .HandleWith(args => WithTown(args, town =>
                 {
@@ -550,6 +550,7 @@ public static class Commands
                     {
                         "set" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Longhouse),
                         "hut" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Hut),
+                        "shed" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Shed),
                         "food" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Food),
                         "repair" => mod.SiteWork?.CheckRepairs(town, now: true) ?? "Not ready.",
                         "tidy" => $"Tidied {town.Name}'s chests: {ChestSorter.SortAll(mod.ServerApi!.World, town)} item(s) moved.",

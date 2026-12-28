@@ -28,6 +28,8 @@ public class Stakes
         }
         if (design == Design.Longhouse && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
             return $"{town.Name} already has a longhouse.";
+        if (design == Design.Shed && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
+            return $"{town.Name} already has a storage shed.";
         if (design == Design.Food)
         {
             if (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)) return $"{town.Name} already has a food building.";
@@ -55,7 +57,7 @@ public class Stakes
             places.Add((Footprint.Place(design, civic, layout.CivicFaces), layout.CivicFaces));
         }
         else
-            foreach (var lot in layout.Lots.OrderBy(l => l.Size)
+            foreach (var lot in layout.Lots.OrderBy(l => design == Design.Shed ? 0 : (int)l.Size)   // the shed goes nearest the square, whatever the lot
                          .ThenBy(l => System.Math.Abs(l.Area.MidX - layout.Square.MidX) + System.Math.Abs(l.Area.MidZ - layout.Square.MidZ)))
             {
                 var area = Footprint.Place(design, lot.Area, lot.Faces);

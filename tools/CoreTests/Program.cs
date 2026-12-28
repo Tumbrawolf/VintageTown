@@ -808,6 +808,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("people move out of the longhouse when a bed elsewhere is free", inLong && moveTown.Npcs[0].Bed.Equals(hut));
 }
 
+{
+    var shed = VintageTowns.Core.Building.Design.Shed;
+    Check("the storage shed is a small building with a door and no beds", VintageTowns.Core.Building.Design.Of("shed") == shed && shed.Beds == 0 && shed.Doors == 1);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

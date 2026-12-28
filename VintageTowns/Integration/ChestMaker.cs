@@ -38,9 +38,23 @@ public static class ChestMaker
         return free < FreeWanted;
     }
 
+    /// <summary>A place for a chest in the storage shed that has none yet.</summary>
+    public static BlockCoord? ShedSpot(IWorldAccessor world, TownData town)
+    {
+        if (world.Api is not ICoreServerAPI api) return null;
+        foreach (var c in ShedWork.ChestSpots(api, town))
+        {
+            var p = new BlockPos(c.X, c.Y, c.Z);
+            if (world.BlockAccessor.GetChunkAtBlockPos(p) == null) continue;
+            var here = world.BlockAccessor.GetBlock(p);
+            if (here.Id == 0 || here.Replaceable >= 6000) return c;
+        }
+        return null;
+    }
+
     /// <summary>Whether one more reed chest is wanted and none is already made and waiting.</summary>
     public static bool Wanted(IWorldAccessor world, TownData town) =>
-        (StoreShort(world, town) || CellarEmpty(world, town))
+        (StoreShort(world, town) || CellarEmpty(world, town) || ShedSpot(world, town) != null)
         && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), IsBasket) == null;
 
     public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders)
@@ -65,6 +79,7 @@ public static class ChestMaker
     /// <summary>A free place for a new chest: beside one the town has, else near the centre.</summary>
     public static BlockCoord? Spot(IWorldAccessor world, TownData town)
     {
+        if (ShedSpot(world, town) is { } inShed) return inShed;   // chests go indoors first
         var ba = world.BlockAccessor;
         var keepOff = new List<Rect>();
         foreach (var b in town.Built.Append(town.Site))

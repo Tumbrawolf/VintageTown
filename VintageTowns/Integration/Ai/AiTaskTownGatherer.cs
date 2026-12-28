@@ -162,13 +162,13 @@ public class AiTaskTownGatherer : AiTaskTownBase
     {
         if (tp.Carry!.Any(s => ChestMaker.IsBasket(s.Itemstack)))
         {
-            if (!ChestMaker.StoreShort(world, town) || ChestMaker.Spot(world, town) is not { } spot) return null;   // otherwise it goes to storage
+            if (!ChestMaker.StoreShort(world, town) && ChestMaker.ShedSpot(world, town) == null || ChestMaker.Spot(world, town) is not { } spot) return null;   // otherwise it goes to storage
             deliverNext = false;
             step = Step.PlaceChest;
             target = spot;
             return Doing($"going to set down a reed chest at {target}", true);
         }
-        if (!tp.Carry!.Any(s => s.Empty) || !ChestMaker.StoreShort(world, town)
+        if (!tp.Carry!.Any(s => s.Empty) || !ChestMaker.StoreShort(world, town) && ChestMaker.ShedSpot(world, town) == null
             || TownStorage.FindNearest(world, town, from, ChestMaker.IsBasket) is not { } stored) return null;
         step = Step.FetchChest;
         target = stored.storage;

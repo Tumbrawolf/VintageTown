@@ -357,3 +357,8 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Break a wall block of a finished building, then "Check buildings for damage now": the builder puts it back (it is also checked once a day)
 - [ ] Make a house deed (stick and dry grass) and right-click inside a closed hut: its beds and chests become the town's
 - [ ] When a hut bed is free, someone sleeping in the longhouse moves to it
+
+## Storage shed
+
+- [ ] "Stake out the storage shed" puts it on a lot near the square and the builder puts it up
+- [ ] When done it has firewood, sticks, stones and planks areas inside, and the town sets reed chests there when it has reeds
