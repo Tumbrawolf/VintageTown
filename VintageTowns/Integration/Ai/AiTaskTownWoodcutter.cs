@@ -162,6 +162,9 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             return Doing($"fetching an axe from storage at {target}", true);
         }
 
+        // Seeds go into the town's own grove before more is felled: there are only so many places in it
+        if (PlanPlanting(town, npc.Id, tp, from) is { } planting) return planting;
+
         // 4. Find a tree.
         long now = world.ElapsedMilliseconds;
         var tree = mod.Trees.FindTreeFor(town, npc.Id, from, workRadius, spareResinTrees,
@@ -169,7 +172,6 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (tree == null)
         {
             // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)
-            if (PlanPlanting(town, npc.Id, tp, from) is { } planting) return planting;
             clutter = mod.Clutter?.Find(town, npc.Id, from);
             if (clutter == null) return Doing(NoWork(reason + "; nothing left to clear either (bushes, floating leaves, leftover logs)", Jobs.Woodcutter), false);
             step = Step.Clear;
