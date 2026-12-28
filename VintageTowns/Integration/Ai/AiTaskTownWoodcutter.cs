@@ -496,12 +496,18 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         DebugLog($"felling took {watch.ElapsedMilliseconds} ms for {tree.Count} blocks");
     }
 
-    /// <summary>A few seeds of the tree just felled, on top of what its leaves gave, while the woodcutter is short of them.</summary>
+    /// <summary>The extra seeds stop once the town holds this many of a kind, in the bag and storage together.</summary>
+    private const int SeedStock = 16;
+
+    /// <summary>A few seeds of the tree just felled, on top of what its leaves gave, while the town is short of them.</summary>
     private void GiveSeeds(EntityTownsperson tp, string? wood)
     {
         int extra = Mod?.Config.SeedsPerTree ?? 0;
-        if (extra <= 0 || wood == null || tp.Carry!.Where(s => IsTreeSeed(s.Itemstack)).Sum(s => s.StackSize) >= SeedsKept) return;
+        if (extra <= 0 || wood == null || Membership()?.town is not { } town) return;
         if (world.GetItem(new AssetLocation("game", $"treeseed-{wood}")) is not { } seed) return;
+        int held = VintageTowns.Integration.Crafting.TownCrafting.Held(world, town, tp).GetValueOrDefault(seed.Code.ToString());
+        extra = System.Math.Min(extra, SeedStock - held);
+        if (extra <= 0) return;
         TownStorage.GiveOrDrop(world, tp.Carry!, new ItemStack(seed, extra), entity.Pos.XYZ);
         tp.SaveCarry();
     }

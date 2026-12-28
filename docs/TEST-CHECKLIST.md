@@ -350,4 +350,4 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] A woodcutter that cannot reach a tree moves on to trees away from it, not the next one in the same tangle
 - [ ] With no bucket but 4 fired jugs in storage (in one chest or several), a farmer collects all four and pours the same way
 - [ ] "Tidy the chests now" merges part stacks at once; a delivery also tidies the chests round it, once a day
-- [ ] Each felled tree adds 2 seeds of its kind to the woodcutter's bag
+- [ ] Each felled tree adds 2 seeds of its kind to the woodcutter's bag, until the town holds 16 of that kind
