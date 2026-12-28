@@ -11,7 +11,7 @@ using VintageTowns.Core.Data;
 namespace VintageTowns.Integration;
 
 /// <summary>Field jobs, most urgent first.</summary>
-public enum FieldTask { Harvest, Water, Fertilise, Plant, Till, Dig, Fill, Upgrade }
+public enum FieldTask { Harvest, Water, Fertilise, Plant, Till, Dig, Fill, Upgrade, Weed }
 
 /// <summary>One piece of field work. <see cref="Pos"/> is the block to work on (for Dig: the block to remove).</summary>
 public record FieldJob(FieldTask Task, BlockPos Pos, string? Crop = null)
@@ -21,6 +21,7 @@ public record FieldJob(FieldTask Task, BlockPos Pos, string? Crop = null)
         FieldTask.Harvest => $"harvest at {Pos}",
         FieldTask.Plant => $"plant {Crop} at {Pos}",
         FieldTask.Till => $"till at {Pos}",
+        FieldTask.Weed => $"weed the plot at {Pos}",
         FieldTask.Dig => $"level a bump at {Pos}",
         FieldTask.Fill => $"fill a dip at {Pos}",
         FieldTask.Water => $"water the plot at {Pos}",
@@ -188,7 +189,8 @@ public class FieldPlanner
             string? toPlant = ChooseCrop(town, pos, farmland, supplies);
             if (toPlant != null) return new FieldJob(FieldTask.Plant, pos, toPlant);
             blocked.Add(FieldTask.Plant);
-            return null;
+            // Nothing to sow: keep the grass off it all the same, when there is nothing better to do (decision 448)
+            return up.BlockMaterial == EnumBlockMaterial.Plant && up is not BlockCrop ? new FieldJob(FieldTask.Weed, pos) : null;
         }
 
         if (surf.Code?.Path.StartsWith("soil-") == true)

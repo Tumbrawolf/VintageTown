@@ -422,3 +422,7 @@ decides whether the planner is ready to start handing out jobs.
 ## Moving while away
 
 - [ ] Go 200+ blocks from town for a few minutes and come back: people have moved about, and the log has few "got stuck" lines from that time
+
+## Weeding
+
+- [ ] Farmers with nothing else to do clear grass from empty tilled plots

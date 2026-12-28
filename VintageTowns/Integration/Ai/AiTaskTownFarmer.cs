@@ -422,6 +422,10 @@ public class AiTaskTownFarmer : AiTaskTownBase
                 return type != null ? $"harvested {type} at {pos}" : $"cleared a dead crop at {pos}";
             }
 
+            case FieldTask.Weed:
+                ClearPlant(up, tp, since, around);
+                return $"weeded the plot at {pos}";
+
             case FieldTask.Plant:
             {
                 if (ba.GetBlockEntity(pos) is not BlockEntityFarmland farmland || j.Crop == null) return "plot changed; skipped";
