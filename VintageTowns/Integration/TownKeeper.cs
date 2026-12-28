@@ -38,9 +38,26 @@ public class TownKeeper
         foreach (var (x, z) in wanted)
             if (!held.Contains((x, z))) api.WorldManager.LoadChunkColumnPriority(x, z, new ChunkLoadOptions { KeepLoaded = true });
         foreach (var (x, z) in held)
-            if (!wanted.Contains((x, z))) api.WorldManager.UnloadChunkColumn(x, z);   // let go: the game unloads it unless a player is there
+            if (!wanted.Contains((x, z))) LetGo(x, z);
         if (wanted.Count != held.Count) api.Logger.Notification("[VintageTowns] Holding {0} chunk column(s) loaded for the towns", wanted.Count);
         held = wanted;
+    }
+
+    private bool warned;
+
+    /// <summary>
+    /// Stops holding a column and leaves unloading to the game, which spares land near a player and saves it first (decision 459).
+    /// The mod API's UnloadChunkColumn does neither: it left holes in the world round the player.
+    /// </summary>
+    private void LetGo(int x, int z)
+    {
+        var release = api.World.GetType().GetMethod("RemoveChunkColumnFromForceLoadedList");
+        if (release != null) release.Invoke(api.World, new object[] { api.WorldManager.MapChunkIndex2D(x, z) });
+        else if (!warned)
+        {
+            warned = true;   // held until the game closes: wasteful, but nothing is lost
+            api.Logger.Warning("[VintageTowns] Cannot release held chunk columns in this game version");
+        }
     }
 
     private static HashSet<(int x, int z)> ColumnsOf(TownData town)

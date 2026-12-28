@@ -452,3 +452,4 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] Each finished building gets a readable sign beside its front door, facing away from it
 Explorers head out without drifting back to town when a leg is blocked (decision 457).
 Walk up to an explorer far from town: they are animated (decision 458).
+Follow an explorer a long way out and stay behind them: the ground does not vanish (decision 459).
