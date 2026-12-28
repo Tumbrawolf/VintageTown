@@ -63,6 +63,7 @@ public abstract class AiTaskTownBase : AiTaskBase
         if (Jobs.Explores(npc.Job))
         {
             // No trip today: short of food, just home, or too late to set out. They work around town instead (decision 439)
+            if (npc.SendOut) return npc.Job;
             bool stayIn = Membership()?.town.Rallying == true || npc.BackOnDayPlusOne == (int)world.Calendar.TotalDays + 1
                 || world.Calendar.HourOfDay >= 14;
             return stayIn ? (Mod?.Config.PlannerAssignsJobs == true ? Mod.Cover?.Override(npc.Id) : null) ?? Jobs.Gatherer : npc.Job;

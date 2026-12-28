@@ -438,3 +438,5 @@ decides whether the planner is ready to start handing out jobs.
 - [ ] A scout returns reporting traces where loose nuggets lie; the finds list says "not checked yet"
 - [ ] The next prospector trip walks to it, and the record says ore confirmed or not
 - [ ] Away with no food, a scout or prospector picks berries or mushrooms and eats
+
+- [ ] "Send all explorers out now" in the menu makes a scout who just got back set out again

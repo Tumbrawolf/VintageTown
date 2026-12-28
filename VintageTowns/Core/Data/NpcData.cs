@@ -103,6 +103,9 @@ public class NpcData
     [ProtoMember(28)] public int PackedDays { get; set; }
 
     /// <summary>The game day they last got back, plus one; they stay in that day.</summary>
+    /// <summary>Told to set out now, whatever the hour or the rest day. Not saved.</summary>
+    public bool SendOut { get; set; }
+
     [ProtoMember(29)] public int BackOnDayPlusOne { get; set; }
 
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>

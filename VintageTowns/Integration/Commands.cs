@@ -364,6 +364,22 @@ public static class Commands
                     }))
                 .EndSubCommand()
 
+                .BeginSubCommand("sendout")
+                    .WithDescription("Send a scout or prospector out now; person 'all' for every one of them")
+                    .WithArgs(parsers.Word("town"), parsers.Word("person"))
+                    .HandleWith(args => WithTown(args, town =>
+                    {
+                        string name = (string)args[1];
+                        bool all = string.Equals(name, "all", System.StringComparison.OrdinalIgnoreCase);
+                        var told = town.Npcs.Where(n => Jobs.Explores(n.Job) && !n.Away && (all || string.Equals(n.Name, name, System.StringComparison.OrdinalIgnoreCase))).ToList();
+                        if (told.Count == 0) return TextCommandResult.Error($"No scout or prospector at home to send{(all ? "" : $" called '{name}'")}.");
+                        foreach (var n in told) n.SendOut = true;
+                        double hour = api.World.Calendar.HourOfDay;
+                        return TextCommandResult.Success($"{string.Join(", ", told.Select(n => n.Name))}: setting out once they finish what they are doing."
+                            + (hour >= 20 || hour < 6 ? " It is night, so they leave when they wake." : hour >= 16 ? " It is late, so a trip with no food to camp on turns back quickly." : ""));
+                    }))
+                .EndSubCommand()
+
                 .BeginSubCommand("job")
                     .WithDescription("Give a townsperson a job (" + string.Join(", ", Jobs.Available) + ", or none)")
                     .WithArgs(parsers.Word("town"), parsers.Word("person"), parsers.Word("job"))

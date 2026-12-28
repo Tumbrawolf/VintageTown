@@ -73,7 +73,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         else
         {
             if (unpack) return Unload(town);
-            if (!packing && (hour >= 14 || Needs.IsSleepTime((hour + 6) % 24, bedtimeHour, wakeHour))) return Why("too late in the day to set out");
+            if (!packing && !npc.SendOut && (hour >= 14 || Needs.IsSleepTime((hour + 6) % 24, bedtimeHour, wakeHour))) return Why("too late in the day to set out");
             if (Pack(town, npc)) return Why($"packing food for a trip from {target}", true);
             SetOut(town, npc);
         }
@@ -105,6 +105,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         npc.PackedDays = Math.Clamp((int)(Packed() / PerDay), 1, Exploration.TripDays);
         npc.AwaySince = world.Calendar.TotalDays;
         npc.Away = true;
+        npc.SendOut = false;
         route = Exploration.Route(town.Center.X, town.Center.Z, town.Trips++, npc.PackedDays);
         aim = JobToday(npc) == Jobs.Prospector ? Exploration.NextTrace(town.Finds, town.Center, Exploration.Reach(npc.PackedDays)) : null;
         if (aim != null) route = Exploration.RouteTo(town.Center.X, town.Center.Z, aim.Pos.X, aim.Pos.Z);

@@ -41,6 +41,8 @@ public class GuiDialogTownMenu : GuiDialog
             ("Set job (pin)", "/vt npc job {town} {person} {job}"),
             ("Job: auto", "/vt npc job {town} {person} auto"),
             ("Let the town decide everyone's job", "/vt npc job {town} all auto"),
+            ("Send this explorer out now", "/vt npc sendout {town} {person}"),
+            ("Send all explorers out now", "/vt npc sendout {town} all"),
         }),
         ("Time", new[]
         {
