@@ -311,3 +311,9 @@ decides whether the planner is ready to start handing out jobs.
 ## Trees on a building site
 
 - [ ] With a tree on the staked area or its yard and an axe in storage, the builder fells it first, does not replant it, and the floor comes out whole
+
+## Town cellar
+
+- [ ] "Dig the town cellar" picks a free lot; with 2 ladders and a solid trapdoor in storage the diggers dig it
+- [ ] The trapdoor lies flush with the ground and can be walked over; `/vt stake <town> info` says sealed and cool
+- [ ] A chest or basket in storage gets carried down into it, and food then goes there; its block info shows a low perish speed

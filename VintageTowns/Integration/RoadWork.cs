@@ -33,6 +33,8 @@ public class RoadWork
     private readonly HashSet<string> deep = new(), walling = new(), wallPhase = new();
     /// <summary>Ladders still to hang on steep paths, by the key of the ground they stand on: top rung and the side they hang on.</summary>
     private readonly Dictionary<string, (int top, int side)> ladders = new();
+    /// <summary>The towns whose next job is the cellar: its step, keyed by town.</summary>
+    private readonly Dictionary<string, (CellarWork.Stage stage, BlockPos pos, string key)> cellars = new();
     private const long RescanMs = 30_000, ReserveMs = 30_000;
 
     public RoadWork(ICoreServerAPI api, GameIds ids, Reservations reservations)
@@ -230,6 +232,18 @@ public class RoadWork
             if (cells.Count == 0)
                 foreach (var p in toStone) { cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
         }
+        // The cellar goes first while the town has what its next step takes: one job, done from the hatch (decision 427)
+        cellars.Remove(town.Id);
+        var (stage, spot) = CellarWork.Next(api.World.BlockAccessor, town);
+        if (CellarWork.Supplied(api, town, stage))
+        {
+            var hatch = CellarWork.HatchOf(town);
+            var cell = new BlockPos(hatch.X, hatch.Y, hatch.Z);
+            cellars[town.Id] = (stage, spot, KeyOf(cell));
+            if (stage == CellarWork.Stage.Dig) tidy.Add(KeyOf(cell)); else tidy.Remove(KeyOf(cell));
+            cells = new List<BlockPos> { cell };
+            total++;
+        }
         cache[town.Id] = (now, cells, blocked, total);
         return (cells, blocked, total);
     }
@@ -252,7 +266,7 @@ public class RoadWork
     public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
 
     /// <summary>What a road worker carries for the work there is now.</summary>
-    public System.Func<ItemStack?, bool> Material(TownData town) => Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Stoning(town) ? IsStonePath : IsEarth;
+    public System.Func<ItemStack?, bool> Material(TownData town) => Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
@@ -275,7 +289,7 @@ public class RoadWork
     }
 
     /// <summary>Packed earth this cell takes; 1 when unknown.</summary>
-    public int NeedOf(BlockPos surface) => ladders.TryGetValue(KeyOf(surface), out var l) ? System.Math.Max(1, l.top - surface.Y) : tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
+    public int NeedOf(BlockPos surface) => cellars.Values.Any(k => k.key == KeyOf(surface)) ? (tidy.Contains(KeyOf(surface)) ? 0 : 1) : ladders.TryGetValue(KeyOf(surface), out var l) ? System.Math.Max(1, l.top - surface.Y) : tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
 
     public int TargetOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? t : surface.Y;
 
@@ -318,6 +332,12 @@ public class RoadWork
     public bool Pave(TownData town, BlockPos surface, IReadOnlyList<ItemSlot> earth, List<ItemStack> dug, System.Func<BlockPos, ItemStack[]> dropsOf)
     {
         var ba = api.World.BlockAccessor;
+        if (cellars.TryGetValue(town.Id, out var k) && k.key == KeyOf(surface))
+        {
+            var (stage, at) = CellarWork.Next(ba, town);   // look again: it may have moved on
+            cache.Remove(town.Id);
+            return stage == k.stage && CellarWork.Work(api, stage, at, earth, dug, dropsOf);
+        }
         if (ladders.TryGetValue(KeyOf(surface), out var rung)) return Hang(town, surface, rung.top, rung.side, earth);
         int target = TargetOf(surface), need = NeedOf(surface);
         if (tidy.Remove(KeyOf(surface)))   // already paved: just clear what stands on it
@@ -430,6 +450,8 @@ public class RoadWork
     public void EnsureEarthOrder(TownData town, Crafting.CraftOrders orders)
     {
         var (cells, _, _) = Remaining(town);
+        EnsureCellarOrder(town, orders);
+        if (cellars.ContainsKey(town.Id)) return;
         if (Stoning(town)) { EnsureStoneOrder(town, cells.Count, orders); return; }
         if (Laddering(town))
         {
@@ -458,6 +480,21 @@ public class RoadWork
         if (need <= 0 || crafts <= 0) return;
         orders.Add(town, "packeddirt", crafts);
         api.Logger.Notification("[VintageTowns] Road: {0} cells to pave, {1} packed earth and {2} soil in store: ordered {3} batches of packed earth", cells.Count, packed, soil, crafts);
+    }
+
+    /// <summary>Ladders and a trapdoor for the cellar, ordered when it is waiting for them.</summary>
+    private void EnsureCellarOrder(TownData town, Crafting.CraftOrders orders)
+    {
+        var (stage, _) = CellarWork.Next(api.World.BlockAccessor, town);
+        if (stage is CellarWork.Stage.Done or CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
+        if (!CellarWork.Supplied(api, town, CellarWork.Stage.Ladder) && !orders.For(town).Any(o => o.RecipeId == "ladder")) orders.Add(town, "ladder", 1);
+        if (CellarWork.Supplied(api, town, CellarWork.Stage.Trapdoor) || orders.For(town).Any(o => o.RecipeId.StartsWith("trapdoor-"))) return;
+        // Whichever wood there are nine planks of
+        var wood = town.Holdings.Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!)
+            .Where(s => !s.Empty && s.Itemstack.Collectible.Code.Path.StartsWith("plank-"))
+            .GroupBy(s => s.Itemstack.Collectible.Code.Path.Substring("plank-".Length))
+            .FirstOrDefault(g => g.Sum(s => s.StackSize) >= 9)?.Key;
+        if (wood != null && Core.Crafting.Recipes.Find("trapdoor-" + wood) != null) orders.Add(town, "trapdoor-" + wood, 1);
     }
 
     /// <summary>Rammed earth for retaining walls. False when there is too little packed earth for it, so that gets ordered first.</summary>

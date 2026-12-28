@@ -65,7 +65,10 @@ public static class Recipes
 
         // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
     }.Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.Select(w =>
-        new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal))).ToList();
+        new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal)))
+    // The cellar's hatch (the game's own recipe: nine planks make two solid trapdoors)
+    .Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.Select(w =>
+        new Recipe("trapdoor-" + w, "Trapdoor (" + w + ")", "block:game:trapdoor-solid-" + w + "-1", 2, new[] { Ingredient.Of(9, "game:plank-" + w) }))).ToList();
 
     public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 

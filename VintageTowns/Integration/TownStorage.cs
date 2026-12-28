@@ -45,6 +45,11 @@ public static class TownStorage
     /// </summary>
     public static BlockCoord? FindNearestWithRoomFor(IWorldAccessor world, TownData town, Vec3d from, ItemSlot source)
     {
+        // What spoils goes down to the cellar while there is room (decision 427); nothing else does
+        bool keeps = town.Cellar != null && CellarWork.Keeps(world, source.Itemstack);
+        if (keeps)
+            foreach (var c in town.Storage.Where(c => CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
+                if (Inventory(world, c) is { } below && (below.GetBestSuitedSlot(source, null, null)?.slot != null || below.Any(s => s.Empty))) return c;
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack) return stack;
         var code = source.Itemstack?.Collectible?.Code;
@@ -52,6 +57,7 @@ public static class TownStorage
         (int same, int free, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
         foreach (var storage in town.Storage)
         {
+            if (CellarWork.Inside(town, storage)) continue;
             var inv = Inventory(world, storage);
             if (inv == null) continue;
             bool room = inv.GetBestSuitedSlot(source, null, null)?.slot != null || inv.Any(s => s.Empty);
@@ -78,6 +84,7 @@ public static class TownStorage
             foreach (var slot in list) moved += StorageStacks.Put(world, town, here, slot);
             return moved;
         }
+        if (CellarWork.Inside(town, here)) list = list.Where(s => CellarWork.Keeps(world, s.Itemstack)).ToList();
         foreach (var slot in list)
             if (FindNearestWithRoomFor(world, town, from, slot) is { } best && best.Equals(here)) moved += DepositSlot(world, here, slot);
         if (moved == 0) foreach (var slot in list) moved += DepositSlot(world, here, slot);

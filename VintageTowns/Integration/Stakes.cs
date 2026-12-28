@@ -49,6 +49,7 @@ public class Stakes
             }
 
         var taken = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
+        if (town.Cellar is { } cellar) taken.Add(new Rect(cellar.X - 1, cellar.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
         string why = "no lot is big enough";
         foreach (var (area, faces) in places)
         {

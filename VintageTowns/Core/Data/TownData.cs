@@ -116,6 +116,10 @@ public class TownData
     [ProtoMember(27)]
     public List<BuildSiteData> Built { get; set; } = new();
 
+    /// <summary>The town cellar's hatch (see Core/Building/Cellar); null until one is staked (decision 427).</summary>
+    [ProtoMember(28)]
+    public BlockCoord? Cellar { get; set; }
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 

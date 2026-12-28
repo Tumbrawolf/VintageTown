@@ -67,6 +67,13 @@ public static class StorageStacks
     /// <summary>Goods lying in a chest that a storage area has room for: which chest, and what. Null when the chests hold none.</summary>
     public static (BlockCoord chest, string code)? NextToTidy(IWorldAccessor world, TownData town, Vec3d from)
     {
+        // Food in the chests above ground goes down to the cellar first (decision 427)
+        var cellar = town.Storage.Where(c => CellarWork.Inside(town, c)).ToList();
+        if (cellar.Any(c => TownStorage.Inventory(world, c)?.Any(s => s.Empty) == true))
+            foreach (var chest in town.Storage.Where(c => !CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
+                if (TownStorage.Inventory(world, chest)?.FirstOrDefault(s => CellarWork.Keeps(world, s.Itemstack)) is { } food)
+                    return (chest, food.Itemstack.Collectible.Code.ToString());
+
         var kinds = WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas.Count == 0 ? new List<string>()
             : town.Markers.Where(m => m.Job == WorkAreas.Storage && m.Goods != "").Select(m => m.Goods).Distinct().ToList();
         if (kinds.Count == 0) return null;

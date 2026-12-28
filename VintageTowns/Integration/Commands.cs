@@ -541,7 +541,7 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("stake")
-                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'info' says where, 'remove' takes them up")
+                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'info' says where, 'remove' takes them up")
                 .WithArgs(parsers.Word("town"), parsers.Word("what"))
                 .HandleWith(args => WithTown(args, town =>
                 {
@@ -550,8 +550,9 @@ public static class Commands
                     {
                         "set" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Longhouse),
                         "hut" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Hut),
+                        "cellar" => CellarWork.Stake(mod.ServerApi!, town),
                         "remove" => mod.Stakes.Remove(town),
-                        _ => mod.Stakes.Describe(town) + "\n" + mod.SiteWork?.Describe(town),
+                        _ => mod.Stakes.Describe(town) + "\n" + mod.SiteWork?.Describe(town) + "\n" + CellarWork.Describe(mod.ServerApi!, town),
                     });
                 }))
             .EndSubCommand()

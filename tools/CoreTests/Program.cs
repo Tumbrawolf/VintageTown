@@ -737,6 +737,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a gentle way needs no ladder", !VintageTowns.Core.Building.Grounds.Ladder(VintageTowns.Core.Building.Grounds.Heights(new[] { 12, 12, 11, 10, 10 }, 12, 10)).Any());
 }
 
+{
+    var room = VintageTowns.Core.Building.Cellar.Room(10, 100, 20).ToList();
+    var spots = VintageTowns.Core.Building.Cellar.Spots(10, 100, 20).ToList();
+    Check("the cellar is 5 by 5 by 2 under one block of ground", room.Count + 2 == 50 && room.All(c => VintageTowns.Core.Building.Cellar.Inside(10, 100, 20, c.x, c.y, c.z)) && !room.Any(c => c.y >= 100));
+    Check("containers stand round the walls, not under the hatch", spots.Count >= VintageTowns.Core.Building.Cellar.Containers - 1 && !spots.Contains((10, 98, 20)) && spots.All(room.Contains));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

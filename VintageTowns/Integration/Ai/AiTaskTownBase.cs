@@ -133,6 +133,8 @@ public abstract class AiTaskTownBase : AiTaskBase
         float speed = WalkSpeed();
         reached = false;
         failed = false;
+        // What is in the cellar is handed in and out at the hatch
+        if (Membership() is { } home && CellarWork.Inside(home.town, target)) { target = CellarWork.HatchOf(home.town); targetDistance = 1.6f; }
         if (Mod?.Config.OwnPathfinder == true && Mod.Walkers is { } walkers && entity is EntityAgent agent)
         {
             // Our own walker: it needs a place to stand, so ask for any spot within reach of the target (a chest is not stood in)
