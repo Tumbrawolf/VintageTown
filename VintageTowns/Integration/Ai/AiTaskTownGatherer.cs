@@ -185,6 +185,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (orders == null) return null;
         Mod?.Roads?.EnsureEarthOrder(town, orders);
         ChestMaker.EnsureOrder(world, town, tp, orders);
+        TorchWork.EnsureOrder(world, town, orders);
         Recipe? wanted = null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest

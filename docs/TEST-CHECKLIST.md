@@ -413,3 +413,8 @@ decides whether the planner is ready to start handing out jobs.
 ## Stakes in the yard
 
 - [ ] A corner stake in a low spot is raised as the yard is filled, leaving no pit
+
+## Torches
+
+- [ ] With dry grass and sticks in storage, torches are made, then set round the square, along the road, by doors and inside buildings in the afternoon
+- [ ] After two days, burned-out torches are replaced

@@ -77,6 +77,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
         AiTaskRegistry.Register<AiTaskTownBuilder>(AiTaskTownBuilder.Code);
         AiTaskRegistry.Register<AiTaskTownExplorer>(AiTaskTownExplorer.Code);
+        AiTaskRegistry.Register<AiTaskTownTorches>(AiTaskTownTorches.Code);
         AiTaskRegistry.Register<AiTaskTownStroll>(AiTaskTownStroll.Code);
     }
 

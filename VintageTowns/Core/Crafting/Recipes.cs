@@ -45,6 +45,9 @@ public static class Recipes
         new("packeddirt", "Packed earth", "block:game:packeddirt", 6, new[] { Ingredient.Of(6, PackableSoil) }),
         new("rammed", "Rammed earth", "block:game:rammed-light-plain", 6, new[] { Ingredient.Of(6, "game:packeddirt") }),
 
+        // Light: dry grass bound to a stick (decision 446)
+        new("torch", "Torch", "block:game:torch-basic-extinct-up", 1, new[] { Ingredient.Of(2, "game:drygrass"), Ingredient.Of(1, "game:stick") }),
+
         // Paving for the square
         new("stonepath", "Stone path", "block:game:stonepath-free", 1,
             new[] { Ingredient.Of(4, "game:stone-*"), Ingredient.Of(1, "game:soil-*") }),

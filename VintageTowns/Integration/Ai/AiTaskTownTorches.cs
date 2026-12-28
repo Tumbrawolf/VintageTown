@@ -1,0 +1,75 @@
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration.Ai;
+
+/// <summary>In the afternoon and evening a gatherer takes torches from storage and relights the town's dark spots (decision 446).</summary>
+public class AiTaskTownTorches : AiTaskTownBase
+{
+    public const string Code = "vintagetowns-torches";
+    private const double FromHour = 12, ToHour = 20;
+    private const int Load = 8;
+
+    private bool fetching;
+    private BlockCoord target;
+    private BlockPos? spot;
+
+    public AiTaskTownTorches(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
+        : base(entity, taskConfig, aiConfig) { }
+
+    private EntityTownsperson? Person => entity as EntityTownsperson;
+
+    public override bool ShouldExecute()
+    {
+        if (WaitingToRetry || Membership() is not { } m || Person?.Carry is not { } bag) return false;
+        var (town, npc) = m;
+        double hour = world.Calendar.HourOfDay;
+        if (hour < FromHour || hour >= ToHour || town.Rallying) return false;
+        if (JobToday(npc) != Jobs.Gatherer) return false;
+
+        long now = world.ElapsedMilliseconds;
+        var dark = TorchWork.Dark(world, town).OrderBy(p => entity.Pos.SquareDistanceTo(p.X, p.Y, p.Z)).ToList();
+        if (dark.Count == 0) return false;
+        fetching = !bag.Any(s => TorchWork.IsTorch(s.Itemstack));
+        if (fetching)
+        {
+            if (TownStorage.FindNearest(world, town, entity.Pos.XYZ, TorchWork.IsTorch) is not { } found) return Why("dark spots, but no torches in storage");
+            target = found.storage;
+            return Why($"fetching torches from {target}", true);
+        }
+        spot = dark.FirstOrDefault(p => Mod!.Reservations.TryReserve($"torch:{p.X},{p.Z}", npc.Id, now, 60_000));
+        if (spot == null) return false;
+        target = new BlockCoord(spot.X, spot.Y, spot.Z);
+        return Why($"going to put a torch at {target}", true);
+    }
+
+    public override void StartExecute()
+    {
+        base.StartExecute();
+        WalkTo(target, 1.8f);
+    }
+
+    public override bool ContinueExecute(float dt)
+    {
+        if (Membership() is not { } m || Person?.Carry is not { } bag) return false;
+        if (failed)
+        {
+            retryAfterMs = world.ElapsedMilliseconds + 60_000;
+            return false;
+        }
+        if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 3 * 3) return true;
+        if (fetching)
+        {
+            int want = System.Math.Min(Load, TorchWork.Dark(world, m.town).Count);
+            if (TownStorage.Take(world, target, bag, TorchWork.IsTorch, want) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+        }
+        else if (spot != null && !TorchWork.Place(world, m.town, spot, bag)) retryAfterMs = world.ElapsedMilliseconds + 10_000;
+        Person.SaveCarry();
+        return false;
+    }
+}

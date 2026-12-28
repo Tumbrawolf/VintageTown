@@ -839,6 +839,14 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check($"and in clumps, not single specks ({touching:0.0} stone neighbours)", touching > 1.2);
 }
 
+{
+    var map = new VintageTowns.Core.Layout.TownLayout { Valid = true, Square = new(0, 0, 25, 25) };
+    map.RoadArms.Add(new(25, 9, 24, 7));
+    var spots = VintageTowns.Core.Layout.TorchPlan.Streets(map).ToList();
+    Check("torches round the square but not in its middle", spots.Count(s => s.x <= 24) == 8 && !spots.Contains((12, 12)));
+    Check("and on alternate road verges", spots.Where(s => s.x > 24).Select(s => s.z).SequenceEqual(new[] { 10, 14, 10 }));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
