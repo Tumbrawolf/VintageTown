@@ -465,3 +465,4 @@ Builders put up all the scaffolding without standing about (decision 471).
 With the cellar full, builders finish the building, and the town does not say building is on hold (decision 473).
 Signs hang on the wall beside each front door, readable, the old posts gone (decision 474).
 The half-laid hay cover in the old dig pit gets finished (decision 477).
+The small ladders in the pit's hay cover are gone, and the cover closes where they were (decision 478).

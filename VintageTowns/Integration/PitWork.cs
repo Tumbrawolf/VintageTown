@@ -24,6 +24,7 @@ public static class PitWork
         looked[town.Id] = now;
         var ba = world.BlockAccessor;
         Repair(world, town);
+        TakeUpLadders(world, town);
         List<(DigColumn col, int floorY)>? left = null;
 
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
@@ -135,6 +136,51 @@ public static class PitWork
             world.Logger.Notification("[VintageTowns] {0}: a pit cover was at {1}, the ground round it is {2}; {3} hay block(s) taken back", town.Name, pit.RimY, rim, taken);
             pit.RimY = rim;
         }
+    }
+
+    /// <summary>
+    /// The diggers' ladders left under a pit's cover come out (decision 478) and go back to storage, so the cover can close. A
+    /// room two or more deep keeps one, the middle one, or whatever is stored down there could not be reached.
+    /// </summary>
+    private static void TakeUpLadders(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        foreach (var pit in town.PitStores)
+        {
+            var shafts = new List<(int x, int z)>();
+            for (int x = pit.MinX; x <= pit.MaxX; x++)
+                for (int z = pit.MinZ; z <= pit.MaxZ; z++)
+                    if (ba.GetChunkAtBlockPos(new BlockPos(x, pit.RimY, z)) != null
+                        && Enumerable.Range(pit.RimY - Digging.MaxDepth - 3, Digging.MaxDepth + 3).Any(y => DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(x, y, z)))))
+                        shafts.Add((x, z));
+            if (pit.RimY - pit.FloorY >= 2 && shafts.Count > 0) shafts.RemoveAt(shafts.Count / 2);
+            int taken = 0;
+            foreach (var (x, z) in shafts)
+                for (int y = pit.RimY - Digging.MaxDepth - 3; y <= pit.RimY; y++)
+                {
+                    var p = new BlockPos(x, y, z);
+                    var block = ba.GetBlock(p);
+                    if (!DigFinder.IsLadderBlock(block)) continue;
+                    var drop = block.GetDrops(world, p, null)?.FirstOrDefault();
+                    if (drop == null || !PutAway(world, town, drop)) continue;   // no room anywhere: it stays up
+                    ba.SetBlock(0, p);
+                    taken++;
+                }
+            if (taken > 0) world.Logger.Notification("[VintageTowns] {0}: took up {1} ladder(s) from under a pit cover", town.Name, taken);
+        }
+    }
+
+    private static bool PutAway(IWorldAccessor world, TownData town, ItemStack stack)
+    {
+        var goods = new DummySlot(stack);
+        foreach (var at in town.Holdings)
+        {
+            if (TownStorage.Inventory(world, at) is not { } inv) continue;
+            foreach (var slot in inv)
+                if (!goods.Empty && goods.TryPutInto(world, slot, goods.StackSize) > 0) slot.MarkDirty();
+            if (goods.Empty) break;
+        }
+        return goods.Empty;
     }
 
     private static bool Ground(Block b) => b.Id != 0 && b.BlockMaterial is EnumBlockMaterial.Soil or EnumBlockMaterial.Gravel
