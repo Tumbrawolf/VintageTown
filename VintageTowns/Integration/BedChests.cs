@@ -33,7 +33,10 @@ public static class BedChests
             TownStorage.Take(world, npc.OwnChest, carry, _ => true, int.MaxValue);
     }
 
-    /// <summary>A free place against a wall beside the head of the bed, indoors and clear of doors; null when there is none.</summary>
+    /// <summary>
+    /// A free place beside the head of the bed, indoors and clear of doors, against a wall where there is one; null when there is
+    /// none. Only the end beds of a house have a wall beside them, so the others have theirs in the edge of the aisle.
+    /// </summary>
     private static BlockCoord? Spot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, NpcData npc)
     {
         if (!npc.HasBed || mod.Scanner is not { } scanner) return null;
@@ -43,13 +46,16 @@ public static class BedChests
         // Not while the house is still being fitted out: the next bed may want the place
         if (town.Site is { } site && new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth).Contains(bed.X, bed.Z)
             && mod.SiteWork?.HasWork(town) == true) return null;
-        foreach (var face in BlockFacing.HORIZONTALS)
+        bool Walled(BlockPos p) => BlockFacing.HORIZONTALS.Any(f => ba.GetBlock(p.AddCopy(f)).SideSolid[BlockFacing.UP.Index]);
+        bool Door(BlockPos p) => ba.GetBlock(p).Code?.Path.StartsWith("door") == true;
+        bool Open(BlockPos p) => ba.GetBlock(p) is var b && (b.Id == 0 || b.Replaceable >= 6000);
+        foreach (var p in BlockFacing.HORIZONTALS.Select(f => bed.AddCopy(f)).OrderByDescending(Walled))
         {
-            var p = bed.AddCopy(face);
             var here = ba.GetBlock(p);
             if (here.Id != 0 && here.Replaceable < 6000 || !ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
-            var round = BlockFacing.HORIZONTALS.Select(f => p.AddCopy(f)).Where(n => !n.Equals(bed)).Select(n => ba.GetBlock(n)).ToList();
-            if (round.Any(b => b.Code?.Path.StartsWith("door") == true) || !round.Any(b => b.SideSolid[BlockFacing.UP.Index])) continue;
+            // Nowhere within two steps of a door, and never where it would leave no way past
+            if (BlockFacing.HORIZONTALS.Any(f => Door(p.AddCopy(f)) || Door(p.AddCopy(f).Add(f)))) continue;
+            if (BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) < 2 && !Walled(p)) continue;
             var at = new BlockCoord(p.X, p.Y, p.Z);
             if (town.Npcs.Any(n => n.HasOwnChest && n.OwnChest.Equals(at)) || scanner.Indoors(at) != true) continue;
             return at;

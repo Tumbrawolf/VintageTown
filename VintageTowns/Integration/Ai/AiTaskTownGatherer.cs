@@ -130,10 +130,13 @@ public class AiTaskTownGatherer : AiTaskTownBase
             food = mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, true, () => false, mod.FoodStock);
             if (food == null) foodFirst = false;
         }
-        if (!foodFirst && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
-        if (!foodFirst && PlanChest(town, tp, from) is { } placing) return placing;
-        if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
-        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, ChestMaker.NeedsReeds(world, town, tp));
+        // One gatherer at a time goes for the reeds a chest wants before other work, or hauling and crafting crowd them out
+        bool reeds = ChestMaker.NeedsReeds(world, town, tp);
+        bool reedRun = reeds && mod.Reservations.TryReserve($"reeds:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
+        if (!foodFirst && !reedRun && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
+        if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
+        if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
+        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
         if (carried != null && goal == null)
