@@ -962,3 +962,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 496 | Ground is read as the top of whatever is heaped on it, so finished banks and walls are not sent to be filled again; and people laying keep a few blocks apart where there is room. |
 | 497 | The ground each side of a fence door is cut or filled to the door's foot and cleared to two high, so the door can be walked through (user report). |
 | 498 | Explorers and camp workers notice dangerous creatures at 24 blocks, step round them and mark them in the town's knowledge (not avoided on later trips; for hunters and guards to target, user choice). Townspeople run from more kinds, sooner, and a hurt explorer comes home. |
+| 499 | At most three people lay paving, banks and fences at once. A townsperson standing in a one-block fill is set on top of it instead of stopping the work. |

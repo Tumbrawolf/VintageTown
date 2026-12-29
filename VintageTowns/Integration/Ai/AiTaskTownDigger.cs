@@ -104,7 +104,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         }
 
         bool full = tp.Carry.All(s => !s.Empty);
-        bool roadWork = mod.Roads?.HasWork(town) == true;
+        bool roadWork = mod.Roads?.HasWork(town) == true && mod.Roads.Join(town, npc.Id);
         var carried = Deliverable(tp, roadWork).FirstOrDefault();
         bool enough = SoilInStore(town) >= Digging.SoilCap && mod.Piles?.WantsRaw(town, "game:soil") != true;   // the building pile can ask for more
 

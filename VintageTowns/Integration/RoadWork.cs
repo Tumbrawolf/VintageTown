@@ -37,6 +37,21 @@ public class RoadWork
     private readonly Dictionary<string, long> aside = new();
     private const long AsideMs = 2 * 60_000;
 
+    /// <summary>Only so many lay at once; the rest keep to their own work (decision 499).</summary>
+    public const int Crew = 3;
+    private const long CrewMs = 60_000;
+    private readonly Dictionary<string, (string town, long until)> crew = new();
+
+    /// <summary>Whether this person is, or can now be, one of the town's laying crew.</summary>
+    public bool Join(TownData town, string owner)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        foreach (var gone in crew.Where(c => c.Value.until <= now).Select(c => c.Key).ToList()) crew.Remove(gone);
+        if (!crew.ContainsKey(owner) && crew.Values.Count(c => c.town == town.Id) >= Crew) return false;
+        crew[owner] = (town.Id, now + CrewMs);
+        return true;
+    }
+
     public void SetAside(BlockPos cell) => aside[KeyOf(cell)] = api.World.ElapsedMilliseconds + AsideMs;
     /// <summary>When gates and fences were last seen in store, so a worker carrying them all off does not drop the job.</summary>
     private readonly Dictionary<(string town, int kind), long> fenceSeen = new();
@@ -123,7 +138,7 @@ public class RoadWork
                     foreach (var (x, z) in row.Cells)
                     {
                         var probe = new BlockPos(x, 1, z);
-                        line.Add(ba.GetChunkAtBlockPos(probe) == null ? null : new BlockPos(x, ba.GetTerrainMapheightAt(probe), z));
+                        line.Add(ba.GetChunkAtBlockPos(probe) == null ? null : new BlockPos(x, PitWork.Top(ba, new BlockPos(x, ba.GetTerrainMapheightAt(probe), z)), z));
                     }
                     var known = line.Where(p => p != null).ToList();
                     grounds.Add(known.Count == 0 ? (grounds.Count > 0 ? grounds[^1] : 0) : known.Average(p => p!.Y));
@@ -232,7 +247,7 @@ public class RoadWork
             {
                 var probe = new BlockPos(x, 1, z);
                 if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) continue;
-                var surface = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
+                var surface = new BlockPos(x, PitWork.Top(ba, new BlockPos(x, ba.GetTerrainMapheightAt(probe), z)), z);
                 total++;
                 stone.Remove(KeyOf(surface));
                 var top = ba.GetBlock(surface);
@@ -519,7 +534,17 @@ public class RoadWork
         bool wall = wallPhase.Contains(KeyOf(surface));
         if (!PaveColumn(town, surface, earth, dug, dropsOf)) return false;
         if (stake != null) Restake(town, stake, wall ? System.Math.Max(top, surface.Y) : top);
+        Lift(surface, System.Math.Max(top, surface.Y));
         return true;
+    }
+
+    /// <summary>Stands anyone the new earth went in under on top of it.</summary>
+    private void Lift(BlockPos surface, int top)
+    {
+        foreach (var e in api.World.GetEntitiesAround(surface.ToVec3d().Add(0.5, 1, 0.5), 1.5f, 3, x => x is Entities.EntityTownsperson { Alive: true }))
+            if ((int)System.Math.Floor(e.Pos.X) == surface.X && (int)System.Math.Floor(e.Pos.Z) == surface.Z && e.Pos.Y < top + 0.9 && e.Pos.Y > surface.Y - 0.5
+                && api.World.BlockAccessor.GetBlock(new BlockPos(surface.X, top, surface.Z)).SideSolid[BlockFacing.UP.Index])
+                e.TeleportToDouble(e.Pos.X, top + 1, e.Pos.Z);
     }
 
     private static bool IsStake(Block b) => b.Code is { Domain: "vintagetowns", Path: "workmarker-building" };
@@ -697,7 +722,7 @@ public class RoadWork
     }
 
     private bool Buried(BlockPos surface, int top) => api.World.GetEntitiesAround(surface.ToVec3d().Add(0.5, 1, 0.5), 2, Grounds.Foundation + 1,
-            e => e is EntityAgent { Alive: true })
+            e => e is EntityAgent { Alive: true } && !(e is Entities.EntityTownsperson && top - surface.Y <= 1))
         .Any(e => System.Math.Abs(e.Pos.X - surface.X - 0.5) < 0.8 && System.Math.Abs(e.Pos.Z - surface.Z - 0.5) < 0.8 && e.Pos.Y < top + 1 && e.Pos.Y + e.SelectionBox.Height > surface.Y + 1);
 
     /// <summary>
