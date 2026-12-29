@@ -148,17 +148,22 @@ public static class Exploration
         }
         bool Camp(TownFind f) => f.Kind is TimberSite or ForageSite;
         bool Ore(TownFind f) => TraceMetal(f.Kind) != null || f.Kind.EndsWith(" ore");
-        string Line(TownFind f) => $"  {f.Kind}: {f.Count} at {Where(f.Pos)}, day {(int)f.Day}"
+        double Away(TownFind f) => Math.Pow(f.Pos.X - town.Center.X, 2) + Math.Pow(f.Pos.Z - town.Center.Z, 2);
+        // One heading for each kind, the kind with the nearest place first, and its places nearest first (decision 506)
+        IEnumerable<string> Grouped(IEnumerable<TownFind> found, Func<TownFind, string> line) => found
+            .GroupBy(f => f.Kind).OrderBy(g => g.Min(Away))
+            .SelectMany(g => g.OrderBy(Away).Select(line).Prepend($"{char.ToUpperInvariant(g.Key[0])}{g.Key[1..]} ({g.Count()})"));
+        string Line(TownFind f) => $"  {f.Count} at {Where(f.Pos)}, day {(int)f.Day}"
             + (TraceMetal(f.Kind) == null ? "" : !f.Checked ? ", not checked yet" : Confirms(f, town.Finds) ? ", ore confirmed" : ", no ore found under it")
             + (town.Camps.FirstOrDefault(c => c.Kind == f.Kind && c.At.Equals(f.Pos) && c.QuietUntil > today) is { } rest ? $", resting until day {(int)Math.Ceiling(rest.QuietUntil)}" : "");
-        var finds = town.Finds.OrderBy(f => f.Kind).ToList();
+        var finds = town.Finds;
 
         return new()
         {
-            Pages.Of("Land", finds.Where(f => !Camp(f) && !Ore(f)).Select(Line), "Nothing noted yet."),
-            Pages.Of("Ores", finds.Where(Ore).Select(Line), "No ore or traces noted yet."),
-            Pages.Of("Camp sites", finds.Where(Camp).Select(Line), "No camp sites found yet."),
-            Pages.Of("Dangers", town.Threats.OrderByDescending(f => f.Day).Select(f => $"  {f.Kind} at {Where(f.Pos)}, seen day {(int)f.Day}"), "No dangers marked."),
+            Pages.Of("Land", Grouped(finds.Where(f => !Camp(f) && !Ore(f)), Line), "Nothing noted yet."),
+            Pages.Of("Ores", Grouped(finds.Where(Ore), Line), "No ore or traces noted yet."),
+            Pages.Of("Camp sites", Grouped(finds.Where(Camp), Line), "No camp sites found yet."),
+            Pages.Of("Dangers", Grouped(town.Threats, f => $"  at {Where(f.Pos)}, seen day {(int)f.Day}"), "No dangers marked."),
         };
     }
 }

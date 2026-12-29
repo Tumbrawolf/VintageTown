@@ -925,8 +925,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     knows.Finds.Add(new TownFind { Kind = "galena ore", Pos = new BlockCoord(60, 100, 0), Count = 1 });
     knows.Finds.Add(new TownFind { Kind = Exploration.TimberSite, Pos = new BlockCoord(200, 100, 0), Count = 30 });
     var tabs = Exploration.Tabs(knows);
-    Check("what is known is sorted into tabs", tabs.Count == 4 && tabs[0].Text.Contains("clay") && !tabs[0].Text.Contains("galena")
-        && tabs[1].Text.Contains("galena") && tabs[2].Text.Contains("timber camp") && tabs[3].Text == "No dangers marked.");
+    Check("what is known is sorted into tabs", tabs.Count == 4 && tabs[0].Text.Contains("Clay") && !tabs[0].Text.Contains("Galena")
+        && tabs[1].Text.Contains("Galena") && tabs[2].Text.Contains("timber camp") && tabs[3].Text == "No dangers marked.");
     var plans = new TownData { Name = "T" };
     for (int i = 0; i < 6; i++) plans.Npcs.Add(new NpcData { Name = "n" + i });
     var wantedFirst = VintageTowns.Core.Building.BuildOrder.Wanted(plans, false);
@@ -946,6 +946,12 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("nobody comes while food is short", !Newcomers.Arrive(comers, 90, 72, 0.5));
     comers.FoodDaysNow = 20;
     Check("the one due comes once there is a bed and food, and the next is set", Newcomers.Arrive(comers, 90, 72, 0.5) && comers.NextNewcomerDay == 162);
+    var byKind = new TownData { Name = "T", Center = new BlockCoord(0, 100, 0) };
+    byKind.Finds.Add(new TownFind { Kind = "clay", Pos = new BlockCoord(90, 100, 0), Count = 2 });
+    byKind.Finds.Add(new TownFind { Kind = "reeds", Pos = new BlockCoord(40, 100, 0), Count = 3 });
+    byKind.Finds.Add(new TownFind { Kind = "clay", Pos = new BlockCoord(70, 100, 0), Count = 9 });
+    var landLines = Exploration.Tabs(byKind)[0].Text.Split('\n');
+    Check("finds are grouped by kind, nearest first", landLines.Length == 5 && landLines[0] == "Reeds (1)" && landLines[2] == "Clay (2)" && landLines[3].StartsWith("  9 at") && landLines[4].StartsWith("  2 at"));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

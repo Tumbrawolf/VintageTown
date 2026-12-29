@@ -969,3 +969,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 503 | A farm field that is an old dig pit gets one fence ring, the pit's, not a second one a block inside it (user report of a gate behind a gate); the extra pieces come down and go back to storage. |
 | 504 | Newcomers arrive on their own (user request): about one and a half a year, at the end of a road by day, only with a free bed and food not short; one who is due waits for both. |
 | 505 | Water is read from its own layer, so lake beds with plants in them are no longer walked or scouted (user report of a scout in deep water); someone already in deep water is moved to the nearest dry or shallow spot up to 32 blocks away. |
+| 506 | What the town knows lists each kind under one heading, the kind with the nearest place first and its places nearest first (user request). |
