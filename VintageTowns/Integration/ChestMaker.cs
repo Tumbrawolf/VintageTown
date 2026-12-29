@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
@@ -68,6 +69,10 @@ public static class ChestMaker
         return ShedWork.ChestSpots(api, town).Count(c => town.Storage.Contains(c)) < ShedStarts;
     }
 
+    /// <summary>What gets carried indoors: reed and wooden chests. Trunks take two blocks, and vessels stay where they were put.</summary>
+    private static bool IsChest(Block b) => b.Code is { Domain: "game" } c
+        && (c.Path.StartsWith("chest-") || c.Path.StartsWith("labeledchest") || c.Path.StartsWith("stationarybasket"));
+
     /// <summary>A chest standing outdoors and the place in the shed it should go to; null when there is nothing to move.</summary>
     public static (BlockCoord from, BlockCoord to)? MoveDue(IWorldAccessor world, TownData town)
     {
@@ -75,7 +80,7 @@ public static class ChestMaker
         bool Outdoors(BlockCoord c) => !CellarWork.Inside(town, c)
             && !town.Built.Append(town.Site).Any(b => b != null && new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth).Contains(c.X, c.Z));
         foreach (var c in town.Storage)
-            if (Outdoors(c) && world.BlockAccessor.GetBlock(new BlockPos(c.X, c.Y, c.Z)).Code?.Path.StartsWith("stationarybasket") == true)
+            if (Outdoors(c) && IsChest(world.BlockAccessor.GetBlock(new BlockPos(c.X, c.Y, c.Z))))
                 return (c, to);
         return null;
     }
@@ -87,15 +92,20 @@ public static class ChestMaker
         BlockPos a = new(from.X, from.Y, from.Z), b = new(to.X, to.Y, to.Z);
         var chest = ba.GetBlock(a);
         var there = ba.GetBlock(b);
-        if (ba.GetBlockEntity(a) is not IBlockEntityContainer old || there.Id != 0 && there.Replaceable < 6000) return false;
+        if (ba.GetBlockEntity(a) is not { } old || old is not IBlockEntityContainer held || there.Id != 0 && there.Replaceable < 6000) return false;
+        // Everything the chest knows goes with it: goods, type, the way it faces and any label
+        var tree = new TreeAttribute();
+        old.ToTreeAttributes(tree);
+        tree.SetInt("posx", b.X);
+        tree.SetInt("posy", b.Y);
+        tree.SetInt("posz", b.Z);
         ba.SetBlock(chest.BlockId, b, chest.OnPickBlock(api.World, a));
-        if (ba.GetBlockEntity(b) is not IBlockEntityContainer fresh || fresh.Inventory!.Count < old.Inventory!.Count) { ba.SetBlock(0, b); return false; }
-        for (int i = 0; i < old.Inventory!.Count; i++)
-        {
-            fresh.Inventory![i]!.Itemstack = old.Inventory![i]!.Itemstack;
-            old.Inventory![i]!.Itemstack = null;
-            fresh.Inventory![i]!.MarkDirty();
-        }
+        if (ba.GetBlockEntity(b) is not { } put || put is not IBlockEntityContainer fresh) { ba.SetBlock(0, b); return false; }
+        put.FromTreeAttributes(tree, api.World);
+        put.MarkDirty(true);
+        int Goods(IBlockEntityContainer c) => c.Inventory!.Sum(slot => slot.StackSize);
+        if (Goods(fresh) != Goods(held)) { ba.SetBlock(0, b); return false; }   // the old one keeps them
+        foreach (var slot in held.Inventory!) slot.Itemstack = null;
         ba.SetBlock(0, a);
         ba.TriggerNeighbourBlockUpdate(a);
         ba.TriggerNeighbourBlockUpdate(b);
