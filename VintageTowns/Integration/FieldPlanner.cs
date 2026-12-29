@@ -6,7 +6,8 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 using VintageTowns.Core;
-using VintageTowns.Core.Data;
+using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
 
 namespace VintageTowns.Integration;
 
@@ -101,6 +102,14 @@ public class FieldPlanner
         // Where a watering hole is to go is left unfarmed, once there is a bucket to fill it with (decision 433)
         var holes = WaterWork.HasVessels(api.World, town) ? WaterWork.FarmHoles(town).Select(c => (c.X, c.Z)).ToHashSet() : new HashSet<(int, int)>();
 
+        // No more is sown than the town's people need (decision 489)
+        int growing = 0, wanted = AreaPlanner.PlotsWanted(town.Npcs.Count);
+        foreach (var area in areas)
+            for (int x = area.MinX; x <= area.MaxX; x++)
+                for (int z = area.MinZ; z <= area.MaxZ; z++)
+                    if (api.World.BlockAccessor.GetBlockEntity(new BlockPos(x, SurfaceY(area), z)) is BlockEntityFarmland f && f.GetCrop() != null) growing++;
+        bool enough = growing >= wanted;
+
         foreach (var area in areas)
         {
             int y = SurfaceY(area);
@@ -113,6 +122,9 @@ public class FieldPlanner
                     if (holes.Contains((x, z)) || api.World.BlockAccessor.GetBlock(pos, BlockLayersAccess.Fluid).LiquidCode == "water") continue;
                     var job = ColumnJob(town, pos, supplies, blocked, ref obstacles);
                     if (job == null) continue;
+                    // With enough growing, only what is sown is looked after: no new ground is broken or planted
+                    if (enough && (job.Task == FieldTask.Plant || job.Task is FieldTask.Till or FieldTask.Fill or FieldTask.Upgrade
+                        && api.World.BlockAccessor.GetBlockEntity(pos) is not BlockEntityFarmland)) continue;
                     double d = from.SquareDistanceTo(job.Pos.X + 0.5, job.Pos.Y, job.Pos.Z + 0.5);
                     if (best == null || job.Task < best.Task || job.Task == best.Task && d < bestDist)
                     {
@@ -135,6 +147,7 @@ public class FieldPlanner
         if (blocked.Contains(FieldTask.Fill)) notes.Add("needs soil in storage to fill dips");
         if (blocked.Contains(FieldTask.Water)) notes.Add("dry plots: needs a watering can in storage");
         if (blocked.Contains(FieldTask.Fertilise)) notes.Add("poor plots: needs compost or other fertiliser in storage");
+        if (enough) notes.Add($"{growing} plots are growing, enough for {town.Npcs.Count} people");
         if (obstacles > 0) notes.Add($"{obstacles} plot(s) blocked by things it can't dig (stone, wood, buildings)");
         if (unloaded > 0) notes.Add($"{unloaded} plot(s) in unloaded land");
         reason = "nothing to do in the farm" + (notes.Count > 0 ? ": " + string.Join("; ", notes) : "");

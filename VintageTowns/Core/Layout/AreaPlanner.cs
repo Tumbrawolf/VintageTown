@@ -23,9 +23,13 @@ public static class AreaPlanner
     public static int Gap(Rect area, IEnumerable<Rect> others) => others.Select(o =>
         Math.Max(0, Math.Max(Math.Max(o.X - area.MaxX, area.X - o.MaxX), Math.Max(o.Z - area.MaxZ, area.Z - o.MaxZ)) - 1)).DefaultIfEmpty(0).Min();
 
-    public static int Quota(string job, int people) => people <= 0 ? 0 : job switch
+    /// <summary>Crops the town keeps growing at once: what its people need, and no more (decision 489).</summary>
+    public static int PlotsWanted(int people) => Math.Max(0, people) * FieldPerPerson;
+
+    /// <param name="marked">Columns of field the player has marked: the town only picks fields for what those don't cover.</param>
+    public static int Quota(string job, int people, int marked = 0) => people <= 0 ? 0 : job switch
     {
-        WorkAreas.Farm => Math.Min(6, (people * FieldPerPerson + FarmSide * FarmSide - 1) / (FarmSide * FarmSide)),
+        WorkAreas.Farm => Math.Min(6, (Math.Max(0, PlotsWanted(people) - marked) + FarmSide * FarmSide - 1) / (FarmSide * FarmSide)),
         WorkAreas.Digging => Math.Min(3, (people + 11) / 12),
         WorkAreas.Forestry => Math.Min(2, (people + 9) / 10),
         _ => 0,
@@ -39,13 +43,13 @@ public static class AreaPlanner
     /// <see cref="MaxGap"/> of <paramref name="plan"/>, the town's square, roads and lots (all that is taken, if not said).
     /// </summary>
     public static List<PlannedArea> Plan(LandMap map, (int x, int z) centre, IReadOnlyList<Rect> taken, IReadOnlyDictionary<string, int> have,
-        int people, IReadOnlyList<(int x, int z)>? refused = null, IReadOnlyList<Rect>? plan = null)
+        int people, IReadOnlyList<(int x, int z)>? refused = null, IReadOnlyList<Rect>? plan = null, int marked = 0)
     {
         var near = plan ?? taken;
         var used = taken.ToList();
         var result = new List<PlannedArea>();
         foreach (var job in Planned)
-            for (int n = have.GetValueOrDefault(job); n < Quota(job, people); n++)
+            for (int n = have.GetValueOrDefault(job); n < Quota(job, people, marked); n++)
             {
                 if (Best(map, job, centre, near, used, refused) is not { } found) break;
                 result.Add(found);

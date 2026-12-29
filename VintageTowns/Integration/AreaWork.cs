@@ -41,7 +41,8 @@ public class AreaWork
         foreach (var a in far) town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
         if (far.Count > 0) onChanged(town);
         var have = AreaPlanner.Planned.ToDictionary(j => j, j => town.Markers.Where(m => m.Planned && m.Job == j).Select(m => m.Area).Distinct().Count());
-        if (AreaPlanner.Planned.All(j => have[j] >= AreaPlanner.Quota(j, people))) return;
+        int marked = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Where(a => !a.Planned).Sum(a => a.Width * a.Depth);
+        if (AreaPlanner.Planned.All(j => have[j] >= AreaPlanner.Quota(j, people, marked))) return;
         long now = api.World.ElapsedMilliseconds;
         if (looked.TryGetValue(town.Id, out var last) && last.people == people && now - last.at < RetryMs) return;
         looked[town.Id] = (now, people);
@@ -53,7 +54,7 @@ public class AreaWork
 
         var map = new LandMap(town.Center.X, town.Center.Z, Radius);
         map.Build(new GameLandSource(api.World.BlockAccessor));
-        var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, town.Refused.Select(r => (r.X, r.Z)).ToList(), plan);
+        var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, town.Refused.Select(r => (r.X, r.Z)).ToList(), plan, marked);
         foreach (var area in found)
         {
             int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
