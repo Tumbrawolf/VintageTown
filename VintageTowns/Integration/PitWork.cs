@@ -102,7 +102,7 @@ public static class PitWork
     }
 
     /// <summary>An old pit stays in use (decision 490): a field or store area taken off one is marked again.</summary>
-    private static void Restore(TownData town)
+    public static void Restore(TownData town)
     {
         foreach (var pit in town.PitStores) MarkQuarters(town, pit);
         foreach (var pit in town.PitFields)

@@ -9,7 +9,7 @@
 	"item-deed": "House deed",
 	"itemdesc-deed": "Right-click inside a closed house you built, near a town: its beds and containers become the town's. Made from a stick and dry grass.",
 	"item-surveyorstick": "Surveyor's stick",
-	"itemdesc-surveyorstick": "Right-click two opposite corners near a town to mark an area; F picks the kind (forestry, farm, gathering, digging, storage). Sneak and right-click inside an area to take it away. In manage mode, right-click inside an area for its settings.",
+	"itemdesc-surveyorstick": "Right-click two opposite corners near a town to mark an area; F picks the kind (forestry, farm, gathering, digging, storage). Sneak and right-click inside an area to take it away. In manage mode, right-click inside an area for its settings. The pit field and pit store modes put an old dig pit to use: click two corners down in the hole; sneaking there makes the town forget the pit.",
 	"block-workmarker-storage": "Storage marker",
 	"blockdesc-workmarker-storage": "Place two at opposite corners near a town, then pick what the area holds in the storage window (menu, Ctrl+Shift+T). Those goods are stacked on the ground there, with every other row left clear.",
 	"block-workmarker-building": "Building stake",

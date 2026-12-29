@@ -87,6 +87,14 @@ public class AreaHighlighter
             double dx = town.Center.X - at.X, dz = town.Center.Z - at.Z;
             if (dx * dx + dz * dz > (double)ShowWithin * ShowWithin) continue;
 
+            if (Items.ItemSurveyStick.IsPit(job))
+            {
+                bool field = job == Items.ItemSurveyStick.PitField;
+                foreach (var p in field ? town.PitFields : town.PitStores)
+                    result.Add((new BlockPos(p.MinX, p.FloorY, p.MinZ), new BlockPos(p.MaxX + 1, p.RimY + 2, p.MaxZ + 1), ColorFor(field ? WorkAreas.Farm : WorkAreas.Storage)));
+                continue;
+            }
+
             var (areas, unpaired) = WorkAreas.Pair(town.Markers, job);
             foreach (var a in areas)
             {

@@ -18,14 +18,18 @@ public class ItemSurveyStick : Item
     private const string ModeKey = "toolMode";
 
     public const string Manage = "manage";
-    private static readonly string[] Modes = WorkAreas.AllJobs.Append(Manage).ToArray();
+    // Pit modes go after manage, so a stick already set to a mode keeps it
+    public const string PitField = "pitfield", PitStore = "pitstore";
+    private static readonly string[] Modes = WorkAreas.AllJobs.Append(Manage).Append(PitField).Append(PitStore).ToArray();
 
     private SkillItem[] modes = System.Array.Empty<SkillItem>();
 
     public static string JobOf(ItemStack stack) =>
         Modes[GameMath.Clamp(stack.Attributes.GetInt(ModeKey), 0, Modes.Length - 1)];
 
-    private static string ModeName(string mode) => mode == Manage ? "Manage areas" : MarkerService.JobName(mode) + " area";
+    public static bool IsPit(string mode) => mode is PitField or PitStore;
+
+    private static string ModeName(string mode) => mode == Manage ? "Manage areas" : mode == PitField ? "Pit field" : mode == PitStore ? "Pit store" : MarkerService.JobName(mode) + " area";
 
     public override void OnLoaded(ICoreAPI api)
     {
@@ -33,7 +37,7 @@ public class ItemSurveyStick : Item
         modes = Modes.Select(job =>
         {
             var mode = new SkillItem { Code = new AssetLocation("vintagetowns", job), Name = ModeName(job) };
-            if (api is ICoreClientAPI capi) mode.WithLetterIcon(capi, job == Manage ? "?" : MarkerService.JobName(job).Substring(0, 1));
+            if (api is ICoreClientAPI capi) mode.WithLetterIcon(capi, job == Manage ? "?" : job == PitField ? "PF" : job == PitStore ? "PS" : MarkerService.JobName(job).Substring(0, 1));
             return mode;
         }).ToArray();
     }
