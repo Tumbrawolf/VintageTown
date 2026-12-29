@@ -952,6 +952,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     byKind.Finds.Add(new TownFind { Kind = "clay", Pos = new BlockCoord(70, 100, 0), Count = 9 });
     var landLines = Exploration.Tabs(byKind)[0].Text.Split('\n');
     Check("finds are grouped by kind, nearest first", landLines.Length == 5 && landLines[0] == "Reeds (1)" && landLines[2] == "Clay (2)" && landLines[3].StartsWith("  9 at") && landLines[4].StartsWith("  2 at"));
+    var mourned = new TownData { Name = "T" };
+    var owner = new NpcData { Name = "A", HasOwnChest = true, OwnChest = new BlockCoord(4, 5, 6) };
+    mourned.Npcs.Add(owner);
+    TownRegistry.RemoveDead(mourned, owner, 1);
+    Check("a dead person's chest goes to the town", mourned.Storage.Contains(new BlockCoord(4, 5, 6)) && mourned.Owned.Contains(new BlockCoord(4, 5, 6)));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -88,7 +88,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (WindingDown)
         {
             var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
-            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
+            if (leftover != null && !KeepsOvernight && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
                 target = shelf;

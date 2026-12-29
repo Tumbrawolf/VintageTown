@@ -111,6 +111,10 @@ public class NpcData
     /// <summary>The trip they are on, so a restart does not end it (decision 460).</summary>
     [ProtoMember(30)] public TripData? Trip { get; set; }
 
+    /// <summary>The chest by their bed (decision 507).</summary>
+    [ProtoMember(31)] public bool HasOwnChest { get; set; }
+    [ProtoMember(32)] public BlockCoord OwnChest { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

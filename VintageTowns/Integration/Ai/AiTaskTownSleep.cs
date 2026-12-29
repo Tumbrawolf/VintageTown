@@ -89,6 +89,12 @@ public class AiTaskTownSleep : AiTaskTownBase
         if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
         if (!camping) entity.TeleportToDouble(bed.X + 0.5, bed.Y + 0.6, bed.Z + 0.5);
         sleepAnims = AnimationUtil.Start(entity, sleepAnimation);
+        // What they carry is left in their chest for the night (decision 507)
+        if (!camping && Membership() is { } m && entity is Entities.EntityTownsperson { Carry: { } carry } tp)
+        {
+            BedChests.Stash(world, m.npc, carry);
+            tp.SaveCarry();
+        }
     }
 
     public override void FinishExecute(bool cancelled)
@@ -96,6 +102,11 @@ public class AiTaskTownSleep : AiTaskTownBase
         AnimationUtil.Stop(entity, sleepAnims);
         sleepAnims.Clear();
         asleep = false;
+        if (!IsNight && Membership() is { } m && entity is Entities.EntityTownsperson { Carry: { } carry } tp)
+        {
+            BedChests.Fetch(world, m.npc, carry);
+            tp.SaveCarry();
+        }
         base.FinishExecute(cancelled);
     }
 }

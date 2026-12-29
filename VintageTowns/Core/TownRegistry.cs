@@ -84,6 +84,12 @@ public class TownRegistry
     public static bool RemoveDead(TownData town, NpcData npc, double totalDays)
     {
         if (!town.Npcs.Remove(npc)) return false;
+        // The chest by their bed goes to the town, with what is in it
+        if (npc.HasOwnChest)
+        {
+            if (!town.Owned.Contains(npc.OwnChest)) town.Owned.Add(npc.OwnChest);
+            if (!town.Storage.Contains(npc.OwnChest)) town.Storage.Add(npc.OwnChest);
+        }
         Record(town, totalDays, $"{npc.Name} died", lasting: true);
         AssignBeds(town);
         return true;

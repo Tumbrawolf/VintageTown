@@ -104,7 +104,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         if (WindingDown)
         {
             var leftover = Deliverable(tp).FirstOrDefault();
-            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
+            if (leftover != null && !KeepsOvernight && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
                 target = shelf;

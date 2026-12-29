@@ -146,6 +146,9 @@ public abstract class AiTaskTownBase : AiTaskBase
         return (float)(moveSpeed * factor * own);
     }
 
+    /// <summary>They have a chest by their bed, so there is no evening trip to storage (decision 507).</summary>
+    protected bool KeepsOvernight => Membership() is { } m && BedChests.Usable(entity.World, m.npc);
+
     protected void WalkTo(BlockCoord target, float targetDistance)
     {
         float speed = WalkSpeed();

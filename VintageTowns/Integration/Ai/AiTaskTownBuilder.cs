@@ -202,7 +202,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (WindingDown)
         {
             var load = tp.Carry.FirstOrDefault(s => !s.Empty);
-            return load != null ? Deliver(town, from, load) : Doing("done working for the day", false);
+            return load != null && !KeepsOvernight ? Deliver(town, from, load) : Doing("done working for the day", false);
         }
         // A full bag: what the work in hand has no use for goes back to storage, and only that (putting back everything looped)
         var spare = Unneeded(town, tp).FirstOrDefault();

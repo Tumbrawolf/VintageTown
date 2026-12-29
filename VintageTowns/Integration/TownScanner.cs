@@ -45,13 +45,16 @@ public class TownScanner
         api.World.BlockAccessor.WalkBlocks(min, max, (block, x, y, z) =>
         {
             var pos = new BlockCoord(x, y, z);
-            if (!town.Owned.Contains(pos) && !(town.Pile != null && town.Pile.Chest.Equals(pos)) && (IsStorage(block, pos) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
+            if (!town.Owned.Contains(pos) && !Personal(town, pos) && !(town.Pile != null && town.Pile.Chest.Equals(pos)) && (IsStorage(block, pos) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
             {
                 town.Owned.Add(pos);
             }
         });
         return Scan(town);
     }
+
+    /// <summary>A chest by someone's bed is theirs, not the town's.</summary>
+    private static bool Personal(TownData town, BlockCoord at) => town.Npcs.Any(n => n.HasOwnChest && n.OwnChest.Equals(at));
 
     private const int MostRoom = 400;
 
@@ -84,7 +87,7 @@ public class TownScanner
         {
             var block = api.World.BlockAccessor.GetBlock(p);
             var pos = new BlockCoord(p.X, p.Y, p.Z);
-            if (town.Owned.Contains(pos)) continue;
+            if (town.Owned.Contains(pos) || Personal(town, pos)) continue;
             if (ids.IsBlockIn("bedHeads", block)) beds++;
             else if (IsStorage(block, pos)) chests++;
             else continue;

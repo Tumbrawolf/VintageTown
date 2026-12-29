@@ -94,7 +94,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         if (WindingDown)
         {
             var leftover = Deliverable(tp).FirstOrDefault();
-            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, from, leftover) is { } shelf)
+            if (leftover != null && !KeepsOvernight && TownStorage.FindNearestWithRoomFor(world, town, from, leftover) is { } shelf)
             {
                 step = Step.Deliver;
                 target = shelf;
