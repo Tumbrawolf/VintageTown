@@ -188,7 +188,7 @@ public class RoadWork
                 if (ba.GetChunkAtBlockPos(probe) == null) return null;
                 var p = new BlockPos(x, ba.GetTerrainMapheightAt(probe), z);
                 while (p.Y > 1 && DigFinder.IsLadderBlock(ba.GetBlock(p))) p.Y--;   // the ground, not a ladder we hung over it
-                return p.Y;
+                return PitWork.Top(ba, p);   // and any wall already raised on it
             }
             bool Open(int x, int z) => !Indoors(x, z) && GroundY(x, z) is { } y
                 && (CanPave(new BlockPos(x, y, z)) || ids.IsBlockIn("roadBlocks", ba.GetBlock(new BlockPos(x, y, z))));
@@ -474,16 +474,28 @@ public class RoadWork
         // The cells come arm by arm, outward from the square. Of the first few free ones, take the nearest to the worker, so a section
         // is finished in one go and nobody crosses the town between cells.
         long now = api.World.ElapsedMilliseconds;
-        var free = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now) && !(aside.TryGetValue(KeyOf(c), out long until) && until > now) && NeedOf(c) <= earthHave).Take(Frontier).ToList();
+        var open = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now) && !(aside.TryGetValue(KeyOf(c), out long until) && until > now) && NeedOf(c) <= earthHave).ToList();
+        // Nobody works at another's elbow while there is room elsewhere
+        var others = claimed.Where(c => c.Key != owner && c.Value.until > now).Select(c => c.Value.cell).ToList();
+        var apart = open.Where(c => !others.Any(o => System.Math.Abs(o.X - c.X) <= Elbow && System.Math.Abs(o.Z - c.Z) <= Elbow)).ToList();
+        var free = (apart.Count > 0 ? apart : open).Take(Frontier).ToList();
         var cell = free.OrderBy(c => from.SquareDistanceTo(c.X + 0.5, c.Y, c.Z + 0.5)).FirstOrDefault();
-        if (cell != null) reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs);
+        if (cell != null) { reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs); claimed[owner] = (cell, now + ReserveMs); }
         return cell;
     }
 
     /// <summary>How many of the next free cells a worker chooses between: three rows of the strip.</summary>
     private const int Frontier = 9;
 
-    public void Release(BlockPos cell, string owner) => reservations.Release(KeyOf(cell), owner);
+    /// <summary>How far apart two people laying keep, where they can.</summary>
+    private const int Elbow = 3;
+    private readonly Dictionary<string, (BlockPos cell, long until)> claimed = new();
+
+    public void Release(BlockPos cell, string owner)
+    {
+        reservations.Release(KeyOf(cell), owner);
+        claimed.Remove(owner);
+    }
 
     /// <summary>
     /// Brings the cell to the road's height and lays packed earth on it (decision 399): a high cell is cut down (the soil comes back as

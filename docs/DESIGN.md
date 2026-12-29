@@ -959,3 +959,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 493 | Where the bank under a fence line is three or more high, the way through is a crude door instead of a gate, with the bank and fence carried on over it (user choice). |
 | 494 | Town-wide felling and gathering (decision 488) is taken out again: gatherers and woodcutters work as before it. Scouts instead record good sites for timber and gathering camps, to be built later (user choice). |
 | 495 | Outside winter one gatherer and one woodcutter at a time go to a site a scout found and camp there: a lean-to of three hay blocks, a spare reed chest if the town has one, work round the site, sleep out, and home with a load (within 2.5 days). Guards and hunters later. |
+| 496 | Ground is read as the top of whatever is heaped on it, so finished banks and walls are not sent to be filled again; and people laying keep a few blocks apart where there is room. |

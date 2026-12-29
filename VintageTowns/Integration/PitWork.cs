@@ -153,7 +153,7 @@ public static class PitWork
         if (ba.GetChunkAtBlockPos(p) == null) return null;
         p.Y = ba.GetTerrainMapheightAt(p);
         while (p.Y > 1 && !Ground(ba.GetBlock(p))) p.Y--;
-        return p.Y;
+        return Top(ba, p);
     }
 
     /// <summary>A store whose cover height was taken from markers down in the hole: the hay comes up off its floor.</summary>
@@ -256,6 +256,17 @@ public static class PitWork
             if (goods.Empty) break;
         }
         return goods.Empty;
+    }
+
+    /// <summary>
+    /// Up through anything heaped on the ground since the land was made: the game's terrain height does not move when a block is
+    /// placed, so without this the town cannot see its own banks.
+    /// </summary>
+    public static int Top(IBlockAccessor ba, BlockPos from)
+    {
+        var p = from.Copy();
+        for (p.Y++; Ground(ba.GetBlock(p)); p.Y++) { }
+        return p.Y - 1;
     }
 
     private static bool Ground(Block b) => b.Id != 0 && b.BlockMaterial is EnumBlockMaterial.Soil or EnumBlockMaterial.Gravel
