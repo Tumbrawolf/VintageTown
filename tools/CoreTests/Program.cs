@@ -897,8 +897,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a shed holds nine or ten chests, none twice", shedChests.All(s => s.list.Distinct().Count() == s.list.Count && s.list.Count == (s.f is Facing.East or Facing.West ? 9 : 10)));
     Check("chests rank reed, then vessel, then wood", StorageTiers.Of("stationarybasket-east") == 1 && StorageTiers.Of("storagevessel-oxblood") == 2 && StorageTiers.Of("chest-east") == 3 && StorageTiers.Of("labeledchest-east") == 3);
     Check("trunks and unfired vessels are not on the ladder", StorageTiers.Of("trunk-east") == 0 && StorageTiers.Of("storagevessel-loam-raw") == 0);
-    Check("a town grows twelve plots a person", AreaPlanner.PlotsWanted(10) == 120);
-    Check("fields a player marked count towards what the town needs", AreaPlanner.Quota(WorkAreas.Farm, 10) == 2 && AreaPlanner.Quota(WorkAreas.Farm, 10, 81) == 1 && AreaPlanner.Quota(WorkAreas.Farm, 10, 120) == 0);
+    Check("a town grows sixteen plots a person", AreaPlanner.PlotsWanted(10) == 160);
+    Check("fields a player marked count towards what the town needs", AreaPlanner.Quota(WorkAreas.Farm, 10) == 2 && AreaPlanner.Quota(WorkAreas.Farm, 10, 81) == 1 && AreaPlanner.Quota(WorkAreas.Farm, 10, 160) == 0);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

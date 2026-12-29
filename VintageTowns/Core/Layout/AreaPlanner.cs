@@ -15,7 +15,7 @@ public static class AreaPlanner
 {
     public const int FarmSide = 9, DigSide = 10, ForestSide = 24;
     /// <summary>Columns of field for each townsperson.</summary>
-    public const int FieldPerPerson = 12;
+    public const int FieldPerPerson = 16;
     /// <summary>The most ground between a planned area and the nearest part of the town plan (square, road or lot).</summary>
     public const int MaxGap = 16;
 
