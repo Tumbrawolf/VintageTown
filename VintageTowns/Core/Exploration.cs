@@ -133,21 +133,32 @@ public static class Exploration
         return true;
     }
 
-    public static string Describe(TownData town)
+    public static string Describe(TownData town, double today = 0) => Pages.Flat(Tabs(town, today));
+
+    /// <summary>What the town knows of the land, sorted into tabs.</summary>
+    public static List<Page> Tabs(TownData town, double today = 0)
     {
-        if (town.Finds.Count == 0 && town.Threats.Count == 0) return $"{town.Name} knows of nothing yet. Give someone the job of scout or prospector; the town learns what they saw when they get back.";
-        var lines = town.Finds.OrderBy(f => f.Kind).Select(f =>
+        if (town.Finds.Count == 0 && town.Threats.Count == 0)
+            return new() { new Page("Land", $"{town.Name} knows of nothing yet. Give someone the job of scout or prospector; the town learns what they saw when they get back.") };
+
+        string Where(BlockCoord p)
         {
-            int dx = f.Pos.X - town.Center.X, dz = f.Pos.Z - town.Center.Z;
-            return $"  {f.Kind}: {f.Count} at {f.Pos} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)}), day {(int)f.Day}"
-                + (TraceMetal(f.Kind) == null ? "" : !f.Checked ? ", not checked yet" : Confirms(f, town.Finds) ? ", ore confirmed" : ", no ore found under it");
-        });
-        var dangers = town.Threats.OrderByDescending(f => f.Day).Select(f =>
+            int dx = p.X - town.Center.X, dz = p.Z - town.Center.Z;
+            return $"{p} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)})";
+        }
+        bool Camp(TownFind f) => f.Kind is TimberSite or ForageSite;
+        bool Ore(TownFind f) => TraceMetal(f.Kind) != null || f.Kind.EndsWith(" ore");
+        string Line(TownFind f) => $"  {f.Kind}: {f.Count} at {Where(f.Pos)}, day {(int)f.Day}"
+            + (TraceMetal(f.Kind) == null ? "" : !f.Checked ? ", not checked yet" : Confirms(f, town.Finds) ? ", ore confirmed" : ", no ore found under it")
+            + (town.Camps.FirstOrDefault(c => c.Kind == f.Kind && c.At.Equals(f.Pos) && c.QuietUntil > today) is { } rest ? $", resting until day {(int)Math.Ceiling(rest.QuietUntil)}" : "");
+        var finds = town.Finds.OrderBy(f => f.Kind).ToList();
+
+        return new()
         {
-            int dx = f.Pos.X - town.Center.X, dz = f.Pos.Z - town.Center.Z;
-            return $"  {f.Kind} at {f.Pos} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)}), seen day {(int)f.Day}";
-        }).ToList();
-        return $"What {town.Name} knows of the land round it:\n" + string.Join("\n", lines)
-            + (dangers.Count == 0 ? "" : "\nDangers marked:\n" + string.Join("\n", dangers));
+            Pages.Of("Land", finds.Where(f => !Camp(f) && !Ore(f)).Select(Line), "Nothing noted yet."),
+            Pages.Of("Ores", finds.Where(Ore).Select(Line), "No ore or traces noted yet."),
+            Pages.Of("Camp sites", finds.Where(Camp).Select(Line), "No camp sites found yet."),
+            Pages.Of("Dangers", town.Threats.OrderByDescending(f => f.Day).Select(f => $"  {f.Kind} at {Where(f.Pos)}, seen day {(int)f.Day}"), "No dangers marked."),
+        };
     }
 }

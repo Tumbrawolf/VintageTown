@@ -919,6 +919,14 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("boars and wolves are dangers, sheep and hacked locusts are not", Threats.NameOf("pig-wild-male") == "wild boar" && Threats.NameOf("wolf-eurasian-adult-male") == "wolf" && Threats.NameOf("sheep-bighorn-male") == null && Threats.NameOf("locust-hacked") == null);
     var (stepX, stepZ) = Threats.StepRound(0, 0, 10, 0, 100, 30);
     Check("they step away from a danger and toward the side they were heading", stepX < 0 && stepZ > 0);
+    var knows = new TownData { Name = "T", Center = new BlockCoord(0, 100, 0) };
+    Check("a town that knows nothing has one tab saying so", Exploration.Tabs(knows).Count == 1);
+    knows.Finds.Add(new TownFind { Kind = "clay", Pos = new BlockCoord(50, 100, 0), Count = 2 });
+    knows.Finds.Add(new TownFind { Kind = "galena ore", Pos = new BlockCoord(60, 100, 0), Count = 1 });
+    knows.Finds.Add(new TownFind { Kind = Exploration.TimberSite, Pos = new BlockCoord(200, 100, 0), Count = 30 });
+    var tabs = Exploration.Tabs(knows);
+    Check("what is known is sorted into tabs", tabs.Count == 4 && tabs[0].Text.Contains("clay") && !tabs[0].Text.Contains("galena")
+        && tabs[1].Text.Contains("galena") && tabs[2].Text.Contains("timber camp") && tabs[3].Text == "No dangers marked.");
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

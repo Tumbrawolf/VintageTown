@@ -154,6 +154,7 @@ public class GuiDialogStorage : GuiDialog
     private const double Width = 560, ButtonHeight = 28, Gap = 8, TextHeight = 62, AreaHeight = TextHeight + ButtonHeight + 18;
     private StorageWindowPacket data = new();
     private float scrolled;
+    private int tab;
 
     public GuiDialogStorage(ICoreClientAPI capi) : base(capi) { }
 
@@ -174,9 +175,14 @@ public class GuiDialogStorage : GuiDialog
 
         double chestLines = data.Chests.Count(c => c == '\n') + 1;
         bool chests = data.Chests != "";
-        double total = 26 + Math.Max(1, data.Areas.Count) * AreaHeight + (chests ? 26 + chestLines * 18 + 20 : 0);
-        double view = Math.Min(total, Math.Max(200, capi.Render.FrameHeight / RuntimeEnv.GUIScale - 180));
-        var clip = ElementBounds.Fixed(0, GuiStyle.TitleBarHeight + 4, Width, view);
+        if (!chests) tab = 0;
+        double areasHigh = 26 + Math.Max(1, data.Areas.Count) * AreaHeight;
+        double total = tab == 0 ? areasHigh : 26 + chestLines * 18 + 20;
+        // The window stays one size from tab to tab
+        double room = Math.Max(200, capi.Render.FrameHeight / RuntimeEnv.GUIScale - 212);
+        double view = Math.Min(room, Math.Max(areasHigh, chests ? 26 + chestLines * 18 + 20 : 0));
+        total = Math.Max(total, view);
+        var clip = ElementBounds.Fixed(0, GuiStyle.TitleBarHeight + 36, Width, view);
         var content = ElementBounds.Fixed(0, 0, Width, total);
         clip.WithChild(content);
         var scrollbar = ElementStdBounds.VerticalScrollbar(clip);
@@ -186,6 +192,13 @@ public class GuiDialogStorage : GuiDialog
             .AddShadedDialogBG(background)
             .AddDialogTitleBar(data.Title, () => TryClose())
             .BeginChildElements(background);
+        var names = chests ? new[] { "Areas", "Chests" } : new[] { "Areas" };
+        Tabs.Add(composer, names, ElementBounds.Fixed(0, GuiStyle.TitleBarHeight, Width, 25), i =>
+        {
+            tab = i;
+            scrolled = 0;
+            capi.Event.EnqueueMainThreadTask(Compose, "vt-tabs");
+        });
         composer.AddVerticalScrollbar(value =>
         {
             scrolled = value;
@@ -204,47 +217,51 @@ public class GuiDialogStorage : GuiDialog
         void Body(string text, double top, double height) => composer.AddDynamicText(text, CairoFont.WhiteDetailText(), Inside(0, top, Width, height));
 
         double at = 0;
-        Heading(data.Heading, at);
-        at += 26;
-        if (data.Areas.Count == 0)
-        {
-            Body(data.Empty, at, AreaHeight);
-            at += AreaHeight;
-        }
-        var choices = StorageAreas.Kinds.Select(k => (k.Key, k.Label)).Append(("none", "Nothing")).ToList();
-        double buttonWidth = (Width - choices.Count * Gap) / (choices.Count + 1);   // one more for Remove
-        foreach (var area in data.Areas)
-        {
-            Body(area.Text, at, TextHeight);
-            for (int i = 0; area.HasGoods && i < choices.Count; i++)
-            {
-                var (key, label) = choices[i];
-                bool current = area.Goods == key || (area.Goods == "" && key == "none");
-                composer.AddSmallButton(current ? $"[ {label} ]" : label, () =>
-                {
-                    capi.SendChatMessage($"{area.Command} {key}");
-                    return true;
-                }, Inside(i * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
-            }
-            if (area.Removable)
-            {
-                composer.AddSmallButton("Remove", () =>
-                {
-                    capi.SendChatMessage($"{area.Command} remove");
-                    return true;
-                }, Inside(choices.Count * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
-            }
-            at += AreaHeight;
-        }
-        if (chests)
+        if (tab == 1)
         {
             Heading("Chests", at);
             Body(data.Chests, at + 26, chestLines * 18 + 20);
+        }
+        else
+        {
+            Heading(data.Heading, at);
+            at += 26;
+            if (data.Areas.Count == 0)
+            {
+                Body(data.Empty, at, AreaHeight);
+                at += AreaHeight;
+            }
+            var choices = StorageAreas.Kinds.Select(k => (k.Key, k.Label)).Append(("none", "Nothing")).ToList();
+            double buttonWidth = (Width - choices.Count * Gap) / (choices.Count + 1);   // one more for Remove
+            foreach (var area in data.Areas)
+            {
+                Body(area.Text, at, TextHeight);
+                for (int i = 0; area.HasGoods && i < choices.Count; i++)
+                {
+                    var (key, label) = choices[i];
+                    bool current = area.Goods == key || (area.Goods == "" && key == "none");
+                    composer.AddSmallButton(current ? $"[ {label} ]" : label, () =>
+                    {
+                        capi.SendChatMessage($"{area.Command} {key}");
+                        return true;
+                    }, Inside(i * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
+                }
+                if (area.Removable)
+                {
+                    composer.AddSmallButton("Remove", () =>
+                    {
+                        capi.SendChatMessage($"{area.Command} remove");
+                        return true;
+                    }, Inside(choices.Count * (buttonWidth + Gap), at + TextHeight, buttonWidth, ButtonHeight));
+                }
+                at += AreaHeight;
+            }
         }
 
         composer.EndClip();
         composer.EndChildElements();
         SingleComposer = composer.Compose();
+        Tabs.Select(SingleComposer, tab, names.Length);
         var bar = SingleComposer.GetScrollbar("scrollbar");
         bar.SetHeights((float)view, (float)total);
         // Stay where the player was when a button redraws the window

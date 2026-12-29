@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Collections.Generic;
 using System.Text;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
@@ -25,6 +26,11 @@ public static class Commands
         TownWindow.Show(api, args.Caller.Player, title, text)
             ? TextCommandResult.Success($"{title}: shown in a window.")
             : TextCommandResult.Success(text);
+
+    private static TextCommandResult Present(ICoreServerAPI api, TextCommandCallingArgs args, string title, IReadOnlyList<Page> pages) =>
+        TownWindow.Show(api, args.Caller.Player, title, pages)
+            ? TextCommandResult.Success($"{title}: shown in a window.")
+            : TextCommandResult.Success(Pages.Flat(pages));
 
     private static TextCommandResult ReadLand(ICoreServerAPI api, TextCommandCallingArgs args, int radius)
     {
@@ -85,24 +91,31 @@ public static class Commands
             LedgerHistory.ChangePerDay(town, code, now, today) is { } c && System.Math.Abs(c / per) >= 0.05 ? $" ({c / per:+0.#;-0.#} a day)" : "";
 
         var sb = new StringBuilder();
+        var building = new StringBuilder();
+        var goods = new StringBuilder();
         double perDay = System.Math.Max(1, town.Npcs.Count * mod.Config.SatietyPerDay);
-        sb.AppendLine($"{town.Name}: {town.Storage.Count} storage container(s), {ledger.FreeSlots} of {ledger.Slots} slots free");
+        goods.AppendLine($"{town.Storage.Count} storage container(s), {ledger.FreeSlots} of {ledger.Slots} slots free");
         sb.AppendLine($"Food: {ledger.FoodDays(town.Npcs.Count, mod.Config.SatietyPerDay):0.#} days for {town.Npcs.Count} people");
         if (mod.FoodStock != null) foreach (var line in mod.FoodStock.Describe(town)) sb.AppendLine("  " + line);
         if (town.Layout is { Valid: true } && mod.Roads != null)
         {
             var (left, blocked, total) = mod.Roads.Remaining(town);
-            sb.AppendLine($"Road: {total - left.Count - blocked} of {total} cells paved, {left.Count} to pave, {blocked} left alone (wet, built on or treed)");
+            building.AppendLine($"Road: {total - left.Count - blocked} of {total} cells paved, {left.Count} to pave, {blocked} left alone (wet, built on or treed)");
         }
-        if (town.Site != null && mod.SiteWork != null) sb.AppendLine(mod.SiteWork.Describe(town));
+        if (town.Site != null && mod.SiteWork != null) building.AppendLine(mod.SiteWork.Describe(town));
         if (town.Site != null && town.Rallying)
-            sb.AppendLine($"BUILDING IS ON HOLD: food is short. The town last counted {town.FoodDaysNow:0.#} days and builds again at {TownData.RallyBelowFoodDays:0}. Its builders are out after food and other work.");
-        if (town.Pile != null && mod.Piles != null) sb.AppendLine(mod.Piles.Describe(town));
+            building.AppendLine($"BUILDING IS ON HOLD: food is short. The town last counted {town.FoodDaysNow:0.#} days and builds again at {TownData.RallyBelowFoodDays:0}. Its builders are out after food and other work.");
+        if (town.Pile != null && mod.Piles != null) building.AppendLine(mod.Piles.Describe(town));
         double? change = LedgerHistory.ChangePerDay(town, Ledger.Food, ledger.TotalFood, today);
         if (change is { } f) sb.AppendLine($"  stores changing by {f / perDay:+0.##;-0.##;0} days' food each day");
         foreach (var (kind, satiety) in ledger.FoodKinds.OrderByDescending(k => k.Value)) sb.AppendLine($"  {kind}: {satiety / perDay:0.#} days");
-        foreach (var (code, n) in ledger.Goods.OrderBy(g => g.Key.StartsWith("tool:")).ThenBy(g => g.Key)) sb.AppendLine($"{mod.Books.NameOf(code)}: {n:0}{Trend(code, n)}");
-        return Present(api, args, $"{town.Name}: what's in store", sb.ToString());
+        foreach (var (code, n) in ledger.Goods.OrderBy(g => g.Key.StartsWith("tool:")).ThenBy(g => g.Key)) goods.AppendLine($"{mod.Books.NameOf(code)}: {n:0}{Trend(code, n)}");
+        return Present(api, args, $"{town.Name}: what's in store", new[]
+        {
+            Pages.Of("Food", new[] { sb.ToString() }, "No food in store."),
+            Pages.Of("Goods", new[] { goods.ToString() }, "Nothing in store."),
+            Pages.Of("Building", new[] { building.ToString() }, "Nothing being built."),
+        });
     }
 
     private static TextCommandResult ShowPlan(ICoreServerAPI api, TextCommandCallingArgs args, VintageTownsModSystem mod, TownData town)
@@ -111,6 +124,7 @@ public static class Commands
         var needs = Adviser.Needs(view);
         var day = Helping.Plan(view, needs, town.PlanNeed, town.SmallPlanNeed);
         var sb = new StringBuilder();
+        var who = new StringBuilder();
         if (needs.Count == 0) sb.AppendLine($"{town.Name} has nobody to plan for, or nothing it needs.");
         else
         {
@@ -122,13 +136,17 @@ public static class Commands
         foreach (var n in needs) sb.AppendLine($"{(n == day.Large || n == day.Small ? "*" : "-")} {n.Name} {n.Urgency * 100:0}%: {n.Reason}{(n == day.Large || n == day.Small ? "" : $". {n.Project}")}");
         if (mod.Config.PlannerAssignsJobs)
         {
-            sb.AppendLine("Who would work on what:");
+            who.AppendLine("Who would work on what:");
             foreach (var d in day.Duties)
-                sb.AppendLine($"  {d.Person.Name} ({Jobs.Describe(d.Person.Job)}): {(d.Need == "" ? "own work" : $"{d.Job}, for {d.Need}")}{(d.Helping ? ", helping" : "")}");
+                who.AppendLine($"  {d.Person.Name} ({Jobs.Describe(d.Person.Job)}): {(d.Need == "" ? "own work" : $"{d.Job}, for {d.Need}")}{(d.Helping ? ", helping" : "")}");
         }
-        foreach (var j in Adviser.JobChanges(view)) sb.AppendLine($"Job: {j.Person.Name}, now {Jobs.Describe(j.Person.Job)}, would become {j.Job} ({j.Reason})");
+        foreach (var j in Adviser.JobChanges(view)) who.AppendLine($"Job: {j.Person.Name}, now {Jobs.Describe(j.Person.Job)}, would become {j.Job} ({j.Reason})");
         sb.AppendLine("Advice only; nothing is changed.");
-        return Present(api, args, $"{town.Name}: the plan", sb.ToString());
+        return Present(api, args, $"{town.Name}: the plan", new[]
+        {
+            Pages.Of("Needs", new[] { sb.ToString() }, "Nothing needed."),
+            Pages.Of("Who does what", new[] { who.ToString() }, "Nobody is assigned work."),
+        });
     }
 
     public static void Register(ICoreServerAPI api, VintageTownsModSystem mod)
@@ -232,6 +250,7 @@ public static class Commands
                     {
                         double now = api.World.Calendar.TotalHours;
                         var sb = new StringBuilder();
+                        var people = new StringBuilder();
                         sb.AppendLine($"{town.Name} at {town.Center}, radius {town.Radius}");
                         sb.AppendLine($"Beds in enclosed rooms: {town.Beds.Count}, storage: {town.Storage.Count}");
                         foreach (var areaJob in WorkAreas.AllJobs)
@@ -259,13 +278,13 @@ public static class Commands
                             string where = e == null ? "not loaded" : $"at {e.Pos.AsBlockPos}, {e.State}";
                             string bed = npc.HasBed ? $"bed at {npc.Bed}" : "no bed";
                             string pinned = npc.JobPinned ? ", pinned" : "";
-                            sb.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            people.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
                             if (mod.Config.PlannerAssignsJobs)
                             {
                                 if (npc.DutyDay == (int)api.World.Calendar.TotalDays && npc.DutyNeed != "")
-                                    sb.AppendLine($"    today: {npc.DutyJob}, for {npc.DutyNeed}{(npc.DutyJob != npc.Job ? " (helping)" : "")}");
+                                    people.AppendLine($"    today: {npc.DutyJob}, for {npc.DutyNeed}{(npc.DutyJob != npc.Job ? " (helping)" : "")}");
                                 bool off = Morale.IsOff(npc, (int)api.World.Calendar.TotalDays, town.Rallying);
-                                sb.AppendLine($"    mood: {Morale.Describe(npc)}{(off ? ", taking the day off" : "")}");
+                                people.AppendLine($"    mood: {Morale.Describe(npc)}{(off ? ", taking the day off" : "")}");
                             }
                             if (e is EntityTownsperson tp)
                             {
@@ -275,12 +294,16 @@ public static class Commands
                                     .Select(g => $"{g.Sum(s => s.StackSize)} {g.Key}").ToList();
                                 string heldText = held == null ? "nothing" : $"{held.GetName()} ({held.Collectible.GetRemainingDurability(held)} durability)";
                                 string carriedText = carried == null || carried.Count == 0 ? "nothing" : string.Join(", ", carried);
-                                sb.AppendLine($"    holding {heldText}; carrying {carriedText}");
-                                if (tp.Status != "") sb.AppendLine($"    {tp.Status}");
+                                people.AppendLine($"    holding {heldText}; carrying {carriedText}");
+                                if (tp.Status != "") people.AppendLine($"    {tp.Status}");
                             }
                         }
-                        foreach (var h in town.History.TakeLast(5)) sb.AppendLine($"Day {h.TotalDays:0}: {h.Text}");
-                        return Present(api, args, town.Name, sb.ToString());
+                        return Present(api, args, town.Name, new[]
+                        {
+                            Pages.Of("Town", new[] { sb.ToString() }, ""),
+                            Pages.Of("People", new[] { people.ToString() }, "Nobody lives here yet."),
+                            Pages.Of("History", town.History.TakeLast(30).Reverse().Select(h => $"Day {h.TotalDays:0}: {h.Text}"), "Nothing has happened yet."),
+                        });
                     }))
                 .EndSubCommand()
 
@@ -577,7 +600,7 @@ public static class Commands
                 .HandleWith(args => WithTown(args, town =>
                 {
                     if (mod.Stakes == null) return TextCommandResult.Error("Not ready.");
-                    if (((string)args[1]).ToLowerInvariant() == "finds") return Present(mod.ServerApi!, args, $"{town.Name}: what is known", Exploration.Describe(town));
+                    if (((string)args[1]).ToLowerInvariant() == "finds") return Present(mod.ServerApi!, args, $"{town.Name}: what is known", Exploration.Tabs(town, mod.ServerApi!.World.Calendar.TotalDays));
                     return TextCommandResult.Success(((string)args[1]).ToLowerInvariant() switch
                     {
                         "set" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Longhouse),

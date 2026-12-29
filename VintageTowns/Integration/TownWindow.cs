@@ -1,8 +1,11 @@
+using System.Collections.Generic;
+using System.Linq;
 using ProtoBuf;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Server;
+using VintageTowns.Core;
 
 namespace VintageTowns.Integration;
 
@@ -12,6 +15,9 @@ public class TownWindowPacket
 {
     [ProtoMember(1)] public string Title { get; set; } = "";
     [ProtoMember(2)] public string Text { get; set; } = "";
+    /// <summary>Tab names and their texts, matched by place; with none, Text is shown alone.</summary>
+    [ProtoMember(3)] public List<string> Tabs { get; set; } = new();
+    [ProtoMember(4)] public List<string> Texts { get; set; } = new();
 }
 
 /// <summary>
@@ -30,7 +36,7 @@ public static class TownWindow
     {
         new GuiDialogTownMenu(capi);
         var dialog = new GuiDialogTownText(capi);
-        capi.Network.GetChannel(Channel).SetMessageHandler<TownWindowPacket>(p => dialog.Show(p.Title, p.Text));
+        capi.Network.GetChannel(Channel).SetMessageHandler<TownWindowPacket>(p => dialog.Show(p));
         var storage = new GuiDialogStorage(capi);
         capi.Network.GetChannel(Channel).SetMessageHandler<StorageWindowPacket>(p => storage.Show(p));
     }
@@ -42,22 +48,57 @@ public static class TownWindow
         api.Network.GetChannel(Channel).SendPacket(new TownWindowPacket { Title = title, Text = text }, sp);
         return true;
     }
+
+    /// <summary>Shows the window with a tab for each page.</summary>
+    public static bool Show(ICoreServerAPI api, IPlayer? player, string title, IReadOnlyList<Page> pages)
+    {
+        if (player is not IServerPlayer sp) return false;
+        var packet = new TownWindowPacket { Title = title };
+        if (pages.Count == 1) packet.Text = pages[0].Text;
+        else
+        {
+            packet.Tabs = pages.Select(p => p.Name).ToList();
+            packet.Texts = pages.Select(p => p.Text).ToList();
+        }
+        api.Network.GetChannel(Channel).SendPacket(packet, sp);
+        return true;
+    }
 }
 
-/// <summary>A plain scrollable text window.</summary>
+/// <summary>The row of tabs the town's windows share.</summary>
+internal static class Tabs
+{
+    private const string Key = "tabs";
+
+    public static void Add(GuiComposer composer, IReadOnlyList<string> names, ElementBounds bounds, System.Action<int> clicked)
+    {
+        var tabs = names.Select((name, i) => new GuiTab { Name = name, DataInt = i }).ToArray();
+        composer.AddHorizontalTabs(tabs, bounds, i => clicked(i), CairoFont.WhiteSmallText(),
+            CairoFont.WhiteSmallText().WithColor(GuiStyle.ActiveButtonTextColor), Key);
+    }
+
+    /// <summary>Marks the open tab, once the window is composed.</summary>
+    public static void Select(GuiComposer composed, int open, int count)
+    {
+        if (count > 0) composed.GetHorizontalTabs(Key).activeElement = open;
+    }
+}
+
+/// <summary>A scrollable text window, with tabs where there is more than one page.</summary>
 public class GuiDialogTownText : GuiDialog
 {
     private const double Width = 620, Height = 440;
-    private string title = "", text = "";
+    private TownWindowPacket data = new();
+    /// <summary>The tab last looked at: a window with a tab of that name opens on it again.</summary>
+    private string tab = "";
 
     public GuiDialogTownText(ICoreClientAPI capi) : base(capi) { }
 
     public override string? ToggleKeyCombinationCode => null;
 
-    public void Show(string title, string text)
+    public void Show(TownWindowPacket packet)
     {
-        this.title = title;
-        this.text = text;
+        data = packet;
         Compose();
         TryOpen();
     }
@@ -72,15 +113,27 @@ public class GuiDialogTownText : GuiDialog
         var background = ElementBounds.Fill.WithFixedPadding(GuiStyle.ElementToDialogPadding);
         background.BothSizing = ElementSizing.FitToChildren;
 
-        var clip = ElementBounds.Fixed(0, GuiStyle.TitleBarHeight, Width, Height);
+        // protobuf leaves an empty list null on arrival
+        var names = data.Tabs ?? new List<string>();
+        int open = System.Math.Max(0, names.IndexOf(tab));
+        string text = names.Count == 0 ? data.Text : data.Texts[open];
+        double top = GuiStyle.TitleBarHeight + (names.Count == 0 ? 0 : 32);
+        var clip = ElementBounds.Fixed(0, top, Width, Height);
         var textBounds = clip.ForkContainingChild(0, 0, 0, 0);
         var scrollbar = ElementStdBounds.VerticalScrollbar(clip);
 
         SingleComposer?.Dispose();
-        SingleComposer = capi.Gui.CreateCompo("vintagetowns-text", dialog)
+        var composer = capi.Gui.CreateCompo("vintagetowns-text", dialog)
             .AddShadedDialogBG(background)
-            .AddDialogTitleBar(title, () => TryClose())
-            .BeginChildElements(background)
+            .AddDialogTitleBar(data.Title, () => TryClose())
+            .BeginChildElements(background);
+        if (names.Count > 0)
+            Tabs.Add(composer, names, ElementBounds.Fixed(0, GuiStyle.TitleBarHeight, Width, 25), i =>
+            {
+                tab = names[i];
+                capi.Event.EnqueueMainThreadTask(Compose, "vt-tabs");
+            });
+        SingleComposer = composer
                 .BeginClip(clip)
                     .AddRichtext(Escape(text), CairoFont.WhiteSmallText(), textBounds, "text")
                 .EndClip()
@@ -88,6 +141,7 @@ public class GuiDialogTownText : GuiDialog
             .EndChildElements()
             .Compose();
 
+        Tabs.Select(SingleComposer, open, names.Count);
         var rich = SingleComposer.GetRichtext("text");
         rich.CalcHeightAndPositions();
         // TotalHeight is in screen pixels; the scrollbar works in the dialog's own units

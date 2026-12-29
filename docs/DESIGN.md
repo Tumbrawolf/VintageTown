@@ -963,3 +963,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 497 | The ground each side of a fence door is cut or filled to the door's foot and cleared to two high, so the door can be walked through (user report). |
 | 498 | Explorers and camp workers notice dangerous creatures at 24 blocks, step round them and mark them in the town's knowledge (not avoided on later trips; for hunters and guards to target, user choice). Townspeople run from more kinds, sooner, and a hurt explorer comes home. |
 | 499 | At most three people lay paving, banks and fences at once. A townsperson standing in a one-block fill is set on top of it instead of stopping the work. |
+| 500 | The town's windows are organised in tabs (user request): what is known (land, ores, camp sites, dangers), town info (town, people, history), ledger (food, goods, building), plan (needs, who does what), storage (areas, chests) and the menu (town, people, planning, testing). |

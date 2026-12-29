@@ -16,6 +16,16 @@ public class GuiDialogTownMenu : GuiDialog
     private const double ButtonWidth = 150, ButtonHeight = 28, Gap = 8, Columns = 3;
 
     private string town = "Test", person = "", job = "";
+    private int tab;
+
+    /// <summary>The menu's tabs, and which sections of buttons each one shows.</summary>
+    private static readonly (string Name, string[] Sections)[] Groups =
+    {
+        ("Town", new[] { "Town", "Building sites", "Building pile" }),
+        ("People", new[] { "People", "Find people", "Walking" }),
+        ("Planning", new[] { "Layout", "Zones", "Crafting" }),
+        ("Testing", new[] { "Time", "Mood (test aid: held until freed)", "Ground stacks (test aid)", "Checks" }),
+    };
 
     /// <summary>Label, command. {town}, {person} and {job} are filled from the fields; blank when a field is empty.</summary>
     private static readonly (string Section, (string Label, string Command)[] Buttons)[] Sections =
@@ -189,9 +199,17 @@ public class GuiDialogTownMenu : GuiDialog
         Field(2, "Job", "job", job, v => job = v);
         y += 60;
 
+        Tabs.Add(composer, Groups.Select(g => g.Name).ToList(), ElementBounds.Fixed(0, y, fullWidth, 25), i =>
+        {
+            tab = i;
+            capi.Event.EnqueueMainThreadTask(Compose, "vt-tabs");
+        });
+        y += 32;
+        var shown = Groups[tab].Sections.Select(name => Sections.First(s => s.Section == name)).ToList();
+
         // The buttons are longer than a screen: they sit in a clipped area with a scrollbar (the fields above stay put)
         double RowsHeight(int count) => ((count - 1) / (int)Columns + 1) * (ButtonHeight + Gap) + 6;
-        double total = Sections.Sum(s => 26 + RowsHeight(s.Item2.Length)) + 40;
+        double total = shown.Sum(s => 26 + RowsHeight(s.Buttons.Length)) + 40;
         double room = capi.Render.FrameHeight / RuntimeEnv.GUIScale - y - 140;
         double view = Math.Min(total, Math.Max(200, room));
 
@@ -207,7 +225,7 @@ public class GuiDialogTownMenu : GuiDialog
         composer.BeginClip(clip);
 
         double at = 0;
-        foreach (var (section, buttons) in Sections)
+        foreach (var (section, buttons) in shown)
         {
             // Dynamic text, not static: static text is painted into the background and would not move with the scrolling
             composer.AddDynamicText(section, CairoFont.WhiteSmallishText(), Inside(0, at, fullWidth, 22));
@@ -236,6 +254,7 @@ public class GuiDialogTownMenu : GuiDialog
 
         SingleComposer?.Dispose();
         SingleComposer = composer.Compose();
+        Tabs.Select(SingleComposer, tab, Groups.Length);
         SingleComposer.GetScrollbar("scrollbar").SetHeights((float)view, (float)total);
         SingleComposer.GetTextInput("town").SetValue(town);
         SingleComposer.GetTextInput("person").SetValue(person);
