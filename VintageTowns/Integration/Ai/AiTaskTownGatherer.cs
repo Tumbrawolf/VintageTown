@@ -492,7 +492,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 var reeds = ba.GetBlock(g.Pos);
                 var cut = world.GetBlock(reeds.CodeWithVariant("state", "harvested"));
                 ba.BreakBlock(g.Pos, null, 1f);
-                if (cut != null && ba.GetBlock(g.Pos).Id == 0) ba.SetBlock(cut.BlockId, g.Pos); // the root stays and regrows
+                // The root stays and regrows. Only the plant's own layer is read: in a pond the water is still there after the cut
+                if (cut != null && ba.GetBlock(g.Pos, BlockLayersAccess.Solid).Id == 0) ba.SetBlock(cut.BlockId, g.Pos);
                 break;
             }
 
