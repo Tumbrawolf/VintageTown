@@ -946,3 +946,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 480 | Farm areas are fenced too, one block out from the field, with a gate on the side facing town. They go up after paving, like the pit fences. |
 | 481 | Reeds standing in water keep their roots when cut. The stump went back only if the whole space read empty, and in a pond it reads as water, so the plant was removed for good. |
 | 482 | Dig pits have no depth limit (user choice): they go down until rock, water or a hollow stops them. Nobody digs more than one block below the lowest ladder, so there is always a way out, and a covered pit keeps the ladder that reaches lowest. |
+| 483 | Pit fences are level along the top (user choice): every post is built up to two above the highest ground on the line, so at least two high everywhere. The gate stays one high, with room to walk through. Field fences stay one high. |

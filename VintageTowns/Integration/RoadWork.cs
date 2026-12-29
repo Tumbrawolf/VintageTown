@@ -393,7 +393,7 @@ public class RoadWork
         int Had(System.Func<ItemStack?, bool> match) => Stored(town, match) + api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
             .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null).Sum(e => e.Carry!.Where(s => match(s.Itemstack)).Sum(s => s.StackSize));
         bool gate = posts.Any(p => p.Gate) && Had(PitFence.IsGate) < posts.Count(p => p.Gate);
-        int lacking = gate ? 1 : (posts.Count(p => !p.Gate) - Had(PitFence.IsFence) + 7) / 8;
+        int lacking = gate ? 1 : (posts.Where(p => !p.Gate).Sum(p => p.Count) - Had(PitFence.IsFence) + 7) / 8;
         if (lacking <= 0) return;
         var (wood, logs) = new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }
             .Select(w => (w, Stored(town, s => s?.Collectible?.Code?.ToString() == "game:log-placed-" + w + "-ud")))
@@ -406,18 +406,29 @@ public class RoadWork
     private bool PutUp(TownData town, FencePost post, IReadOnlyList<ItemSlot> goods)
     {
         var ba = api.World.BlockAccessor;
-        var slot = goods.FirstOrDefault(s => !s.Empty && (post.Gate ? PitFence.IsGate(s.Itemstack) : PitFence.IsFence(s.Itemstack)));
-        var at = post.Ground.UpCopy();
-        if (slot?.Itemstack?.Block?.Variant["wood"] is not { } wood || !Clearable(ba.GetBlock(at)) || Buried(post.Ground, at.Y)) return false;
-        string code = post.Gate ? $"roughhewnfencegate-{wood}-{post.Shape}-closed-free" : $"roughhewnfence-{wood}-{post.Shape}-free";
-        if (api.World.GetBlock(new AssetLocation("game", code)) is not { } block)
+        int left = post.Count;
+        // The whole column in one go, from the ground up, as far as what is in hand lasts
+        bool placed = false;
+        for (int up = 1; up <= 8; up++)
         {
-            api.Logger.Warning("[VintageTowns] The game has no block {0}", code);
-            return false;
+            var at = post.Ground.UpCopy(up);
+            var there = ba.GetBlock(at);
+            if (there.Code?.Path.StartsWith("roughhewnfence") == true) continue;
+            var slot = goods.FirstOrDefault(s => !s.Empty && (post.Gate ? PitFence.IsGate(s.Itemstack) : PitFence.IsFence(s.Itemstack)));
+            if (slot?.Itemstack?.Block?.Variant["wood"] is not { } wood || !Clearable(there) || Buried(post.Ground, at.Y)) break;
+            string code = post.Gate ? $"roughhewnfencegate-{wood}-{post.Shape}-closed-free" : $"roughhewnfence-{wood}-{post.Shape}-free";
+            if (api.World.GetBlock(new AssetLocation("game", code)) is not { } block)
+            {
+                api.Logger.Warning("[VintageTowns] The game has no block {0}", code);
+                return false;
+            }
+            ba.SetBlock(block.BlockId, at);
+            slot.TakeOut(1);
+            slot.MarkDirty();
+            placed = true;
+            if (--left == 0) break;
         }
-        ba.SetBlock(block.BlockId, at);
-        slot.TakeOut(1);
-        slot.MarkDirty();
+        if (!placed) return false;
         fences.Remove(KeyOf(post.Ground));
         cache.Remove(town.Id);
         return true;
