@@ -118,8 +118,12 @@ public class TownWalkers
         var p = e.Pos;
         int x = (int)Math.Floor(p.X), y = (int)Math.Floor(p.Y + 0.05), z = (int)Math.Floor(p.Z);
         world.Clear();
-        for (int r = 0; r <= 4; r++)
-            foreach (int dy in new[] { 0, -1, -2, 1, 2, 3 })
+        // Someone out in deep water has a long way to the shore (decision 505)
+        bool swimming = (world.At(x, y, z) & Cell.Water) != 0;
+        int far = swimming ? 32 : 4;
+        var heights = swimming ? new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, -1 } : new[] { 0, -1, -2, 1, 2, 3 };
+        for (int r = 0; r <= far; r++)
+            foreach (int dy in heights)
                 for (int ox = -r; ox <= r; ox++)
                     for (int oz = -r; oz <= r; oz++)
                     {

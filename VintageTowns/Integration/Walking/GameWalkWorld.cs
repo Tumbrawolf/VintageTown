@@ -33,6 +33,10 @@ public class GameWalkWorld : IWalkWorld
         pos.Set(x, y, z);
         if (blocks.GetChunkAtBlockPos(pos) == null) return Cell.Unloaded;
         var block = blocks.GetBlock(pos);
+        // Water sits in a layer of its own: a lake plant in it must not make the lake bed look like dry ground (decision 505)
+        var fluid = blocks.GetBlock(pos, BlockLayersAccess.Fluid);
+        if (fluid != null && fluid.Id != 0 && fluid.IsLiquid() && (block == null || block.GetCollisionBoxes(blocks, pos) is not { Length: > 0 }))
+            return fluid.Code?.Path.Contains("lava") == true ? Cell.Hazard : Cell.Water;
         if (block == null || block.Id == 0) return Cell.Air;
 
         string path = block.Code?.Path ?? "";
