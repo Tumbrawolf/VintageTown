@@ -32,6 +32,7 @@ public class RoadWork
     private readonly HashSet<string> covering = new();
     private readonly Dictionary<string, FencePost> fences = new();
     private readonly HashSet<string> banked = new();
+    private readonly HashSet<string> thresholds = new();
     /// <summary>Cells that could not be laid: left for a while, so nobody stands there trying over and over.</summary>
     private readonly Dictionary<string, long> aside = new();
     private const long AsideMs = 2 * 60_000;
@@ -253,7 +254,7 @@ public class RoadWork
             if (cells.Count == 0)
                 foreach (var (foot, top, side) in rungs) { cells.Add(foot); ladders[KeyOf(foot)] = (top, side); total++; }
             // Fences and gates round the pits, once the town has some (decision 463)
-            fences.Clear(); banked.Clear();
+            fences.Clear(); banked.Clear(); thresholds.Clear();
             if (cells.Count == 0)
             {
                 var posts = PitFence.Missing(ba, town);
@@ -262,6 +263,12 @@ public class RoadWork
                 {
                     if (DigFinder.IsLadderBlock(ba.GetBlock(post.Ground.UpCopy()))) continue;
                     string key = KeyOf(post.Ground); cells.Add(post.Ground); targets[key] = post.Ground.Y + post.Fill; banked.Add(key); tidy.Remove(key); total++;
+                }
+                foreach (var post in posts.Where(p => p.Step != null))
+                {
+                    string key = KeyOf(post.Ground);
+                    if (cells.Any(c => KeyOf(c) == key)) continue;
+                    cells.Add(post.Ground); targets[key] = post.Step!.Value; thresholds.Add(key); banked.Remove(key); tidy.Remove(key); total++;
                 }
                 foreach (int kind in new[] { 0, 1, 2 })   // doors, then gates, then fences
                 {
@@ -581,6 +588,29 @@ public class RoadWork
             if (cache.TryGetValue(town.Id, out var built)) built.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
             targets.Remove(KeyOf(surface));
             wallPhase.Remove(KeyOf(surface));
+            return true;
+        }
+        // The step each side of a door: cut or filled to the door's foot and cleared above it
+        if (thresholds.Contains(KeyOf(surface)))
+        {
+            var q = surface.Copy();
+            int high = System.Math.Max(surface.Y, target + 2);
+            bool Cuttable(Block b) => Clearable(b) || Paveable(b) || IsFloorBlock(b);
+            for (q.Y = target + 1; q.Y <= high; q.Y++) if (!Cuttable(ba.GetBlock(q))) return false;
+            for (q.Y = high; q.Y > target; q.Y--)
+                if (ba.GetBlock(q).Id != 0)
+                {
+                    if (q.Y <= surface.Y) dug.AddRange(dropsOf(q));
+                    ba.SetBlock(0, q);
+                }
+            if (target > surface.Y)
+            {
+                for (q.Y = surface.Y + 1; q.Y <= target; q.Y++) ba.SetBlock(block.BlockId, q);
+                Spend(earth, target - surface.Y);
+            }
+            if (cache.TryGetValue(town.Id, out var stepped)) stepped.cells.RemoveAll(c => c.X == surface.X && c.Z == surface.Z);
+            targets.Remove(KeyOf(surface));
+            thresholds.Remove(KeyOf(surface));
             return true;
         }
         // A bank under a fence, or over a door, is heaped on whatever is there: packed earth, gravel, the door itself (decision 493)

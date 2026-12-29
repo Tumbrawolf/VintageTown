@@ -10,7 +10,7 @@ namespace VintageTowns.Integration;
 
 /// <summary>A place where a pit's fence or gate is still to go: the ground it stands on, the game's shape for it, how many blocks
 /// the column still wants, and how much packed earth the ground needs first.</summary>
-public record FencePost(BlockPos Ground, string Shape, bool Gate, int Count = 1, int Fill = 0, bool Door = false, Facing Outward = Facing.North);
+public record FencePost(BlockPos Ground, string Shape, bool Gate, int Count = 1, int Fill = 0, bool Door = false, Facing Outward = Facing.North, int? Step = null);
 
 /// <summary>One column of a fence line: its ground, and the height the whole line's ground is levelled to.</summary>
 public record FenceColumn(BlockPos Ground, string Shape, bool Gate, int Level, bool Hung = false, Facing Outward = Facing.North)
@@ -125,10 +125,40 @@ public static class PitFence
                 posts.Add(new FencePost(c.Ground, c.Shape, c.Gate, missing, c.Fill));
                 gateless |= c.Gate && missing > 0;
             }
+            foreach (var door in line.Where(c => c.Door)) posts.AddRange(Steps(ba, door));
             // Earth can go down at once: the gate's own column is never filled
-            result.AddRange(gateless ? posts.Where(p => p.Gate || p.Fill > 0) : posts);
+            result.AddRange(gateless ? posts.Where(p => p.Gate || p.Fill > 0 || p.Step != null) : posts);
         }
         return result;
+    }
+
+    /// <summary>The ground each side of a door must be level with its foot, with room to stand (decision 497).</summary>
+    private static IEnumerable<FencePost> Steps(IBlockAccessor ba, FenceColumn door)
+    {
+        var (dx, dz) = door.Outward == Facing.West ? (-1, 0) : door.Outward == Facing.East ? (1, 0) : door.Outward == Facing.North ? (0, -1) : (0, 1);
+        int foot = door.Ground.Y;
+        foreach (int way in new[] { -1, 1 })
+        {
+            int x = door.Ground.X + dx * way, z = door.Ground.Z + dz * way;
+            if (PitWork.GroundAt(ba, x, z) is not { } y || System.Math.Abs(y - foot) > 4) continue;
+            if (ba.GetBlock(new BlockPos(x, y, z), BlockLayersAccess.Fluid).Id != 0 || ba.GetBlock(new BlockPos(x, y, z)).Code?.Path.StartsWith("stonepath") == true) continue;
+            bool blocked = false;
+            for (int up = 1; up <= 2; up++)
+            {
+                var b = ba.GetBlock(new BlockPos(x, foot + up, z));
+                blocked |= b.Id != 0 && y <= foot && RoadWork.Clearable(b) && b.Code?.Path.StartsWith("torch") != true;
+            }
+            if (y == foot && !blocked) continue;
+            // Rock or a wall in the way is left: nobody is sent to a job they cannot do
+            bool stuck = false;
+            for (int at = foot + 1; at <= System.Math.Max(y, foot + 2); at++)
+            {
+                var b = ba.GetBlock(new BlockPos(x, at, z));
+                stuck |= !(RoadWork.Clearable(b) || RoadWork.Paveable(b) || b.Code is { Domain: "game", Path: "packeddirt" });
+            }
+            if (stuck) continue;
+            yield return new FencePost(new BlockPos(x, y, z), "", false, 0, Step: foot);
+        }
     }
 
     private static bool Sunk(IBlockAccessor ba, int minX, int minZ, int maxX, int maxZ, int rim)
