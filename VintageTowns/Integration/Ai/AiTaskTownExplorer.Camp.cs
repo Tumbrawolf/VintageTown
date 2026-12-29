@@ -41,6 +41,8 @@ public partial class AiTaskTownExplorer
         if (kind == Exploration.TimberSite && Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Axe) return null;
         if (kind == Exploration.TimberSite && town.FoodDaysNow < FoodDaysToPack) return null;   // nothing to eat out there but what is packed
         if (Camps.Pick(town.Finds, town.Camps, town.Center, kind, world.Calendar.TotalDays) is not { } site) return null;
+        // Claimed while packing too, so a second person does not fetch hay for the same camp
+        if (Mod is not { } claims || !claims.Reservations.TryReserve($"camp:{town.Id}:{kind}", npc.Id, world.ElapsedMilliseconds, 3 * 60_000)) return null;
         var camp = town.Camps.FirstOrDefault(c => c.Kind == site.Kind && c.At.Equals(site.Pos));
         if (camp != null && Standing(camp)) return site;
         int hay = Person!.Carry!.Where(s => IsHayBlock(s.Itemstack)).Sum(s => s.StackSize)
@@ -101,6 +103,16 @@ public partial class AiTaskTownExplorer
         if (TownStorage.Take(world, target, bag, s => ChestMaker.IsBasket(s), 1) == 0) packTries = 8;
         Person.SaveCarry();
         return true;
+    }
+
+    /// <summary>A trip that never got to its site rests it, so nobody sets off at it again the next morning.</summary>
+    private void RestIfNeverReached(TownData town)
+    {
+        var camp = Camp(town);
+        var at = camp.At;
+        if (trail.Any(t => Math.Abs(t.X - at.X) <= WorkReach && Math.Abs(t.Z - at.Z) <= WorkReach)) return;
+        camp.QuietUntil = world.Calendar.TotalDays + Camps.QuietDays;
+        world.Logger.Notification("[VintageTowns] {0} could not get to the camp site at {1}; leaving it for {2} days", entity.GetName(), at, Camps.QuietDays);
     }
 
     private bool CampOver(NpcData npc)

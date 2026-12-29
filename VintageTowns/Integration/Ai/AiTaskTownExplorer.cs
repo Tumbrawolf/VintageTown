@@ -454,6 +454,7 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
         }
         aim = null;
         var kinds = seen.Select(f => f.Kind).Distinct().ToList();
+        if (campKind.Length > 0) RestIfNeverReached(town);
         if (campKind.Length > 0) TownRegistry.Record(town, world.Calendar.TotalDays, $"{entity.GetName()} came back from camp.");
         else TownRegistry.Record(town, world.Calendar.TotalDays,
             $"{entity.GetName()} came back: " + (kinds.Count == 0 ? "found nothing of note." : $"saw {string.Join(", ", kinds)} ({fresh} new place(s))."));
