@@ -69,9 +69,70 @@ public static class ChestMaker
         return ShedWork.ChestSpots(api, town).Count(c => town.Storage.Contains(c)) < ShedStarts;
     }
 
-    /// <summary>What gets carried indoors: reed and wooden chests. Trunks take two blocks, and vessels stay where they were put.</summary>
-    private static bool IsChest(Block b) => b.Code is { Domain: "game" } c
-        && (c.Path.StartsWith("chest-") || c.Path.StartsWith("labeledchest") || c.Path.StartsWith("stationarybasket"));
+    /// <summary>Where a container stands on the ladder; 0 for a trunk, which takes two blocks, or anything else.</summary>
+    public static int TierOf(Block? b) => b?.Code is { Domain: "game" } c ? StorageTiers.Of(c.Path) : 0;
+
+    public static int TierOf(ItemStack? s) => s?.Block == null ? 0 : TierOf(s.Block);
+
+    private static bool IsChest(Block b) => TierOf(b) > 0;
+
+    /// <summary>The worst container the town has standing that is below this tier.</summary>
+    public static BlockCoord? UpgradeDue(IWorldAccessor world, TownData town, int tier)
+    {
+        BlockCoord? worst = null;
+        int low = tier;
+        foreach (var c in town.Storage)
+        {
+            var p = new BlockPos(c.X, c.Y, c.Z);
+            if (world.BlockAccessor.GetChunkAtBlockPos(p) == null) continue;
+            int has = TierOf(world.BlockAccessor.GetBlock(p));
+            if (has > 0 && has < low) { low = has; worst = c; }
+        }
+        return worst;
+    }
+
+    /// <summary>
+    /// Stands a better container where a worse one is, with the same goods in it. Returns the old one, empty, or null when
+    /// nothing was changed.
+    /// </summary>
+    public static ItemStack? Upgrade(ICoreServerAPI api, ItemSlot better, BlockCoord at)
+    {
+        var ba = api.World.BlockAccessor;
+        var pos = new BlockPos(at.X, at.Y, at.Z);
+        var was = ba.GetBlock(pos);
+        if (TierOf(was) == 0 || TierOf(better.Itemstack) <= TierOf(was)) return null;
+        if (ba.GetBlockEntity(pos) is not { } old || old is not IBlockEntityContainer held) return null;
+        var tree = new TreeAttribute();
+        old.ToTreeAttributes(tree);
+        var empty = was.OnPickBlock(api.World, pos);
+        var goods = held.Inventory!.Where(s => !s.Empty).Select(s => s.Itemstack!.Clone()).ToList();
+
+        ba.SetBlock(0, pos);
+        ba.SetBlock(better.Itemstack!.Block.BlockId, pos, better.Itemstack);
+        var fresh = ba.GetBlockEntity(pos) as IBlockEntityContainer;
+        bool all = fresh != null;
+        foreach (var stack in goods)
+        {
+            if (!all) break;
+            var from = new DummySlot(stack.Clone());
+            foreach (var into in fresh!.Inventory!)
+                if (!from.Empty && from.TryPutInto(api.World, into, from.StackSize) > 0) into.MarkDirty();
+            all = from.Empty;
+        }
+        if (!all)
+        {
+            // It does not all fit: the old one goes back as it was
+            ba.SetBlock(0, pos);
+            ba.SetBlock(was.BlockId, pos, empty);
+            if (ba.GetBlockEntity(pos) is { } back) { back.FromTreeAttributes(tree, api.World); back.MarkDirty(true); }
+            return null;
+        }
+        ba.GetBlockEntity(pos)!.MarkDirty(true);
+        ba.TriggerNeighbourBlockUpdate(pos);
+        better.TakeOut(1);
+        better.MarkDirty();
+        return empty;
+    }
 
     /// <summary>A chest standing outdoors and the place in the shed it should go to; null when there is nothing to move.</summary>
     public static (BlockCoord from, BlockCoord to)? MoveDue(IWorldAccessor world, TownData town)
@@ -121,12 +182,17 @@ public static class ChestMaker
     /// <summary>Whether one more reed chest is wanted and none is already made and waiting.</summary>
     public static bool Wanted(IWorldAccessor world, TownData town) =>
         (StoreShort(world, town) || CellarShort(world, town) || ShedWantsChest(world, town) && MoveDue(world, town) == null)
-        && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), IsBasket) == null;
+        && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), s => TierOf(s) > 0) == null;
 
     public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders)
     {
         bool wanted = Wanted(world, town) && !tp.Carry!.Any(s => IsBasket(s.Itemstack));
         var held = TownCrafting.Held(world, town, tp);
+        // A wooden chest to replace a worse one, once there are nails for it (decision 485)
+        bool wood = UpgradeDue(world, town, StorageTiers.Wood) != null && !held.Keys.Any(k => StorageTiers.Of(k.Replace("game:", "")) == StorageTiers.Wood)
+            && held.Keys.Any(k => k.StartsWith("game:metalnailsandstrips-"));
+        if (!wood) orders.Remove(town, "chest");
+        else if (orders.For(town).All(o => o.RecipeId != "chest")) orders.Add(town, "chest", 1);
         string id = held.GetValueOrDefault("game:papyrustops") > held.GetValueOrDefault("game:cattailtops") ? "basket-papyrus" : "basket";
         orders.Remove(town, id == "basket" ? "basket-papyrus" : "basket");
         if (!wanted) orders.Remove(town, id);
@@ -210,19 +276,19 @@ public static class ChestMaker
     /// <summary>Sets the chest down from the bag and makes it town storage. False when it could not go there.</summary>
     public static bool Place(ICoreServerAPI api, TownData town, ItemSlot slot, BlockCoord at)
     {
-        if (!IsBasket(slot.Itemstack) || slot.Itemstack!.Block == null) return false;
+        if (TierOf(slot.Itemstack) == 0) return false;
         var ba = api.World.BlockAccessor;
         var pos = new BlockPos(at.X, at.Y, at.Z);
         var here = ba.GetBlock(pos);
         if (here.Id != 0 && here.Replaceable < 6000) return false;
-        ba.SetBlock(slot.Itemstack.Block.BlockId, pos, slot.Itemstack);
+        ba.SetBlock(slot.Itemstack!.Block.BlockId, pos, slot.Itemstack);
         if (ba.GetBlockEntity(pos) is not IBlockEntityContainer) return false;
         ba.TriggerNeighbourBlockUpdate(pos);
         slot.TakeOut(1);
         slot.MarkDirty();
         if (!town.Owned.Contains(at)) town.Owned.Add(at);
         if (!town.Storage.Contains(at)) town.Storage.Add(at);
-        TownRegistry.Record(town, api.World.Calendar.TotalDays, "A new reed chest was set down.");
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, "A new chest was set down.");
         return true;
     }
 }

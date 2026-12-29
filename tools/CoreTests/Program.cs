@@ -501,7 +501,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var logs = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 1, ["game:log-placed-pine-ud"] = 1, ["game:stick"] = 3 };
     Check("logs of different woods add up for a door", Recipes.Missing(Recipes.Find("door")!, logs).Count == 0 && Recipes.Find("door")!.Tool == "axe");
     Check("a roof is made from hay, and hay from dry grass", Recipes.MadeFrom(Recipes.Find("roof")!).Any(r => r.Id == "hay") && Recipes.MadeFrom(Recipes.Find("hay")!).All(r => r.Id != "roof"));
-    Check("everything is basic except sawing, which needs a metal saw", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw"));
+    Check("everything is basic except sawing, which needs a metal saw, and wooden chests, which need nails", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id == "chest"));
 }
 
 // ---- food targets (decision 388) ----
@@ -895,6 +895,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var shedChests = Enum.GetValues<Facing>().Select(f => (f, list: VintageTowns.Core.Building.ShedPlan.ChestSpots(f).ToList())).ToList();
     Check("shed chests are inside, clear of the middle run and the stack rows", shedChests.All(s => s.list.All(c => c.x is 1 or 2 or 4 or 5 && c.z is >= 2 and <= 4)));
     Check("a shed holds nine or ten chests, none twice", shedChests.All(s => s.list.Distinct().Count() == s.list.Count && s.list.Count == (s.f is Facing.East or Facing.West ? 9 : 10)));
+    Check("chests rank reed, then vessel, then wood", StorageTiers.Of("stationarybasket-east") == 1 && StorageTiers.Of("storagevessel-oxblood") == 2 && StorageTiers.Of("chest-east") == 3 && StorageTiers.Of("labeledchest-east") == 3);
+    Check("trunks and unfired vessels are not on the ladder", StorageTiers.Of("trunk-east") == 0 && StorageTiers.Of("storagevessel-loam-raw") == 0);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

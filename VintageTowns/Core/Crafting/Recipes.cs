@@ -66,6 +66,10 @@ public static class Recipes
         new("basket", "Reed chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:cattailtops") }, Type: "reed"),
         new("basket-papyrus", "Papyrus chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:papyrustops") }, Type: "papyrus"),
 
+        // A wooden chest, the game's own recipe: the nails are metal, so the town needs to have been given some (decision 485)
+        new("chest", "Wooden chest", "block:game:chest-east", 1,
+            new[] { Ingredient.Of(8, "game:plank-*"), Ingredient.Of(1, "game:metalnailsandstrips-*") }, Tier: Tier.Metal, Type: "normal-generic"),
+
         // A crude door: two logs and three sticks, worked with an axe
         new("door", "Crude door", "block:game:door-crude", 1,
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),

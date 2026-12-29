@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, MoveChest }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, MoveChest, UpgradeChest }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -158,6 +158,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     }
 
     private BlockCoord moveTo;
+    private int wantTier;   // which tier to take from storage; 0 for any
 
     /// <summary>A reed chest to set down among the town's chests (decision 432): from the bag, or fetched from storage first.</summary>
     private bool? PlanChest(TownData town, EntityTownsperson tp, Vec3d from)
@@ -170,19 +171,40 @@ public class AiTaskTownGatherer : AiTaskTownBase
             moveTo = move.to;
             return Doing($"going to move a chest from {move.from} into the storage shed", true);
         }
-        if (tp.Carry!.Any(s => ChestMaker.IsBasket(s.Itemstack)))
+        var inBag = tp.Carry!.FirstOrDefault(s => ChestMaker.TierOf(s.Itemstack) > 0);
+        if (inBag != null)
         {
+            // A better one than something standing goes in its place; otherwise it is set down where one more is wanted
+            if (ChestMaker.UpgradeDue(world, town, ChestMaker.TierOf(inBag.Itemstack)) is { } worse)
+            {
+                deliverNext = false;
+                step = Step.UpgradeChest;
+                target = worse;
+                return Doing($"going to replace the chest at {target} with a better one", true);
+            }
             if (!ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town) || ChestMaker.Spot(world, town) is not { } spot) return null;   // otherwise it goes to storage
             deliverNext = false;
             step = Step.PlaceChest;
             target = spot;
-            return Doing($"going to set down a reed chest at {target}", true);
+            return Doing($"going to set down a chest at {target}", true);
         }
-        if (!tp.Carry!.Any(s => s.Empty) || !ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town)
-            || TownStorage.FindNearest(world, town, from, ChestMaker.IsBasket) is not { } stored) return null;
+        if (!tp.Carry!.Any(s => s.Empty)) return null;
+        // The best spare one in storage that would replace something standing, else any spare when one more is wanted
+        foreach (int tier in new[] { StorageTiers.Wood, StorageTiers.Vessel })
+            if (ChestMaker.UpgradeDue(world, town, tier) != null
+                && TownStorage.FindNearest(world, town, from, s => ChestMaker.TierOf(s) == tier) is { } better)
+            {
+                wantTier = tier;
+                step = Step.FetchChest;
+                target = better.storage;
+                return Doing($"fetching a better chest from storage at {target}", true);
+            }
+        if (!ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town)
+            || TownStorage.FindNearest(world, town, from, s => ChestMaker.TierOf(s) > 0) is not { } stored) return null;
+        wantTier = 0;
         step = Step.FetchChest;
         target = stored.storage;
-        return Doing($"fetching a reed chest from storage at {target}", true);
+        return Doing($"fetching a chest from storage at {target}", true);
     }
 
     /// <summary>
@@ -364,9 +386,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (!Arrived(2.5)) return true;
             if (Person?.Carry is { } bag)
             {
-                TownStorage.Take(world, target, bag, s => ChestMaker.IsBasket(s), 1);
+                TownStorage.Take(world, target, bag, s => wantTier == 0 ? ChestMaker.TierOf(s) > 0 : ChestMaker.TierOf(s) == wantTier, 1);
                 Person.SaveCarry();
-                Doing("took a reed chest from storage", false);
+                Doing("took a chest from storage", false);
             }
             return false;
         }
@@ -374,11 +396,27 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (step == Step.PlaceChest)
         {
             if (!Arrived(2.5)) return true;
-            if (Person?.Carry?.FirstOrDefault(s => ChestMaker.IsBasket(s.Itemstack)) is { } basket && Membership()?.town is { } home && entity.Api is Vintagestory.API.Server.ICoreServerAPI sapi)
+            if (Person?.Carry?.FirstOrDefault(s => ChestMaker.TierOf(s.Itemstack) > 0) is { } basket && Membership()?.town is { } home && entity.Api is Vintagestory.API.Server.ICoreServerAPI sapi)
             {
                 bool placed = ChestMaker.Place(sapi, home, basket, target);
                 Person.SaveCarry();
-                Doing(placed ? $"set down a reed chest at {target}" : $"could not set the chest down at {target}", false);
+                Doing(placed ? $"set down a chest at {target}" : $"could not set the chest down at {target}", false);
+            }
+            return false;
+        }
+
+        if (step == Step.UpgradeChest)
+        {
+            if (!Arrived(2.5)) return true;
+            if (Person?.Carry is { } bag && entity.Api is Vintagestory.API.Server.ICoreServerAPI up)
+            {
+                // The best one in the bag
+                var best = bag.OrderByDescending(s => ChestMaker.TierOf(s.Itemstack)).First();
+                var old = ChestMaker.Upgrade(up, best, target);
+                if (old != null) TownStorage.GiveOrDrop(world, bag, old, entity.Pos.XYZ);
+                else retryAfterMs = entity.World.ElapsedMilliseconds + 30_000;
+                Person.SaveCarry();
+                Doing(old != null ? $"replaced the chest at {target} with a better one" : $"could not replace the chest at {target}", false);
             }
             return false;
         }
