@@ -971,3 +971,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 505 | Water is read from its own layer, so lake beds with plants in them are no longer walked or scouted (user report of a scout in deep water); someone already in deep water is moved to the nearest dry or shallow spot up to 32 blocks away. |
 | 506 | What the town knows lists each kind under one heading, the kind with the nearest place first and its places nearest first (user request). |
 | 507 | Each person gets a chest against the wall by their bed (user request): what they carry stays in it overnight and goes back in their bag in the morning, so there is no evening crowd at storage. It is theirs, not town storage. The town uses spare chests and weaves reed ones for it, after its own stores have room. |
+| 508 | Nobody stops early for the evening if they have a bedside chest; the others stop half an hour before bed instead of an hour (user report of workers standing around). |

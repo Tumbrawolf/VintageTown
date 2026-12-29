@@ -49,7 +49,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     private readonly bool spareResinTrees;
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
-    private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
+    private bool WindingDown => !KeepsOvernight && Needs.IsSleepTime((world.Calendar.HourOfDay + 0.5) % 24.0, bedtimeHour, wakeHour);
     private readonly float chopSecondsBase, chopSecondsPerLog, chopSecondsMax;
     private readonly string chopAnimation;
 
@@ -119,7 +119,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (WindingDown)
         {
             var leftover = Deliverable(tp).FirstOrDefault();
-            if (leftover != null && !KeepsOvernight && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
+            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
                 target = shelf;

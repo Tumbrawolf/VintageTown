@@ -25,7 +25,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
-    private bool WindingDown => Needs.IsSleepTime((world.Calendar.HourOfDay + 1.0) % 24.0, bedtimeHour, wakeHour);
+    private bool WindingDown => !KeepsOvernight && Needs.IsSleepTime((world.Calendar.HourOfDay + 0.5) % 24.0, bedtimeHour, wakeHour);
     private readonly float workSeconds;
     private readonly string workAnimation;
 
@@ -88,7 +88,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (WindingDown)
         {
             var leftover = tp.Carry.FirstOrDefault(s => !s.Empty);
-            if (leftover != null && !KeepsOvernight && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
+            if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
                 target = shelf;
