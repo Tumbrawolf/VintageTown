@@ -31,6 +31,12 @@ public class RoadWork
     private readonly HashSet<string> stone = new();
     private readonly HashSet<string> covering = new();
     private readonly Dictionary<string, FencePost> fences = new();
+    private readonly HashSet<string> banked = new();
+    /// <summary>Cells that could not be laid: left for a while, so nobody stands there trying over and over.</summary>
+    private readonly Dictionary<string, long> aside = new();
+    private const long AsideMs = 2 * 60_000;
+
+    public void SetAside(BlockPos cell) => aside[KeyOf(cell)] = api.World.ElapsedMilliseconds + AsideMs;
     /// <summary>When gates and fences were last seen in store, so a worker carrying them all off does not drop the job.</summary>
     private readonly Dictionary<(string town, int kind), long> fenceSeen = new();
     /// <summary>Cells round buildings (they may be raised or cut further than a road), and those that are retaining wall.</summary>
@@ -247,7 +253,7 @@ public class RoadWork
             if (cells.Count == 0)
                 foreach (var (foot, top, side) in rungs) { cells.Add(foot); ladders[KeyOf(foot)] = (top, side); total++; }
             // Fences and gates round the pits, once the town has some (decision 463)
-            fences.Clear();
+            fences.Clear(); banked.Clear();
             if (cells.Count == 0)
             {
                 var posts = PitFence.Missing(ba, town);
@@ -255,7 +261,7 @@ public class RoadWork
                 foreach (var post in posts.Where(p => p.Fill > 0))
                 {
                     if (DigFinder.IsLadderBlock(ba.GetBlock(post.Ground.UpCopy()))) continue;
-                    string key = KeyOf(post.Ground); cells.Add(post.Ground); targets[key] = post.Ground.Y + post.Fill; tidy.Remove(key); total++;
+                    string key = KeyOf(post.Ground); cells.Add(post.Ground); targets[key] = post.Ground.Y + post.Fill; banked.Add(key); tidy.Remove(key); total++;
                 }
                 foreach (int kind in new[] { 0, 1, 2 })   // doors, then gates, then fences
                 {
@@ -468,7 +474,7 @@ public class RoadWork
         // The cells come arm by arm, outward from the square. Of the first few free ones, take the nearest to the worker, so a section
         // is finished in one go and nobody crosses the town between cells.
         long now = api.World.ElapsedMilliseconds;
-        var free = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now) && NeedOf(c) <= earthHave).Take(Frontier).ToList();
+        var free = Remaining(town).cells.Where(c => !reservations.IsTakenByOther(KeyOf(c), owner, now) && !(aside.TryGetValue(KeyOf(c), out long until) && until > now) && NeedOf(c) <= earthHave).Take(Frontier).ToList();
         var cell = free.OrderBy(c => from.SquareDistanceTo(c.X + 0.5, c.Y, c.Z + 0.5)).FirstOrDefault();
         if (cell != null) reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs);
         return cell;
@@ -565,14 +571,16 @@ public class RoadWork
             wallPhase.Remove(KeyOf(surface));
             return true;
         }
-        // The bank carried over a door stands on the door itself (decision 493)
-        if (target > surface.Y && ba.GetBlock(surface).Code?.Path is { } under && (under.StartsWith("door-") || under.StartsWith("multiblock-")))
+        // A bank under a fence, or over a door, is heaped on whatever is there: packed earth, gravel, the door itself (decision 493)
+        if (banked.Contains(KeyOf(surface)) && target > surface.Y)
         {
             var over = surface.Copy();
+            for (over.Y = surface.Y + 1; over.Y <= target; over.Y++) if (!Clearable(ba.GetBlock(over))) return false;
             for (over.Y = surface.Y + 1; over.Y <= target; over.Y++) ba.SetBlock(block.BlockId, over);
             Spend(earth, need);
-            if (cache.TryGetValue(town.Id, out var carried)) carried.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
+            if (cache.TryGetValue(town.Id, out var heaped)) heaped.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
             targets.Remove(KeyOf(surface));
+            banked.Remove(KeyOf(surface));
             return true;
         }
         if (stoning ? !IsFloorBlock(ba.GetBlock(surface)) : Plan(surface, target, deep.Contains(KeyOf(surface)) ? Grounds.Foundation : RoadPlan.MaxLevelling) == null) return false;

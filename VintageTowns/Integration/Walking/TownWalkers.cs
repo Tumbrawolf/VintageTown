@@ -351,6 +351,12 @@ public class TownWalkers
     private void OpenAndCloseDoors(Walk w)
     {
         var p = w.Entity.Pos;
+        // Someone standing in a doorway has the door opened round them, or it walls them in
+        foreach (int dy in new[] { 0, 1 })
+        {
+            var here = new BlockPos((int)Math.Floor(p.X), (int)Math.Floor(p.Y + 0.05) + dy, (int)Math.Floor(p.Z));
+            if (IsDoor(here) && !IsOpen(here)) { SetDoor(here, true); w.OpenedDoors.Add(here); }
+        }
         // open any door within two steps ahead
         for (int i = w.Index; i < Math.Min(w.Path.Steps.Count, w.Index + 3); i++)
         {
