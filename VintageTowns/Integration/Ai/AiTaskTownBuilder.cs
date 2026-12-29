@@ -248,13 +248,13 @@ public class AiTaskTownBuilder : AiTaskTownBase
         else if (site.Top(town).roof.Count > 0)            // 4. the roof, a row at a time, from outside
         {
             // Scaffolding first, if the town has sticks for it (decision 455)
-            var missing = site.ScaffoldMissing(town);
+            var missing = Nearest(site.ScaffoldMissing(town));
             System.Func<ItemStack, bool> isStick = s => IsGame(s, "stick");
             if (missing.Count > 0 && site.NextScaffold(missing, npc.Id) is { } place)
             {
                 if (Held(tp, isStick) >= ScaffoldPlan.SticksPerBlock)
                 {
-                    if (ReachableStand(site.ScaffoldBeside(town, place), place) is { } stand)
+                    if (ReachableStand(site.ScaffoldBeside(town, Anchor(missing, place)), place) is { } stand)
                     {
                         wall = place;
                         return Go(Step.Scaffold, stand, $"going to put up scaffolding at {new BlockCoord(place.X, place.Y, place.Z)}");
@@ -282,9 +282,10 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else if (site.ScaffoldStanding(town) is { Count: > 0 } standing)   // the roof is on: the scaffolding comes down
         {
+            standing = Nearest(standing);
             if (site.NextScaffold(standing, npc.Id) is { } down)
             {
-                if (ReachableStand(site.ScaffoldBeside(town, down), down) is { } stand)
+                if (ReachableStand(site.ScaffoldBeside(town, Anchor(standing, down)), down) is { } stand)
                 {
                     wall = down;
                     return Go(Step.Unscaffold, stand, $"going to take down scaffolding at {new BlockCoord(down.X, down.Y, down.Z)}");
@@ -358,13 +359,38 @@ public class AiTaskTownBuilder : AiTaskTownBase
     private bool Placing => step is Step.Wall or Step.Door or Step.Roof or Step.Bed or Step.Scaffold or Step.Unscaffold;
 
     /// <summary>Close enough to the block being placed, and not standing where it goes.</summary>
-    private bool InReach()
+    private bool InReach() => wall != null && InReach(wall);
+
+    private bool InReach(BlockPos wall)
     {
-        if (wall == null) return false;
         double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z, dy = wall.Y - entity.Pos.Y;
         // A ridge is six or more above the ground outside: the roof is reached higher and a little farther (decision 454)
         double far = step == Step.Roof ? Reach + 1 : Reach;
         return dx * dx + dz * dz <= far * far && dy > -2 && dy < (step == Step.Roof && !CanClimbTo(wall) ? 9 : 6) && (step == Step.Unscaffold || Mod?.SiteWork?.Occupied(wall) == false);
+    }
+
+    /// <summary>How much of a usual block's work each further scaffold block of a batch takes.</summary>
+    private const float BatchPace = 0.4f;
+
+    private double Across(BlockPos p) => System.Math.Pow(p.X + 0.5 - entity.Pos.X, 2) + System.Math.Pow(p.Z + 0.5 - entity.Pos.Z, 2);
+
+    private List<BlockPos> Nearest(List<BlockPos> blocks) => blocks.OrderBy(Across).ToList();
+
+    /// <summary>
+    /// Scaffolding is stood beside a few columns further along the same wall than the first one wanted, so that as much as
+    /// possible is within reach from one spot.
+    /// </summary>
+    private BlockPos Anchor(List<BlockPos> blocks, BlockPos first) => blocks
+        .Where(p => (p.X == first.X || p.Z == first.Z) && System.Math.Abs(p.X - first.X) + System.Math.Abs(p.Z - first.Z) <= 3)
+        .OrderByDescending(Across).FirstOrDefault() ?? first;
+
+    /// <summary>The next scaffold block that can be done without moving, or null to finish here.</summary>
+    private BlockPos? NextInBatch(TownData town, string owner, EntityTownsperson tp)
+    {
+        if (Mod?.SiteWork is not { } site) return null;
+        if (step == Step.Scaffold && Held(tp, s => IsGame(s, "stick")) < ScaffoldPlan.SticksPerBlock) return null;
+        var left = step == Step.Scaffold ? site.ScaffoldMissing(town) : site.ScaffoldStanding(town);
+        return site.NextScaffold(Nearest(left.Where(InReach).ToList()), owner);
     }
 
     private bool CanClimbTo(BlockPos roof) => !fromGround.Contains(roof) && Membership() is { } m && Mod?.SiteWork?.ScaffoldStand(m.town, roof) != null;
@@ -480,6 +506,12 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 };
                 if (!up) Mod?.SiteWork?.Skip(wall);
                 tp.SaveCarry();
+                if (up && step is Step.Scaffold or Step.Unscaffold && NextInBatch(town, npc.Id, tp) is { } more)
+                {
+                    wall = more;
+                    workTime = workSeconds * (1 - BatchPace);
+                    return true;
+                }
                 Doing(!up ? "could not build there just now" : step switch { Step.Door => "hung a door", Step.Roof => "laid a piece of roof", Step.Bed => "made up a bed", Step.Scaffold => "put up scaffolding", Step.Unscaffold => "took down scaffolding", _ => "put up a wall block" }, false);
                 return false;
             }
