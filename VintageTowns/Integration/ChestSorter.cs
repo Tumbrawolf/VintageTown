@@ -77,7 +77,9 @@ public static class ChestSorter
         foreach (var chest in town.Storage.OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
         {
             if (shunned.TryGetValue(chest, out long until) && until > world.ElapsedMilliseconds) continue;
-            if (ChestTidy.Plan(Read(world, Around(town, chest)).slots).Count > 0) return chest;
+            var (slots, real) = Read(world, Around(town, chest));
+            // Only worth the walk if the game will let at least one of the moves happen
+            if (ChestTidy.Plan(slots).Any(m => !real[m.From].Empty && real[m.To].CanTakeFrom(real[m.From]))) return chest;
         }
         return null;
     }
@@ -99,7 +101,8 @@ public static class ChestSorter
             source.MarkDirty();
             target.MarkDirty();
         }
-        if (moved == 0) shunned[at] = world.ElapsedMilliseconds + 10 * 60_000;
+        if (moved == 0)
+            foreach (var c in chests) shunned[c] = world.ElapsedMilliseconds + 10 * 60_000;   // the whole group, or the next chest along is tried
         return moved;
     }
 }

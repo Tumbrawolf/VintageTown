@@ -274,13 +274,19 @@ public class AiTaskTownGatherer : AiTaskTownBase
         return (null, null);
     }
 
+    private static string TidyKey(TownData town) => $"tidy:{town.Id}";
+
     /// <summary>The first move of carrying goods from a chest to a storage area (decision 418); null when there is none to move.</summary>
     private bool? PlanTidy(TownData town, EntityTownsperson tp, Vec3d from)
     {
         if (!tp.Carry!.Any(s => s.Empty) || StorageStacks.NextToTidy(world, town, from) is not { } next)
         {
             // Nothing to carry off: sort the chests where they stand (decision 430)
-            if (ChestSorter.Next(world, town, from) is not { } messy) return null;
+            // One person tidies at a time
+            if (Membership()?.npc.Id is not { } who || Mod?.Reservations is not { } held
+                || held.IsTakenByOther(TidyKey(town), who, world.ElapsedMilliseconds)
+                || ChestSorter.Next(world, town, from) is not { } messy) return null;
+            held.TryReserve(TidyKey(town), who, world.ElapsedMilliseconds, 60_000);
             step = Step.SortChests;
             target = messy;
             return Doing($"going to tidy the chests at {target}", true);
@@ -433,6 +439,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         {
             if (!Arrived(2.5)) return true;
             int sorted = Membership()?.town is { } mine ? ChestSorter.Sort(world, mine, target) : 0;
+            if (Membership() is { } done) Mod?.Reservations.Release(TidyKey(done.town), done.npc.Id);
             Doing($"tidied the chests: {sorted} item(s) moved", false);
             return false;
         }
