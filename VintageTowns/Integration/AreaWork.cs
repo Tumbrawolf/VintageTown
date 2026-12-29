@@ -49,6 +49,8 @@ public class AreaWork
 
         var taken = plan.ToList();
         taken.AddRange(town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)));
+        // Old pits are not ground for anything new, marked or not
+        taken.AddRange(town.PitStores.Concat(town.PitFields).Select(p => new Rect(p.MinX, p.MinZ, p.MaxX - p.MinX + 1, p.MaxZ - p.MinZ + 1)));
         foreach (var job in WorkAreas.AllJobs)
             taken.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Rect(a.MinX, a.MinZ, a.Width, a.Depth)));
 

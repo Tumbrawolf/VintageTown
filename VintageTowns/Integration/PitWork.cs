@@ -28,6 +28,7 @@ public static class PitWork
         var ba = world.BlockAccessor;
         Repair(world, town);
         TakeUpLadders(world, town);
+        Remember(world, town);
         List<(DigColumn col, int floorY)>? left = null;
 
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
@@ -64,6 +65,7 @@ public static class PitWork
 
             if (use == PitUse.Farm)
             {
+                town.PitFields.Add(new PitStoreData { MinX = area.MinX, MinZ = area.MinZ, MaxX = area.MaxX, MaxZ = area.MaxZ, RimY = surface, FloorY = floor });
                 int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
                 town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = new BlockCoord(area.MinX, floor + 1, area.MinZ), Area = id });
                 town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = new BlockCoord(area.MaxX, floor + 1, area.MaxZ), Area = id });
@@ -83,6 +85,19 @@ public static class PitWork
             string what = use == PitUse.Farm ? "a field in the bottom" : "a store, to be roofed over";
             TownRegistry.Record(town, world.Calendar.TotalDays, $"The dig pit is worked out and is now {what}.");
             world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} is used up; made into {2}", town.Name, area, what);
+        }
+    }
+
+    /// <summary>Fields down in a hole that have no record yet are pits made before records were kept, or dug by hand.</summary>
+    private static void Remember(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        foreach (var a in WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas)
+        {
+            if (town.PitFields.Any(p => p.MinX == a.MinX && p.MinZ == a.MinZ && p.MaxX == a.MaxX && p.MaxZ == a.MaxZ)) continue;
+            int floor = Math.Min(a.CornerA.Y, a.CornerB.Y) - 1;
+            if (Rim(ba, a.MinX, a.MinZ, a.MaxX, a.MaxZ) is { } rim && rim >= floor + 2)
+                town.PitFields.Add(new PitStoreData { MinX = a.MinX, MinZ = a.MinZ, MaxX = a.MaxX, MaxZ = a.MaxZ, RimY = rim, FloorY = floor });
         }
     }
 

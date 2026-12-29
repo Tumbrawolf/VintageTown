@@ -122,9 +122,8 @@ public class FieldPlanner
                     if (holes.Contains((x, z)) || api.World.BlockAccessor.GetBlock(pos, BlockLayersAccess.Fluid).LiquidCode == "water") continue;
                     var job = ColumnJob(town, pos, supplies, blocked, ref obstacles);
                     if (job == null) continue;
-                    // With enough growing, only what is sown is looked after: no new ground is broken or planted
-                    if (enough && (job.Task == FieldTask.Plant || job.Task is FieldTask.Till or FieldTask.Fill or FieldTask.Upgrade
-                        && api.World.BlockAccessor.GetBlockEntity(pos) is not BlockEntityFarmland)) continue;
+                    // With enough growing, nothing more is sown; holes are still filled and ground tilled, so the field stays whole (decision 490)
+                    if (enough && job.Task == FieldTask.Plant) continue;
                     double d = from.SquareDistanceTo(job.Pos.X + 0.5, job.Pos.Y, job.Pos.Z + 0.5);
                     if (best == null || job.Task < best.Task || job.Task == best.Task && d < bestDist)
                     {

@@ -126,6 +126,10 @@ public class TownData
     [ProtoMember(34)]
     public List<PitStoreData> PitStores { get; set; } = new();
 
+    /// <summary>Old dig pits made into fields. Kept even if the field area is taken away: it is still a hole (decision 490).</summary>
+    [ProtoMember(35)]
+    public List<PitStoreData> PitFields { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
