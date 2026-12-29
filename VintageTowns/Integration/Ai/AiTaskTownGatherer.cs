@@ -123,10 +123,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 return Doing($"bringing what it made to storage at {target}", true);
             }
         }
+        // Food first only while there is food to fetch; with none wanted, the rest of the work goes on (decision 487)
+        GatherTarget? food = null;
+        if (foodFirst && !full)
+        {
+            food = mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, true, () => false, mod.FoodStock);
+            if (food == null) foodFirst = false;
+        }
         if (!foodFirst && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (!foodFirst && PlanChest(town, tp, from) is { } placing) return placing;
         if (!foodFirst && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
-        goal = full ? null : mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, ChestMaker.NeedsReeds(world, town, tp));
+        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, ChestMaker.NeedsReeds(world, town, tp));
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
         if (carried != null && goal == null)
