@@ -9,12 +9,15 @@ using VintageTowns.Core.Data;
 namespace VintageTowns.Integration;
 
 /// <summary>
-/// Puts a used-up dig pit to use (decision 449). A pit is used up when nothing more can be dug from it down to the depth limit. Its
+/// Puts a used-up dig pit to use (decision 449). A pit is used up when nothing more can be dug from it (soil gone, or rock or water). Its
 /// digging markers come up, so the town picks a new place to dig, and the bottom becomes a field or a store.
 /// </summary>
 public static class PitWork
 {
     private const long LookMs = 60_000;
+
+    /// <summary>As far down as a pit is looked through; soil does not go this far.</summary>
+    private const int Deepest = 48;
     private static readonly Dictionary<string, long> looked = new();
 
     public static void Run(IWorldAccessor world, TownData town, DigFinder digging)
@@ -40,7 +43,7 @@ public static class PitWork
                 {
                     if (ba.GetChunkAtBlockPos(new BlockPos(x, surface, z)) == null) { loaded = false; break; }
                     var p = new BlockPos(x, surface + 1, z);
-                    while (p.Y > surface - Digging.MaxDepth - 4 && !Ground(ba.GetBlock(p))) p.Y--;
+                    while (p.Y > surface - Deepest && !Ground(ba.GetBlock(p))) p.Y--;
                     floors.Add(p);
                     columns++;
                     if (p.Y < surface) dug++;
@@ -147,16 +150,19 @@ public static class PitWork
         var ba = world.BlockAccessor;
         foreach (var pit in town.PitStores)
         {
-            var shafts = new List<(int x, int z)>();
+            var shafts = new List<(int x, int z, int bottom)>();
             for (int x = pit.MinX; x <= pit.MaxX; x++)
                 for (int z = pit.MinZ; z <= pit.MaxZ; z++)
-                    if (ba.GetChunkAtBlockPos(new BlockPos(x, pit.RimY, z)) != null
-                        && Enumerable.Range(pit.RimY - Digging.MaxDepth - 3, Digging.MaxDepth + 3).Any(y => DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(x, y, z)))))
-                        shafts.Add((x, z));
-            if (pit.RimY - pit.FloorY >= 2 && shafts.Count > 0) shafts.RemoveAt(shafts.Count / 2);
+                {
+                    if (ba.GetChunkAtBlockPos(new BlockPos(x, pit.RimY, z)) == null) continue;
+                    for (int y = pit.RimY - Deepest; y <= pit.RimY; y++)
+                        if (DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(x, y, z)))) { shafts.Add((x, z, y)); break; }
+                }
+            // The one kept is the one that reaches lowest
+            if (pit.RimY - pit.FloorY >= 2 && shafts.Count > 0) shafts.Remove(shafts.OrderBy(s => s.bottom).First());
             int taken = 0;
-            foreach (var (x, z) in shafts)
-                for (int y = pit.RimY - Digging.MaxDepth - 3; y <= pit.RimY; y++)
+            foreach (var (x, z, bottom) in shafts)
+                for (int y = bottom; y <= pit.RimY; y++)
                 {
                     var p = new BlockPos(x, y, z);
                     var block = ba.GetBlock(p);

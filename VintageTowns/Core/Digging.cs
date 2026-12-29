@@ -10,20 +10,19 @@ public record DigColumn(int X, int Z, int TopY, int? FloorY = null, bool Ladder 
 
 /// <summary>
 /// The digging rules (decision 389). A dig site is worked a layer at a time from the top down, so the pit stays even and can always be
-/// walked out of; nothing is dug below the depth limit, and never right under the digger's feet.
+/// walked out of; a pit goes as deep as there is soil and ladders to climb out by, and nothing is dug right under the digger's feet.
 /// </summary>
 public static class Digging
 {
-    /// <summary>How many blocks below the ground at the markers a dig site may go (JOBS.md: depth limit).</summary>
-    public const int MaxDepth = 3;
-
-    /// <summary>The lowest block that may be dug, given the lower marker's height (markers stand on the ground, so the surface is one below).</summary>
-    public static int FloorY(int lowerMarkerY) => lowerMarkerY - MaxDepth;
-
     /// <summary>How deep a site goes with no ladder to climb out by: one block, which can be stepped out of.</summary>
     public const int DepthWithoutLadder = 1;
 
-    public static int FloorY(int lowerMarkerY, int depth) => lowerMarkerY - depth;
+    /// <summary>
+    /// The lowest block that may be dug now (decision 482): there is no depth limit, but never more than one below the lowest
+    /// ladder, so there is always a way out. With no ladder hung, one below the ground (markers stand on it).
+    /// </summary>
+    public static int FloorY(int lowerMarkerY, int? lowestLadderY) =>
+        Math.Min(lowerMarkerY - DepthWithoutLadder, (lowestLadderY ?? lowerMarkerY) - 1);
 
     /// <summary>
     /// Where along the edge facing the town the ladders go (decision 395): one in the middle of a short edge, two on an edge of 6 or more,

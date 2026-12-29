@@ -12,7 +12,7 @@ namespace VintageTowns.Integration.Ai;
 
 /// <summary>
 /// The digger's day (decision 389): take a shovel from storage, dig the soil in the town's digging areas a layer at a time
-/// (never under their own feet, never beside water, never below the depth limit), and take full loads to storage.
+/// (never under their own feet, never beside water, as deep as the soil goes), and take full loads to storage.
 /// </summary>
 public class AiTaskTownDigger : AiTaskTownBase
 {

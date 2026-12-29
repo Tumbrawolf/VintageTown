@@ -525,7 +525,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("nothing is dug under the digger's feet", Digging.Next(new[] { new DigColumn(3, 3, 10) }, 7, 3.5, 3.5) == null);
     Check("taken blocks are skipped", Digging.Next(cols, 7, 0.5, 3.5, c => c.X == 0 || c.X == 1) is { X: 5 });
     Check("nothing is dug below the floor", Digging.Next(new[] { new DigColumn(0, 0, 6) }, 7, 9, 9) == null && Digging.Next(new[] { new DigColumn(0, 0, 7) }, 7, 9, 9) != null);
-    Check("a pit goes down three below the markers' ground", Digging.FloorY(70) == 67);
+    Check("with no ladder a pit goes one deep", Digging.FloorY(70, null) == 69);
+    Check("a pit goes one below its lowest ladder, however deep that is", Digging.FloorY(70, 69) == 68 && Digging.FloorY(70, 50) == 49);
     Check("a short edge gets one ladder in the middle", Digging.LadderOffsets(5).SequenceEqual(new[] { 2 }) && Digging.LadderOffsets(3).SequenceEqual(new[] { 1 }));
     Check("a longer edge gets two ladders, a long one three, with space between", Digging.LadderOffsets(6).Length == 2 && Digging.LadderOffsets(10).Length == 3
         && new[] { 4, 6, 8, 10, 14, 20 }.All(n => Digging.LadderOffsets(n).Zip(Digging.LadderOffsets(n).Skip(1), (a, b) => b - a).All(g => g >= 2)));
