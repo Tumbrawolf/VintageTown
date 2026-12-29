@@ -892,6 +892,9 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var field = VintageTowns.Core.PitPlan.Fence(0, 0, 4, 4, 100, 2, 1);
     Check("a field's fence stands one out, with its gate to town", field.Count == 24 && field[0] == (5, 2, "w", true) && field.Contains((-1, -1, "es", false)));
 }
+    var shedChests = Enum.GetValues<Facing>().Select(f => (f, list: VintageTowns.Core.Building.ShedPlan.ChestSpots(f).ToList())).ToList();
+    Check("shed chests are inside, clear of the middle run and the stack rows", shedChests.All(s => s.list.All(c => c.x is 1 or 2 or 4 or 5 && c.z is >= 2 and <= 4)));
+    Check("a shed holds nine or ten chests, none twice", shedChests.All(s => s.list.Distinct().Count() == s.list.Count && s.list.Count == (s.f is Facing.East or Facing.West ? 9 : 10)));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

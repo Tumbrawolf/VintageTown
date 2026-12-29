@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, MoveChest }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -157,18 +157,28 @@ public class AiTaskTownGatherer : AiTaskTownBase
         return Doing("going to gather " + goal, true);
     }
 
+    private BlockCoord moveTo;
+
     /// <summary>A reed chest to set down among the town's chests (decision 432): from the bag, or fetched from storage first.</summary>
     private bool? PlanChest(TownData town, EntityTownsperson tp, Vec3d from)
     {
+        // The shed is up: chests left outside are carried in (decision 484)
+        if (ChestMaker.MoveDue(world, town) is { } move)
+        {
+            step = Step.MoveChest;
+            target = move.from;
+            moveTo = move.to;
+            return Doing($"going to move a chest from {move.from} into the storage shed", true);
+        }
         if (tp.Carry!.Any(s => ChestMaker.IsBasket(s.Itemstack)))
         {
-            if (!ChestMaker.StoreShort(world, town) && ChestMaker.ShedSpot(world, town) == null || ChestMaker.Spot(world, town) is not { } spot) return null;   // otherwise it goes to storage
+            if (!ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town) || ChestMaker.Spot(world, town) is not { } spot) return null;   // otherwise it goes to storage
             deliverNext = false;
             step = Step.PlaceChest;
             target = spot;
             return Doing($"going to set down a reed chest at {target}", true);
         }
-        if (!tp.Carry!.Any(s => s.Empty) || !ChestMaker.StoreShort(world, town) && ChestMaker.ShedSpot(world, town) == null
+        if (!tp.Carry!.Any(s => s.Empty) || !ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town)
             || TownStorage.FindNearest(world, town, from, ChestMaker.IsBasket) is not { } stored) return null;
         step = Step.FetchChest;
         target = stored.storage;
@@ -370,6 +380,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 Person.SaveCarry();
                 Doing(placed ? $"set down a reed chest at {target}" : $"could not set the chest down at {target}", false);
             }
+            return false;
+        }
+
+        if (step == Step.MoveChest)
+        {
+            if (!Arrived(2.5)) return true;
+            if (Membership()?.town is { } owner && entity.Api is Vintagestory.API.Server.ICoreServerAPI server)
+                Doing(ChestMaker.Move(server, owner, target, moveTo) ? $"moved a chest into the shed at {moveTo}" : $"could not move the chest at {target}", false);
             return false;
         }
 

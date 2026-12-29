@@ -23,12 +23,12 @@ public static class ShedWork
         return b;
     }
 
-    /// <summary>Where chests stand: against the side walls, leaving clear the side with the door.</summary>
+    /// <summary>Where chests stand, those against the side walls first.</summary>
     public static IEnumerable<BlockCoord> ChestSpots(ICoreServerAPI api, TownData town)
     {
         if (Shed(api, town) is not { } b) yield break;
-        if ((Facing)b.Faces != Facing.West) yield return new BlockCoord(b.Area.X + 1, b.Level + 1, b.Area.Z + 3);
-        if ((Facing)b.Faces != Facing.East) yield return new BlockCoord(b.Area.X + 5, b.Level + 1, b.Area.Z + 3);
+        foreach (var (x, z) in ShedPlan.ChestSpots((Facing)b.Faces))
+            yield return new BlockCoord(b.Area.X + x, b.Level + 1, b.Area.Z + z);
     }
 
     /// <summary>A storage area the town marks itself, unless it is there already or a player took it away.</summary>

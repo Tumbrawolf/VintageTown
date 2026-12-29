@@ -15,7 +15,8 @@ namespace VintageTowns.Integration;
 
 /// <summary>
 /// The town making its own reed chests (decision 432): when storage is nearly full, or the cellar's are full,
-/// it orders one, gathers the reeds, weaves it and sets it down beside its other chests.
+/// it orders one, gathers the reeds, weaves it and sets it down: in the storage shed, or until there is one, in the town square,
+/// from where it is carried in once the shed is up (decision 484).
 /// </summary>
 public static class ChestMaker
 {
@@ -58,9 +59,56 @@ public static class ChestMaker
         return null;
     }
 
+    /// <summary>A shed just put up gets a couple of chests of its own; after that they come as they are needed.</summary>
+    private const int ShedStarts = 2;
+
+    public static bool ShedWantsChest(IWorldAccessor world, TownData town)
+    {
+        if (world.Api is not ICoreServerAPI api || ShedSpot(world, town) == null) return false;
+        return ShedWork.ChestSpots(api, town).Count(c => town.Storage.Contains(c)) < ShedStarts;
+    }
+
+    /// <summary>A chest standing outdoors and the place in the shed it should go to; null when there is nothing to move.</summary>
+    public static (BlockCoord from, BlockCoord to)? MoveDue(IWorldAccessor world, TownData town)
+    {
+        if (ShedSpot(world, town) is not { } to) return null;
+        bool Outdoors(BlockCoord c) => !CellarWork.Inside(town, c)
+            && !town.Built.Append(town.Site).Any(b => b != null && new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth).Contains(c.X, c.Z));
+        foreach (var c in town.Storage)
+            if (Outdoors(c) && world.BlockAccessor.GetBlock(new BlockPos(c.X, c.Y, c.Z)).Code?.Path.StartsWith("stationarybasket") == true)
+                return (c, to);
+        return null;
+    }
+
+    /// <summary>Carries a chest, goods and all, to its new place. Nothing moves unless everything can.</summary>
+    public static bool Move(ICoreServerAPI api, TownData town, BlockCoord from, BlockCoord to)
+    {
+        var ba = api.World.BlockAccessor;
+        BlockPos a = new(from.X, from.Y, from.Z), b = new(to.X, to.Y, to.Z);
+        var chest = ba.GetBlock(a);
+        var there = ba.GetBlock(b);
+        if (ba.GetBlockEntity(a) is not IBlockEntityContainer old || there.Id != 0 && there.Replaceable < 6000) return false;
+        ba.SetBlock(chest.BlockId, b, chest.OnPickBlock(api.World, a));
+        if (ba.GetBlockEntity(b) is not IBlockEntityContainer fresh || fresh.Inventory!.Count < old.Inventory!.Count) { ba.SetBlock(0, b); return false; }
+        for (int i = 0; i < old.Inventory!.Count; i++)
+        {
+            fresh.Inventory![i]!.Itemstack = old.Inventory![i]!.Itemstack;
+            old.Inventory![i]!.Itemstack = null;
+            fresh.Inventory![i]!.MarkDirty();
+        }
+        ba.SetBlock(0, a);
+        ba.TriggerNeighbourBlockUpdate(a);
+        ba.TriggerNeighbourBlockUpdate(b);
+        town.Owned.Remove(from);
+        town.Storage.Remove(from);
+        if (!town.Owned.Contains(to)) town.Owned.Add(to);
+        if (!town.Storage.Contains(to)) town.Storage.Add(to);
+        return true;
+    }
+
     /// <summary>Whether one more reed chest is wanted and none is already made and waiting.</summary>
     public static bool Wanted(IWorldAccessor world, TownData town) =>
-        (StoreShort(world, town) || CellarShort(world, town) || ShedSpot(world, town) != null)
+        (StoreShort(world, town) || CellarShort(world, town) || ShedWantsChest(world, town) && MoveDue(world, town) == null)
         && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), IsBasket) == null;
 
     public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders)
@@ -108,13 +156,32 @@ public static class ChestMaker
             && !keepOff.Any(r => r.Contains(p.X, p.Z))
             && BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) >= 3;   // never wall anyone or any chest in
 
-        foreach (var c in town.Storage.Where(c => !CellarWork.Inside(town, c)))
+        if (town.Layout is not { Valid: true })
+            foreach (var c in town.Storage.Where(c => !CellarWork.Inside(town, c)))
             for (int step = 1; step <= 3; step++)
                 foreach (var f in BlockFacing.HORIZONTALS)
                 {
                     var p = new BlockPos(c.X + f.Normali.X * step, c.Y, c.Z + f.Normali.Z * step);
                     if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
                 }
+        // No shed yet: they wait together in the town square
+        if (town.Layout is { Valid: true } plan)
+        {
+            var square = TownLayout.FromData(plan).Square;
+            double midX = square.X + square.Width / 2.0, midZ = square.Z + square.Depth / 2.0;
+            var cells = from x in Enumerable.Range(square.X, square.Width)
+                        from z in Enumerable.Range(square.Z, square.Depth)
+                        orderby (x + 0.5 - midX) * (x + 0.5 - midX) + (z + 0.5 - midZ) * (z + 0.5 - midZ)
+                        select (x, z);
+            foreach (var (x, z) in cells)
+            {
+                var p = new BlockPos(x, 1, z);
+                if (ba.GetChunkAtBlockPos(p) == null) continue;
+                p.Y = ba.GetTerrainMapheightAt(p) + 1;
+                if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
+            }
+        }
+
         for (int r = 3; r <= 10; r++)
             for (int dx = -r; dx <= r; dx++)
                 for (int dz = -r; dz <= r; dz++)
