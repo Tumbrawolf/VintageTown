@@ -229,7 +229,24 @@ public static class PitWork
     {
         var ba = world.BlockAccessor;
         int taken = 0;
-        foreach (var line in PitFence.Lines(ba, town))
+        var lines = PitFence.Lines(ba, town);
+        // The inner ring some pit fields were given by mistake comes down (decision 503)
+        var wanted = lines.SelectMany(l => l).Select(c => (c.Ground.X, c.Ground.Z)).ToHashSet();
+        foreach (var pit in town.PitFields)
+            foreach (var (x, z, _, _) in PitPlan.Fence(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ, town.Center.X, town.Center.Z, 1))
+            {
+                if (wanted.Contains((x, z)) || GroundAt(ba, x, z) is not { } ground) continue;
+                for (int y = ground + 1; y <= ground + 3; y++)
+                {
+                    var p = new BlockPos(x, y, z);
+                    var block = ba.GetBlock(p);
+                    if (block.Code?.Path.StartsWith("roughhewnfence") != true) continue;
+                    if (block.GetDrops(world, p, null)?.FirstOrDefault() is not { } drop || !PutAway(world, town, drop)) continue;
+                    ba.SetBlock(0, p);
+                    taken++;
+                }
+            }
+        foreach (var line in lines)
             foreach (var c in line)
                 // At a door only an old gate comes out of the doorway, and anything above the fence over it
                 for (int up = c.Door ? 1 : c.Fill > 0 ? 1 : c.Gate ? 2 : 3; up <= 10; up++)

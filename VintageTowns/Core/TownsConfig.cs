@@ -33,6 +33,12 @@ public class TownsConfig
     /// <summary>A planned town picks its own farm, digging and forestry areas (decision 428).</summary>
     public bool PlanWorkAreas { get; set; } = true;
 
+    /// <summary>A planned town stakes its own buildings as it needs them (decision 502).</summary>
+    public bool AutoBuild { get; set; } = true;
+
+    /// <summary>About how many people a year come to a town with food and a free bed (decision 504); 0 = none.</summary>
+    public double NewcomersPerYear { get; set; } = 1.5;
+
     /// <summary>The most stone path laid on a town square in one game day; it is a long job, not a rushed one (decision 424). 0 = none.</summary>
     public int SquareStonePerDay { get; set; } = 8;
 

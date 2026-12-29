@@ -138,6 +138,14 @@ public class TownData
     [ProtoMember(37)]
     public List<TownFind> Threats { get; set; } = new();
 
+    /// <summary>The town stakes nothing of its own before this day: a player took its stakes up (decision 502).</summary>
+    [ProtoMember(38)]
+    public double BuildHoldUntil { get; set; }
+
+    /// <summary>When the next newcomer is due (decision 504); 0 = not worked out yet.</summary>
+    [ProtoMember(39)]
+    public double NextNewcomerDay { get; set; }
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

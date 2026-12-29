@@ -111,8 +111,9 @@ public class Stakes
             if (ba.GetBlock(p).Code is { Domain: "vintagetowns", Path: "workmarker-building" }) ba.SetBlock(0, p);
         }
         town.Site = null;
+        town.BuildHoldUntil = api.World.Calendar.TotalDays + BuildOrder.HoldDays;
         api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.Invalidate(town);
-        return "Stakes removed.";
+        return $"Stakes removed. The town will not stake anything itself for {BuildOrder.HoldDays:0} days.";
     }
 
     public string Describe(TownData town)

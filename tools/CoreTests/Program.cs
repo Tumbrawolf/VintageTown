@@ -927,6 +927,25 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var tabs = Exploration.Tabs(knows);
     Check("what is known is sorted into tabs", tabs.Count == 4 && tabs[0].Text.Contains("clay") && !tabs[0].Text.Contains("galena")
         && tabs[1].Text.Contains("galena") && tabs[2].Text.Contains("timber camp") && tabs[3].Text == "No dangers marked.");
+    var plans = new TownData { Name = "T" };
+    for (int i = 0; i < 6; i++) plans.Npcs.Add(new NpcData { Name = "n" + i });
+    var wantedFirst = VintageTowns.Core.Building.BuildOrder.Wanted(plans, false);
+    Check("a new town wants the longhouse, the cellar, the shed, then huts", string.Join(",", wantedFirst) == "longhouse,cellar,shed,hut");
+    plans.Cellar = new BlockCoord(0, 100, 0);
+    plans.Built.Add(new BuildSiteData { Building = "longhouse", Area = new RectData { X = 0, Z = 0, Width = 9, Depth = 15 } });
+    plans.Built.Add(new BuildSiteData { Building = "shed", Area = new RectData() });
+    Check("the food building waits for the cellar to be dug", !VintageTowns.Core.Building.BuildOrder.Wanted(plans, false).Contains("food") && VintageTowns.Core.Building.BuildOrder.Wanted(plans, true)[0] == "food");
+    plans.Built.Add(new BuildSiteData { Building = "hut", Area = new RectData() });
+    plans.Built.Add(new BuildSiteData { Building = "hut", Area = new RectData() });
+    Check("no more huts than would house everyone", !VintageTowns.Core.Building.BuildOrder.Wanted(plans, true).Contains("hut"));
+    var comers = new TownData { Name = "T" };
+    Check("the first look only sets when the next is due", !Newcomers.Arrive(comers, 10, 72, 0.5) && comers.NextNewcomerDay == 82);
+    Check("nobody comes without a free bed", !Newcomers.Arrive(comers, 90, 72, 0.5) && comers.NextNewcomerDay == 82);
+    comers.Beds.Add(new BlockCoord(1, 2, 3));
+    comers.FoodDaysNow = 1;
+    Check("nobody comes while food is short", !Newcomers.Arrive(comers, 90, 72, 0.5));
+    comers.FoodDaysNow = 20;
+    Check("the one due comes once there is a bed and food, and the next is set", Newcomers.Arrive(comers, 90, 72, 0.5) && comers.NextNewcomerDay == 162);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

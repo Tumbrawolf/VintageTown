@@ -1,0 +1,40 @@
+using System.Collections.Generic;
+using System.Linq;
+using VintageTowns.Core.Data;
+
+namespace VintageTowns.Core.Building;
+
+/// <summary>What a town puts up next when it stakes its own buildings (decision 502). Pure rules.</summary>
+public static class BuildOrder
+{
+    public const string Cellar = "cellar";
+    /// <summary>How long the town leaves building alone after a player takes its stakes up.</summary>
+    public const double HoldDays = 3;
+    private const int HutBeds = 4;
+
+    /// <summary>
+    /// What is wanted, first first: the longhouse, the cellar, the food building once the cellar is dug, the storage shed, then huts
+    /// while people have no home of their own. One that cannot be placed does not hold up the next.
+    /// </summary>
+    public static List<string> Wanted(TownData town, bool cellarDug)
+    {
+        var sites = town.Built.Append(town.Site).Where(b => b != null).Select(b => b!.Building).ToList();
+        var wanted = new List<string>();
+        if (!sites.Contains(Design.Longhouse.Key)) wanted.Add(Design.Longhouse.Key);
+        if (town.Cellar == null) wanted.Add(Cellar);
+        else if (cellarDug && !sites.Contains(Design.Food.Key)) wanted.Add(Design.Food.Key);
+        if (!sites.Contains(Design.Shed.Key)) wanted.Add(Design.Shed.Key);
+        if (NeedsHut(town, sites.Count(s => s == Design.Hut.Key))) wanted.Add(Design.Hut.Key);
+        return wanted;
+    }
+
+    /// <summary>More people without a bed of their own than free beds for them. Never more huts than would house everyone.</summary>
+    private static bool NeedsHut(TownData town, int huts)
+    {
+        var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == Design.Longhouse.Key).Select(b => b!.Area).ToList();
+        bool Shared(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
+        int without = town.Npcs.Count(n => !n.HasBed || Shared(n.Bed));
+        int free = town.Beds.Count(b => !Shared(b) && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)));
+        return without > free && huts < (town.Npcs.Count + HutBeds - 1) / HutBeds;
+    }
+}

@@ -216,6 +216,11 @@ public class VintageTownsModSystem : ModSystem
         var keeper = new TownKeeper(api);
         api.Event.RegisterGameTickListener(_ => { if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
 
+        var builds = new AutoBuild(api, this);
+        api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
+
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.NewcomerWork.Run(api, this, town); }, 30_000);
+
         Commands.Register(api, this);
     }
 

@@ -46,7 +46,10 @@ public static class PitFence
             .Concat(town.PitFields.Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ)))
             .ToList();
         int holes = pits.Count;
-        pits.AddRange(WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)));
+        // A field in an old pit is already ringed as a pit: a second ring a block inside stood gate behind gate (decision 503)
+        pits.AddRange(WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas
+            .Where(a => !town.PitFields.Any(p => a.MinX <= p.MaxX && a.MaxX >= p.MinX && a.MinZ <= p.MaxZ && a.MaxZ >= p.MinZ))
+            .Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)));
         var roads = town.Layout is { Valid: true } data ? TownLayout.FromData(data) : null;
         var taken = new HashSet<(int, int)>();   // fields side by side share a line of fence
         var result = new List<List<FenceColumn>>();
