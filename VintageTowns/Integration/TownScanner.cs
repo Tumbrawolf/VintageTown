@@ -165,6 +165,9 @@ public class TownScanner
         ids.IsBlockIn("storage", block) && api.World.BlockAccessor.GetBlockEntity(new BlockPos(pos.X, pos.Y, pos.Z)) is IBlockEntityContainer;
 
     /// <summary>Whether a bed is in an enclosed room by our own check (decision 91), or null if part of it isn't loaded.</summary>
+    /// <summary>Whether a place is in a closed room, a player's own house included; null when not all of it is loaded.</summary>
+    public bool? Indoors(BlockCoord pos) => RoomCheck.Check(pos, Wall).enclosed;
+
     private bool? InEnclosedRoom(BlockCoord pos)
     {
         var (enclosed, leak) = RoomCheck.Check(pos, Wall);

@@ -77,10 +77,12 @@ public static class ChestMaker
     public static (BlockCoord from, BlockCoord to)? MoveDue(IWorldAccessor world, TownData town)
     {
         if (ShedSpot(world, town) is not { } to) return null;
-        bool Outdoors(BlockCoord c) => !CellarWork.Inside(town, c)
+        if (world.Api.ModLoader.GetModSystem<VintageTownsModSystem>().Scanner is not { } scanner) return null;
+        // A chest in a house or any other building belongs there: only loose ones are carried off (user choice)
+        bool Loose(BlockCoord c) => !CellarWork.Inside(town, c)
             && !town.Built.Append(town.Site).Any(b => b != null && new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth).Contains(c.X, c.Z));
         foreach (var c in town.Storage)
-            if (Outdoors(c) && IsChest(world.BlockAccessor.GetBlock(new BlockPos(c.X, c.Y, c.Z))))
+            if (Loose(c) && IsChest(world.BlockAccessor.GetBlock(new BlockPos(c.X, c.Y, c.Z))) && scanner.Indoors(c) == false)
                 return (c, to);
         return null;
     }
