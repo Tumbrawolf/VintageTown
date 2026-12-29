@@ -248,7 +248,12 @@ public class AiTaskTownDigger : AiTaskTownBase
             bool laid = Membership()?.town is { } own && Mod?.Roads?.Pave(own, paveCell, earthSlots, dug, Mod.Digging!.DropsOf) == true;
             foreach (var d in dug) TownStorage.GiveOrDrop(world, tp.Carry, d, entity.Pos.XYZ);
             if (npcId != null) Mod?.Roads?.Release(paveCell, npcId);
-            if (!laid) Mod?.Roads?.SetAside(paveCell);
+            if (!laid)
+            {
+                Mod?.Roads?.SetAside(paveCell);
+                var over = string.Join(", ", Enumerable.Range(0, 4).Select(i => world.BlockAccessor.GetBlock(paveCell.UpCopy(i)).Code?.Path ?? "air"));
+                entity.Api.Logger.Notification("[VintageTowns] Could not lay at {0}, {1}, {2} (up to {3}, carrying {4}); from the ground up: {5}", paveCell.X, paveCell.Y, paveCell.Z, Mod?.Roads?.TargetOf(paveCell), earthSlots.Sum(s => s.StackSize), over);
+            }
             tp.SaveCarry();
             Doing(laid ? $"laid road at {new BlockCoord(paveCell.X, paveCell.Y, paveCell.Z)}" : "could not lay road there; moving on", false);
             return false;

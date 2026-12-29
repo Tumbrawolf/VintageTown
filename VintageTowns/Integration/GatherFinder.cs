@@ -56,6 +56,18 @@ public class GatherFinder
     /// <summary>Leaves a target alone for a while (something we cannot pick up, say), so gatherers don't keep going back to it.</summary>
     public void Shun(GatherTarget t, long forMs) => reservations.Force(KeyOf(t), "shunned", api.World.ElapsedMilliseconds, forMs);
 
+    /// <summary>Patches somebody could not walk to: what lies beside one is out of reach too, so it is all left together.</summary>
+    private readonly List<(int x, int z, long until)> unreachable = new();
+    private const int PatchReach = 24;
+
+    public void ShunPatch(GatherTarget t, long forMs)
+    {
+        Shun(t, forMs);
+        long now = api.World.ElapsedMilliseconds;
+        unreachable.RemoveAll(u => u.until <= now);
+        unreachable.Add((t.Pos.X, t.Pos.Z, now + forMs));
+    }
+
     public void Invalidate(TownData town) => cache.Remove(town.Id);
 
     /// <summary>The harvestable part of a block (berry bushes), if any.</summary>
@@ -238,6 +250,7 @@ public class GatherFinder
             if (foodOnly && t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) continue;   // a food emergency: no sticks and stones
             if (t.Kind == GatherKind.Reeds && !wantReeds) continue;   // only chests are made of them: none are cut for stock (decision 479)
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
+            if (unreachable.Any(u => u.until > now && System.Math.Abs(u.x - t.Pos.X) <= PatchReach && System.Math.Abs(u.z - t.Pos.Z) <= PatchReach)) continue;
             if (!IsStillThere(t, gatherer, hand)) { if (t.Kind == GatherKind.Berries) Diagnose(t, gatherer, hand); continue; }
             reservations.TryReserve(KeyOf(t), owner, now, ReserveMs);
             reason = "";

@@ -366,7 +366,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             // Something that cannot be walked to is left alone by everyone for a while
             if (failed && step == Step.Gather && goal != null)
             {
-                Mod?.Gathering?.Shun(goal, 10 * 60_000);
+                Mod?.Gathering?.ShunPatch(goal, 10 * 60_000);
                 entity.Api.Logger.Notification("[VintageTowns] {0} could not get to {1}; leaving it for 10 minutes", entity.GetName(), goal);
             }
             if (step == Step.FetchHaul && npcId != null) Mod?.Piles?.Unclaim(npcId);
