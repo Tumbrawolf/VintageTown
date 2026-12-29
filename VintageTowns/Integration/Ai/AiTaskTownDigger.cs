@@ -28,7 +28,7 @@ public class AiTaskTownDigger : AiTaskTownBase
     private const int LaddersCarried = 18;
 
     private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp, bool keepEarth = false) =>
-        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));
+        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsDoor(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));
 
     private bool spotLadder;
     private int spotWall = -1;
@@ -223,7 +223,7 @@ public class AiTaskTownDigger : AiTaskTownBase
             if (!Arrived(2.5)) return true;
             var material = Membership()?.town is { } t && Mod?.Roads is { } roads ? roads.Material(t) : RoadWork.IsEarth;
             int have = tp.Carry.Where(s => material(s.Itemstack)).Sum(s => s.StackSize);
-            int got = TownStorage.Take(world, target, tp.Carry, s => material(s), Math.Max(0, EarthCarried - have));
+            int got = TownStorage.Take(world, target, tp.Carry, s => material(s), Math.Max(0, (material == (System.Func<ItemStack?, bool>)PitFence.IsDoor ? 1 : EarthCarried) - have));
             tp.SaveCarry();
             if (got == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
             Doing($"took {got} paving from storage", false);

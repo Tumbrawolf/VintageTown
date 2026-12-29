@@ -10,11 +10,14 @@ namespace VintageTowns.Integration;
 
 /// <summary>A place where a pit's fence or gate is still to go: the ground it stands on, the game's shape for it, how many blocks
 /// the column still wants, and how much packed earth the ground needs first.</summary>
-public record FencePost(BlockPos Ground, string Shape, bool Gate, int Count = 1, int Fill = 0);
+public record FencePost(BlockPos Ground, string Shape, bool Gate, int Count = 1, int Fill = 0, bool Door = false, Facing Outward = Facing.North);
 
 /// <summary>One column of a fence line: its ground, and the height the whole line's ground is levelled to.</summary>
-public record FenceColumn(BlockPos Ground, string Shape, bool Gate, int Level)
+public record FenceColumn(BlockPos Ground, string Shape, bool Gate, int Level, bool Hung = false, Facing Outward = Facing.North)
 {
+    /// <summary>Under a tall bank the way through is a door, with the bank and the fence carried on over it (decision 493).</summary>
+    public bool Door => Gate && (Hung || Level - Ground.Y >= PitFence.DoorFrom);
+
     /// <summary>The gate stays on the ground as it is, so there is always a way through.</summary>
     public int Fill => Gate ? 0 : System.Math.Max(0, Level - Ground.Y);
 }
@@ -26,6 +29,11 @@ public record FenceColumn(BlockPos Ground, string Shape, bool Gate, int Level)
 public static class PitFence
 {
     private const int High = 2;
+
+    /// <summary>A bank this high or higher is passed by a door rather than a gate.</summary>
+    public const int DoorFrom = 3;
+
+    public static bool IsDoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game", Path: "door-crude" };
 
     public static bool IsGate(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("roughhewnfencegate-");
     public static bool IsFence(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("roughhewnfence-");
@@ -49,20 +57,27 @@ public static class PitFence
             bool hole = i < holes;
             if (hole && !Sunk(ba, minX, minZ, maxX, maxZ, rim)) continue;
             int reach = hole ? 4 : 2;   // how far the ground may stand off the rim and still carry the line
-            var line = new List<(BlockPos ground, string shape, bool gate)>();
+            var line = new List<(BlockPos ground, string shape, bool gate, bool hung)>();
             foreach (var (x, z, shape, gate) in PitPlan.Fence(minX, minZ, maxX, maxZ, town.Center.X, town.Center.Z, hole ? PitPlan.FenceOut : 1))
             {
                 if (pits.Any(o => x >= o.MinX && x <= o.MaxX && z >= o.MinZ && z <= o.MaxZ)) continue;   // another pit there
                 if (roads != null && (roads.Square.Contains(x, z) || roads.RoadArms.Any(r => r.Contains(x, z)))) continue;   // the road stays open
                 if (!taken.Add((x, z))) continue;
-                if (PitWork.GroundAt(ba, x, z) is not { } y || System.Math.Abs(y - rim) > reach) continue;
+                if (PitWork.GroundAt(ba, x, z) is not { } y) continue;
+                // A door already hung says where the ground is: what is over it is the bank carried across
+                bool hung = false;
+                if (gate)
+                    for (int d = y + 3; d > 1 && d > y - 10; d--)
+                        if (ba.GetBlock(new BlockPos(x, d, z)).Code?.Path.StartsWith("door-") == true) { y = d - 1; hung = true; break; }
+                if (System.Math.Abs(y - rim) > reach) continue;
                 var ground = new BlockPos(x, y, z);
                 if (ba.GetBlock(ground).Code?.Path.StartsWith("stonepath") == true || ba.GetBlock(ground.UpCopy(), BlockLayersAccess.Fluid).Id != 0) continue;
-                line.Add((ground, shape, gate));
+                line.Add((ground, shape, gate, hung));
             }
             if (line.Count == 0) continue;
             int level = line.Max(l => l.ground.Y);
-            result.Add(line.Select(l => new FenceColumn(l.ground, l.shape, l.gate, level)).ToList());
+            result.Add(line.Select(l => new FenceColumn(l.ground, l.shape, l.gate, level, l.hung,
+                l.ground.X < minX ? Facing.West : l.ground.X > maxX ? Facing.East : l.ground.Z < minZ ? Facing.North : Facing.South)).ToList());
         }
         return result;
     }
@@ -75,8 +90,29 @@ public static class PitFence
         {
             var posts = new List<FencePost>();
             bool gateless = false;
-            foreach (var c in line)
+            foreach (var column in line)
             {
+                var c = column;
+                if (c.Door)
+                {
+                    if (!c.Hung)
+                    {
+                        if (RoadWork.Clearable(ba.GetBlock(c.Ground.UpCopy())) && RoadWork.Clearable(ba.GetBlock(c.Ground.UpCopy(2))))
+                        {
+                            posts.Add(new FencePost(c.Ground, c.Shape, true, 1, 0, true, c.Outward));
+                            gateless = true;
+                        }
+                        continue;
+                    }
+                    // Over the door: the bank first, from the top of the door, then the fence on it like any other column
+                    var over = c.Ground.UpCopy(2);
+                    int lintel = over.Y;
+                    while (lintel < c.Level && ba.GetBlock(new BlockPos(over.X, lintel + 1, over.Z)).Code?.Path == "packeddirt") lintel++;
+                    var top = new BlockPos(over.X, lintel, over.Z);
+                    string across = c.Shape == "w" ? "ns" : "ew";
+                    if (lintel < c.Level) { posts.Add(new FencePost(top, across, false, 0, c.Level - lintel)); continue; }
+                    c = c with { Ground = top, Shape = across, Gate = false, Hung = false };
+                }
                 int high = c.Gate ? 1 : High, missing = 0;
                 for (int up = 1; up <= high; up++)
                 {

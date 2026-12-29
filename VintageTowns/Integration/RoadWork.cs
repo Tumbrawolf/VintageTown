@@ -32,7 +32,7 @@ public class RoadWork
     private readonly HashSet<string> covering = new();
     private readonly Dictionary<string, FencePost> fences = new();
     /// <summary>When gates and fences were last seen in store, so a worker carrying them all off does not drop the job.</summary>
-    private readonly Dictionary<(string town, bool gate), long> fenceSeen = new();
+    private readonly Dictionary<(string town, int kind), long> fenceSeen = new();
     /// <summary>Cells round buildings (they may be raised or cut further than a road), and those that are retaining wall.</summary>
     private readonly HashSet<string> deep = new(), walling = new(), wallPhase = new();
     /// <summary>Ladders still to hang on steep paths, by the key of the ground they stand on: top rung and the side they hang on.</summary>
@@ -257,13 +257,14 @@ public class RoadWork
                     if (DigFinder.IsLadderBlock(ba.GetBlock(post.Ground.UpCopy()))) continue;
                     string key = KeyOf(post.Ground); cells.Add(post.Ground); targets[key] = post.Ground.Y + post.Fill; tidy.Remove(key); total++;
                 }
-                foreach (bool gate in new[] { true, false })
+                foreach (int kind in new[] { 0, 1, 2 })   // doors, then gates, then fences
                 {
                     if (cells.Count > 0) break;
-                    if (!posts.Any(p => p.Gate == gate && p.Count > 0)) continue;
-                    if (Stored(town, gate ? PitFence.IsGate : PitFence.IsFence) > 0) fenceSeen[(town.Id, gate)] = now;
-                    if (!fenceSeen.TryGetValue((town.Id, gate), out long at) || now - at > 10 * 60_000) continue;
-                    foreach (var post in posts.Where(p => p.Gate == gate && p.Count > 0)) { string key = KeyOf(post.Ground); cells.Add(post.Ground); fences[key] = post; targets.Remove(key); tidy.Remove(key); total++; }
+                    bool Of(FencePost p) => p.Count > 0 && (kind == 0 ? p.Door : kind == 1 ? p.Gate && !p.Door : !p.Gate);
+                    if (!posts.Any(Of)) continue;
+                    if (Stored(town, kind == 0 ? PitFence.IsDoor : kind == 1 ? PitFence.IsGate : PitFence.IsFence) > 0) fenceSeen[(town.Id, kind)] = now;
+                    if (!fenceSeen.TryGetValue((town.Id, kind), out long at) || now - at > 10 * 60_000) continue;
+                    foreach (var post in posts.Where(Of)) { string key = KeyOf(post.Ground); cells.Add(post.Ground); fences[key] = post; targets.Remove(key); tidy.Remove(key); total++; }
                     break;   // one kind of load at a time: gates first
                 }
             }
@@ -335,7 +336,7 @@ public class RoadWork
     public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
 
     /// <summary>What a road worker carries for the work there is now.</summary>
-    public System.Func<ItemStack?, bool> Material(TownData town) => Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Fencing(town) is { } gate ? (gate ? PitFence.IsGate : PitFence.IsFence) : Covering(town) ? IsHay : Stoning(town) ? IsStonePath : IsEarth;
+    public System.Func<ItemStack?, bool> Material(TownData town) => Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Hanging(town) ? PitFence.IsDoor : Fencing(town) is { } gate ? (gate ? PitFence.IsGate : PitFence.IsFence) : Covering(town) ? IsHay : Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
@@ -378,6 +379,9 @@ public class RoadWork
     public bool HasWork(TownData town) => Remaining(town).cells.Count > 0;
 
     /// <summary>Null when no fencing is queued; true while it is gates, false for fence posts.</summary>
+    /// <summary>Whether the cells left want a door through a tall bank.</summary>
+    private bool Hanging(TownData town) => Remaining(town).cells.Any(c => fences.TryGetValue(KeyOf(c), out var post) && post.Door);
+
     private bool? Fencing(TownData town)
     {
         foreach (var c in Remaining(town).cells)
@@ -393,13 +397,15 @@ public class RoadWork
     private void EnsureFenceOrder(TownData town, Crafting.CraftOrders orders)
     {
         if (api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.HasWork(town) == true) return;
+        if (PitFence.Missing(api.World.BlockAccessor, town).Any(p => p.Door) && Stored(town, PitFence.IsDoor) == 0
+            && orders.For(town).All(o => o.RecipeId != "door")) orders.Add(town, "door", 1);
         if (orders.For(town).Any(o => o.RecipeId.StartsWith("gate-") || o.RecipeId.StartsWith("fence-"))) return;
         var posts = PitFence.Missing(api.World.BlockAccessor, town);
         if (posts.Count == 0) return;
         // Those just made are still in someone's bag
         int Had(System.Func<ItemStack?, bool> match) => Stored(town, match) + api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
             .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null).Sum(e => e.Carry!.Where(s => match(s.Itemstack)).Sum(s => s.StackSize));
-        bool gate = posts.Any(p => p.Gate) && Had(PitFence.IsGate) < posts.Count(p => p.Gate);
+        bool gate = posts.Any(p => p.Gate && !p.Door) && Had(PitFence.IsGate) < posts.Count(p => p.Gate && !p.Door);
         int lacking = gate ? 1 : (posts.Where(p => !p.Gate).Sum(p => p.Count) - Had(PitFence.IsFence) + 7) / 8;
         if (lacking <= 0) return;
         var (wood, logs) = new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }
@@ -413,6 +419,16 @@ public class RoadWork
     private bool PutUp(TownData town, FencePost post, IReadOnlyList<ItemSlot> goods)
     {
         var ba = api.World.BlockAccessor;
+        if (post.Door)
+        {
+            var door = goods.FirstOrDefault(s => !s.Empty && PitFence.IsDoor(s.Itemstack));
+            if (door == null || api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.PlaceDoor(town, post.Ground.UpCopy(), post.Outward, door.Itemstack!) != true) return false;
+            door.TakeOut(1);
+            door.MarkDirty();
+            fences.Remove(KeyOf(post.Ground));
+            cache.Remove(town.Id);
+            return true;
+        }
         int left = post.Count;
         // The whole column in one go, from the ground up, as far as what is in hand lasts
         bool placed = false;
@@ -547,6 +563,16 @@ public class RoadWork
             if (cache.TryGetValue(town.Id, out var built)) built.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
             targets.Remove(KeyOf(surface));
             wallPhase.Remove(KeyOf(surface));
+            return true;
+        }
+        // The bank carried over a door stands on the door itself (decision 493)
+        if (target > surface.Y && ba.GetBlock(surface).Code?.Path is { } under && (under.StartsWith("door-") || under.StartsWith("multiblock-")))
+        {
+            var over = surface.Copy();
+            for (over.Y = surface.Y + 1; over.Y <= target; over.Y++) ba.SetBlock(block.BlockId, over);
+            Spend(earth, need);
+            if (cache.TryGetValue(town.Id, out var carried)) carried.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
+            targets.Remove(KeyOf(surface));
             return true;
         }
         if (stoning ? !IsFloorBlock(ba.GetBlock(surface)) : Plan(surface, target, deep.Contains(KeyOf(surface)) ? Grounds.Foundation : RoadPlan.MaxLevelling) == null) return false;

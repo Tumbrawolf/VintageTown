@@ -231,11 +231,13 @@ public static class PitWork
         int taken = 0;
         foreach (var line in PitFence.Lines(ba, town))
             foreach (var c in line)
-                for (int up = c.Fill > 0 ? 1 : c.Gate ? 2 : 3; up <= 10; up++)
+                // At a door only an old gate comes out of the doorway, and anything above the fence over it
+                for (int up = c.Door ? 1 : c.Fill > 0 ? 1 : c.Gate ? 2 : 3; up <= 10; up++)
                 {
                     var p = c.Ground.UpCopy(up);
                     var block = ba.GetBlock(p);
                     if (block.Code?.Path.StartsWith("roughhewnfence") != true) continue;
+                    if (c.Door && !block.Code.Path.StartsWith("roughhewnfencegate") && p.Y <= c.Level + 2) continue;
                     if (block.GetDrops(world, p, null)?.FirstOrDefault() is not { } drop || !PutAway(world, town, drop)) continue;
                     ba.SetBlock(0, p);
                     taken++;
