@@ -199,6 +199,12 @@ public class GatherFinder
     public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
+        if (areas.Count == 0 && !wantReeds)
+        {
+            reason = "no gathering area: mark one with two gathering markers";
+            return null;
+        }
+
         long now = api.World.ElapsedMilliseconds;
         var from = gatherer.Pos.XYZ;
         var candidates = new List<GatherTarget>();
@@ -256,13 +262,10 @@ public class GatherFinder
             reason = "";
             return t;
         }
-        reason = foodOnly ? "no ripe berries or mushrooms to be had (food comes first)" : "nothing ripe or lying around to be had";
+        reason = foodOnly ? "no ripe berries or mushrooms in the gathering area (food comes first)" : "nothing ripe or lying around in the gathering area";
         if (skippedFull > 0) reason += $" ({skippedFull} food spot(s) left alone: the town already holds enough of that food)";
         return null;
     }
-
-    /// <summary>How far from the centre gatherers go outside the marked areas; the land this far out is kept loaded.</summary>
-    private const int WildRadius = 80;
 
     private const int ReedRadius = 64;
     private const long ReedRescanMs = 5 * 60_000;
@@ -302,20 +305,6 @@ public class GatherFinder
                     if (kind != null) found.Add((kind.Value, new BlockPos(x, y, z)));
                 });
         }
-        // And the wild round the town, so nothing has to be marked (decision 488); never on claimed land
-        var centre = town.Center;
-        int inside2 = town.Radius * town.Radius;
-        ba.WalkBlocks(new BlockPos(centre.X - WildRadius, Math.Max(1, centre.Y - 16), centre.Z - WildRadius), new BlockPos(centre.X + WildRadius, centre.Y + 32, centre.Z + WildRadius),
-            (block, x, y, z) =>
-            {
-                var kind = Kind(block);
-                if (kind == null) return;
-                int dx = x - centre.X, dz = z - centre.Z, d2 = dx * dx + dz * dz;
-                if (d2 > WildRadius * WildRadius || d2 <= inside2 || areas.Any(a => a.Contains(x, z))) return;
-                var at = new BlockPos(x, y, z);
-                if (api.World.Claims.Get(at)?.Length > 0) return;
-                found.Add((kind.Value, at));
-            });
         cache[town.Id] = (now, found);
         return found;
     }

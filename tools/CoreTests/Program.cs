@@ -899,6 +899,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("trunks and unfired vessels are not on the ladder", StorageTiers.Of("trunk-east") == 0 && StorageTiers.Of("storagevessel-loam-raw") == 0);
     Check("a town grows sixteen plots a person", AreaPlanner.PlotsWanted(10) == 160);
     Check("fields a player marked count towards what the town needs", AreaPlanner.Quota(WorkAreas.Farm, 10) == 2 && AreaPlanner.Quota(WorkAreas.Farm, 10, 81) == 1 && AreaPlanner.Quota(WorkAreas.Farm, 10, 160) == 0);
+    var trunks = Enumerable.Range(0, 25).Select(i => new BlockCoord(200 + i % 5, 100, i / 5)).ToList();
+    var few = trunks.Take(7).ToList();
+    var sites = Exploration.CampSites(trunks, few, new BlockCoord(0, 100, 0));
+    Check("enough trunks far out make a timber camp site, and too few plants make none", sites.Count == 1 && sites[0].kind == Exploration.TimberSite && sites[0].count == 25 && sites[0].pos.X == 202);
+    Check("no camp is put forward beside the town", Exploration.CampSites(trunks, few, new BlockCoord(180, 100, 0)).Count == 0);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

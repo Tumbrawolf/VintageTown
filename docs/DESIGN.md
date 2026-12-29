@@ -957,3 +957,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 491 | The surveyor's stick can mark an old dig pit as a pit field or a pit store, and sneaking in either mode makes the town forget it: the one way to take a pit out of use. |
 | 492 | Fences round pits and fields are two high everywhere (user choice). Low ground along the line is made up with packed earth to the highest ground on it, and the gate's own column is left as it is, so there is a way through. |
 | 493 | Where the bank under a fence line is three or more high, the way through is a crude door instead of a gate, with the bank and fence carried on over it (user choice). |
+| 494 | Town-wide felling and gathering (decision 488) is taken out again: gatherers and woodcutters work as before it. Scouts instead record good sites for timber and gathering camps, to be built later (user choice). |

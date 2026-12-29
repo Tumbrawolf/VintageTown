@@ -98,6 +98,26 @@ public static class Exploration
         return Grades.Contains(parts[1]) ? parts.Length > 2 ? parts[2] + " ore" : null : parts[1] + " ore";
     }
 
+    /// <summary>Places a scout puts forward for a working camp later (decision 494).</summary>
+    public const string TimberSite = "a good site for a timber camp", ForageSite = "a good site for a gathering camp";
+
+    /// <summary>What one look round must hold to be worth a camp, and how near the town is too near for one.</summary>
+    public const int TimberTrunks = 25, ForagePlants = 8, CampClear = 64;
+
+    /// <summary>The camp sites in one look round: the middle of the trunks, and of the food plants, where there are enough of them.</summary>
+    public static List<(string kind, BlockCoord pos, int count)> CampSites(IReadOnlyCollection<BlockCoord> trunks, IReadOnlyCollection<BlockCoord> plants, BlockCoord centre)
+    {
+        var sites = new List<(string, BlockCoord, int)>();
+        foreach (var (kind, spots, need) in new[] { (TimberSite, trunks, TimberTrunks), (ForageSite, plants, ForagePlants) })
+        {
+            if (spots.Count < need) continue;
+            var middle = new BlockCoord((int)spots.Average(p => p.X), (int)spots.Average(p => p.Y), (int)spots.Average(p => p.Z));
+            double dx = middle.X - centre.X, dz = middle.Z - centre.Z;
+            if (dx * dx + dz * dz >= (double)CampClear * CampClear) sites.Add((kind, middle, spots.Count));
+        }
+        return sites;
+    }
+
     /// <summary>Adds a find to what the town knows; one of the same kind close by is the same place.</summary>
     public static bool Learn(List<TownFind> known, TownFind found)
     {
