@@ -134,6 +134,10 @@ public class TownData
     [ProtoMember(36)]
     public List<CampData> Camps { get; set; } = new();
 
+    /// <summary>Dangers explorers have seen (decision 498).</summary>
+    [ProtoMember(37)]
+    public List<TownFind> Threats { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

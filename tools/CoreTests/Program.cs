@@ -910,6 +910,15 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a woodcutter camps at the nearest timber site", Camps.SiteFor(Jobs.Woodcutter) == Exploration.TimberSite && Camps.Pick(siteFinds, System.Array.Empty<CampData>(), centre2, Exploration.TimberSite, 5)!.Pos.X == 150);
     Check("a camp with nothing left is passed over until it has rested", Camps.Pick(siteFinds, resting, centre2, Exploration.TimberSite, 5)!.Pos.X == 300 && Camps.Pick(siteFinds, resting, centre2, Exploration.TimberSite, 25)!.Pos.X == 150);
     Check("diggers do not camp", Camps.SiteFor(Jobs.Digger) == null);
+    var dangers = new System.Collections.Generic.List<TownFind>();
+    bool firstWolf = Threats.Mark(dangers, new TownFind { Kind = "wolf", Pos = new BlockCoord(0, 0, 0), Day = 1 }, 1);
+    bool wolfAgain = Threats.Mark(dangers, new TownFind { Kind = "wolf", Pos = new BlockCoord(20, 0, 0), Day = 2 }, 2);
+    Check("a danger seen again moves its mark instead of adding one", firstWolf && !wolfAgain && dangers.Count == 1 && dangers[0].Pos.X == 20);
+    Threats.Mark(dangers, new TownFind { Kind = "bear", Pos = new BlockCoord(300, 0, 0), Day = 30 }, 30);
+    Check("a danger long unseen is forgotten", dangers.Count == 1 && dangers[0].Kind == "bear");
+    Check("boars and wolves are dangers, sheep and hacked locusts are not", Threats.NameOf("pig-wild-male") == "wild boar" && Threats.NameOf("wolf-eurasian-adult-male") == "wolf" && Threats.NameOf("sheep-bighorn-male") == null && Threats.NameOf("locust-hacked") == null);
+    var (stepX, stepZ) = Threats.StepRound(0, 0, 10, 0, 100, 30);
+    Check("they step away from a danger and toward the side they were heading", stepX < 0 && stepZ > 0);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -541,10 +541,10 @@
 					},
 					{
 						code: "fleeentity",
-						entityCodes: ["drifter-*", "shiver-*", "bowtorn-*", "wolf-*", "bear-*"],
+						entityCodes: ["drifter-*", "shiver-*", "bowtorn-*", "wolf-*", "bear-*", "hyena-*", "pig-wild-*", "deer-moose-*", "locust-*"],
 						priority: 1.9,
 						movespeed: 0.035,
-						seekingRange: 8,
+						seekingRange: 14,
 						animation: "Run",
 						animationSpeed: 1.75
 					},

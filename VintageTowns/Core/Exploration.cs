@@ -135,13 +135,19 @@ public static class Exploration
 
     public static string Describe(TownData town)
     {
-        if (town.Finds.Count == 0) return $"{town.Name} knows of nothing yet. Give someone the job of scout or prospector; the town learns what they saw when they get back.";
+        if (town.Finds.Count == 0 && town.Threats.Count == 0) return $"{town.Name} knows of nothing yet. Give someone the job of scout or prospector; the town learns what they saw when they get back.";
         var lines = town.Finds.OrderBy(f => f.Kind).Select(f =>
         {
             int dx = f.Pos.X - town.Center.X, dz = f.Pos.Z - town.Center.Z;
             return $"  {f.Kind}: {f.Count} at {f.Pos} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)}), day {(int)f.Day}"
                 + (TraceMetal(f.Kind) == null ? "" : !f.Checked ? ", not checked yet" : Confirms(f, town.Finds) ? ", ore confirmed" : ", no ore found under it");
         });
-        return $"What {town.Name} knows of the land round it:\n" + string.Join("\n", lines);
+        var dangers = town.Threats.OrderByDescending(f => f.Day).Select(f =>
+        {
+            int dx = f.Pos.X - town.Center.X, dz = f.Pos.Z - town.Center.Z;
+            return $"  {f.Kind} at {f.Pos} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)}), seen day {(int)f.Day}";
+        }).ToList();
+        return $"What {town.Name} knows of the land round it:\n" + string.Join("\n", lines)
+            + (dangers.Count == 0 ? "" : "\nDangers marked:\n" + string.Join("\n", dangers));
     }
 }
