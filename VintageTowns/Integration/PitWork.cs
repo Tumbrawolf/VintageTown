@@ -29,6 +29,7 @@ public static class PitWork
         Repair(world, town);
         TakeUpLadders(world, town);
         Remember(world, town);
+        Restore(town);
         List<(DigColumn col, int floorY)>? left = null;
 
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
@@ -73,18 +74,46 @@ public static class PitWork
             else
             {
                 town.PitStores.Add(new PitStoreData { MinX = area.MinX, MinZ = area.MinZ, MaxX = area.MaxX, MaxZ = area.MaxZ, RimY = surface, FloorY = floor });
-                int midX = (area.MinX + area.MaxX) / 2, midZ = (area.MinZ + area.MaxZ) / 2, y = floor + 1;
-                // A quarter each, a block in from the sides so the ladders stay clear
-                foreach (var (goods, x1, z1, x2, z2) in new[]
-                {
-                    ("firewood", area.MinX + 1, area.MinZ + 1, midX, midZ), ("sticks", midX + 1, area.MinZ + 1, area.MaxX - 1, midZ),
-                    ("stones", area.MinX + 1, midZ + 1, midX, area.MaxZ - 1), ("planks", midX + 1, midZ + 1, area.MaxX - 1, area.MaxZ - 1),
-                })
-                    if (x2 >= x1 && z2 >= z1) ShedWork.MarkStore(town, new BlockCoord(x1, y, z1), new BlockCoord(x2, y, z2), goods);
+                MarkQuarters(town, town.PitStores[^1]);
             }
             string what = use == PitUse.Farm ? "a field in the bottom" : "a store, to be roofed over";
             TownRegistry.Record(town, world.Calendar.TotalDays, $"The dig pit is worked out and is now {what}.");
             world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} is used up; made into {2}", town.Name, area, what);
+        }
+    }
+
+    /// <summary>The store's four areas, a quarter each, a block in from the sides so the ladders stay clear.</summary>
+    private static void MarkQuarters(TownData town, PitStoreData pit)
+    {
+        int midX = (pit.MinX + pit.MaxX) / 2, midZ = (pit.MinZ + pit.MaxZ) / 2, y = pit.FloorY + 1;
+        foreach (var (goods, x1, z1, x2, z2) in new[]
+        {
+            ("firewood", pit.MinX + 1, pit.MinZ + 1, midX, midZ), ("sticks", midX + 1, pit.MinZ + 1, pit.MaxX - 1, midZ),
+            ("stones", pit.MinX + 1, midZ + 1, midX, pit.MaxZ - 1), ("planks", midX + 1, midZ + 1, pit.MaxX - 1, pit.MaxZ - 1),
+        })
+        {
+            if (x2 < x1 || z2 < z1) continue;
+            // An area already on this ground, the town's or a player's, stands
+            if (WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas.Any(a => a.MinX <= x2 && a.MaxX >= x1 && a.MinZ <= z2 && a.MaxZ >= z1)) continue;
+            var first = new BlockCoord(x1, y, z1);
+            town.Refused.Remove(first);
+            ShedWork.MarkStore(town, first, new BlockCoord(x2, y, z2), goods);
+        }
+    }
+
+    /// <summary>An old pit stays in use (decision 490): a field or store area taken off one is marked again.</summary>
+    private static void Restore(TownData town)
+    {
+        foreach (var pit in town.PitStores) MarkQuarters(town, pit);
+        foreach (var pit in town.PitFields)
+        {
+            if (WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Any(a => a.MinX <= pit.MaxX && a.MaxX >= pit.MinX && a.MinZ <= pit.MaxZ && a.MaxZ >= pit.MinZ)) continue;
+            int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
+            var near = new BlockCoord(pit.MinX, pit.FloorY + 1, pit.MinZ);
+            var far = new BlockCoord(pit.MaxX, pit.FloorY + 1, pit.MaxZ);
+            town.Refused.Remove(near);
+            town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = near, Area = id });
+            town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = far, Area = id });
         }
     }
 
