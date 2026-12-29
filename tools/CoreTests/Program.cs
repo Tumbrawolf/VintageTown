@@ -904,6 +904,12 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var sites = Exploration.CampSites(trunks, few, new BlockCoord(0, 100, 0));
     Check("enough trunks far out make a timber camp site, and too few plants make none", sites.Count == 1 && sites[0].kind == Exploration.TimberSite && sites[0].count == 25 && sites[0].pos.X == 202);
     Check("no camp is put forward beside the town", Exploration.CampSites(trunks, few, new BlockCoord(180, 100, 0)).Count == 0);
+    var centre2 = new BlockCoord(0, 100, 0);
+    var siteFinds = new[] { new TownFind { Kind = Exploration.TimberSite, Pos = new BlockCoord(300, 100, 0) }, new TownFind { Kind = Exploration.TimberSite, Pos = new BlockCoord(150, 100, 0) } };
+    var resting = new[] { new CampData { Kind = Exploration.TimberSite, At = new BlockCoord(150, 100, 0), QuietUntil = 20 } };
+    Check("a woodcutter camps at the nearest timber site", Camps.SiteFor(Jobs.Woodcutter) == Exploration.TimberSite && Camps.Pick(siteFinds, System.Array.Empty<CampData>(), centre2, Exploration.TimberSite, 5)!.Pos.X == 150);
+    Check("a camp with nothing left is passed over until it has rested", Camps.Pick(siteFinds, resting, centre2, Exploration.TimberSite, 5)!.Pos.X == 300 && Camps.Pick(siteFinds, resting, centre2, Exploration.TimberSite, 25)!.Pos.X == 150);
+    Check("diggers do not camp", Camps.SiteFor(Jobs.Digger) == null);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -130,6 +130,10 @@ public class TownData
     [ProtoMember(35)]
     public List<PitStoreData> PitFields { get; set; } = new();
 
+    /// <summary>Working camps made at sites scouts found (decision 495).</summary>
+    [ProtoMember(36)]
+    public List<CampData> Camps { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

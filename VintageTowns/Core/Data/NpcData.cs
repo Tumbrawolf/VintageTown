@@ -131,6 +131,23 @@ public class TripData
     /// <summary>The trace a prospector is checking; no kind = none.</summary>
     [ProtoMember(6)] public string AimKind { get; set; } = "";
     [ProtoMember(7)] public BlockCoord Aim { get; set; }
+    /// <summary>The kind of camp site this trip works at; none = scouting or prospecting.</summary>
+    [ProtoMember(8)] public string CampKind { get; set; } = "";
+    [ProtoMember(9)] public BlockCoord CampAt { get; set; }
+}
+
+[ProtoContract]
+public class CampData
+{
+    [ProtoMember(1)] public string Kind { get; set; } = "";
+    /// <summary>Where the scout put it: what the camp is known by.</summary>
+    [ProtoMember(2)] public BlockCoord At { get; set; }
+    /// <summary>Where the sleeper lies, once a place has been chosen.</summary>
+    [ProtoMember(3)] public BlockCoord Spot { get; set; }
+    [ProtoMember(4)] public bool Sited { get; set; }
+    [ProtoMember(5)] public bool HasChest { get; set; }
+    [ProtoMember(6)] public BlockCoord Chest { get; set; }
+    [ProtoMember(7)] public double QuietUntil { get; set; }
 }
 
 /// <summary>Something that lifted or lowered a person's spirits, fading over time.</summary>

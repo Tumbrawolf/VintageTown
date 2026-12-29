@@ -14,7 +14,7 @@ namespace VintageTowns.Integration.Ai;
 /// A scout or prospector's trip (decisions 436, 437): pack food, walk out along one heading in short legs looking round at the end of
 /// each, camp where night finds them, and come back the same way. The town learns what was seen only when they get home (decision 55).
 /// </summary>
-public class AiTaskTownExplorer : AiTaskTownBase
+public partial class AiTaskTownExplorer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-explorer";
     private const int Look = 20, ScoutDepth = 8, ProspectDepth = 30, LegMs = 3 * 60_000, Unknown = 0, MostMisses = 6;
@@ -22,7 +22,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
     /// <summary>Days of food the town holds before anyone takes several away with them.</summary>
     private const double FoodDaysToPack = 10;
 
-    private enum Errand { Walk, Pack, Unpack, Forage }
+    private enum Errand { Walk, Pack, Unpack, Forage, Build, Work, Stow, Load }
 
     // Food picked on the way once the pack is empty, and the trace a prospector has gone to check (decision 451)
     private bool foraging;
@@ -58,7 +58,9 @@ public class AiTaskTownExplorer : AiTaskTownBase
         if (WaitingToRetry || world.ElapsedMilliseconds < restUntil) return false;
         if (Membership() is not { } m || Person?.Carry is null) return false;
         var (town, npc) = m;
-        if (!Jobs.Explores(JobToday(npc)) && !unpack) return Why("not exploring");
+        TownFind? camp = null;
+        if (!npc.Away && !unpack) camp = CampFor(town, npc);
+        if (!npc.Away && !unpack && camp == null && !Jobs.Explores(JobToday(npc))) return Why("not exploring");
         double hour = world.Calendar.HourOfDay;
         if (Needs.IsSleepTime(hour, bedtimeHour, wakeHour)) return Why("done for the day");
 
@@ -67,7 +69,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
             Where(npc);
             if (Needs.Hunger(npc, world.Calendar.TotalHours) >= 0.6 && TownFood.EatMeal(world, Person.Carry, npc, entity, PerDay)) Person.SaveCarry();
             if (trail.Count == 0 && !Restore(town, npc)) Resume(town, npc);
-            if (!homeward && ShouldTurnBack(npc, hour)) TurnBack();
+            if (!homeward && (campKind.Length > 0 ? CampOver(npc) : ShouldTurnBack(npc, hour))) { if (!LoadFirst(town)) TurnBack(); else return Why($"loading up at {target}", true); }
             if (Forage(npc)) return Why($"picking food at {target}", true);
         }
         else
@@ -75,8 +77,10 @@ public class AiTaskTownExplorer : AiTaskTownBase
             if (unpack) return Unload(town);
             if (!packing && !npc.SendOut && (hour >= 14 || Needs.IsSleepTime((hour + 6) % 24, bedtimeHour, wakeHour))) return Why("too late in the day to set out");
             if (Pack(town, npc)) return Why($"packing food for a trip from {target}", true);
-            SetOut(town, npc);
+            if (camp != null && PackCamp(town, camp) is { } more) return more;
+            SetOut(town, npc, camp);
         }
+        if (campKind.Length > 0 && !homeward && leg >= route.Count) return CampTarget(town, npc);
         if (!NextTarget(town, npc)) return false;
         errand = Errand.Walk;
         return Why($"{(homeward ? "heading home by" : "exploring toward")} {target}", true);
@@ -98,7 +102,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         return false;
     }
 
-    private void SetOut(TownData town, NpcData npc)
+    private void SetOut(TownData town, NpcData npc, TownFind? camp = null)
     {
         packing = false;
         packTries = 0;
@@ -109,8 +113,17 @@ public class AiTaskTownExplorer : AiTaskTownBase
         route = Exploration.Route(town.Center.X, town.Center.Z, town.Trips++, npc.PackedDays);
         aim = JobToday(npc) == Jobs.Prospector ? Exploration.NextTrace(town.Finds, town.Center, Exploration.Reach(npc.PackedDays)) : null;
         if (aim != null) route = Exploration.RouteTo(town.Center.X, town.Center.Z, aim.Pos.X, aim.Pos.Z);
+        campKind = camp?.Kind ?? "";
+        if (camp != null)
+        {
+            campAt = camp.Pos;
+            aim = null;
+            npc.PackedDays = Exploration.TripDays;   // long enough to sleep out
+            route = Exploration.RouteTo(town.Center.X, town.Center.Z, camp.Pos.X, camp.Pos.Z);
+        }
         passed.Clear();
         foraging = false;
+        buildTried = false;
         trail = new() { town.Center };
         seen.Clear();
         leg = misses = waits = 0;
@@ -125,7 +138,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         npc.Trip = new TripData
         {
             Trail = trail.ToList(), Route = route.Select(p => new BlockCoord(p.x, Unknown, p.z)).ToList(), Leg = leg, Homeward = homeward,
-            Seen = seen.ToList(), AimKind = aim?.Kind ?? "", Aim = aim?.Pos ?? default,
+            Seen = seen.ToList(), AimKind = aim?.Kind ?? "", Aim = aim?.Pos ?? default, CampKind = campKind, CampAt = campAt,
         };
     }
 
@@ -140,6 +153,8 @@ public class AiTaskTownExplorer : AiTaskTownBase
         seen.Clear();
         seen.AddRange(trip.Seen);
         aim = town.Finds.FirstOrDefault(f => f.Kind == trip.AimKind && f.Pos.Equals(trip.Aim));
+        campKind = trip.CampKind;
+        campAt = trip.CampAt;
         waits = misses = 0;
         return true;
     }
@@ -152,6 +167,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         int steps = Math.Max(1, (int)(Math.Sqrt(dx * dx + dz * dz) / Exploration.LegLength));
         trail = new() { c };
         aim = null;
+        campKind = "";
         for (int i = 1; i < steps; i++) trail.Add(new BlockCoord(c.X + (int)(dx * i / steps), Unknown, c.Z + (int)(dz * i / steps)));
         trail.Add(new BlockCoord((int)entity.Pos.X, (int)entity.Pos.Y, (int)entity.Pos.Z));
         homeward = true;
@@ -185,7 +201,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
     /// <summary>Picks the next place to walk to, or reports in when the trip is over.</summary>
     private bool NextTarget(TownData town, NpcData npc)
     {
-        if (!homeward && (leg >= route.Count || misses >= MostMisses || waits > 20)) TurnBack();
+        if (!homeward && (leg >= route.Count && campKind.Length == 0 || misses >= MostMisses || waits > 20)) TurnBack();
         if (homeward && leg < 0) { Report(town, npc); return false; }
         Keep(npc);
         var (x, z) = homeward ? (trail[leg].X, trail[leg].Z) : route[leg];
@@ -249,6 +265,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
         if (failed || world.ElapsedMilliseconds - legStarted > LegMs)
         {
             if (errand == Errand.Forage) { if (bite != null) passed.Add(bite); }
+            else if (errand is Errand.Work or Errand.Build or Errand.Stow or Errand.Load) CampFailed(m.town, m.npc);
             else if (errand == Errand.Pack) packTries++;
             else if (errand == Errand.Unpack) unpack = false;
             else if (homeward) leg--;                 // skip that point and make for the one before
@@ -256,6 +273,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
             return false;
         }
         if (!reached) return true;
+        if (errand == Errand.Work && !Worked(dt)) return true;
         Arrive(m.town, m.npc);
         Keep(m.npc);
         return false;
@@ -265,11 +283,24 @@ public class AiTaskTownExplorer : AiTaskTownBase
     {
         switch (errand)
         {
+            case Errand.Build:
+                Build(town);
+                break;
+            case Errand.Work:
+                Harvest();
+                break;
+            case Errand.Stow:
+                Stow();
+                break;
+            case Errand.Load:
+                Load();
+                TurnBack();
+                break;
             case Errand.Forage:
                 Pick();
                 break;
             case Errand.Pack:
-                Take();
+                if (!TakeCampGoods()) Take(); else packTries++;
                 break;
             case Errand.Unpack:
                 Store(town);
@@ -282,7 +313,7 @@ public class AiTaskTownExplorer : AiTaskTownBase
                     trail.Add(target);
                     misses = 0;
                     leg++;
-                    LookRound();
+                    if (campKind.Length == 0) LookRound();
                 }
                 break;
         }
@@ -423,9 +454,11 @@ public class AiTaskTownExplorer : AiTaskTownBase
         }
         aim = null;
         var kinds = seen.Select(f => f.Kind).Distinct().ToList();
-        TownRegistry.Record(town, world.Calendar.TotalDays,
+        if (campKind.Length > 0) TownRegistry.Record(town, world.Calendar.TotalDays, $"{entity.GetName()} came back from camp.");
+        else TownRegistry.Record(town, world.Calendar.TotalDays,
             $"{entity.GetName()} came back: " + (kinds.Count == 0 ? "found nothing of note." : $"saw {string.Join(", ", kinds)} ({fresh} new place(s))."));
         world.Logger.Notification("[VintageTowns] {0} is back from exploring with {1} find(s), {2} new", entity.GetName(), seen.Count, fresh);
+        campKind = "";
         npc.Away = false;
         npc.Trip = null;
         npc.BackOnDayPlusOne = (int)world.Calendar.TotalDays + 1;

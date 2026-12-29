@@ -459,6 +459,14 @@ public class TreeFinder
         return found;
     }
 
+    /// <summary>Trunk bottoms within reach of a place, for a working camp.</summary>
+    public List<BlockPos> BasesNear(BlockPos at, int reach)
+    {
+        var found = new List<BlockPos>();
+        CollectBases(new BlockPos(at.X - reach, Math.Max(1, at.Y - Below), at.Z - reach), new BlockPos(at.X + reach, at.Y + Above, at.Z + reach), (x, z) => true, found);
+        return found;
+    }
+
     private void CollectBases(BlockPos min, BlockPos max, System.Func<int, int, bool> allowed, List<BlockPos> found)
     {
         var ba = api.World.BlockAccessor;
