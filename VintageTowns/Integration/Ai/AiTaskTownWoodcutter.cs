@@ -78,7 +78,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     public AiTaskTownWoodcutter(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
     {
-        workRadius = taskConfig["workRadius"].AsInt(40);
+        workRadius = taskConfig["workRadius"].AsInt(80);
         spareResinTrees = taskConfig["spareResinTrees"].AsBool(true);
         bedtimeHour = taskConfig["bedtimeHour"].AsDouble(20);
         wakeHour = taskConfig["wakeHour"].AsDouble(6);

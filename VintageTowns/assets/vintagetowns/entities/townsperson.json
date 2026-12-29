@@ -571,7 +571,7 @@
 						priority: 1.3,
 						movespeed: 0.012,
 						animation: "Walk",
-						workRadius: 40,
+						workRadius: 80,
 						spareResinTrees: true,
 						bedtimeHour: 20,
 						wakeHour: 6,

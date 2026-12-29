@@ -89,13 +89,15 @@ public class TreeFinder
         {
             reason = "no trees " + (WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas.Count > 0
                 ? "in the forestry area(s)"
-                : $"outside the town within {radius} blocks (mark a forestry area with forestry markers)");
+                : $"outside the town within {radius} blocks");
             return null;
         }
 
         long now = api.World.ElapsedMilliseconds;
         string lastProblem = "all nearby trees are taken by other woodcutters";
-        foreach (var b in bases.OrderBy(b => b.DistanceSqTo(from.X, from.Y, from.Z)).Take(25))
+        // The forestry areas first, then whatever is nearest in the wild
+        var groves = WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas;
+        foreach (var b in bases.OrderBy(b => groves.Any(a => a.Contains(b.X, b.Z)) ? 0 : 1).ThenBy(b => b.DistanceSqTo(from.X, from.Y, from.Z)).Take(40))
         {
             if (reservations.IsTakenByOther(KeyOf(b), owner, now)) continue;
             if (skip(b))
@@ -442,8 +444,7 @@ public class TreeFinder
                     (x, z) => true, found);
             }
         }
-        // The town's own grove is added to the wild trees; an area a player marked takes their place
-        if (areas.All(a => a.Planned))
+        // Wild trees outside the town are felled too, marked areas or none (decision 488)
         {
             int r2 = radius * radius, inside2 = town.Radius * town.Radius;
             CollectBases(new BlockPos(center.X - radius, Math.Max(1, center.Y - Below), center.Z - radius),
@@ -451,7 +452,7 @@ public class TreeFinder
                 (x, z) =>
                 {
                     int dx = x - center.X, dz = z - center.Z, d2 = dx * dx + dz * dz;
-                    return d2 <= r2 && d2 > inside2;
+                    return d2 <= r2 && d2 > inside2 && !areas.Any(a => a.Contains(x, z));
                 }, found);
         }
 

@@ -146,7 +146,7 @@ public class TownBooks
             UsableBeds = town.Beds.Count,
             StorageCount = town.Storage.Count,
             FieldPlots = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Sum(a => a.Width * a.Depth),
-            HasGatheringArea = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas.Count > 0,
+            HasGatheringArea = true,   // the wild round a town can always be gathered (decision 488)
             HeldTools = held,
             Today = api.World.Calendar.TotalDays,
             LastLossDay = town.LastLossDay,
