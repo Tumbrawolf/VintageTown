@@ -30,6 +30,7 @@ public static class PitWork
         TakeUpLadders(world, town);
         Remember(world, town);
         Restore(town);
+        TrimFences(world, town);
         List<(DigColumn col, int floorY)>? left = null;
 
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas)
@@ -134,8 +135,9 @@ public static class PitWork
     public static int? Rim(IBlockAccessor ba, int minX, int minZ, int maxX, int maxZ)
     {
         var around = new List<int>();
-        for (int x = minX - 2; x <= maxX + 2; x++)
-            for (int z = minZ - 2; z <= maxZ + 2; z++)
+        // Right beside the area only: a pit's fence stands further out and its ground may be built up
+        for (int x = minX - 1; x <= maxX + 1; x++)
+            for (int z = minZ - 1; z <= maxZ + 1; z++)
             {
                 if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) continue;
                 if (GroundAt(ba, x, z) is not { } y) return null;
@@ -218,6 +220,27 @@ public static class PitWork
                 }
             if (taken > 0) world.Logger.Notification("[VintageTowns] {0}: took up {1} ladder(s) from under a pit cover", town.Name, taken);
         }
+    }
+
+    /// <summary>
+    /// Fences standing where earth has to go, or higher than two, come down and go back to storage (decision 492).
+    /// </summary>
+    private static void TrimFences(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        int taken = 0;
+        foreach (var line in PitFence.Lines(ba, town))
+            foreach (var c in line)
+                for (int up = c.Fill > 0 ? 1 : c.Gate ? 2 : 3; up <= 10; up++)
+                {
+                    var p = c.Ground.UpCopy(up);
+                    var block = ba.GetBlock(p);
+                    if (block.Code?.Path.StartsWith("roughhewnfence") != true) continue;
+                    if (block.GetDrops(world, p, null)?.FirstOrDefault() is not { } drop || !PutAway(world, town, drop)) continue;
+                    ba.SetBlock(0, p);
+                    taken++;
+                }
+        if (taken > 0) world.Logger.Notification("[VintageTowns] {0}: took down {1} fence piece(s) to level the line", town.Name, taken);
     }
 
     private static bool PutAway(IWorldAccessor world, TownData town, ItemStack stack)

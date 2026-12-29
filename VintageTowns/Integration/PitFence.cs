@@ -4,24 +4,34 @@ using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
 
 namespace VintageTowns.Integration;
 
-/// <summary>A place where a pit's fence or gate is still to go: the ground it stands on, the game's shape for it, and how many blocks
-/// the column still wants.</summary>
-public record FencePost(BlockPos Ground, string Shape, bool Gate, int Count = 1);
+/// <summary>A place where a pit's fence or gate is still to go: the ground it stands on, the game's shape for it, how many blocks
+/// the column still wants, and how much packed earth the ground needs first.</summary>
+public record FencePost(BlockPos Ground, string Shape, bool Gate, int Count = 1, int Fill = 0);
 
-/// <summary>Fences and a gate round every hole the town has dug (decision 463) and every field (decision 480), read from the world so nothing is saved.</summary>
+/// <summary>One column of a fence line: its ground, and the height the whole line's ground is levelled to.</summary>
+public record FenceColumn(BlockPos Ground, string Shape, bool Gate, int Level)
+{
+    /// <summary>The gate stays on the ground as it is, so there is always a way through.</summary>
+    public int Fill => Gate ? 0 : System.Math.Max(0, Level - Ground.Y);
+}
+
+/// <summary>
+/// Fences and a gate round every hole the town has dug (decision 463) and every field (decision 480), read from the world so nothing
+/// is saved. Low ground on the line is made up with packed earth and the fence stands two high on top (decision 492).
+/// </summary>
 public static class PitFence
 {
+    private const int High = 2;
+
     public static bool IsGate(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("roughhewnfencegate-");
     public static bool IsFence(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("roughhewnfence-");
 
-    /// <summary>A pit's fence stands this many above the highest ground it runs over (decision 483). A field's is one.</summary>
-    private const int PitHigh = 2;
-
-    /// <summary>What still has to be put up. A ring's posts wait for its gate, so nobody is shut in.</summary>
-    public static List<FencePost> Missing(IBlockAccessor ba, TownData town, GameIds ids)
+    /// <summary>Every fence line the town wants, column by column.</summary>
+    public static List<List<FenceColumn>> Lines(IBlockAccessor ba, TownData town)
     {
         var pits = town.PitStores.Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ))
             .Concat(WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)))
@@ -29,48 +39,58 @@ public static class PitFence
             .ToList();
         int holes = pits.Count;
         pits.AddRange(WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)));
+        var roads = town.Layout is { Valid: true } data ? TownLayout.FromData(data) : null;
         var taken = new HashSet<(int, int)>();   // fields side by side share a line of fence
-        var result = new List<FencePost>();
+        var result = new List<List<FenceColumn>>();
         for (int i = 0; i < pits.Count; i++)
         {
             var (minX, minZ, maxX, maxZ) = pits[i];
             if (PitWork.Rim(ba, minX, minZ, maxX, maxZ) is not { } rim) continue;
-            bool sunk = Sunk(ba, minX, minZ, maxX, maxZ, rim);
-            if (i < holes && !sunk) continue;
-            bool pit = i < holes || sunk;
-            int reach = pit ? 4 : 2;   // how far the ground may stand off the rim and still carry the line
+            bool hole = i < holes;
+            if (hole && !Sunk(ba, minX, minZ, maxX, maxZ, rim)) continue;
+            int reach = hole ? 4 : 2;   // how far the ground may stand off the rim and still carry the line
             var line = new List<(BlockPos ground, string shape, bool gate)>();
-            foreach (var (x, z, shape, gate) in PitPlan.Fence(minX, minZ, maxX, maxZ, town.Center.X, town.Center.Z, sunk ? PitPlan.FenceOut : 1))
+            foreach (var (x, z, shape, gate) in PitPlan.Fence(minX, minZ, maxX, maxZ, town.Center.X, town.Center.Z, hole ? PitPlan.FenceOut : 1))
             {
                 if (pits.Any(o => x >= o.MinX && x <= o.MaxX && z >= o.MinZ && z <= o.MaxZ)) continue;   // another pit there
+                if (roads != null && (roads.Square.Contains(x, z) || roads.RoadArms.Any(r => r.Contains(x, z)))) continue;   // the road stays open
                 if (!taken.Add((x, z))) continue;
                 if (PitWork.GroundAt(ba, x, z) is not { } y || System.Math.Abs(y - rim) > reach) continue;
                 var ground = new BlockPos(x, y, z);
-                if (ids.IsBlockIn("roadBlocks", ba.GetBlock(ground)) || ba.GetBlock(ground.UpCopy(), BlockLayersAccess.Fluid).Id != 0) continue;   // the road stays open
+                if (ba.GetBlock(ground).Code?.Path.StartsWith("stonepath") == true || ba.GetBlock(ground.UpCopy(), BlockLayersAccess.Fluid).Id != 0) continue;
                 line.Add((ground, shape, gate));
             }
             if (line.Count == 0) continue;
+            int level = line.Max(l => l.ground.Y);
+            result.Add(line.Select(l => new FenceColumn(l.ground, l.shape, l.gate, level)).ToList());
+        }
+        return result;
+    }
 
-            // Level along the top: up to the highest ground on the line, and at least two high there
-            int top = line.Max(l => l.ground.Y) + PitHigh;
+    /// <summary>What still has to be put up. A ring's posts wait for its gate, so nobody is shut in.</summary>
+    public static List<FencePost> Missing(IBlockAccessor ba, TownData town)
+    {
+        var result = new List<FencePost>();
+        foreach (var line in Lines(ba, town))
+        {
             var posts = new List<FencePost>();
             bool gateless = false;
-            foreach (var (ground, shape, gate) in line)
+            foreach (var c in line)
             {
-                // The gate is one high, with room above it to walk through
-                int high = gate || !pit ? 1 : top - ground.Y, missing = 0;
+                int high = c.Gate ? 1 : High, missing = 0;
                 for (int up = 1; up <= high; up++)
                 {
-                    var there = ba.GetBlock(ground.UpCopy(up));
+                    var there = ba.GetBlock(c.Ground.UpCopy(up));
                     if (there.Code?.Path.StartsWith("roughhewnfence") == true) continue;   // up already
                     if (!RoadWork.Clearable(there) || there.Code?.Path.StartsWith("torch") == true) break;
                     missing++;
                 }
-                if (missing == 0) continue;
-                posts.Add(new FencePost(ground, shape, gate, missing));
-                gateless |= gate;
+                if (missing == 0 && c.Fill == 0) continue;
+                posts.Add(new FencePost(c.Ground, c.Shape, c.Gate, missing, c.Fill));
+                gateless |= c.Gate && missing > 0;
             }
-            result.AddRange(gateless ? posts.Where(p => p.Gate) : posts);
+            // Earth can go down at once: the gate's own column is never filled
+            result.AddRange(gateless ? posts.Where(p => p.Gate || p.Fill > 0) : posts);
         }
         return result;
     }

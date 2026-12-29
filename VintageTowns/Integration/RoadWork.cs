@@ -250,13 +250,20 @@ public class RoadWork
             fences.Clear();
             if (cells.Count == 0)
             {
-                var posts = PitFence.Missing(ba, town, ids);
+                var posts = PitFence.Missing(ba, town);
+                // Low ground on a fence line is made up with packed earth first (decision 492)
+                foreach (var post in posts.Where(p => p.Fill > 0))
+                {
+                    if (DigFinder.IsLadderBlock(ba.GetBlock(post.Ground.UpCopy()))) continue;
+                    string key = KeyOf(post.Ground); cells.Add(post.Ground); targets[key] = post.Ground.Y + post.Fill; tidy.Remove(key); total++;
+                }
                 foreach (bool gate in new[] { true, false })
                 {
-                    if (!posts.Any(p => p.Gate == gate)) continue;
+                    if (cells.Count > 0) break;
+                    if (!posts.Any(p => p.Gate == gate && p.Count > 0)) continue;
                     if (Stored(town, gate ? PitFence.IsGate : PitFence.IsFence) > 0) fenceSeen[(town.Id, gate)] = now;
                     if (!fenceSeen.TryGetValue((town.Id, gate), out long at) || now - at > 10 * 60_000) continue;
-                    foreach (var post in posts.Where(p => p.Gate == gate)) { string key = KeyOf(post.Ground); cells.Add(post.Ground); fences[key] = post; targets.Remove(key); tidy.Remove(key); total++; }
+                    foreach (var post in posts.Where(p => p.Gate == gate && p.Count > 0)) { string key = KeyOf(post.Ground); cells.Add(post.Ground); fences[key] = post; targets.Remove(key); tidy.Remove(key); total++; }
                     break;   // one kind of load at a time: gates first
                 }
             }
@@ -387,7 +394,7 @@ public class RoadWork
     {
         if (api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.HasWork(town) == true) return;
         if (orders.For(town).Any(o => o.RecipeId.StartsWith("gate-") || o.RecipeId.StartsWith("fence-"))) return;
-        var posts = PitFence.Missing(api.World.BlockAccessor, town, ids);
+        var posts = PitFence.Missing(api.World.BlockAccessor, town);
         if (posts.Count == 0) return;
         // Those just made are still in someone's bag
         int Had(System.Func<ItemStack?, bool> match) => Stored(town, match) + api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
