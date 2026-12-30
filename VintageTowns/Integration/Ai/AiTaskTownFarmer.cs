@@ -103,7 +103,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         if (!mod.SelfCheck.IsAvailable("farmer")) return Doing("can't work: farming is disabled (see /vt selfcheck)", false);
         if (WindingDown)
         {
-            var leftover = Deliverable(tp).FirstOrDefault();
+            var leftover = TownStorage.FirstWithPlace(world, town, entity.Pos.XYZ, Deliverable(tp));
             if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
@@ -119,7 +119,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         job = mod.Fields.FindWork(town, npc.Id, from, supplies, out string reason);
 
         // 1. Bring produce home: when the bag is full, or there's no field work right now.
-        var deliverable = Deliverable(tp).FirstOrDefault();
+        var deliverable = TownStorage.FirstWithPlace(world, town, from, Deliverable(tp));
         if (deliverable != null && (job == null || tp.Carry.All(s => !s.Empty)))
         {
             var dest = TownStorage.FindNearestWithRoomFor(world, town, from, deliverable);

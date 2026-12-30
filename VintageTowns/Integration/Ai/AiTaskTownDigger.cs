@@ -93,7 +93,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         var from = entity.Pos.XYZ;
         if (WindingDown)
         {
-            var leftover = Deliverable(tp).FirstOrDefault();
+            var leftover = TownStorage.FirstWithPlace(world, town, from, Deliverable(tp));
             if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, from, leftover) is { } shelf)
             {
                 step = Step.Deliver;
@@ -105,7 +105,7 @@ public class AiTaskTownDigger : AiTaskTownBase
 
         bool full = tp.Carry.All(s => !s.Empty);
         bool roadWork = mod.Roads?.HasWork(town) == true && mod.Roads.Join(town, npc.Id);
-        var carried = Deliverable(tp, roadWork, roadWork && mod.Roads!.Lidding(town)).FirstOrDefault();
+        var carried = TownStorage.FirstWithPlace(world, town, from, Deliverable(tp, roadWork, roadWork && mod.Roads!.Lidding(town)));
         bool enough = SoilInStore(town) >= Digging.SoilCap && mod.Piles?.WantsRaw(town, "game:soil") != true;   // the building pile can ask for more
 
         // 1. Take the load home: when the bag is full, or there is nothing more to dig.

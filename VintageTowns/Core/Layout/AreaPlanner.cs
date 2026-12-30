@@ -60,6 +60,9 @@ public static class AreaPlanner
             for (int n = have.GetValueOrDefault(job); n < Quota(job, people, marked); n++)
             {
                 var found = slots == null ? Best(map, job, centre, near, used, refused) : InYards(map, job, slots[job], used, refused);
+                // Fields are what the town eats: with no yard fit for one, any dry, clear ground by the plan will do, level first (decision 561)
+                if (found == null && slots != null && job == WorkAreas.Farm)
+                    found = Best(map, job, centre, near, used, refused) ?? Best(map, job, centre, near, used, refused, rough: 3);
                 if (found == null) break;
                 result.Add(found);
                 used.Add(found.Area);
@@ -67,7 +70,7 @@ public static class AreaPlanner
         return result;
     }
 
-    private static PlannedArea? Best(LandMap map, string job, (int x, int z) centre, IReadOnlyList<Rect> near, List<Rect> used, IReadOnlyList<(int x, int z)>? refused)
+    private static PlannedArea? Best(LandMap map, string job, (int x, int z) centre, IReadOnlyList<Rect> near, List<Rect> used, IReadOnlyList<(int x, int z)>? refused, int rough = 0)
     {
         int side = job == WorkAreas.Farm ? FarmSide : job == WorkAreas.Digging ? DigSide : ForestSide;
         int margin = job == WorkAreas.Digging ? 5 : 3;   // pits keep well off roads and buildings
@@ -84,7 +87,7 @@ public static class AreaPlanner
                 if (!fit.AllKnown || fit.Built > 0 || fit.Ruins > 0) continue;
                 double away = Math.Sqrt(Math.Pow(area.MidX - centre.x, 2) + Math.Pow(area.MidZ - centre.z, 2));
                 // Close against the plan above all; then what suits the work
-                if (fit.Wet > 0 || fit.Filled > 0 || fit.Range > (job == WorkAreas.Farm ? 1 : 2) || !AllSoil(map, area)) continue;
+                if (fit.Wet > 0 || fit.Filled > 0 || fit.Range > (rough > 0 ? rough : job == WorkAreas.Farm ? 1 : 2) || !AllSoil(map, area)) continue;
                 double score = gap * 4 + away * 0.5;
                 if (job == WorkAreas.Forestry) score += fit.LevelCost * 0.1 - fit.Trees * 0.2;   // bare ground is planted up
                 else
@@ -117,6 +120,26 @@ public static class AreaPlanner
                 return new PlannedArea(job, area, fit.Level);
             }
         return null;
+    }
+
+    /// <summary>How many of the yards are ruled out by each thing, so a town left without fields says why.</summary>
+    public static string WhyNot(LandMap map, IReadOnlyList<Rect> yards, IReadOnlyList<Rect> used)
+    {
+        var count = new SortedDictionary<string, int>();
+        foreach (var area in yards)
+        {
+            string why;
+            if (used.Any(u => u.Overlaps(area, 2))) why = "taken";
+            else if (area.X < map.MinX || area.Z < map.MinZ || area.MaxX > map.MaxX || area.MaxZ > map.MaxZ) why = "too far";
+            else
+            {
+                var fit = map.Fit(area.X, area.Z, area.Width, area.Depth);
+                why = !fit.AllKnown ? "land not seen" : fit.Built > 0 || fit.Ruins > 0 ? "built on" : fit.Wet > 0 || fit.Filled > 0 ? "water"
+                    : fit.Range > 3 ? "too steep" : !AllSoil(map, area) ? "not all soil" : fit.Trees > 0 ? "trees" : "fine";
+            }
+            count[why] = count.GetValueOrDefault(why) + 1;
+        }
+        return yards.Count + " yards: " + string.Join(", ", count.Select(c => c.Value + " " + c.Key));
     }
 
     private static bool AllSoil(LandMap map, Rect r)

@@ -77,6 +77,13 @@ public static class TownStorage
     private static bool ToppedUp(IInventory inv, ItemSlot source) => source.Itemstack is { } goods
         && inv.Any(s => s.Itemstack is { } there && there.Collectible.GetMergableQuantity(there, goods, EnumMergePriority.AutoMerge) > 0);
 
+    /// <summary>The first of these that has somewhere to go, or else the first: what has no room must not hold back what has.</summary>
+    public static ItemSlot? FirstWithPlace(IWorldAccessor world, TownData town, Vec3d from, IEnumerable<ItemSlot> slots)
+    {
+        var list = slots.ToList();
+        return list.FirstOrDefault(s => FindNearestWithRoomFor(world, town, from, s) != null) ?? list.FirstOrDefault();
+    }
+
     /// <summary>
     /// The best storage for a stack (decisions 386, 430): one that already holds the same thing, so goods stay together; then the one
     /// with the most empty slots, so the chests fill evenly; then the nearest. A chest with no empty slot is used only to top up stacks.

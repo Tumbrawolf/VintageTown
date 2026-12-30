@@ -1143,6 +1143,20 @@ Check("bread: dough is baked before anything more is ground", VintageTowns.Core.
 Check("bread: grain is ground for what is short, up to four loaves", VintageTowns.Core.Cooking.Bread(40, 0, 0, 6, 9) == (VintageTowns.Core.Cooking.BreadStep.Grind, 3) && VintageTowns.Core.Cooking.Bread(40, 0, 0, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Grind, 4));
 Check("bread: nothing is ground with a loaf a head in store", VintageTowns.Core.Cooking.Bread(40, 0, 0, 9, 9).step == VintageTowns.Core.Cooking.BreadStep.None && VintageTowns.Core.Cooking.Bread(1, 0, 0, 0, 9).step == VintageTowns.Core.Cooking.BreadStep.None);
 
+{
+    var land = new TestLand();
+    for (int x = -60; x <= 60; x++)
+        for (int z = -60; z <= 60; z++) land.Set(x, z, 100);
+    var map = new VintageTowns.Core.Layout.LandMap(0, 0, 60);
+    map.Build(land);
+    var square = new VintageTowns.Core.Layout.Rect(-12, -12, 25, 25);
+    var noYards = new Dictionary<string, IReadOnlyList<VintageTowns.Core.Layout.Rect>>
+    {
+        ["farm"] = Array.Empty<VintageTowns.Core.Layout.Rect>(), ["digging"] = Array.Empty<VintageTowns.Core.Layout.Rect>(), ["forestry"] = Array.Empty<VintageTowns.Core.Layout.Rect>(),
+    };
+    var areas = VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, new Dictionary<string, int>(), 8, slots: noYards);
+    Check("with no yard fit for a field, fields still go on good ground by the plan", areas.Count(a => a.Job == "farm") == 3 && areas.All(a => a.Job == "farm"));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

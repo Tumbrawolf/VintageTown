@@ -118,7 +118,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         if (!mod.SelfCheck.IsAvailable("woodcutter")) return Doing("can't work: woodcutting is disabled (see /vt selfcheck)", false);
         if (WindingDown)
         {
-            var leftover = Deliverable(tp).FirstOrDefault();
+            var leftover = TownStorage.FirstWithPlace(world, town, entity.Pos.XYZ, Deliverable(tp));
             if (leftover != null && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, leftover) is { } shelf)
             {
                 step = Step.Deliver;
@@ -131,7 +131,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         var from = entity.Pos.XYZ;
 
         // 1. Bring home what's being carried: when the bag is full, or nothing is left to pick up.
-        var carried = Deliverable(tp).FirstOrDefault();
+        var carried = TownStorage.FirstWithPlace(world, town, entity.Pos.XYZ, Deliverable(tp));
         var loose = FindLooseDrop();
         if (carried != null && (loose == null || tp.Carry.All(s => !s.Empty)))
         {

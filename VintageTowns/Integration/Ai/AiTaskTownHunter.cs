@@ -94,7 +94,7 @@ public class AiTaskTownHunter : AiTaskTownBase
         // cooking would be taken straight back
         if (bag.Any(s => s.Empty) && PlanCooking(town, tp) is { } cook) return cook;
         // Then the catch and the cooked food go home; arrows stay with them
-        if (Load(tp).FirstOrDefault() is { } load && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
+        if (TownStorage.FirstWithPlace(world, town, from, Load(tp)) is { } load && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
         {
             step = Step.Deliver;
             target = shelf;

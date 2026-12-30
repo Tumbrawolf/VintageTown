@@ -17,6 +17,7 @@ public class AreaWork
     private readonly ICoreServerAPI api;
     private readonly Action<TownData> onChanged;
     private readonly Dictionary<string, (long at, int people)> looked = new();
+    private readonly HashSet<string> unfielded = new();
 
     public AreaWork(ICoreServerAPI api, Action<TownData> onChanged)
     {
@@ -169,5 +170,8 @@ public class AreaWork
             api.Logger.Notification("[VintageTowns] {0} planned a {1} area: {2}", town.Name, area.Job, area.Area);
         }
         if (found.Count > 0) onChanged(town);
+        if (have[WorkAreas.Farm] == 0 && AreaPlanner.Quota(WorkAreas.Farm, people, marked) > 0 && found.All(a => a.Job != WorkAreas.Farm)
+            && unfielded.Add(town.Id))
+            api.Logger.Notification("[VintageTowns] {0} has nowhere for a field. {1}", town.Name, AreaPlanner.WhyNot(map, yards[WorkAreas.Farm], taken));
     }
 }
