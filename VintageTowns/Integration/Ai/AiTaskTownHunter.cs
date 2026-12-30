@@ -249,8 +249,9 @@ public class AiTaskTownHunter : AiTaskTownBase
         else if (trap.TrapState == EnumTrapState.Trapped)
         {
             var got = HunterWork.EmptyTrap(world, trap);
+            string caught = string.Join(", ", got.Select(s => $"{s.StackSize}x {s.Collectible.Code.Path}"));   // read before storing empties the stacks
             Tally.Gained(world, "trap", bag, () => { foreach (var stack in got) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ); });
-            if (got.Count > 0) entity.Api.Logger.Notification("[VintageTowns] {0} took {1} from a trap", entity.GetName(), string.Join(", ", got.Select(s => $"{s.StackSize}x {s.Collectible.Code.Path}")));
+            if (got.Count > 0) entity.Api.Logger.Notification("[VintageTowns] {0} took {1} from a trap", entity.GetName(), caught);
             HunterWork.Bait(world, trap, bag);
             Doing(got.Count > 0 ? "took the catch from a trap" : "reset a trap that had shut on nothing", false);
         }

@@ -54,6 +54,7 @@ public class GameWalkWorld : IWalkWorld
             return Cell.Blocked;
         if (path.StartsWith("firepit")) return Cell.Blocked;   // never walked through, lit or not
         if (path.StartsWith("quern-")) return Cell.Blocked;   // gone round, not stood on
+        if (path.StartsWith("baskettrap")) return Cell.Blocked;   // half a block high: a person walks into one and stays there
         if (path.StartsWith("workmarker")) return Cell.Blocked;   // a thin post: gone round, or a person ends up perched on it
 
         // Doors and gates, crude ones included: townspeople move them without the game's roll for breaking (decisions 92 and 411)
