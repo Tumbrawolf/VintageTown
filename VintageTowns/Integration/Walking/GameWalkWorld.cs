@@ -52,6 +52,7 @@ public class GameWalkWorld : IWalkWorld
         if (path.StartsWith("stationarybasket") || path.StartsWith("chest-") || path.StartsWith("labeledchest") || path.StartsWith("storagevessel")
             || path.StartsWith("trunk-") || path.StartsWith("crate") || path.StartsWith("barrel"))
             return Cell.Blocked;
+        if (path.StartsWith("workmarker")) return Cell.Blocked;   // a thin post: gone round, or a person ends up perched on it
 
         // Doors and gates, crude ones included: townspeople move them without the game's roll for breaking (decisions 92 and 411)
         if (path.StartsWith("door-") || path.StartsWith("door") && block.Class.Contains("Door") || path.Contains("fencegate") || path.Contains("gate-"))
