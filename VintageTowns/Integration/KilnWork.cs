@@ -115,6 +115,8 @@ public static class KilnWork
         foreach (var (spread, x, z) in from spread in new[] { 0, MaxCut } from s in spots select (spread, s.x, s.z))
         {
             if (town.Kilns.Any(k => Math.Abs(k.X - x) <= 3 && Math.Abs(k.Z - z) <= 3)) continue;
+            // Nor on the smith's charcoal pit (decision 578)
+            if (town.CharPit is { } char1 && Math.Abs(char1.X - x) <= 3 && Math.Abs(char1.Z - z) <= 3) continue;
             p.Set(x, 0, z);
             if (ba.GetChunkAtBlockPos(p) == null) continue;
             // The kiln goes as deep as the lowest ground round it, so it has a wall on every side

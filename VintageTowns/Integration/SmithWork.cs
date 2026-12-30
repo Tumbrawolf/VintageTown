@@ -122,6 +122,14 @@ public static class SmithWork
         return got;
     }
 
+    /// <summary>What the forge holds and how hot it is, for the log.</summary>
+    public static string Describe(BlockEntityFirepit fire)
+    {
+        static string Of(ItemSlot s) => s.Empty ? "empty" : $"{s.StackSize} {s.Itemstack!.Collectible.Code.Path}";
+        return $"burning={fire.IsBurning} heat={fire.furnaceTemperature:0} fuel={Of(fire.fuelSlot)} in={Of(fire.inputSlot)} out={Of(fire.outputSlot)} " +
+            $"slots=[{string.Join(", ", fire.otherCookingSlots.Select(Of))}]";
+    }
+
     /// <summary>Puts a crucible of nuggets over charcoal and lights it.</summary>
     public static bool LoadForge(IWorldAccessor world, TownData town, IInventory bag)
     {

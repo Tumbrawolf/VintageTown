@@ -35,7 +35,7 @@ public class AiTaskTownSmith : AiTaskTownBase
     private string mouldKind = "";
     private bool working;
     private float workTime;
-    private long siteAfterMs;
+    private long siteAfterMs, pitAfterMs, saidForgeMs;
     private List<string> workAnims = new();
 
     public AiTaskTownSmith(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -70,6 +70,8 @@ public class AiTaskTownSmith : AiTaskTownBase
     private (bool have, bool going) Get(TownData town, IInventory bag, System.Func<ItemStack, bool> match, int count, string what)
     {
         if (Held(bag, match) >= count) return (true, false);
+        // Only fetch when there is enough to make up the whole amount, or it is carried back and fetched again for ever
+        if (Held(bag, match) + HunterWork.Stored(world, town, s => s != null && match(s)) < count) return (false, false);
         if (!bag.Any(s => s.Empty) || TownStorage.FindNearest(world, town, entity.Pos.XYZ, s => match(s)) is not { } found) return (false, false);
         wanted = match;
         wantedCount = count;
@@ -102,6 +104,11 @@ public class AiTaskTownSmith : AiTaskTownBase
         if (mould is { MetalContent: not null, IsHardened: true } && bag.Any(s => s.Empty)) return Go(Step.TakeHead, town.Mould!.Value, "going to empty the mould");
 
         var fire = SmithWork.Forge(world, town);
+        if (fire != null && (!fire.inputSlot.Empty || !fire.outputSlot.Empty) && world.ElapsedMilliseconds >= saidForgeMs)
+        {
+            saidForgeMs = world.ElapsedMilliseconds + 60_000;
+            entity.Api.Logger.Notification("[VintageTowns] {0}: forge {1}", town.Name, SmithWork.Describe(fire));
+        }
         if (fire != null && fire.outputSlot.Itemstack?.Block is Vintagestory.GameContent.BlockSmeltedContainer && mould is { MetalContent: null })
             return Go(Step.Pour, town.Forge!.Value, "going to pour the metal");
 
@@ -179,19 +186,17 @@ public class AiTaskTownSmith : AiTaskTownBase
         if (next != null && charcoal < Smithing.CharcoalWanted)
         {
             if (town.CharPit is { } pit && SmithWork.PitReady(world, town) && bag.Any(s => s.Empty)) return Go(Step.OpenPit, pit, "going to open the charcoal pit");
-            if (!SmithWork.PitLit(town))
+            // The ground first: firewood is only fetched once there is somewhere to burn it
+            if (!SmithWork.PitLit(town) && town.CharPit == null && world.ElapsedMilliseconds >= pitAfterMs)
+            {
+                pitAfterMs = world.ElapsedMilliseconds + 60_000;
+                town.CharPit = KilnWork.Site(world, town);
+            }
+            if (!SmithWork.PitLit(town) && town.CharPit is { } site)
             {
                 var (have, going) = Get(town, bag, s => SmithWork.Path(s) == "firewood", Smithing.PitFirewood, "firewood");
                 if (going) return true;
-                if (have)
-                {
-                    if (town.CharPit == null && world.ElapsedMilliseconds >= siteAfterMs)
-                    {
-                        siteAfterMs = world.ElapsedMilliseconds + 60_000;
-                        town.CharPit = KilnWork.Site(world, town);
-                    }
-                    if (town.CharPit is { } site) return Go(Step.LoadPit, site, "going to fill a charcoal pit");
-                }
+                if (have) return Go(Step.LoadPit, site, "going to fill a charcoal pit");
                 else if (Recipes.Find("firewood") is { } split && TownCrafting.Doable(world, town, tp, split) is { } doable)
                 {
                     if (TownCrafting.Ready(tp, doable)) { making = doable; return Go(Step.Make, Here(), "splitting firewood"); }
@@ -270,6 +275,10 @@ public class AiTaskTownSmith : AiTaskTownBase
             case Step.LoadPit: done = SmithWork.LoadPit(world, town, bag) ? "lit a charcoal pit" : "could not fill the pit"; break;
             default: done = SmithWork.OpenPit(world, town, bag, feet); break;
         }
+        // A step that came to nothing is not walked back to at once
+        if (done.StartsWith("could not") || done.StartsWith("found nowhere") || done.StartsWith("had no") || done.EndsWith("yet"))
+            retryAfterMs = world.ElapsedMilliseconds + 30_000;
+        if (step == Step.LoadPit && done.StartsWith("could not")) town.CharPit = null;
         tp.SaveCarry();
         entity.Api.Logger.Notification("[VintageTowns] {0}: {1}", entity.GetName(), done);
         Doing(done, false);
