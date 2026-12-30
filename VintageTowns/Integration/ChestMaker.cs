@@ -236,7 +236,8 @@ public static class ChestMaker
             at.Y = world.BlockAccessor.GetTerrainMapheightAt(at) + 1;
             ShedWork.MarkStore(town, new BlockCoord(at.X, at.Y, at.Z), new BlockCoord(at.X + 8, at.Y, at.Z + 8), StorageAreas.Laid);
         }
-        if (!town.FoundingOwed || Spot(world, town) is not { } spot) return;
+        if (!town.FoundingOwed) { SetQuern(api, town); return; }
+        if (Spot(world, town) is not { } spot) return;
         if (world.GetBlock(new AssetLocation("game:stationarybasket-east")) is not { } basket) return;
         var chest = new DummySlot(new ItemStack(basket));
         chest.Itemstack!.Attributes.SetString("type", "reed");
@@ -249,6 +250,17 @@ public static class ChestMaker
             slot.Itemstack = new ItemStack(seed, Bootstrap.StarterSeeds);
             slot.MarkDirty();
         }
+    }
+
+    /// <summary>A new town is given a quern, set down by its first chest: a chisel to make one needs metal (decision 555).</summary>
+    private static void SetQuern(ICoreServerAPI api, TownData town)
+    {
+        var world = api.World;
+        if (!town.QuernOwed || world.GetBlock(new AssetLocation("game:quern-granite")) is not { } quern || Spot(world, town) is not { } spot) return;
+        world.BlockAccessor.SetBlock(quern.BlockId, new BlockPos(spot.X, spot.Y, spot.Z));
+        town.Quern = spot;
+        town.QuernOwed = false;   // one quern, once
+        api.Logger.Notification("[VintageTowns] The town's quern is set down at {0}", spot);
     }
 
     /// <summary>A free place for a new chest: beside one the town has, else near the centre.</summary>

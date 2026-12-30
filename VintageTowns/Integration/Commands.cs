@@ -95,6 +95,7 @@ public static class Commands
         if (layout != null) town.Layout = layout.ToData(api.World.Calendar.TotalDays);
         mod.Scanner?.Adopt(town);
         town.FoundingOwed = true;
+        town.QuernOwed = true;
 
         // The first people stand on open, dry ground by the middle of the square
         var places = new System.Collections.Generic.List<Vec3d>();

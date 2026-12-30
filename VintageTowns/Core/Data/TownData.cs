@@ -165,6 +165,14 @@ public class TownData
     [ProtoMember(43)]
     public bool FoundingOwed { get; set; }
 
+    /// <summary>A new town is still to be given its quern (decision 555).</summary>
+    [ProtoMember(46)]
+    public bool QuernOwed { get; set; }
+
+    /// <summary>Where the town's quern stands.</summary>
+    [ProtoMember(47)]
+    public BlockCoord? Quern { get; set; }
+
     /// <summary>What is known to lie round the town (decision 539).</summary>
     [ProtoMember(44)]
     public List<SupplyNote> Supplies { get; set; } = new();
