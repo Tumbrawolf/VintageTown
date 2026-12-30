@@ -192,8 +192,8 @@ public class AiTaskTownSmith : AiTaskTownBase
             if (!SmithWork.PitLit(town) && town.CharPit == null && world.ElapsedMilliseconds >= pitAfterMs)
             {
                 pitAfterMs = world.ElapsedMilliseconds + 60_000;
-                town.CharPit = KilnWork.Site(world, town, p => SmithWork.FitsPit(world, p));
-                if (town.CharPit == null) entity.Api.Logger.Notification("[VintageTowns] {0}: no ground by the kilns deep enough for a charcoal pit", town.Name);
+                town.CharPit = SmithWork.PitSite(world, town);
+                if (town.CharPit == null) entity.Api.Logger.Notification("[VintageTowns] {0}: no ground near the town will take a charcoal pit", town.Name);
             }
             if (!SmithWork.PitLit(town) && town.CharPit is { } site)
             {

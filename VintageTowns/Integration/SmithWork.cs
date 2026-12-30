@@ -7,6 +7,7 @@ using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
 using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration;
@@ -219,10 +220,38 @@ public static class SmithWork
         {
             var cell = top.DownCopy(down);
             var here = ba.GetBlock(cell);
-            if (ba.GetBlock(cell, BlockLayersAccess.Fluid).Id != 0 || !FieldPlanner.IsDiggable(here) || here is BlockFarmland) return false;
+            // Soil over rock is the usual ground, so rock is dug too
+            if (ba.GetBlock(cell, BlockLayersAccess.Fluid).Id != 0 || here is BlockFarmland || ba.GetBlockEntity(cell) != null
+                || !(FieldPlanner.IsDiggable(here) || here.Code?.Path.StartsWith("rock-") == true)) return false;
             if (BlockFacing.HORIZONTALS.Any(f => !Seals(cell.AddCopy(f), f))) return false;
         }
         return Seals(top.DownCopy(Smithing.PitPiles + 1), BlockFacing.DOWN);
+    }
+
+    /// <summary>Ground for the pit: in the kiln yard if it will take one, else the nearest open ground that will, off the roads, square and lots.</summary>
+    public static BlockCoord? PitSite(IWorldAccessor world, TownData town)
+    {
+        if (KilnWork.Site(world, town, p => FitsPit(world, p)) is { } yard) return yard;
+        if (town.Layout is not { Valid: true } data) return null;
+        var layout = TownLayout.FromData(data);
+        var keepOff = new List<Rect>(layout.RoadArms) { layout.Square };
+        keepOff.AddRange(layout.Lots.Select(l => l.Area));
+        foreach (var b in town.Built.Append(town.Site))
+            if (b != null) keepOff.Add(new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth));
+        var ba = world.BlockAccessor;
+        var probe = new BlockPos(0, 0, 0);
+        for (int r = 10; r <= 40; r++)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
+                    int x = town.Center.X + dx, z = town.Center.Z + dz;
+                    if (ba.GetChunkAtBlockPos(probe.Set(x, 0, z)) == null || keepOff.Any(k => k.Contains(x, z))
+                        || town.Kilns.Any(k => Math.Abs(k.X - x) <= 3 && Math.Abs(k.Z - z) <= 3)) continue;
+                    var top = new BlockPos(x, ba.GetRainMapHeightAt(x, z), z);
+                    if (Math.Abs(top.Y - town.Center.Y) <= 4 && FitsPit(world, top)) return new BlockCoord(x, top.Y, z);
+                }
+        return null;
     }
 
     /// <summary>
