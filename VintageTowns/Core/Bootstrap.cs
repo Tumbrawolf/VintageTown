@@ -14,6 +14,8 @@ public static class Bootstrap
     /// <summary>Wild crops are picked while the town holds fewer seeds of them than this, and trips made under the total.</summary>
     public const int SeedsWanted = 8, SeedTripUnder = 4;
     public const int StarterSeeds = 8;
+    /// <summary>The people a new town starts with (decision 530).</summary>
+    public const int Founders = 5;
     public static readonly string[] StarterCrops = { "spelt", "flax", "turnip" };
     /// <summary>The chance digging a block of soil turns up a flint, and how much flint is enough.</summary>
     public const double FlintChance = 0.05;

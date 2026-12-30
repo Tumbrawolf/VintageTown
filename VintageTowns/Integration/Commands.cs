@@ -227,9 +227,14 @@ public static class Commands
                             }
                         }
                         catch (System.Exception e) { api.Logger.Warning("[VintageTowns] Planning the layout of {0} failed: {1}", town.Name, e.Message); }
+                        int founders = 0;
+                        for (int i = 0; i < Core.Bootstrap.Founders && mod.Spawner != null; i++)
+                            if (mod.Spawner.CreateAndSpawn(town, args.Caller.Entity.Pos.XYZ).Item2 != null) founders++;
+                        string people = founders == Core.Bootstrap.Founders ? $" {founders} people came with it."
+                            : $" Only {founders} of {Core.Bootstrap.Founders} people could be spawned; see the server log.";
                         return TextCommandResult.Success(
                             $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
-                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + layoutNote);
+                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + layoutNote + people);
                     })
                 .EndSubCommand()
 
