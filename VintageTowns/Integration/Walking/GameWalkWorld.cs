@@ -52,6 +52,7 @@ public class GameWalkWorld : IWalkWorld
         if (path.StartsWith("stationarybasket") || path.StartsWith("chest-") || path.StartsWith("labeledchest") || path.StartsWith("storagevessel")
             || path.StartsWith("trunk-") || path.StartsWith("crate") || path.StartsWith("barrel"))
             return Cell.Blocked;
+        if (path.StartsWith("firepit")) return Cell.Blocked;   // never walked through, lit or not
         if (path.StartsWith("quern-")) return Cell.Blocked;   // gone round, not stood on
         if (path.StartsWith("workmarker")) return Cell.Blocked;   // a thin post: gone round, or a person ends up perched on it
 

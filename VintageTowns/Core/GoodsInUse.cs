@@ -17,7 +17,7 @@ public static class GoodsInUse
         "stonepath-*", "stone-*", "flint", "clay-*", "log-*", "logsection-*", "firewood", "plank-*", "stick", "drygrass", "hay-*", "thatch",
         "slantedroofing*", "ladder-*", "door-*", "bed-*", "roughhewnfence*", "torch-*", "stationarybasket*", "storagevessel*", "chest-*",
         "labeledchest*", "trunk*", "jug-*", "woodbucket*", "wateringcan-*", "baskettrap-*", "arrow-*", "bow-*", "metalnailsandstrips-*",
-        "cattailtops", "papyrustops",
+        "cattailtops", "papyrustops", "claypot-*",
         "flaxfibers",   // nothing is made from it yet; the flax rows build up a stock for when it is (decision 554)
     };
 

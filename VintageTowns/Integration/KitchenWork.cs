@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
+using VintageTowns.Core;
+using VintageTowns.Core.Crafting;
+using VintageTowns.Core.Data;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// The town's cooking fire and pots (decision 556): the game's own firepit, filled, lit and emptied by hand. The firepit does the
+/// cooking itself, so what comes out is the game's own meal.
+/// </summary>
+public static class KitchenWork
+{
+    public enum State { None, Unloaded, Idle, Cooking, Stalled, Done }
+
+    private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
+
+    private static bool Pot(ItemStack? s, string end) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("claypot-") && c.Path.EndsWith(end);
+    public static bool IsPot(ItemStack? s) => Pot(s, "-fired");
+    public static bool IsRawPot(ItemStack? s) => Pot(s, "-raw");
+    public static bool IsMeal(ItemStack? s) => Pot(s, "-cooked") && s!.Collectible is BlockCookedContainerBase;
+
+    public static float Servings(IWorldAccessor world, ItemStack? s) =>
+        IsMeal(s) ? ((BlockCookedContainerBase)s!.Collectible).GetQuantityServings(world, s) : 0;
+
+    /// <summary>The pot a meal is left in once it is eaten up.</summary>
+    public static ItemStack? EmptyPot(IWorldAccessor world, ItemStack meal)
+    {
+        var code = meal.Collectible.Attributes?["emptiedBlockCode"].AsString();
+        var block = world.GetBlock(code != null ? new AssetLocation(code) : meal.Collectible.CodeWithVariant("type", "fired"));
+        return block == null ? null : new ItemStack(block);
+    }
+
+    private static BlockEntityFirepit? Fire(IWorldAccessor world, BlockCoord c) => world.BlockAccessor.GetBlockEntity(At(c)) as BlockEntityFirepit;
+
+    public static State Of(IWorldAccessor world, BlockCoord? at)
+    {
+        if (at is not { } c) return State.None;
+        if (world.BlockAccessor.GetChunkAtBlockPos(At(c)) == null) return State.Unloaded;
+        if (Fire(world, c) is not { } fire) return State.None;
+        if (!fire.outputSlot.Empty || IsMeal(fire.inputSlot.Itemstack)) return State.Done;
+        if (fire.inputSlot.Empty) return State.Idle;
+        return fire.IsBurning || !fire.fuelSlot.Empty ? State.Cooking : State.Stalled;
+    }
+
+    /// <summary>Sets a fire down by the town's chests, if it has none.</summary>
+    public static bool Place(IWorldAccessor world, TownData town)
+    {
+        if (world.GetBlock(new AssetLocation("game:firepit-extinct")) is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
+        world.BlockAccessor.SetBlock(block.BlockId, At(spot));
+        town.Firepit = spot;
+        return true;
+    }
+
+    private static int Count(IEnumerable<ItemSlot> bag, Ingredient i) =>
+        bag.Where(s => !s.Empty && i.Matches(s.Itemstack!.Collectible.Code.ToString())).Sum(s => s.StackSize);
+
+    /// <summary>Takes one ingredient out of the bag as a single stack, of one kind.</summary>
+    private static ItemStack? Take(IInventory bag, Ingredient i)
+    {
+        ItemStack? got = null;
+        int left = i.Quantity;
+        foreach (var slot in bag)
+        {
+            if (left <= 0) break;
+            if (slot.Empty || !i.Matches(slot.Itemstack!.Collectible.Code.ToString())) continue;
+            if (got != null && !got.Collectible.Code.Equals(slot.Itemstack.Collectible.Code)) continue;
+            var part = slot.TakeOut(System.Math.Min(left, slot.StackSize));
+            slot.MarkDirty();
+            left -= part.StackSize;
+            if (got == null) got = part;
+            else got.StackSize += part.StackSize;
+        }
+        return got;
+    }
+
+    /// <summary>Fills the pot over the fire from the bag and lights it. False, with the bag untouched or given back, if it would not cook.</summary>
+    public static bool Load(IWorldAccessor world, BlockCoord c, IInventory bag, Recipe porridge, Vec3d feet)
+    {
+        if (Fire(world, c) is not { } fire || !fire.inputSlot.Empty || !fire.outputSlot.Empty) return false;
+        if (porridge.Inputs.Any(i => Count(bag, i) < i.Quantity)) return false;
+
+        var pot = porridge.Inputs[0];
+        var wood = porridge.Inputs[1];
+        var food = porridge.Inputs.Skip(2).ToList();
+        int servings = Core.Cooking.ServingsOf(porridge);
+        fire.inputSlot.Itemstack = Take(bag, pot);
+        fire.inputSlot.MarkDirty();
+
+        // Each cooking slot holds one kind, one item of it to a serving
+        var slots = fire.otherCookingSlots;
+        int next = 0;
+        foreach (var i in food)
+            for (int lots = i.Quantity / servings; lots > 0 && next < slots.Length; lots--)
+            {
+                slots[next].Itemstack = Take(bag, Ingredient.Of(servings, i.Patterns));
+                slots[next++].MarkDirty();
+            }
+
+        var container = fire.inputSlot.Itemstack?.Collectible as BlockCookingContainer;
+        var stacks = slots.Where(s => !s.Empty).Select(s => s.Itemstack!.Clone()).ToArray();
+        int made = 0;
+        if (container == null || container.GetMatchingCookingRecipe(world, stacks, out made) == null || made <= 0)
+        {
+            world.Logger.Notification("[VintageTowns] The pot at {0} would not cook {1}; taken off again", c, porridge.Name);
+            Unload(world, c, bag, feet);
+            return false;
+        }
+        Light(world, c, bag, wood);
+        return true;
+    }
+
+    /// <summary>Feeds the fire from the bag and lights it.</summary>
+    public static bool Light(IWorldAccessor world, BlockCoord c, IInventory bag, Ingredient? wood = null)
+    {
+        if (Fire(world, c) is not { } fire) return false;
+        if (fire.fuelSlot.Empty)
+        {
+            var fuel = wood ?? Ingredient.Of(1, "game:firewood");
+            if (Take(bag, Ingredient.Of(System.Math.Min(fuel.Quantity, System.Math.Max(1, Count(bag, fuel))), fuel.Patterns)) is not { } logs) return false;
+            fire.fuelSlot.Itemstack = logs;
+            fire.fuelSlot.MarkDirty();
+        }
+        fire.igniteFuel();
+        fire.canIgniteFuel = true;
+        fire.MarkDirty(true);
+        return true;
+    }
+
+    /// <summary>Takes everything off the fire into the bag: the meal when it is done, or what went in when it would not cook.</summary>
+    public static int Unload(IWorldAccessor world, BlockCoord c, IInventory bag, Vec3d feet)
+    {
+        if (Fire(world, c) is not { } fire) return 0;
+        int taken = 0;
+        foreach (var slot in new[] { fire.outputSlot, fire.inputSlot }.Concat(fire.otherCookingSlots))
+        {
+            if (slot.Empty) continue;
+            var stack = slot.TakeOutWhole();
+            slot.MarkDirty();
+            TownStorage.GiveOrDrop(world, bag, stack, feet);
+            taken++;
+        }
+        fire.canIgniteFuel = false;
+        fire.MarkDirty(true);
+        return taken;
+    }
+
+    /// <summary>Stored meals that have gone off are tipped out, so the pot can be used again.</summary>
+    public static void Rinse(IWorldAccessor world, TownData town)
+    {
+        foreach (var at in town.Storage)
+            if (TownStorage.Inventory(world, at) is { } inventory)
+                foreach (var slot in inventory)
+                    if (IsMeal(slot.Itemstack) && TownFood.Satiety(world, slot.Itemstack, null) <= 0 && EmptyPot(world, slot.Itemstack!) is { } pot)
+                    {
+                        slot.Itemstack = pot;
+                        slot.MarkDirty();
+                    }
+    }
+}

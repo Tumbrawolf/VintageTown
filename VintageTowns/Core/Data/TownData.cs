@@ -173,6 +173,10 @@ public class TownData
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }
 
+    /// <summary>The town's cooking fire.</summary>
+    [ProtoMember(48)]
+    public BlockCoord? Firepit { get; set; }
+
     /// <summary>What is known to lie round the town (decision 539).</summary>
     [ProtoMember(44)]
     public List<SupplyNote> Supplies { get; set; } = new();

@@ -80,7 +80,7 @@ TownView Town(double foodDays, string[] jobs, int beds = 5, Season? season = nul
     return new TownView { People = jobs.Select((j, i) => Person("P" + i, j)).ToList(), Stores = l, Season = season ?? spring, UsableBeds = beds, StorageCount = 2, FieldPlots = plots, HasGatheringArea = true };
 }
 string[] five = { "farmer", "gatherer", "woodcutter", "farmer", "gatherer" };
-string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "hunter", "prospector", "scout" };
+string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "cook", "hunter", "prospector" };
 string Top(TownView v) => Adviser.Needs(v).First().Code;
 Check("a healthy town thinks about growing", Top(Town(30, five)) == "growth");
 Check("2 days of food is an emergency", Adviser.Needs(Town(2, five)).First() is { Code: "food", Urgency: 1 });
@@ -1128,6 +1128,16 @@ Check("crops: of two that suit the soil as well, the one that feeds more is sown
 Check("fields: the last two rows of nine are kept for other crops", VintageTowns.Core.Farming.IsOtherPlot(7, 8, 9) && VintageTowns.Core.Farming.IsOtherPlot(8, 8, 9) && !VintageTowns.Core.Farming.IsOtherPlot(6, 8, 9) && VintageTowns.Core.Farming.OtherRows(4) == 0);
 
 Check("goods in use: flax fibre is kept for later", GoodsInUse.HasUse("flaxfibers", false));
+
+var rye = new Dictionary<string, int> { ["game:grain-rye"] = 20, ["game:grain-spelt"] = 9 };
+var none9 = new Dictionary<string, int>();
+var pot1 = VintageTowns.Core.Cooking.Porridge(rye, none9, new Dictionary<string, int> { ["game:fruit-cranberry"] = 12 }, 0, 8)!;
+Check("cooking: a full pot takes two lots of grain and a fruit", VintageTowns.Core.Cooking.ServingsOf(pot1) == 6 && pot1.Inputs.Length == 5 && pot1.Inputs[2].Quantity == 6 && pot1.Inputs[3].Quantity == 6);
+var pot2 = VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["game:grain-rye"] = 9 }, none9, none9, 0, 8)!;
+Check("cooking: one kind of grain fills both lots", VintageTowns.Core.Cooking.ServingsOf(pot2) == 4 && pot2.Inputs.Length == 3 && pot2.Inputs[2].Quantity == 8);
+Check("cooking: no more than a serving a head is kept", VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 7, 8) == null && VintageTowns.Core.Cooking.ServingsOf(VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 2.5, 8)!) == 5);
+Check("cooking: two grains are not cooked for one serving", VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["game:grain-rye"] = 3 }, none9, none9, 0, 8) == null);
+Check("pottery: a cooking pot is fired before jugs", VintageTowns.Core.Pottery.Wanted(0, 0, 0).First() == "pot-blue" && VintageTowns.Core.Pottery.NextLoad(0, 4, 0, 0, true, 0, 3, true)!.Inputs[0].Patterns[0] == "game:claypot-*-raw");
 
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

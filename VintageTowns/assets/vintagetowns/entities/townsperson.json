@@ -661,6 +661,16 @@
 						maxcooldown: 1500
 					},
 					{
+						code: "vintagetowns-cook",
+						priority: 1.33,
+						movespeed: 0.012,
+						animation: "Walk",
+						bedtimeHour: 20,
+						wakeHour: 6,
+						mincooldown: 500,
+						maxcooldown: 1500
+					},
+					{
 						code: "vintagetowns-explorer",
 						priority: 1.32,
 						movespeed: 0.012,

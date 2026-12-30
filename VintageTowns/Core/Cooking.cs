@@ -1,0 +1,48 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using VintageTowns.Core.Crafting;
+using VintageTowns.Core.Data;
+
+namespace VintageTowns.Core;
+
+/// <summary>The town's cooking (decision 556): porridge in a clay pot over a fire. Pure rules.</summary>
+public static class Cooking
+{
+    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 3, StarterPots = 2;
+
+    /// <summary>
+    /// The pot of porridge worth cooking now, as what has to be fetched for it, or null. Porridge takes two lots of grain, and a
+    /// vegetable and a fruit when there are enough of one kind. No more than a serving a head is kept, as it goes off in days.
+    /// </summary>
+    public static Recipe? Porridge(IReadOnlyDictionary<string, int> grain, IReadOnlyDictionary<string, int> vegetables,
+        IReadOnlyDictionary<string, int> fruit, double mealsStored, int people)
+    {
+        var kinds = grain.OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(2).ToList();
+        if (kinds.Count == 0) return null;
+        int oneKind = kinds[0].Value / GrainPerServing, twoKinds = kinds.Count > 1 ? kinds[1].Value : 0;
+        int servings = Math.Min(Math.Min(PotServings, Math.Max(oneKind, twoKinds)), people - (int)Math.Ceiling(mealsStored));
+        if (servings < FewestServings) return null;
+
+        var inputs = new List<Ingredient> { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood") };
+        if (twoKinds >= servings) { inputs.Add(Ingredient.Of(servings, kinds[0].Key)); inputs.Add(Ingredient.Of(servings, kinds[1].Key)); }
+        else inputs.Add(Ingredient.Of(servings * GrainPerServing, kinds[0].Key));
+        foreach (var extra in new[] { vegetables, fruit })
+            if (extra.Where(e => e.Value >= servings).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).FirstOrDefault() is { Key: { } code })
+                inputs.Add(Ingredient.Of(servings, code));
+        return new Recipe("porridge", $"pot of porridge ({servings} servings)", "item:game:firewood", 1, inputs.ToArray());
+    }
+
+    /// <summary>Servings a porridge from <see cref="Porridge"/> is for: what each of its grain lots comes in.</summary>
+    public static int ServingsOf(Recipe porridge)
+    {
+        int first = porridge.Inputs[2].Quantity;
+        // Two kinds of grain are a lot each; one kind is both lots at once
+        return porridge.Inputs.Length > 3 && porridge.Inputs[3].Patterns[0].Contains("grain-") ? first : first / GrainPerServing;
+    }
+
+    /// <summary>Who cooks: the first of the town's cooks, and with none, its first farmer.</summary>
+    public static NpcData? Cook(TownData town) =>
+        town.Npcs.Where(n => n.Job == Jobs.Cook).OrderBy(n => n.Id, StringComparer.Ordinal).FirstOrDefault()
+        ?? town.Npcs.Where(n => n.Job == Jobs.Farmer).OrderBy(n => n.Id, StringComparer.Ordinal).FirstOrDefault();
+}

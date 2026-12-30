@@ -244,6 +244,13 @@ public static class ChestMaker
         if (!Place(api, town, chest, spot)) return;
         town.FoundingOwed = false;   // one chest, once; the seeds go in as it is set down
         if (TownStorage.Inventory(world, spot) is not { } inv) return;
+        // And pots to cook in, until a potter can make more (decision 556)
+        for (int i = 0; i < Core.Cooking.StarterPots; i++)
+            if (world.GetBlock(new AssetLocation("game:claypot-blue-fired")) is { } pot && inv.FirstOrDefault(s => s.Empty) is { } shelf)
+            {
+                shelf.Itemstack = new ItemStack(pot);
+                shelf.MarkDirty();
+            }
         foreach (var crop in Bootstrap.StarterCrops)
         {
             if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;

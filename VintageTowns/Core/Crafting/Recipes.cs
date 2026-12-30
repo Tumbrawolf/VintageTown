@@ -49,6 +49,9 @@ public static class Recipes
         new("arrows", "Flint arrows", "item:game:arrow-crude", 4, new[] { Ingredient.Of(4, "game:flint"), Ingredient.Of(4, "game:stick") }),
         new("trap", "Basket trap", "block:game:baskettrap-reed", 1, new[] { Ingredient.Of(24, "game:cattailtops"), Ingredient.Of(1, "game:stick") }),
         // Shaped here, fired in a pit kiln (decision 521)
+        new("pot-blue", "Raw clay pot", "block:game:claypot-blue-raw", 1, new[] { Ingredient.Of(7, "game:clay-blue") }),
+        new("pot-red", "Raw clay pot", "block:game:claypot-red-raw", 1, new[] { Ingredient.Of(7, "game:clay-red") }),
+        new("pot-fire", "Raw clay pot", "block:game:claypot-fire-raw", 1, new[] { Ingredient.Of(7, "game:clay-fire") }),
         new("jug-blue", "Raw clay jug", "block:game:jug-blue-raw", 1, new[] { Ingredient.Of(6, "game:clay-blue") }),
         new("vessel-blue", "Raw storage vessel", "block:game:storagevessel-blue-raw", 1, new[] { Ingredient.Of(20, "game:clay-blue") }),
         new("jug-red", "Raw clay jug", "block:game:jug-red-raw", 1, new[] { Ingredient.Of(6, "game:clay-red") }),

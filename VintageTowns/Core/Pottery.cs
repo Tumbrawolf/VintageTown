@@ -11,16 +11,20 @@ public static class Pottery
     public const int JugsPerKiln = 4, KilnGrass = 10, KilnSticks = 8, JugFirewood = 4, VesselFirewood = 8, Kilns = 2;
 
     /// <summary>What goes into a kiln: the raw pots and their fuel, in the shape of a recipe so it is fetched the same way.</summary>
-    public static Crafting.Recipe Load(bool vessel, int pots) => new("kiln", vessel ? "kiln of one storage vessel" : $"kiln of {pots} jug(s)", "item:game:firewood", 1, new[]
+    public static Crafting.Recipe Load(bool vessel, int pots, bool cooking = false) => new("kiln",
+        vessel ? "kiln of one storage vessel" : cooking ? $"kiln of {pots} cooking pot(s)" : $"kiln of {pots} jug(s)", "item:game:firewood", 1, new[]
     {
-        Crafting.Ingredient.Of(vessel ? 1 : pots, vessel ? "game:storagevessel-*-raw" : "game:jug-*-raw"),
+        Crafting.Ingredient.Of(vessel ? 1 : pots, vessel ? "game:storagevessel-*-raw" : cooking ? "game:claypot-*-raw" : "game:jug-*-raw"),
         Crafting.Ingredient.Of(KilnGrass, "game:drygrass"), Crafting.Ingredient.Of(KilnSticks, "game:stick"),
         Crafting.Ingredient.Of(vessel ? VesselFirewood : JugFirewood, "game:firewood"),
     });
 
     /// <summary>A kiln of jugs waits until it is full, unless no more can be shaped.</summary>
-    public static Crafting.Recipe? NextLoad(int jugs, int rawJugs, int vessels, int rawVessels, bool canShapeJug) =>
-        jugs < Jugs && rawJugs > 0 && (rawJugs >= JugsPerKiln || !canShapeJug) ? Load(false, System.Math.Min(rawJugs, JugsPerKiln))
+    public static Crafting.Recipe? NextLoad(int jugs, int rawJugs, int vessels, int rawVessels, bool canShapeJug,
+        int pots = Cooking.PotsWanted, int rawPots = 0, bool canShapePot = false) =>
+        // Something to cook in comes first (decision 556)
+        pots < Cooking.PotsWanted && rawPots > 0 && (pots + rawPots >= Cooking.PotsWanted || !canShapePot) ? Load(false, System.Math.Min(rawPots, JugsPerKiln), true)
+        : jugs < Jugs && rawJugs > 0 && (rawJugs >= JugsPerKiln || !canShapeJug) ? Load(false, System.Math.Min(rawJugs, JugsPerKiln))
         : vessels < Vessels && rawVessels > 0 ? Load(true, 1) : null;
 
     /// <summary>Every digger but the first puts fetching clay ahead of the town's road work.</summary>
@@ -32,8 +36,9 @@ public static class Pottery
     }
 
     /// <summary>The recipes worth trying now, first choice first.</summary>
-    public static System.Collections.Generic.IEnumerable<string> Wanted(int jugs, int vessels)
+    public static System.Collections.Generic.IEnumerable<string> Wanted(int jugs, int vessels, int pots = Cooking.PotsWanted)
     {
+        if (pots < Cooking.PotsWanted) foreach (var c in Clays) yield return "pot-" + c;
         if (jugs < Jugs) foreach (var c in Clays) yield return "jug-" + c;
         if (vessels < Vessels) foreach (var c in Clays) yield return "vessel-" + c;
     }

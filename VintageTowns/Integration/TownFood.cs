@@ -18,9 +18,37 @@ public static class TownFood
     /// </summary>
     public static double Satiety(IWorldAccessor world, ItemStack? stack, Entity? eater)
     {
+        // A cooked pot counts for all the servings in it (decision 556)
+        if (KitchenWork.IsMeal(stack)) return Serving(world, stack!) * KitchenWork.Servings(world, stack);
         if (stack == null || stack.Collectible is BlockContainer) return 0;
         var food = stack.Collectible.GetNutritionProperties(world, stack, eater);
         return food == null || food.Health < 0 ? 0 : Math.Max(0, food.Satiety);
+    }
+
+    /// <summary>One serving from a cooked pot, by what the game says each thing in it is worth in a meal.</summary>
+    private static double Serving(IWorldAccessor world, ItemStack meal) =>
+        ((BlockCookedContainerBase)meal.Collectible).GetNonEmptyContents(world, meal).Sum(c =>
+        {
+            var food = c.ItemAttributes?["nutritionPropsWhenInMeal"].AsObject<FoodNutritionProperties>() ?? c.Collectible.GetNutritionProperties(world, c, null);
+            return food == null ? 0 : Math.Max(0, food.Satiety) * Math.Max(1, c.StackSize);
+        });
+
+    /// <summary>What one mouthful of this is worth: an item, or a serving from a pot.</summary>
+    private static double Portion(IWorldAccessor world, ItemStack? stack, Entity? eater) =>
+        KitchenWork.IsMeal(stack) ? (KitchenWork.Servings(world, stack) > 0 ? Serving(world, stack!) : 0) : Satiety(world, stack, eater);
+
+    /// <summary>Takes one mouthful out of a slot; an eaten-up pot is left empty. Returns what it was worth.</summary>
+    private static double Consume(IWorldAccessor world, ItemSlot slot, Entity? eater)
+    {
+        var stack = slot.Itemstack;
+        double worth = Portion(world, stack, eater);
+        if (worth <= 0) return 0;
+        if (!KitchenWork.IsMeal(stack)) { slot.TakeOut(1); slot.MarkDirty(); return worth; }
+        float servings = KitchenWork.Servings(world, stack), left = servings - 1;
+        if (left < 0.25f) slot.Itemstack = KitchenWork.EmptyPot(world, stack!);
+        else ((BlockCookedContainerBase)stack!.Collectible).SetQuantityServings(world, stack, left);
+        slot.MarkDirty();
+        return worth * Math.Min(1, servings);
     }
 
     /// <summary>All the food in one storage, as satiety.</summary>
@@ -39,17 +67,13 @@ public static class TownFood
     {
         double now = world.Calendar.TotalHours;
         bool ate = false;
-        foreach (var slot in inventory)
+        foreach (var slot in inventory.OrderByDescending(s => KitchenWork.IsMeal(s.Itemstack)).ToList())   // cooked food first, as it goes off
         {
-            double each = Satiety(world, slot.Itemstack, eater);
-            if (each <= 0) continue;
-            while (!slot.Empty && Needs.Hunger(npc, now) > Needs.FullEnough)
+            while (!slot.Empty && Portion(world, slot.Itemstack, eater) > 0 && Needs.Hunger(npc, now) > Needs.FullEnough)
             {
-                slot.TakeOut(1);
-                Needs.Eat(npc, each, satietyPerDay, now);
+                Needs.Eat(npc, Consume(world, slot, eater), satietyPerDay, now);
                 ate = true;
             }
-            slot.MarkDirty();
             if (Needs.Hunger(npc, now) <= Needs.FullEnough) break;
         }
         return ate;
@@ -74,15 +98,8 @@ public static class TownFood
         double due = Needs.FoodEatenWhileAway(people, daysAway, stores.Sum(s => In(world, s)), config.SatietyPerDay, config.DaysOfFoodKeptWhileAway);
         double eaten = 0;
         foreach (var slot in stores.SelectMany(s => s))
-        {
-            double each = Satiety(world, slot.Itemstack, null);
-            if (each <= 0) continue;
-            int take = Math.Min(slot.StackSize, (int)((due - eaten) / each));
-            if (take <= 0) continue;
-            slot.TakeOut(take);
-            slot.MarkDirty();
-            eaten += take * each;
-        }
+            while (!slot.Empty && Portion(world, slot.Itemstack, null) is > 0 and var each && due - eaten >= each)
+                eaten += Consume(world, slot, null);
 
         double now = world.Calendar.TotalHours, hunger = Needs.HungerAfterAway(eaten, people, daysAway, config.SatietyPerDay);
         foreach (var npc in town.Npcs) Needs.SetHunger(npc, Math.Min(hunger, Needs.Hunger(npc, now)), now);

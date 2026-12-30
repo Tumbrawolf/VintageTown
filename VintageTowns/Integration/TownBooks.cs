@@ -89,7 +89,7 @@ public class TownBooks
                 double satiety = TownFood.Satiety(api.World, stack, null);
                 if (satiety > 0)
                 {
-                    string kind = stack.Collectible.GetNutritionProperties(api.World, stack, null)!.FoodCategory.ToString().ToLowerInvariant();
+                    string kind = KitchenWork.IsMeal(stack) ? "grain" : stack.Collectible.GetNutritionProperties(api.World, stack, null)!.FoodCategory.ToString().ToLowerInvariant();
                     ledger.AddFood(kind, satiety * stack.StackSize);
                 }
                 else if (ToolCode(stack) is { } tool) ledger.Add(tool, stack.StackSize);

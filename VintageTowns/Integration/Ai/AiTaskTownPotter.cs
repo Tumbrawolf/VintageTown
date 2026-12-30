@@ -43,7 +43,8 @@ public class AiTaskTownPotter : AiTaskTownBase
         return Why(activity, result);
     }
 
-    private static bool Fired(ItemStack? s) => WaterWork.IsJug(s) || ChestMaker.TierOf(s) == StorageTiers.Vessel;
+    private static bool Fired(ItemStack? s) => WaterWork.IsJug(s) || KitchenWork.IsPot(s) || ChestMaker.TierOf(s) == StorageTiers.Vessel;
+    private static bool Cookware(ItemStack? s) => KitchenWork.IsPot(s) || KitchenWork.IsMeal(s);
     private static bool RawJug(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("jug-") && c.Path.EndsWith("-raw");
     private static bool RawVessel(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("storagevessel-") && c.Path.EndsWith("-raw");
 
@@ -75,6 +76,10 @@ public class AiTaskTownPotter : AiTaskTownBase
         int jugs = HunterWork.Stored(world, town, WaterWork.IsJug), vessels = HunterWork.Stored(world, town, s => ChestMaker.TierOf(s) == StorageTiers.Vessel);
         int rawJugs = HunterWork.Stored(world, town, RawJug) + bag.Where(s => RawJug(s.Itemstack)).Sum(s => s.StackSize);
         int rawVessels = HunterWork.Stored(world, town, RawVessel) + bag.Where(s => RawVessel(s.Itemstack)).Sum(s => s.StackSize);
+        // Pots with a meal in them or over the fire are still the town's pots
+        int pots = HunterWork.Stored(world, town, Cookware) + (KitchenWork.Of(world, town.Firepit) is KitchenWork.State.Cooking or KitchenWork.State.Done or KitchenWork.State.Stalled ? 1 : 0);
+        int rawPots = HunterWork.Stored(world, town, KitchenWork.IsRawPot) + bag.Where(s => KitchenWork.IsRawPot(s.Itemstack)).Sum(s => s.StackSize);
+        bool canShapePot = new[] { "pot-blue", "pot-red", "pot-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
         bool canShapeJug = new[] { "jug-blue", "jug-red", "jug-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
         // What is in the kilns counts towards the stock, or it would be made twice
         foreach (var (at, state) in states)
@@ -83,12 +88,13 @@ public class AiTaskTownPotter : AiTaskTownBase
                 for (int i = 0; i < 4 && i < held.Inventory.Count; i++)
                 {
                     var s = held.Inventory[i].Itemstack;
-                    if (RawJug(s) || WaterWork.IsJug(s)) jugs += s!.StackSize;
+                    if (KitchenWork.IsRawPot(s) || KitchenWork.IsPot(s)) pots += s!.StackSize;
+                    else if (RawJug(s) || WaterWork.IsJug(s)) jugs += s!.StackSize;
                     else if (RawVessel(s) || Fired(s)) vessels += s!.StackSize;
                 }
 
         string waiting = "no clay to shape";
-        if (Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug) is { } load)
+        if (Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug, pots, rawPots, canShapePot) is { } load)
         {
             var free = states.Where(s => s.state == KilnWork.State.Ready).Select(s => (BlockCoord?)s.at).FirstOrDefault();
             // Looking for a spot reads a lot of ground: not again for a while when there was none
@@ -124,11 +130,11 @@ public class AiTaskTownPotter : AiTaskTownBase
             }
         }
 
-        foreach (var id in Pottery.Wanted(jugs + rawJugs, vessels + rawVessels))
+        foreach (var id in Pottery.Wanted(jugs + rawJugs, vessels + rawVessels, pots + rawPots))
             if (Recipes.Find(id) is { } shape && Craft(town, tp, bag, shape) is { } shaping) return shaping;
 
         if (Deliver(town, bag, s => !s.Empty) is { } put) return put;
-        bool stocked = jugs >= Pottery.Jugs && vessels >= Pottery.Vessels;
+        bool stocked = jugs >= Pottery.Jugs && vessels >= Pottery.Vessels && pots >= Cooking.PotsWanted;
         return Doing(NoWork(stocked ? "the town has the pots it needs" : states.Any(s => s.state == KilnWork.State.Burning) ? "waiting on the kiln" : waiting, Jobs.Potter), false);
     }
 
