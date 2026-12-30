@@ -157,6 +157,17 @@ public class TownData
     [ProtoMember(50)]
     public int TrapRollDay { get; set; }
 
+    /// <summary>The mine being worked, if any (decision 577).</summary>
+    [ProtoMember(51)]
+    public MineData? Mine { get; set; }
+
+    /// <summary>Ore the town has finished with or given up on, and loose pieces already picked over (decision 577).</summary>
+    [ProtoMember(52)]
+    public List<BlockCoord> SpentOre { get; set; } = new();
+
+    [ProtoMember(53)]
+    public List<BlockCoord> PickedOver { get; set; } = new();
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
@@ -230,6 +241,21 @@ public class TownData
 }
 
 /// <summary>What was in a town's stores on one day.</summary>
+[ProtoContract]
+public class MineData
+{
+    [ProtoMember(1)] public BlockCoord Entry { get; set; }
+    [ProtoMember(2)] public int Dx { get; set; }
+    [ProtoMember(3)] public int Dz { get; set; }
+    [ProtoMember(4)] public int Depth { get; set; }
+    [ProtoMember(5)] public int Run { get; set; }
+    [ProtoMember(6)] public BlockCoord Ore { get; set; }
+    /// <summary>Standing places of the side tunnels, in the order they are driven.</summary>
+    [ProtoMember(7)] public List<BlockCoord> Side { get; set; } = new();
+    /// <summary>Where ore was taken from beside the tunnels, so those gaps are not taken for a cave.</summary>
+    [ProtoMember(8)] public List<BlockCoord> Taken { get; set; } = new();
+}
+
 [ProtoContract]
 public class TownFind
 {

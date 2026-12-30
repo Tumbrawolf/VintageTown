@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+
+namespace VintageTowns.Integration;
+
+/// <summary>A block the miner is to take next, and where to stand to take it.</summary>
+public record MineTarget(BlockCoord Block, BlockCoord Stand, bool Ore, int Column);
+
+/// <summary>The mine in the world (decision 577): finding ore, laying a safe cutting to it, and saying what to dig next.</summary>
+public static class MineWork
+{
+    private static string Path(Block b) => b.Code is { Domain: "game" } c ? c.Path : "";
+
+    public static bool IsOre(Block b) => Path(b) is var p && p.StartsWith("ore-") && Mining.IsCopper(p);
+    public static bool IsLoose(Block b) => Path(b) is var p && p.StartsWith("looseores-") && Mining.IsCopper(p);
+
+    private static bool Ground(string p) => p.StartsWith("rock-") || p.StartsWith("soil-") || p.StartsWith("sand-") || p.StartsWith("gravel-")
+        || p.StartsWith("ore-") || p.StartsWith("rawclay-") || p.StartsWith("peat-") || p.StartsWith("crackedrock-") || p.StartsWith("regolith-")
+        || p.StartsWith("forestfloor") || p.StartsWith("bonysoil") || p.StartsWith("muddygravel") || p.StartsWith("sludgygravel") || p.StartsWith("snow");
+
+    /// <summary>Something that stands in the way of walking and so has to be dug out.</summary>
+    private static bool Fills(Block b) => b.Id != 0 && b.CollisionBoxes is { Length: > 0 };
+
+    private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
+    private static BlockCoord Of(BlockPos p) => new(p.X, p.Y, p.Z);
+
+    private static int? SurfaceY(IBlockAccessor ba, int x, int z) =>
+        ba.GetChunkAtBlockPos(new BlockPos(x, 1, z)) == null ? null : ba.GetTerrainMapheightAt(new BlockPos(x, 1, z));
+
+    /// <summary>The shallowest copper ore under the land around a place; null when there is none, or the land is not loaded.</summary>
+    public static BlockCoord? FindOre(IBlockAccessor ba, int cx, int cz, int radius, System.Func<BlockCoord, bool> skip)
+    {
+        BlockCoord? best = null;
+        int bestScore = int.MaxValue;
+        var p = new BlockPos(0, 0, 0);
+        for (int x = cx - radius; x <= cx + radius; x++)
+            for (int z = cz - radius; z <= cz + radius; z++)
+            {
+                if (SurfaceY(ba, x, z) is not { } top) continue;
+                for (int down = 0; down <= Mining.MostDepth; down++)
+                {
+                    p.Set(x, top - down, z);
+                    if (p.Y < 2 || !IsOre(ba.GetBlock(p))) continue;
+                    var found = Of(p);
+                    if (skip(found)) continue;
+                    int score = down * 4 + Math.Abs(x - cx) + Math.Abs(z - cz);
+                    if (score < bestScore) (best, bestScore) = (found, score);
+                }
+            }
+        return best;
+    }
+
+    /// <summary>The loose copper lying on the land around a place.</summary>
+    public static List<BlockCoord> FindLoose(IBlockAccessor ba, int cx, int cz, int radius)
+    {
+        var found = new List<BlockCoord>();
+        var p = new BlockPos(0, 0, 0);
+        for (int x = cx - radius; x <= cx + radius; x++)
+            for (int z = cz - radius; z <= cz + radius; z++)
+            {
+                if (SurfaceY(ba, x, z) is not { } top) continue;
+                for (int y = top; y <= top + 2; y++)
+                {
+                    p.Set(x, y, z);
+                    if (IsLoose(ba.GetBlock(p))) { found.Add(Of(p)); break; }
+                }
+            }
+        return found;
+    }
+
+    private static HashSet<BlockCoord> Planned(MineData mine)
+    {
+        var cells = new HashSet<BlockCoord>(mine.Taken);
+        for (int i = 1; i <= mine.Run; i++) cells.UnionWith(Mining.Cells(Mining.Feet(mine, i), i <= mine.Depth));
+        foreach (var feet in mine.Side) cells.UnionWith(Mining.Cells(feet, false));
+        return cells;
+    }
+
+    /// <summary>The blocks people stand on in the mine. Nothing takes these, or a step would become a drop.</summary>
+    private static HashSet<BlockCoord> Floors(MineData mine) =>
+        Columns(mine).Select(c => new BlockCoord(c.feet.X, c.feet.Y - 1, c.feet.Z)).ToHashSet();
+
+    /// <summary>Why a block must not be taken, or null when it is safe: water, a hollow, loose ground overhead or something built.</summary>
+    private static string? Unsafe(IBlockAccessor ba, BlockPos p, HashSet<BlockCoord> planned, bool floor, bool top)
+    {
+        var block = ba.GetBlock(p);
+        if (block.BlockMaterial == EnumBlockMaterial.Wood || Fills(block) && !Ground(Path(block))) return "something built or growing is in the way";
+        foreach (var face in BlockFacing.ALLFACES)
+        {
+            var next = p.AddCopy(face);
+            if (ba.GetBlock(next, BlockLayersAccess.Fluid).Id != 0) return "there is water or lava beside it";
+            // Open air under the old surface that the mine did not make is a cave
+            if (face != BlockFacing.DOWN && ba.GetBlock(next).Id == 0 && !planned.Contains(Of(next)) && next.Y < ba.GetTerrainMapheightAt(next) - 1)
+                return "it breaks into a hollow";
+        }
+        if (floor && !ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) return "there is no floor under it";
+        if (top && Path(ba.GetBlock(p.UpCopy())) is var above && (above.StartsWith("sand-") || above.StartsWith("gravel-"))) return "loose ground would fall in from above";
+        return null;
+    }
+
+    /// <summary>A cutting to the ore that is safe the whole way, coming from the town's side if it can.</summary>
+    public static MineData? Lay(IBlockAccessor ba, TownData town, BlockCoord ore)
+    {
+        var sides = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }
+            .OrderByDescending(d => d.Item1 * (ore.X - town.Center.X) + d.Item2 * (ore.Z - town.Center.Z));
+        foreach (var (dx, dz) in sides)
+        {
+            if (Mining.Plan(ore, dx, dz, (x, z) => SurfaceY(ba, x, z)) is not { } mine) continue;
+            var planned = Planned(mine);
+            planned.Add(ore);
+            bool safe = true;
+            for (int i = 1; safe && i <= mine.Run; i++)
+            {
+                var cells = Mining.Cells(Mining.Feet(mine, i), i <= mine.Depth).ToList();
+                foreach (var cell in cells)
+                    if (Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0])) != null) { safe = false; break; }
+            }
+            if (safe) return mine;
+        }
+        return null;
+    }
+
+    /// <summary>The standing place a side column is reached from: an earlier one beside it on the same level.</summary>
+    private static BlockCoord Before(MineData mine, int index)
+    {
+        var feet = mine.Side[index];
+        bool Beside(BlockCoord o) => o.Y == feet.Y && Math.Abs(o.X - feet.X) + Math.Abs(o.Z - feet.Z) == 1;
+        for (int i = index - 1; i >= 0; i--) if (Beside(mine.Side[i])) return mine.Side[i];
+        for (int i = mine.Run; i >= 1; i--) if (Beside(Mining.Feet(mine, i))) return Mining.Feet(mine, i);
+        return Mining.Feet(mine, mine.Run);
+    }
+
+    /// <summary>Every standing place in order, with the one it is reached from and whether it is a step.</summary>
+    private static IEnumerable<(BlockCoord feet, BlockCoord from, bool step, int column)> Columns(MineData mine)
+    {
+        for (int i = 1; i <= mine.Run; i++) yield return (Mining.Feet(mine, i), Mining.Feet(mine, i - 1), i <= mine.Depth, i);
+        for (int s = 0; s < mine.Side.Count; s++) yield return (mine.Side[s], Before(mine, s), false, mine.Run + 1 + s);
+    }
+
+    /// <summary>
+    /// What to dig next: ore showing beside the tunnel first, then the next block of the plan. Null when the plan is dug out, with
+    /// <paramref name="danger"/> set when it is instead no longer safe to go on.
+    /// </summary>
+    public static MineTarget? Next(IBlockAccessor ba, MineData mine, out string? danger)
+    {
+        danger = null;
+        var planned = Planned(mine);
+        var floors = Floors(mine);
+        foreach (var (feet, from, step, column) in Columns(mine))
+        {
+            var cells = Mining.Cells(feet, step).ToList();
+            foreach (var cell in cells)
+            {
+                if (!Fills(ba.GetBlock(At(cell)))) continue;
+                if (IsOre(ba.GetBlock(At(cell)))) return new MineTarget(cell, from, true, column);
+                danger = Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0]));
+                return danger != null ? null : new MineTarget(cell, from, false, column);
+            }
+            // This column is clear: take any ore in its walls or roof
+            foreach (var cell in cells)
+                foreach (var face in BlockFacing.ALLFACES)
+                {
+                    if (face == BlockFacing.DOWN) continue;
+                    var at = At(cell).AddCopy(face);
+                    if (!IsOre(ba.GetBlock(at)) || floors.Contains(Of(at))) continue;
+                    if (Unsafe(ba, at, planned, false, false) is { } why && why != "something built or growing is in the way") continue;
+                    return new MineTarget(Of(at), feet, true, column);
+                }
+        }
+        return null;
+    }
+
+    /// <summary>Drives a side tunnel to more ore on the mine's level. False when there is none to be had, so the mine is finished.</summary>
+    public static bool Branch(IBlockAccessor ba, MineData mine, System.Func<BlockCoord, bool> skip)
+    {
+        if (mine.Depth < Mining.BranchDepth || mine.Side.Count >= Mining.MostBranch) return false;
+        int level = mine.Entry.Y - mine.Depth;
+        var columns = Columns(mine).Select(c => c.feet).Where(f => f.Y == level).ToList();
+        var p = new BlockPos(0, 0, 0);
+        var ores = new List<BlockCoord>();
+        var end = Mining.Feet(mine, mine.Run);
+        for (int x = end.X - 8; x <= end.X + 8; x++)
+            for (int z = end.Z - 8; z <= end.Z + 8; z++)
+                for (int y = level; y <= level + 1; y++)
+                {
+                    p.Set(x, y, z);
+                    if (IsOre(ba.GetBlock(p)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
+                }
+        foreach (var ore in ores.OrderBy(o => columns.Min(c => Math.Abs(c.X - o.X) + Math.Abs(c.Z - o.Z))))
+        {
+            var from = columns.OrderBy(c => Math.Abs(c.X - ore.X) + Math.Abs(c.Z - ore.Z)).First();
+            var path = Mining.Side(from, ore).Where(f => !columns.Contains(f)).ToList();
+            if (path.Count == 0 || mine.Side.Count + path.Count > Mining.MostBranch) continue;
+            var planned = Planned(mine);
+            planned.Add(ore);
+            foreach (var feet in path) planned.UnionWith(Mining.Cells(feet, false));
+            // Never under or through where someone stands to use the rest of the mine
+            var floors = Floors(mine);
+            if (path.Any(feet => Mining.Cells(feet, false).Any(floors.Contains))) continue;
+            if (path.Any(feet => Mining.Cells(feet, false).Any(c => Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null))) continue;
+            mine.Side.AddRange(path);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>What taking a block gives: ore as the game's own chunk, rock as a few stones, the rest as itself.</summary>
+    public static List<ItemStack> Drops(IWorldAccessor world, Block block)
+    {
+        var drops = new List<ItemStack>();
+        string path = Path(block);
+        var code = block.Code;
+        if (path.StartsWith("ore-") && world.GetItem(code) is { } chunk) drops.Add(new ItemStack(chunk, world.Rand.NextDouble() < 0.25 ? 2 : 1));
+        else if (path.StartsWith("rock-") && world.GetItem(new AssetLocation("game:stone-" + block.Variant["rock"])) is { } stone)
+            drops.Add(new ItemStack(stone, 2 + world.Rand.Next(2)));
+        else drops.Add(new ItemStack(block));
+        return drops;
+    }
+}

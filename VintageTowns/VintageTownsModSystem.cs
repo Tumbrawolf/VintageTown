@@ -81,6 +81,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownHunter>(AiTaskTownHunter.Code);
         AiTaskRegistry.Register<AiTaskTownFlee>(AiTaskTownFlee.Code);
         AiTaskRegistry.Register<AiTaskTownPotter>(AiTaskTownPotter.Code);
+        AiTaskRegistry.Register<AiTaskTownMiner>(AiTaskTownMiner.Code);
         AiTaskRegistry.Register<AiTaskTownCook>(AiTaskTownCook.Code);
         AiTaskRegistry.Register<AiTaskTownBuilder>(AiTaskTownBuilder.Code);
         AiTaskRegistry.Register<AiTaskTownExplorer>(AiTaskTownExplorer.Code);

@@ -1099,6 +1099,20 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     Check("nothing is ordered for a finished building", PartOrders.For(0, 0, 0, 0, 0, made).Values.All(n => n == 0));
     Check("crafter is a job a player can give", Jobs.Parse("Crafter") == Jobs.Crafter);
 }
+{
+    Check("copper is known by block and by what was seen", Mining.IsCopper("ore-poor-nativecopper-granite") && Mining.IsCopper("looseores-malachite-shale-free")
+        && Mining.IsCopper("nativecopper traces") && Mining.IsCopper("malachite ore") && !Mining.IsCopper("ore-poor-cassiterite-granite") && !Mining.IsCopper("flint"));
+    var ore = new BlockCoord(20, 100, 0);
+    var mine = Mining.Plan(ore, 1, 0, (x, z) => 110)!;
+    Check("a mine goes down a step for every block and ends beside the ore", mine.Depth == 11 && mine.Run == 11 && Mining.Feet(mine, mine.Run).Y == 100
+        && Mining.Feet(mine, mine.Run).X == ore.X - 1 && Mining.Feet(mine, 1).Y == mine.Entry.Y - 1);
+    var shallow = Mining.Plan(ore, 1, 0, (x, z) => 102)!;
+    Check("shallow ore takes a short cutting", shallow.Depth == 3 && shallow.Run == 3 && shallow.Entry.Y == 103);
+    Check("ore too deep for a mine is left", Mining.Plan(ore, 1, 0, (x, z) => 140) == null);
+    var side = Mining.Side(new BlockCoord(0, 90, 0), new BlockCoord(3, 90, 2));
+    Check("a side tunnel stops beside its ore", side.Count == 4 && side[^1].Equals(new BlockCoord(3, 90, 1)));
+    Check("three high on the steps and two on the level", Mining.Cells(ore, true).Count() == 3 && Mining.Cells(ore, false).Count() == 2);
+}
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
 Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);

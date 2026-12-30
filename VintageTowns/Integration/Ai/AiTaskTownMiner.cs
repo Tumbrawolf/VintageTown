@@ -1,0 +1,338 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Datastructures;
+using Vintagestory.API.MathTools;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Crafting;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration.Ai;
+
+/// <summary>
+/// The miner's day (decision 577). With a pick from storage they work the town's mine toward copper ore the town knows of. Without
+/// one, or with no ore to mine, they pick up the loose copper lying on the land, which is what a town makes its first pick from.
+/// </summary>
+public class AiTaskTownMiner : AiTaskTownBase
+{
+    public const string Code = "vintagetowns-miner";
+
+    private enum Step { Deliver, FetchPick, FetchTorch, Dig, Pick, Travel }
+
+    /// <summary>How much copper, in chunks and pieces, is carried before it is taken home, and the most torches carried.</summary>
+    private const int Load = 24, Torches = 8;
+
+    private readonly double bedtimeHour, wakeHour;
+    private readonly float workSeconds;
+    private readonly string workAnimation;
+    private bool WindingDown => !KeepsOvernight && Needs.IsSleepTime((world.Calendar.HourOfDay + 0.5) % 24.0, bedtimeHour, wakeHour);
+
+    private Step step;
+    private BlockCoord target;
+    private MineTarget? digging;
+    private BlockCoord loose;
+    private bool working;
+    private float workTime;
+    private int misses;
+    private long lookAfterMs;
+    private List<string> workAnims = new();
+    private List<BlockCoord> lying = new();
+    private long lyingUntilMs;
+
+    public AiTaskTownMiner(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
+        : base(entity, taskConfig, aiConfig)
+    {
+        bedtimeHour = taskConfig["bedtimeHour"].AsDouble(20);
+        wakeHour = taskConfig["wakeHour"].AsDouble(6);
+        workSeconds = taskConfig["workSeconds"].AsFloat(3f);
+        workAnimation = taskConfig["workAnimation"].AsString("hit");
+    }
+
+    private EntityTownsperson? Person => entity as EntityTownsperson;
+
+    private bool Doing(string activity, bool result)
+    {
+        if (Person != null) Person.Activity = activity;
+        return Why(activity, result);
+    }
+
+    private static bool IsPick(ItemStack? s) => TownCrafting.IsTool(s, "pickaxe");
+    private static bool IsCopperGoods(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c
+        && (c.Path.StartsWith("ore-") || c.Path.StartsWith("nugget-"));
+
+    private bool Go(Step next, BlockCoord to, string activity)
+    {
+        step = next;
+        target = to;
+        return Doing(activity, true);
+    }
+
+    private bool? Deliver(TownData town, EntityTownsperson tp, Vec3d from, bool torchesToo)
+    {
+        var load = tp.Carry!.Where(s => !s.Empty && (torchesToo || !TorchWork.IsTorch(s.Itemstack)) && !IsPick(s.Itemstack)).ToList();
+        var first = TownStorage.FirstWithPlace(world, town, from, load);
+        if (first == null || TownStorage.FindNearestWithRoomFor(world, town, from, first) is not { } shelf) return null;
+        return Go(Step.Deliver, shelf, $"bringing what it mined to storage at {shelf}");
+    }
+
+    public override bool ShouldExecute()
+    {
+        if (WaitingToRetry) return Why("waiting to retry after a failed walk");
+        if (!PreconditionsSatisfied()) return Why("preconditions not met");
+        if (Membership() is not { } m) return Why("not linked to a town");
+        var (town, npc) = m;
+        if (JobToday(npc) != Jobs.Miner) return Why("not a miner");
+        if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
+        if (Person is not { Carry: { } bag } tp || Mod is not { } mod) return Why("not ready");
+        pace = PaceOf(npc);
+        var from = entity.Pos.XYZ;
+        var ba = world.BlockAccessor;
+        digging = null;
+
+        if (WindingDown) return Deliver(town, tp, from, true) ?? Doing("done working for the day", false);
+        if (bag.All(s => !s.Empty) || bag.Where(s => IsCopperGoods(s.Itemstack)).Sum(s => s.StackSize) >= Load)
+            if (Deliver(town, tp, from, false) is { } full) return full;
+
+        bool hasPick = IsPick(tp.RightHandItemSlot?.Itemstack) || bag.Any(s => IsPick(s.Itemstack));
+        if (!hasPick && TownStorage.FindNearest(world, town, from, IsPick) is { } pick) return Go(Step.FetchPick, pick.storage, "fetching a pick from storage");
+
+        if (hasPick && mod.Reservations.TryReserve($"mine:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000))
+        {
+            if (town.Mine == null) LookForOre(town);
+            if (town.Mine is { } mine)
+            {
+                var next = MineWork.Next(ba, mine, out var danger);
+                if (next == null && danger == null && !MineWork.Branch(ba, mine, town.SpentOre.Contains)) GiveUp(town, mine, "worked out");
+                else if (danger != null) GiveUp(town, mine, danger);
+                else
+                {
+                    next ??= MineWork.Next(ba, mine, out _);
+                    if (next != null)
+                    {
+                        if (!bag.Any(s => TorchWork.IsTorch(s.Itemstack)) && bag.Any(s => s.Empty)
+                            && TownStorage.FindNearest(world, town, from, TorchWork.IsTorch) is { } torches)
+                            return Go(Step.FetchTorch, torches.storage, "fetching torches for the mine");
+                        digging = next;
+                        return Go(Step.Dig, next.Stand, next.Ore ? $"going to mine copper at {next.Block}" : $"going to drive the mine at {next.Block}");
+                    }
+                }
+            }
+        }
+
+        // Loose copper, while the town is short of it
+        if (bag.Any(s => s.Empty || IsCopperGoods(s.Itemstack)) && HunterWork.Stored(world, town, IsCopperGoods) < 100 && LooseNear(town) is { } piece)
+        {
+            loose = piece;
+            return Go(Step.Pick, piece, $"going to pick up copper at {piece}");
+        }
+        if (Deliver(town, tp, from, false) is { } last) return last;
+        return Doing(NoWork(hasPick ? "no copper ore or loose copper is known to work" : "no pick, and no loose copper about to make one from", Jobs.Miner), false);
+    }
+
+    /// <summary>Copper finds worth a look, nearest to town first.</summary>
+    private static IEnumerable<TownFind> Hints(TownData town) => town.Finds
+        .Where(f => Mining.IsCopper(f.Kind) && f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z) <= (double)Mining.Nearby * Mining.Nearby)
+        .OrderBy(f => f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z));
+
+    /// <summary>Picks ore to mine under what the town has seen, or under loose copper near home. Not looked for again at once.</summary>
+    private void LookForOre(TownData town)
+    {
+        if (world.ElapsedMilliseconds < lookAfterMs) return;
+        lookAfterMs = world.ElapsedMilliseconds + 120_000;
+        var ba = world.BlockAccessor;
+        foreach (var place in Hints(town).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12))
+        {
+            if (MineWork.FindOre(ba, place.X, place.Z, 6, town.SpentOre.Contains) is not { } ore) continue;
+            if (MineWork.Lay(ba, town, ore) is { } mine)
+            {
+                town.Mine = mine;
+                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to copper at {3}", town.Name, mine.Entry, mine.Depth, ore);
+                return;
+            }
+            town.SpentOre.Add(ore);
+            entity.Api.Logger.Notification("[VintageTowns] {0}: no safe way down to the copper at {1}", town.Name, ore);
+        }
+    }
+
+    private void GiveUp(TownData town, MineData mine, string why)
+    {
+        town.SpentOre.Add(mine.Ore);
+        town.SpentOre.AddRange(mine.Taken);
+        town.Mine = null;
+        entity.Api.Logger.Notification("[VintageTowns] {0}: the mine at {1} is left: {2}", town.Name, mine.Entry, why);
+    }
+
+    /// <summary>
+    /// The nearest loose copper: what lies about the town and the places it was seen. A place whose land is not loaded is walked
+    /// toward; one with nothing left is not visited again.
+    /// </summary>
+    private BlockCoord? LooseNear(TownData town)
+    {
+        var ba = world.BlockAccessor;
+        long now = world.ElapsedMilliseconds;
+        lying.RemoveAll(p => !MineWork.IsLoose(ba.GetBlock(new BlockPos(p.X, p.Y, p.Z))));
+        if (lying.Count == 0 && now >= lyingUntilMs)
+        {
+            lyingUntilMs = now + 5 * 60_000;
+            lying = MineWork.FindLoose(ba, town.Center.X, town.Center.Z, 64);
+            foreach (var find in Hints(town).Where(f => !town.PickedOver.Contains(f.Pos)))
+            {
+                if (lying.Count > 0) break;
+                if (ba.GetChunkAtBlockPos(new BlockPos(find.Pos.X, find.Pos.Y, find.Pos.Z)) == null) { lyingUntilMs = 0; return Toward(town, find.Pos); }
+                lying = MineWork.FindLoose(ba, find.Pos.X, find.Pos.Z, 12);
+                if (lying.Count == 0) town.PickedOver.Add(find.Pos);
+            }
+        }
+        if (lying.Count == 0) return null;
+        var from = entity.Pos.XYZ;
+        return lying.OrderBy(p => p.DistanceSq(from.X, from.Y, from.Z)).First();
+    }
+
+    /// <summary>A stretch of the way to somewhere far; the step taken is a walk rather than picking anything up.</summary>
+    private BlockCoord? Toward(TownData town, BlockCoord far)
+    {
+        double dx = far.X - entity.Pos.X, dz = far.Z - entity.Pos.Z, length = Math.Sqrt(dx * dx + dz * dz);
+        double stride = Math.Min(1, Exploration.LegLength / Math.Max(1, length));
+        if (Membership()?.npc is { } npc) Mod?.Gathering?.Bound(town, npc.Id, new BlockPos(far.X, town.Center.Y, far.Z));
+        return Ground((int)(entity.Pos.X + dx * stride), (int)(entity.Pos.Z + dz * stride));
+    }
+
+    public override void StartExecute()
+    {
+        base.StartExecute();
+        working = false;
+        workTime = 0;
+        WalkTo(target, step == Step.Dig ? 0.3f : 1.6f);
+    }
+
+    private bool Arrived(double within) => reached || target.DistanceSq(entity.Pos.X - 0.5, entity.Pos.Y, entity.Pos.Z - 0.5) <= within * within;
+
+    public override bool ContinueExecute(float dt)
+    {
+        var tp = Person;
+        var town = Membership()?.town;
+        if (failed || tp?.Carry == null || town == null)
+        {
+            // A mine nobody can walk into is left after a few tries
+            if (failed && step == Step.Dig && town?.Mine is { } stuck && ++misses >= 4) { misses = 0; GiveUp(town, stuck, "nobody can get down to where it is worked"); }
+            if (failed && step == Step.Pick) lying.Remove(loose);
+            return false;
+        }
+        var ba = world.BlockAccessor;
+
+        switch (step)
+        {
+            case Step.Deliver:
+            {
+                if (!Arrived(2.5)) return true;
+                var load = tp.Carry.Where(s => !s.Empty && !IsPick(s.Itemstack)).ToList();
+                int moved = TownStorage.DepositWhereItBelongs(world, town, target, load, entity.Pos.XYZ);
+                tp.SaveCarry();
+                if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                Doing($"delivered {moved} item(s) to storage at {target}", false);
+                return false;
+            }
+            case Step.FetchPick:
+            {
+                if (!Arrived(2.5)) return true;
+                var slot = TownStorage.Inventory(world, target)?.FirstOrDefault(s => IsPick(s.Itemstack));
+                var hand = tp.RightHandItemSlot;
+                if (slot == null || hand == null) { retryAfterMs = world.ElapsedMilliseconds + 10_000; Doing("the pick was gone from storage", false); return false; }
+                if (!hand.Empty) TownStorage.GiveOrDrop(world, tp.Carry, hand.TakeOutWhole(), entity.Pos.XYZ);
+                hand.Itemstack = slot.TakeOutWhole();
+                slot.MarkDirty();
+                hand.MarkDirty();
+                tp.SaveCarry();
+                Doing("took a pick from storage", false);
+                return false;
+            }
+            case Step.FetchTorch:
+            {
+                if (!Arrived(2.5)) return true;
+                int got = TownStorage.Take(world, target, tp.Carry, TorchWork.IsTorch, Torches);
+                tp.SaveCarry();
+                if (got == 0) retryAfterMs = world.ElapsedMilliseconds + 10_000;
+                Doing($"took {got} torch(es)", false);
+                return false;
+            }
+            case Step.Travel:
+                if (!Arrived(2.5)) return true;
+                return false;
+            case Step.Pick:
+            {
+                if (!Arrived(2.2)) return true;
+                var at = new BlockPos(loose.X, loose.Y, loose.Z);
+                var block = ba.GetBlock(at);
+                lying.Remove(loose);
+                // A walk toward somewhere far ends with nothing underfoot to pick up
+                if (!MineWork.IsLoose(block) || world.GetItem(new AssetLocation("game:nugget-" + block.Variant["ore"])) is not { } nugget) return false;
+                ba.SetBlock(0, at);
+                int count = 1 + world.Rand.Next(3);
+                Tally.Gained(world, "mined", tp.Carry, () => TownStorage.GiveOrDrop(world, tp.Carry, new ItemStack(nugget, count), entity.Pos.XYZ));
+                town.PickedOver.Add(loose);
+                if (town.PickedOver.Count > 64) town.PickedOver.RemoveAt(0);
+                tp.SaveCarry();
+                Doing($"picked up {count} {nugget.Code.Path}", false);
+                entity.Api.Logger.Notification("[VintageTowns] {0} picked up {1} {2} at {3}", entity.GetName(), count, nugget.Code.Path, loose);
+                return false;
+            }
+            default:
+            {
+                if (digging == null || town.Mine is not { } mine) return false;
+                if (!working)
+                {
+                    if (!Arrived(0.9)) return true;
+                    pathTraverser.Stop();
+                    if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+                    workAnims = AnimationUtil.Start(entity, workAnimation);
+                    working = true;
+                    entity.Pos.Yaw = (float)Math.Atan2(digging.Block.X + 0.5 - entity.Pos.X, digging.Block.Z + 0.5 - entity.Pos.Z);
+                }
+                workTime += dt * pace;
+                if (workTime < workSeconds) return true;
+                Doing(Dig(tp, town, mine, digging), false);
+                tp.SaveCarry();
+                return false;
+            }
+        }
+    }
+
+    private string Dig(EntityTownsperson tp, TownData town, MineData mine, MineTarget at)
+    {
+        misses = 0;
+        var ba = world.BlockAccessor;
+        var pos = new BlockPos(at.Block.X, at.Block.Y, at.Block.Z);
+        var block = ba.GetBlock(pos);
+        if (block.Id == 0) return "it was already dug";
+        var drops = MineWork.Drops(world, block);
+        ba.SetBlock(0, pos);
+        if (at.Ore) mine.Taken.Add(at.Block);
+        var held = Discards.Held(world, town);
+        int ore = 0;
+        foreach (var drop in drops)
+        {
+            // Stone and earth the town has enough of are left lying in the spoil
+            if (!at.Ore && !Discards.StorehouseRoom(world, town) && Stockpile.Full(held, drop.Collectible.Code.Path)) continue;
+            if (at.Ore) ore += drop.StackSize;
+            if (at.Ore) Tally.Gained(world, "mined", tp.Carry!, () => TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ));
+            else TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
+        }
+        var hand = tp.RightHandItemSlot;
+        if (hand?.Itemstack != null) { hand.Itemstack.Collectible.DamageItem(world, entity, hand, 1, true); hand.MarkDirty(); }
+        if (!at.Ore && at.Column % Mining.TorchEvery == 0)
+        {
+            var feet = at.Column <= mine.Run ? Mining.Feet(mine, at.Column) : at.Block;
+            if (feet.Equals(at.Block)) TorchWork.Place(world, town, new BlockPos(feet.X, feet.Y, feet.Z), tp.Carry!);
+        }
+        if (at.Ore) entity.Api.Logger.Notification("[VintageTowns] {0} mined {1} copper ore at {2}", entity.GetName(), ore, at.Block);
+        return at.Ore ? $"mined copper at {at.Block}" : $"drove the mine on at {at.Block}";
+    }
+
+    public override void FinishExecute(bool cancelled)
+    {
+        base.FinishExecute(cancelled);
+        AnimationUtil.Stop(entity, workAnims);
+    }
+}
