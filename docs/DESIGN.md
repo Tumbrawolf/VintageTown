@@ -460,6 +460,15 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 - **Doctors** reduce **permanent deaths**, which protects skills and morale.
 - **Traders** are the caravans and market stalls from the **trade** system.
 
+## Ideas for later
+
+Noted, not yet designed in detail or built.
+
+- **Favourite foods.** Each townsperson has a favourite food or food type. Eating it fills them much more than usual, so a town
+  is rewarded for making varied meals and not only the cheapest way of staying fed. (Noted 2026-12-31.)
+- **More recipes.** The game has meat and vegetable stews, soups, pies, jams and more beyond porridge and bread. As the cook
+  learns them, their makings are what people hold back from eating raw (decision 564).
+
 ## Decisions
 
 | # | Decision | Why |
