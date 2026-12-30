@@ -37,7 +37,7 @@ public class IdleCover
     /// <summary>The work this person was doing found nothing to do. Picks other work for them; returns what they'll do, or "" for waiting.</summary>
     public string Idle(TownData town, NpcData npc, string currentJob, System.Func<string, bool> canDo)
     {
-        if (!mod.Config.PlannerAssignsJobs) return "";
+        if (!mod.Config.PlannerAssignsJobs || npc.OnTrial) return "";
         long now = Now;
         if (!entries.TryGetValue(npc.Id, out var e) || now >= e.Until) entries[npc.Id] = e = new Entry();
         else if (e.Job == "") return "";   // already waiting

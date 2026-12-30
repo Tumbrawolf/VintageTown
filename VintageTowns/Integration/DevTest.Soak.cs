@@ -144,8 +144,9 @@ public static partial class DevTest
                     }
                     npc.Job = Jobs.Hunter;
                     npc.JobPinned = true;
+                    npc.OnTrial = true;
                     npc.JobSetDay = api.World.Calendar.TotalDays;
-                    api.Logger.Notification(Soak + "Added {0}, locked to hunting, to try things out", npc.Name);
+                    api.Logger.Notification(Soak + "Added {0}, on trial as a hunter: hunts only and eats nothing", npc.Name);
                 }
                 continue;
             }

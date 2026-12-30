@@ -31,7 +31,7 @@ public static class Needs
 
     /// <summary>0 = just ate; 1 = a full day without food; 2 = the most it can be.</summary>
     public static double Hunger(NpcData npc, double nowTotalHours) =>
-        Math.Clamp((nowTotalHours - npc.LastFedTotalHours) / HoursUntilHungry, 0, MaxHunger);
+        npc.OnTrial ? 0 : Math.Clamp((nowTotalHours - npc.LastFedTotalHours) / HoursUntilHungry, 0, MaxHunger);
 
     public static void SetHunger(NpcData npc, double hunger, double nowTotalHours) =>
         npc.LastFedTotalHours = nowTotalHours - Math.Clamp(hunger, 0, MaxHunger) * HoursUntilHungry;

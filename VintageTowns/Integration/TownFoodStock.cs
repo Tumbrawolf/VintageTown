@@ -72,7 +72,7 @@ public class TownFoodStock
     {
         if (code == null) return (true, 1);
         double fresh = FreshDays(code);
-        int people = town.Npcs.Count;
+        int people = town.Mouths;
         double wantedDays = books.SeasonAt(town).FoodDaysWanted();
         double have = Stored(town).GetValueOrDefault(code);
         return (FoodTargets.Wanted(have, fresh, wantedDays, people, config.SatietyPerDay), FoodTargets.Tier(fresh));
@@ -85,8 +85,8 @@ public class TownFoodStock
         foreach (var (code, have) in Stored(town).OrderByDescending(kv => kv.Value))
         {
             double fresh = FreshDays(code);
-            double target = FoodTargets.TargetSatiety(fresh, wantedDays, town.Npcs.Count, config.SatietyPerDay);
-            yield return $"{code.Replace("game:", "")}: {have / System.Math.Max(1, town.Npcs.Count * config.SatietyPerDay):0.#} of {target / System.Math.Max(1, town.Npcs.Count * config.SatietyPerDay):0.#} days ({(fresh <= 0 ? "keeps" : $"fresh {fresh:0.#} days")})";
+            double target = FoodTargets.TargetSatiety(fresh, wantedDays, town.Mouths, config.SatietyPerDay);
+            yield return $"{code.Replace("game:", "")}: {have / System.Math.Max(1, town.Mouths * config.SatietyPerDay):0.#} of {target / System.Math.Max(1, town.Mouths * config.SatietyPerDay):0.#} days ({(fresh <= 0 ? "keeps" : $"fresh {fresh:0.#} days")})";
         }
     }
 }

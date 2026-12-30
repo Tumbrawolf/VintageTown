@@ -58,6 +58,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// </summary>
     protected string JobToday(NpcData npc)
     {
+        if (npc.OnTrial) return npc.Job;   // nothing but their own work, whatever else wants doing (decision 569)
         if (Mod?.Piles?.HasClaim(npc.Id) == true) return Jobs.Gatherer;       // a load for the pile is put down first
         if (npc.Away) return Jobs.Explores(npc.Job) ? npc.Job : Jobs.Scout;   // a trip is finished, or at least walked home, first
         // One of a pair going after a marked danger hunts, whatever their own job is (decision 513)

@@ -115,7 +115,7 @@ public class AreaWork
         if (town.Layout is not { Valid: true }) return;
         AddStreets(town);
         var data = town.Layout;
-        int people = town.Npcs.Count;
+        int people = town.Mouths;
         var layout = TownLayout.FromData(data);
         var plan = new List<Rect> { layout.Square };
         plan.AddRange(layout.RoadArms);

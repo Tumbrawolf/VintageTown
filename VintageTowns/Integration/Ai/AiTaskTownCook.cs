@@ -110,10 +110,10 @@ public class AiTaskTownCook : AiTaskTownBase
             else if ((path.StartsWith("vegetable-") || path.StartsWith("mushroom-")) && TownFood.Satiety(world, stack, null) > 0) Add(vegetables, code, stack.StackSize);
             else if (path.StartsWith("fruit-") && TownFood.Satiety(world, stack, null) > 0) Add(fruit, code, stack.StackSize);
         }
-        if (Cooking.Porridge(grain, vegetables, fruit, meals, town.Npcs.Count) is not { } porridge)
+        if (Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths) is not { } porridge)
         {
             lookAfterMs = world.ElapsedMilliseconds + 60_000;
-            return Idle(npc, meals >= town.Npcs.Count - 1 ? "there is cooked food enough" : "not enough grain to cook");
+            return Idle(npc, meals >= town.Mouths - 1 ? "there is cooked food enough" : "not enough grain to cook");
         }
 
         var missing = Recipes.Missing(porridge, TownCrafting.Held(world, town, tp));
@@ -177,7 +177,7 @@ public class AiTaskTownCook : AiTaskTownBase
             else if (path.StartsWith("dough-")) Add(dough, code, stack.StackSize);
             else if (path.StartsWith("bread-")) stored += stack.StackSize;
         }
-        var (next, many) = Cooking.Bread(grain.Values.DefaultIfEmpty(0).Max(), flour.Values.Sum(), dough.Values.Sum(), stored, town.Npcs.Count);
+        var (next, many) = Cooking.Bread(grain.Values.DefaultIfEmpty(0).Max(), flour.Values.Sum(), dough.Values.Sum(), stored, town.Mouths);
         bool doughInBag = bag.Any(s => s.Itemstack?.Collectible.Code.Path.StartsWith("dough-") == true);
         if (oven == BakeWork.State.Hot && doughInBag) return GoBeside(at, Step.Fill, "going to put the dough in the oven");
 

@@ -220,6 +220,9 @@ public class TownData
     public const double RallyBelowFoodDays = 5;
 
     public bool Rallying => FoodDaysNow < RallyBelowFoodDays;
+
+    /// <summary>How many people the town has to feed: everyone but those on trial (decision 569).</summary>
+    public int Mouths => Npcs.FindAll(n => !n.OnTrial).Count;
 }
 
 /// <summary>What was in a town's stores on one day.</summary>

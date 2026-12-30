@@ -20,8 +20,9 @@ public static class Hunting
     /// <summary>Traps the town keeps out, and how far from its centre they go.</summary>
     public const int Traps = 3, TrapNear = 24, TrapFar = 72;
 
-    // Not wolves, bears, boar or moose: those are dangers, and one person is no match for them
-    private static readonly string[] Prey = { "hare-", "chicken-", "deer-", "goat-", "sheep-bighorn-", "gazelle-" };
+    // Everything a hunter can bring down (decision 568). Not wolves, hyenas, boar, bears or moose: those are dangers, and one
+    // person is no match for them
+    private static readonly string[] Prey = { "hare-", "chicken-", "deer-", "goat-", "sheep-", "gazelle-", "raccoon-", "fox-" };
 
     public static bool IsPrey(string path) => Prey.Any(path.StartsWith) && !path.StartsWith("deer-moose-");
 

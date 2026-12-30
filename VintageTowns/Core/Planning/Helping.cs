@@ -119,13 +119,16 @@ public static class Helping
         // Pull more people in when a project is urgent, never taking the only worker from a need that's just as urgent
         bool Protected(NpcData p, Need slot) => duties[p].Need != "" && Urgency(duties[p].Need) >= Math.Max(0.5, slot.Urgency)
             && duties.Values.Count(d => d.Need == duties[p].Need) == 1;
+        // While food is short the town's only farmer stays on the fields (decision 570)
+        var farmers = v.People.Where(p => p.Job == Jobs.Farmer).ToList();
+        var onlyFarmer = farmers.Count == 1 && v.Stores.FoodDays(v.People.Count, v.SatietyPerDay) < TownData.RallyBelowFoodDays ? farmers[0] : null;
         foreach (var slot in new[] { large, small }.Where(s => s != null).Cast<Need>())
         {
             int missing = Wanted(slot, v.People.Count) - duties.Values.Count(d => d.Need == slot.Code);
             var candidates = v.People
                 // Only the digger brings earth, so while a floor waits on it they keep digging short of an emergency (decision 541)
                 .Where(p => !(v.SiteNeedsEarth && p.Job == Jobs.Digger && slot.Urgency < 1))
-                .Where(p => !p.JobPinned && p.Job != Jobs.None && duties[p].Need != slot.Code
+                .Where(p => !p.JobPinned && p != onlyFarmer && p.Job != Jobs.None && duties[p].Need != slot.Code
                             && (slot == large || duties[p].Need != large?.Code) && !Protected(p, slot))
                 .OrderBy(p => Urgency(duties[p].Need)).ThenBy(p => p.Id, StringComparer.Ordinal);
             foreach (var p in candidates.Take(Math.Max(0, missing)).ToList())

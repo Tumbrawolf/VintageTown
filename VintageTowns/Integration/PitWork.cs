@@ -200,7 +200,7 @@ public static class PitWork
             PitPlan.Idle(pit, used, needed, today);
         }
 
-        int growing = 0, wanted = Core.Layout.AreaPlanner.PlotsWanted(town.Npcs.Count);
+        int growing = 0, wanted = Core.Layout.AreaPlanner.PlotsWanted(town.Mouths);
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas)
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)

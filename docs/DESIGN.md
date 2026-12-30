@@ -1040,3 +1040,6 @@ Noted, not yet designed in detail or built.
 | 565 | A thing lying low on solid ground (a loose boulder, a skin of snow) is walked over by the pathfinder, not counted as a step a block high. |
 | 566 | A new town's first container is a storage vessel (12 slots, and grain and vegetables keep better in it) rather than a reed chest: the reed chest's 8 slots could not hold the pots, tools and seeds, and what did not fit was lost. |
 | 567 | A digging area falls back like a field does (decision 561): with no planned yard fit for it, it goes on dry, clear ground by the plan. Without one a town has no soil, so no floor is ever laid and nothing gets built. |
+| 568 | Hunters take every animal one person can bring down: raccoons, foxes and mouflon join hares, chickens, deer, goats, bighorns and gazelles. The pair rule stays (a male and a female of each kind are left about), and dangers are still for two hunters or left alone. |
+| 569 | Test aid for runs: hunters added by the run's give file are on trial. They do hunting work only, never help elsewhere, need no food, and the planner and the food figures do not count them, so a town with them differs only by what they bring in. They still take bait and arrows from storage. |
+| 570 | While a town has under 5 days of food, its only farmer is not pulled off the fields for other urgent work. |

@@ -119,6 +119,12 @@ public class NpcData
     [ProtoMember(33)] public int OutX { get; set; }
     [ProtoMember(34)] public int OutZ { get; set; }
 
+    /// <summary>
+    /// Test aid (decision 569): does their own job and nothing else, needs no food and is not counted by the planner, so a
+    /// run measures what the job alone brings in.
+    /// </summary>
+    [ProtoMember(35)] public bool OnTrial { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

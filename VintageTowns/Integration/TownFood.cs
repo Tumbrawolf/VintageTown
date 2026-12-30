@@ -109,7 +109,7 @@ public static class TownFood
             if (inventory != null) stores.Add(inventory);
         }
 
-        int people = town.Npcs.Count;
+        int people = town.Mouths;
         if (people == 0) return true;
         double due = Needs.FoodEatenWhileAway(people, daysAway, stores.Sum(s => In(world, s)), config.SatietyPerDay, config.DaysOfFoodKeptWhileAway);
         double eaten = 0;

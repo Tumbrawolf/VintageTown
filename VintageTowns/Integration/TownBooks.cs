@@ -142,11 +142,11 @@ public class TownBooks
         }
         return new TownView
         {
-            People = town.Npcs,
+            People = town.Npcs.Where(n => !n.OnTrial).ToList(),
             Stores = ledger,
             Season = SeasonAt(town),
             SatietyPerDay = config.SatietyPerDay,
-            UsableBeds = town.Beds.Count,
+            UsableBeds = town.Beds.Count - (town.Npcs.Count - town.Mouths),
             StorageCount = town.Storage.Count,
             FieldPlots = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Sum(a => a.Width * a.Depth),
             HasGatheringArea = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas.Count > 0,

@@ -112,7 +112,7 @@ public class FieldPlanner
                     {
                         if (IsOther(standing.Variant["type"])) other++; else food++;
                     }
-        bool enough = food >= AreaPlanner.PlotsWanted(town.Npcs.Count), enoughOther = other >= AreaPlanner.OtherPlotsWanted(town.Npcs.Count);
+        bool enough = food >= AreaPlanner.PlotsWanted(town.Mouths), enoughOther = other >= AreaPlanner.OtherPlotsWanted(town.Mouths);
         bool bestSpare = false;
 
         foreach (var area in areas)
@@ -153,7 +153,7 @@ public class FieldPlanner
         if (blocked.Contains(FieldTask.Fill)) notes.Add("needs soil in storage to fill dips");
         if (blocked.Contains(FieldTask.Water)) notes.Add("dry plots: needs a watering can in storage");
         if (blocked.Contains(FieldTask.Fertilise)) notes.Add("poor plots: needs compost or other fertiliser in storage");
-        if (enough) notes.Add($"{food} plots of food are growing, enough for {town.Npcs.Count} people");
+        if (enough) notes.Add($"{food} plots of food are growing, enough for {town.Mouths} people");
         if (obstacles > 0) notes.Add($"{obstacles} plot(s) blocked by things it can't dig ({string.Join(", ", inTheWay.Take(4))})");
         if (unloaded > 0) notes.Add($"{unloaded} plot(s) in unloaded land");
         reason = "nothing to do in the farm" + (notes.Count > 0 ? ": " + string.Join("; ", notes) : "");

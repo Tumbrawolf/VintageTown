@@ -1060,6 +1060,19 @@ var shelterOnly = new List<Need> { new("shelter", "Shelter", 0.8, "", "") };
 Check("duties: the digger keeps digging while a floor waits on earth", Helping.Plan(earthView, shelterOnly, null, null).Duties.First(d => d.Person.Id == "a").Job == Jobs.Digger);
 Check("duties: otherwise the digger helps fell for shelter", Helping.Plan(earthLess, shelterOnly, null, null).Duties.First(d => d.Person.Id == "a").Job == Jobs.Woodcutter);
 
+{
+    var needs = new List<Need> { new("shelter", "Shelter", 0.9, "", ""), new("storage", "Storage", 0.9, "", "") };
+    string FarmerDoes(double days) => Helping.Plan(Town(days, new[] { "farmer", "gatherer", "gatherer" }), needs, null, null).Duties.First(d => d.Person.Id == "P0").Job;
+    Check("the only farmer stays on the fields while food is short", FarmerDoes(2) == "farmer");
+    Check("with food in store they can be pulled like anyone", FarmerDoes(30) == "woodcutter");
+}
+Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-common-adult-male") && Hunting.IsPrey("fox-red-adult-female") && Hunting.IsPrey("sheep-mouflon-adult-male"));
+{
+    var fed = new NpcData { LastFedTotalHours = 0 };
+    var trial = new NpcData { LastFedTotalHours = 0, OnTrial = true };
+    var two = new TownData { Npcs = { fed, trial } };
+    Check("somebody on trial needs no food and is not a mouth to feed", Needs.Hunger(trial, 240) == 0 && Needs.Hunger(fed, 240) > 1 && two.Mouths == 1);
+}
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
 Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);
