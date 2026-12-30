@@ -223,7 +223,8 @@ public class VintageTownsModSystem : ModSystem
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging); } }, 5_000);
         var keeper = new TownKeeper(api);
-        api.Event.RegisterGameTickListener(_ => { if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town); }, 500);
 
         var builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);

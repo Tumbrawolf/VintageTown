@@ -14,7 +14,7 @@ namespace VintageTowns.Integration;
 /// </summary>
 public class TownKeeper
 {
-    private const int Chunk = 32, AroundCentre = 3, Most = 400;
+    private const int Chunk = 32, AroundCentre = 3, Most = 600;
 
     private readonly ICoreServerAPI api;
     private HashSet<(int x, int z)> held = new();
@@ -81,7 +81,8 @@ public class TownKeeper
             }
         }
 
-        Box(centre.X, centre.Z, centre.X, centre.Z, AroundCentre);
+        // As far out as the town is looking for supplies (decision 538)
+        Box(centre.X, centre.Z, centre.X, centre.Z, Math.Max(AroundCentre, (town.SupplyReach + Chunk - 1) / Chunk));
         foreach (var job in WorkAreas.AllJobs.Append(WorkAreas.Forestry).Distinct())
             foreach (var area in WorkAreas.Pair(town.Markers, job).areas)
             {

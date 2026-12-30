@@ -46,6 +46,10 @@ public static class ChestMaker
         return free < FreeWanted;
     }
 
+    /// <summary>Whether not one slot is free above ground.</summary>
+    public static bool NoRoom(IWorldAccessor world, TownData town) =>
+        town.Storage.Where(c => !CellarWork.Inside(town, c)).All(c => TownStorage.Inventory(world, c) is { } inv && inv.All(s => !s.Empty));
+
     /// <summary>A place for a chest in the storage shed that has none yet.</summary>
     public static BlockCoord? ShedSpot(IWorldAccessor world, TownData town)
     {

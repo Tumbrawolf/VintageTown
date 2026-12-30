@@ -36,7 +36,7 @@ public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
 /// reeds (cut, the root stays and regrows), mushrooms, loose sticks/stones/flint, and items
 /// lying on the ground. Block positions are rescanned every 20 seconds; ripeness is checked fresh.
 /// </summary>
-public class GatherFinder
+public partial class GatherFinder
 {
     private const long RescanAfterMs = 20_000, ReserveMs = 60_000;
     private const int Below = 8, Above = 16;
@@ -258,9 +258,7 @@ public class GatherFinder
                 foreach (var s in inv)
                     if (s.Itemstack?.Collectible?.Code?.Path is { } path) held[path] = held.GetValueOrDefault(path) + s.StackSize;
         // Branches are only broken while sticks are short, what people carry counted with what is stored (decision 537)
-        bool sticksShort = held.GetValueOrDefault("stick") + api.World.LoadedEntities.Values.OfType<EntityTownsperson>()
-            .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null)
-            .Sum(e => e.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path == "stick").Sum(s => s.StackSize)) < Bootstrap.SticksWanted;
+        bool sticksShort = SticksHeld(town) < Bootstrap.SticksWanted;
         bool Enough(GatherTarget t)
         {
             if (t.Kind == GatherKind.Branch) return !sticksShort || StandUnder(api.World.BlockAccessor, t.Pos) == null;
@@ -312,77 +310,9 @@ public class GatherFinder
         return null;
     }
 
-    /// <summary>Sticks on the ground round the town; those caught up in leaves are out of reach.</summary>
-    private IEnumerable<EntityItem> LyingSticks(TownData town) =>
-        api.World.GetEntitiesAround(new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), Bootstrap.Ring, 20,
-                e => e is EntityItem { Alive: true } i && i.Itemstack?.Collectible?.Code?.Path == "stick")
-            .OfType<EntityItem>()
-            .Where(e => api.World.BlockAccessor.GetBlock(e.Pos.AsBlockPos.DownCopy()).BlockMaterial != EnumBlockMaterial.Leaves);
 
-    /// <summary>What there is within reach of the town, for the log.</summary>
-    public string Describe(TownData town)
-    {
-        var spots = RingSpots(town).GroupBy(s => s.Item1).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}");
-        return $"{string.Join(", ", spots)}; {ReedsNear(town).Count} reeds within {ReedRadius}; {LyingSticks(town).Count()} stick pile(s) lying";
-    }
-
-    private const long RingRescanMs = 2 * 60_000;
-    private readonly Dictionary<string, (long atMs, List<(GatherKind, BlockPos)> spots)> ring = new();
-
-    /// <summary>What there is to gather round a town, off everything it has planned or built.</summary>
-    private List<(GatherKind, BlockPos)> RingSpots(TownData town)
-    {
-        long now = api.World.ElapsedMilliseconds;
-        if (ring.TryGetValue(town.Id, out var c) && now - c.atMs < RingRescanMs) return c.spots;
-        var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => new Core.Layout.Rect(b!.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth)).ToList();
-        foreach (var job in new[] { WorkAreas.Farm, WorkAreas.Digging, WorkAreas.Storage })
-            keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Core.Layout.Rect(a.MinX, a.MinZ, a.Width, a.Depth)));
-        keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Core.Layout.Rect(p.MinX, p.MinZ, p.MaxX - p.MinX + 1, p.MaxZ - p.MinZ + 1)));
-        if (town.Layout is { Valid: true } data)
-        {
-            var layout = Core.Layout.TownLayout.FromData(data);
-            keepOff.Add(layout.Square);
-            keepOff.AddRange(layout.RoadArms);
-        }
-        var at = town.Center;
-        var found = new List<(GatherKind, BlockPos)>();
-        var kinds = new Dictionary<int, GatherKind?>();   // asked once a block type: the ring is large
-        api.World.BlockAccessor.WalkBlocks(new BlockPos(at.X - Bootstrap.Ring, Math.Max(1, at.Y - 12), at.Z - Bootstrap.Ring), new BlockPos(at.X + Bootstrap.Ring, at.Y + 20, at.Z + Bootstrap.Ring),
-            (block, x, y, z) =>
-            {
-                if (block.Id == 0) return;
-                if (!kinds.TryGetValue(block.Id, out var kind)) kinds[block.Id] = kind = Kind(block);
-                if (kind != null && !keepOff.Any(r => r.Contains(x, z))) found.Add((kind.Value, new BlockPos(x, y, z)));
-            });
-        // Crops growing on farmland are somebody's field, not wild
-        found.RemoveAll(s => s.Item1 == GatherKind.WildCrop && api.World.BlockAccessor.GetBlock(s.Item2.DownCopy()) is BlockFarmland);
-        // Only branches that can be reached from the ground, and one to a column is enough to know of
-        var columns = new HashSet<(int, int)>();
-        found.RemoveAll(s => s.Item1 == GatherKind.Branch && (StandUnder(api.World.BlockAccessor, s.Item2) == null || !columns.Add((s.Item2.X, s.Item2.Z))));
-        ring[town.Id] = (now, found);
-        return found;
-    }
 
     private const int ReedRadius = 64;
-    private const long ReedRescanMs = 5 * 60_000;
-    private readonly Dictionary<string, (long atMs, List<BlockPos> spots)> reeds = new();
-
-    /// <summary>Cattails and papyrus still standing near the town.</summary>
-    public List<BlockPos> ReedsNear(TownData town)
-    {
-        long now = api.World.ElapsedMilliseconds;
-        if (reeds.TryGetValue(town.Id, out var c) && now - c.atMs < ReedRescanMs) return c.spots;
-        var found = new List<BlockPos>();
-        var at = town.Center;
-        api.World.BlockAccessor.WalkBlocks(new BlockPos(at.X - ReedRadius, Math.Max(1, at.Y - 12), at.Z - ReedRadius), new BlockPos(at.X + ReedRadius, at.Y + 8, at.Z + ReedRadius),
-            (block, x, y, z) =>
-            {
-                var path = block.Code?.Path;
-                if (path != null && (path.StartsWith("tallplant-coopersreed-") || path.StartsWith("tallplant-papyrus-")) && path.Contains("-normal-")) found.Add(new BlockPos(x, y, z));
-            });
-        reeds[town.Id] = (now, found);
-        return found;
-    }
 
     private List<(GatherKind, BlockPos)> Spots(TownData town, List<WorkArea> areas)
     {

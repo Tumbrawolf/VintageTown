@@ -112,12 +112,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
         bool foodFirst = mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
-        // Stores too full to take food need a chest whatever the day's work (decision 535): one gatherer sees to it, and keeps at it
-        // long enough to have all it is made of in one bag
-        bool chestRun = !tp.Carry.All(s => !s.Empty) && ChestMaker.StoreShort(world, town)
-            && mod.Reservations.TryReserve($"chestrun:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000);
-        if (chestRun) foodFirst = false;
-        onChestRun = chestRun;
+        // What a town can't do without, a first tool of a kind or room for its food, is one gatherer's errand whatever the day's work
+        // (decisions 535 and 538). Keeping at it gathers all a thing is made of into one bag.
+        bool noTool = Essential.Any(k => ToolsOf(town, k) == 0);
+        bool chestDue = ChestMaker.StoreShort(world, town) && (town.FoodDaysNow >= 1 || ChestMaker.NoRoom(world, town));
+        bool errand = (noTool || chestDue) && !tp.Carry.All(s => !s.Empty)
+            && mod.Reservations.TryReserve($"errand:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000);
+        if (errand) foodFirst = false;
+        onErrand = errand;
         if (deliverNext && tp.Carry.Any(s => !s.Empty))
         {
             deliverNext = false;
@@ -143,12 +145,20 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
         if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
-        // With no reeds about, the chest is woven of sticks and grass, so those come first for whoever is after it
-        System.Func<GatherTarget, bool>? wovenFirst = chestRun && mod.Gathering.ReedsNear(town).Count == 0
-            ? t => t.Kind is GatherKind.Branch or GatherKind.Item
-                   || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true
-                   || t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from) : null;
-        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wovenFirst);
+        // On an errand, what it still lacks comes first: sticks for a tool, and sticks and grass where there are no reeds for a chest
+        System.Func<GatherTarget, bool>? wanted1st = null;
+        if (errand)
+        {
+            var have = TownCrafting.Held(world, town, tp);
+            int sticks = have.GetValueOrDefault("game:stick");
+            bool woven = chestDue && mod.Gathering.ReedsNear(town).Count == 0;
+            bool wantSticks = noTool && sticks < 4 || woven && sticks < 16;
+            bool wantGrass = woven && have.GetValueOrDefault("game:drygrass") < 32;
+            if (wantSticks || wantGrass)
+                wanted1st = t => wantSticks && (t.Kind is GatherKind.Branch or GatherKind.Item || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true)
+                                 || wantGrass && t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
+        }
+        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wanted1st);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty && TownStorage.FindNearestWithRoomFor(world, town, from, s) != null)
             ?? tp.Carry.FirstOrDefault(s => !s.Empty);
@@ -255,22 +265,22 @@ public class AiTaskTownGatherer : AiTaskTownBase
         ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsNear(town).Count == 0);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
-        Recipe? wanted = null;
+        Recipe? wanted = onErrand ? MissingTool(town, tp) : null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
         // Whoever is after a chest makes nothing else meanwhile: a torch or a spare tool would take its sticks and fill the bag
-        var order = orders.For(town).OrderBy(o => o.RecipeId.StartsWith("basket") ? 0 : 1).FirstOrDefault(o => orders.Free(town, o, npc.Id, world.ElapsedMilliseconds)
-            && (!onChestRun || o.RecipeId.StartsWith("basket") || o.RecipeId == "chest")
+        var order = wanted != null ? null : orders.For(town).OrderBy(o => o.RecipeId.StartsWith("basket") ? 0 : 1).FirstOrDefault(o => orders.Free(town, o, npc.Id, world.ElapsedMilliseconds)
+            && (!onErrand || o.RecipeId.StartsWith("basket") || o.RecipeId == "chest")
             && Recipes.Find(o.RecipeId) is { } r && TownCrafting.Doable(world, town, tp, r) != null);
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
-        if (wanted == null && !onChestRun && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
+        if (wanted == null && !onErrand && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
         var doable = wanted == null ? null : TownCrafting.Doable(world, town, tp, wanted);
         if (doable == null)
         {
             // Nothing asked for that can be made now: top up the town's spare tools (decision 412)
             orderId = "";
             // With the stores full only the knife a woven chest needs is made: tools would have nowhere to go
-            (wanted, doable) = !ChestMaker.StoreShort(world, town) ? SpareTool(town, npc, tp) : onChestRun ? KnifeForGrass(town, tp, from) : (null, null);
+            (wanted, doable) = !ChestMaker.StoreShort(world, town) ? SpareTool(town, npc, tp) : onErrand ? KnifeForGrass(town, tp, from) : (null, null);
         }
         if (wanted == null || doable == null) return null;
         crafting = doable;
@@ -291,11 +301,31 @@ public class AiTaskTownGatherer : AiTaskTownBase
         return Doing($"fetching what it needs for {doable.Name} from storage at {target}", true);
     }
 
-    private bool onChestRun;
+    private bool onErrand;
+
+    /// <summary>The tools a town can't get going without, those that get it wood and food first.</summary>
+    private static readonly string[] Essential = { "axe", "hoe", "shovel", "knife" };
+
+    /// <summary>How many of a kind of tool the town has, stored, in hand or in a bag.</summary>
+    private int ToolsOf(TownData town, string kind)
+    {
+        int n = 0;
+        foreach (var at in town.Storage)
+            if (TownStorage.Inventory(world, at) is { } inv)
+                n += inv.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
+        foreach (var other in ((Vintagestory.API.Server.IServerWorldAccessor)world).LoadedEntities.Values.OfType<EntityTownsperson>().Where(e => e.TownId == town.Id && e.Alive))
+            n += (TownCrafting.IsTool(other.RightHandItemSlot?.Itemstack, kind) ? 1 : 0) + (other.Carry?.Count(s => TownCrafting.IsTool(s.Itemstack, kind)) ?? 0);
+        return n;
+    }
+
+    /// <summary>The first essential tool nobody has that can be made now.</summary>
+    private Recipe? MissingTool(TownData town, EntityTownsperson tp) =>
+        Essential.Where(k => ToolsOf(town, k) == 0).Select(Recipes.Find)
+            .FirstOrDefault(r => r != null && TownCrafting.Doable(world, town, tp, r) != null);
 
     private (Recipe? wanted, Recipe? doable) KnifeForGrass(TownData town, EntityTownsperson tp, Vec3d from)
     {
-        if (Mod?.Gathering?.ReedsNear(town).Count > 0 || GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
+        if (Mod?.Gathering?.ReedsNear(town).Count > 0 || ToolsOf(town, "knife") >= 2 || GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
             || TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s)) != null) return (null, null);
         return Recipes.Find("knife") is { } knife && TownCrafting.Doable(world, town, tp, knife) is { } doable ? (knife, doable) : (null, null);
     }

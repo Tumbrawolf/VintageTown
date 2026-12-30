@@ -27,6 +27,9 @@ public class TownsConfig
     /// <summary>How far from a town's centre, in blocks, a work marker may stand and still belong to it (decision 421).</summary>
     public int MarkerReach { get; set; } = 320;
 
+    /// <summary>How far a town that is short of food, sticks or room looks for them, in blocks (decision 538). Its land is loaded that far.</summary>
+    public int SupplyReach { get; set; } = 256;
+
     /// <summary>Keep each town's land loaded and its people at work with no player near (decision 422).</summary>
     public bool KeepTownsLoaded { get; set; } = true;
 

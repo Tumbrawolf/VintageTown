@@ -180,6 +180,9 @@ public class TownData
     [ProtoMember(30)]
     public List<BlockCoord> Refused { get; set; } = new();
 
+    /// <summary>How far out the town is looking for supplies just now, in blocks. Not saved.</summary>
+    public int SupplyReach { get; set; } = Bootstrap.Ring;
+
     /// <summary>Days of food at the last count. Not saved; read by work tasks to see if people rally.</summary>
     public double FoodDaysNow { get; set; } = double.MaxValue;
 
