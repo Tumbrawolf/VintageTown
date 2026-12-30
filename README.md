@@ -218,6 +218,9 @@ next to their work because nothing walks without a player nearby. After about 3 
 `RESULT PASS/FAIL` line per check and shuts down. Run it against a throwaway data folder
 (`--dataPath`) so it never touches a real world.
 
+`tools/townrun.ps1` runs the new-town test below for hours and keeps the world, logs and
+checkpoints in `testruns/`; running it again carries the same town on.
+
 `VINTAGETOWNS_DEVTEST=town` instead founds one new town at spawn and leaves it alone with nobody
 near, logging `[VintageTowns Soak]` lines each minute for `VINTAGETOWNS_DEVTEST_MINUTES` (default 90).
 The server needs `PassTimeWhenEmpty` on, or time stands still:

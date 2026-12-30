@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using Vintagestory.API.Common;
+using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using Vintagestory.GameContent;
@@ -16,7 +18,8 @@ namespace VintageTowns.Integration;
 /// VINTAGETOWNS_DEVTEST=town (decision 534): founds one new town at the world spawn the way a player's command does, then leaves it
 /// alone with nobody near and writes down what it is doing, so a stall in a town's first days shows in the log. Nothing is built,
 /// given or moved for it. Runs VINTAGETOWNS_DEVTEST_MINUTES (default 90) real minutes and shuts the server down.
-/// The server needs PassTimeWhenEmpty on, or the calendar stands still.
+/// The server needs PassTimeWhenEmpty on, or the calendar stands still. A world that already has the town carries on with it, and a
+/// file named "stop" in the data folder shuts the server down, saving as it goes (tools/townrun.ps1 uses both).
 /// </summary>
 public static partial class DevTest
 {
@@ -25,6 +28,14 @@ public static partial class DevTest
 
     private static void StartSoak(ICoreServerAPI api, VintageTownsModSystem mod)
     {
+        // A world from an earlier run: nothing is loaded for it, so the town has to fetch its own land again
+        if (mod.Towns.Towns.FirstOrDefault(t => t.Name == "Soak") is { } kept)
+        {
+            api.Logger.Notification(Soak + "Carrying on with the town at {0}, day {1:0.00}", kept.Center, api.World.Calendar.TotalDays - kept.FoundedTotalDays);
+            Watch(api, mod, kept);
+            return;
+        }
+
         var spawn = api.World.DefaultSpawnPosition.AsBlockPos;
         int reach = Core.Layout.TownSite.Reach + Core.Layout.TownSite.Timber;
         int x1 = (spawn.X - reach) / 32, x2 = (spawn.X + reach) / 32, z1 = (spawn.Z - reach) / 32, z2 = (spawn.Z + reach) / 32;
@@ -42,7 +53,6 @@ public static partial class DevTest
 
     private static void RunSoak(ICoreServerAPI api, VintageTownsModSystem mod, BlockPos spawn, int x1, int z1, int x2, int z2)
     {
-        int minutes = int.TryParse(Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST_MINUTES"), out var m) && m > 0 ? m : 90;
         var ba = api.World.BlockAccessor;
         var near = new BlockPos(spawn.X, ba.GetRainMapHeightAt(spawn.X, spawn.Z) + 1, spawn.Z);
 
@@ -58,24 +68,33 @@ public static partial class DevTest
             for (int z = z1; z <= z2; z++)
                 release?.Invoke(api.World, new object[] { api.WorldManager.MapChunkIndex2D(x, z) });
 
+        Watch(api, mod, town);
+    }
+
+    private static void Watch(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)
+    {
+        int minutes = int.TryParse(Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST_MINUTES"), out var m) && m > 0 ? m : 90;
+        string stop = Path.Combine(GamePaths.DataPath, "stop");
         var started = DateTime.UtcNow;
         var was = new Dictionary<string, (double x, double z, int still)>();
-        int logged = 0;
+        // What an earlier run already wrote down isn't written again
+        var logged = town.History.Select(h => (h.TotalDays, h.Text)).ToHashSet();
+        if (logged.Count <= 6) logged.Clear();
         long listener = 0;
         listener = api.Event.RegisterGameTickListener(_ =>
         {
             double ran = (DateTime.UtcNow - started).TotalMinutes;
-            try { logged = Snapshot(api, mod, town, ran, was, logged); }
+            try { Snapshot(api, mod, town, ran, was, logged); }
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
-            if (ran < minutes) return;
+            if (ran < minutes && !File.Exists(stop)) return;
             api.Event.UnregisterGameTickListener(listener);
-            api.Logger.Notification(Soak + "Done after {0} minutes; shutting down.", minutes);
+            api.Logger.Notification(Soak + "Done after {0:0} minutes; shutting down.", ran);
             api.Server.ShutDown();
         }, SnapshotSeconds * 1000);
     }
 
-    private static int Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,
-        Dictionary<string, (double x, double z, int still)> was, int logged)
+    private static void Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,
+        Dictionary<string, (double x, double z, int still)> was, HashSet<(double, string)> logged)
     {
         var cal = api.World.Calendar;
         api.Logger.Notification(Soak + "---- {0:0} min, day {1:0.00}, hour {2:0.0}: {3} people, {4:0.#} days of food, {5} buildings done, {6} storage, {7} stacks",
@@ -110,7 +129,7 @@ public static partial class DevTest
         api.Logger.Notification(Soak + "held: {0}", held.Count == 0 ? "nothing" : string.Join(", ", held.Select(h => $"{h.Value} {h.Key}")));
         if (mod.Piles != null && town.Pile != null) api.Logger.Notification(Soak + "pile: {0}", mod.Piles.Describe(town).Replace("\n", " / "));
         if (mod.SiteWork != null && town.Site != null) api.Logger.Notification(Soak + "site: {0}", mod.SiteWork.Describe(town).Replace("\n", " / "));
-        foreach (var entry in town.History.Skip(logged)) api.Logger.Notification(Soak + "history: {0}", entry.Text);
-        return town.History.Count;
+        foreach (var entry in town.History)
+            if (logged.Add((entry.TotalDays, entry.Text))) api.Logger.Notification(Soak + "history: {0}", entry.Text);
     }
 }
