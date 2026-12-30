@@ -19,8 +19,6 @@ public static class BakeWork
     /// <summary>Heat that is still enough to start a batch in.</summary>
     private const float HotEnough = 180;
 
-    private static readonly FieldInfo? temperature = typeof(BlockEntityOven).GetField("ovenTemperature", BindingFlags.NonPublic | BindingFlags.Instance);
-
     // The block keeps these to itself, as it expects a player's hand to be doing it
     private static readonly MethodInfo? addFuel = typeof(BlockEntityOven).GetMethod("TryAddFuel", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
     private static readonly MethodInfo? putIn = typeof(BlockEntityOven).GetMethod("TryPut", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
@@ -30,7 +28,7 @@ public static class BakeWork
     private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
     private static BlockEntityOven? Oven(IWorldAccessor world, BlockCoord c) => world.BlockAccessor.GetBlockEntity(At(c)) as BlockEntityOven;
 
-    public static float Heat(IWorldAccessor world, BlockCoord c) => Oven(world, c) is { } oven && temperature?.GetValue(oven) is float t ? t : 0;
+    public static float Heat(IWorldAccessor world, BlockCoord c) => Oven(world, c)?.ovenTemperature ?? 0;
 
     /// <summary>What is on the oven's floor: everything but the fuel.</summary>
     private static IEnumerable<ItemSlot> Floor(BlockEntityOven oven) => oven.Inventory.Where(s => s != oven.FuelSlot && !s.Empty);

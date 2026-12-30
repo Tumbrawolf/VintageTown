@@ -261,7 +261,7 @@ public class AiTaskTownCook : AiTaskTownBase
         making = recipe;
         step = Step.Fetch;
         target = from;
-        return Doing($"fetching for the pot from storage at {target}", true);
+        return Doing($"fetching for the kitchen from storage at {target}", true);
     }
 
     private bool? Deliver(TownData town, IInventory bag, System.Func<ItemSlot, bool> which, string what)
@@ -359,7 +359,7 @@ public class AiTaskTownCook : AiTaskTownBase
             case Step.Fill when town.Oven is { } stove:
                 int in_ = BakeWork.Fill(world, stove, bag);
                 if (in_ == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
-                else log.Notification("[VintageTowns] {0} put {1} dough in the oven", entity.GetName(), in_);
+                else log.Notification("[VintageTowns] {0} put {1} dough in the oven at {2:0} degrees", entity.GetName(), in_, BakeWork.Heat(world, stove));
                 break;
             case Step.TakeBread when town.Oven is { } stove:
                 ovenRelights = 0;
