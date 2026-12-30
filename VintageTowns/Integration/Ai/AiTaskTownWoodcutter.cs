@@ -153,6 +153,16 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 
         // 3. Get an axe.
         if (AxeSlot == null) return Doing("can't hold tools", false);
+        // One already in the bag is taken up, not a second fetched
+        if (!IsAxe(AxeSlot.Itemstack) && Person?.Carry?.FirstOrDefault(s => IsAxe(s.Itemstack)) is { } bagged)
+        {
+            var held = AxeSlot.Itemstack;
+            AxeSlot.Itemstack = bagged.TakeOutWhole();
+            bagged.Itemstack = held;
+            bagged.MarkDirty();
+            AxeSlot.MarkDirty();
+            Person.SaveCarry();
+        }
         if (!IsAxe(AxeSlot.Itemstack))
         {
             var axe = TownStorage.FindNearest(world, town, from, IsAxe);

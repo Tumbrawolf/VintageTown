@@ -119,8 +119,10 @@ public class AiTaskTownFarmer : AiTaskTownBase
         job = mod.Fields.FindWork(town, npc.Id, from, supplies, out string reason);
 
         // 1. Bring produce home: when the bag is full, or there's no field work right now.
-        var deliverable = TownStorage.FirstWithPlace(world, town, from, Deliverable(tp));
-        if (deliverable != null && (job == null || tp.Carry.All(s => !s.Empty)))
+        // An axe left over from a day's felling goes back at once: it was kept while a woodcutter went without
+        var axe = TownStorage.FirstWithPlace(world, town, from, tp.Carry.Where(s => s.Itemstack?.Collectible.Tool == EnumTool.Axe));
+        var deliverable = axe ?? TownStorage.FirstWithPlace(world, town, from, Deliverable(tp));
+        if (deliverable != null && (axe != null || job == null || tp.Carry.All(s => !s.Empty)))
         {
             var dest = TownStorage.FindNearestWithRoomFor(world, town, from, deliverable);
             if (dest != null)
