@@ -28,6 +28,18 @@ public static class Hunting
     /// </summary>
     public const int GroundNear = 128, GroundFar = 224, Roam = 320, FarFromHome = 80, HomeHour = 15;
 
+    /// <summary>The most raw meat a hunter comes by in a day from grounds with nothing to take (decision 573).</summary>
+    public const int EmptyGroundMeat = 3;
+
+    /// <summary>Whether this hunter is still due meat today, counting it when they are.</summary>
+    public static bool TakeEmptyGroundMeat(NpcData npc, int day)
+    {
+        if (npc.ForagedOnDayPlusOne != day + 1) (npc.ForagedOnDayPlusOne, npc.ForagedThatDay) = (day + 1, 0);
+        if (npc.ForagedThatDay >= EmptyGroundMeat) return false;
+        npc.ForagedThatDay++;
+        return true;
+    }
+
     /// <summary>Where a hunter makes for: hunters start on different sides, and each empty ground turns them an eighth further round.</summary>
     public static (int x, int z) Ground(int centreX, int centreZ, int who, int hunters, int tried)
     {

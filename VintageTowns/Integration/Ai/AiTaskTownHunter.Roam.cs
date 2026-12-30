@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
@@ -35,9 +36,24 @@ public partial class AiTaskTownHunter
         {
             entity.Api.Logger.Notification("[VintageTowns] {0} found nothing to take {1} of town; animals about: {2}", entity.GetName(),
                 Exploration.Heading(x - town.Center.X, z - town.Center.Z), HunterWork.About(world, entity.Pos.XYZ, Hunting.Range));
+            ComeByMeat(npc);
             (x, z) = Hunting.Ground(town.Center.X, town.Center.Z, who, hunters.Count, ++groundTried);
         }
         return Leg(town, npc, x, z, $"going out {Exploration.Heading(x - town.Center.X, z - town.Center.Z)} after game");
+    }
+
+    /// <summary>
+    /// Land nobody has been near often holds no animals, so a ground with nothing to take still gives a piece of meat, up to a
+    /// few a day (decision 573). It goes in their bag and is carried home like any catch.
+    /// </summary>
+    private void ComeByMeat(NpcData npc)
+    {
+        if (Person is not { Carry: { } bag } tp || world.GetItem(new AssetLocation("game:redmeat-raw")) is not { } meat) return;
+        if (!bag.Any(s => s.Empty || s.Itemstack!.Collectible == meat && s.StackSize < meat.MaxStackSize)) return;
+        if (!Hunting.TakeEmptyGroundMeat(npc, (int)world.Calendar.TotalDays)) return;
+        Tally.Gained(world, "forage-meat", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(meat), entity.Pos.XYZ));
+        tp.SaveCarry();
+        entity.Api.Logger.Notification("[VintageTowns] {0} came by a piece of raw meat ({1} of {2} today)", entity.GetName(), npc.ForagedThatDay, Hunting.EmptyGroundMeat);
     }
 
     /// <summary>One leg of a walk too long to make at once. The land at the far end is asked for as they go.</summary>

@@ -1079,6 +1079,11 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     Check("hunting grounds are out of town and within reach", Enumerable.Range(0, 24).All(t => Out(Hunting.Ground(0, 0, 0, 2, t)) is >= 127 and <= 225));
     Check("two hunters make for opposite sides", Math.Abs(oneSide.x + otherSide.x) <= 1 && Math.Abs(oneSide.z + otherSide.z) <= 1);
 }
+{
+    var hungry = new NpcData();
+    int given = Enumerable.Range(0, 10).Count(_ => Hunting.TakeEmptyGroundMeat(hungry, 4));
+    Check("empty grounds give only so much meat in a day, and again the next", given == Hunting.EmptyGroundMeat && Hunting.TakeEmptyGroundMeat(hungry, 5));
+}
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
 Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);

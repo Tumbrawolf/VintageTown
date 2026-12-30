@@ -125,6 +125,10 @@ public class NpcData
     /// </summary>
     [ProtoMember(35)] public bool OnTrial { get; set; }
 
+    /// <summary>The game day of a hunter's last meat from an empty ground, plus one, and how much that day (decision 573).</summary>
+    [ProtoMember(36)] public int ForagedOnDayPlusOne { get; set; }
+    [ProtoMember(37)] public int ForagedThatDay { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 
