@@ -19,7 +19,7 @@ public static class Camps
 
     /// <summary>The kind of site this job camps at; null for jobs that do not camp.</summary>
     public static string? SiteFor(string job) =>
-        job == Jobs.Gatherer ? Exploration.ForageSite : job == Jobs.Woodcutter ? Exploration.TimberSite : null;
+        job == Jobs.Gatherer ? Exploration.ForageSite : job == Jobs.Woodcutter ? Exploration.TimberSite : job == Jobs.Digger ? Exploration.ClaySite : null;
 
     /// <summary>The nearest site of this kind in reach that is not resting; null when there is none.</summary>
     public static TownFind? Pick(IEnumerable<TownFind> finds, IEnumerable<CampData> camps, BlockCoord centre, string kind, double today)

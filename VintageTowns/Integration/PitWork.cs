@@ -30,6 +30,7 @@ public static class PitWork
         TakeUpLadders(world, town);
         Remember(world, town);
         Rest(world, town);
+        Reeds(world, town);
         Restore(world, town);
         TrimFences(world, town);
         List<(DigColumn col, int floorY)>? left = null;
@@ -120,6 +121,50 @@ public static class PitWork
             town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = near, Area = id });
             town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = far, Area = id });
         }
+    }
+
+    /// <summary>
+    /// One old pit is made a cattail bed (decision 518) once the town can carry water: one that stands as a store with nothing in
+    /// it, or a field with nothing growing. Its floor inside a walkway is then filled a source at a time by the farmers.
+    /// </summary>
+    private static void Reeds(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        if (town.PitReeds.Count == 0 && WaterWork.HasVessels(world, town) && WaterWork.Source(world, town) != null)
+        {
+            bool Wide(PitStoreData p) => p.MaxX - p.MinX + 1 >= ReedFarm.MinSide && p.MaxZ - p.MinZ + 1 >= ReedFarm.MinSide && !p.Lidded
+                // Open to the sky: nothing grows under a store's hay roof
+                && LidPlaces(p).All(c => ba.GetChunkAtBlockPos(c) != null && !RoadWork.IsHay(new ItemStack(ba.GetBlock(c))));
+            bool Inside(PitStoreData p, BlockCoord c) => c.X >= p.MinX && c.X <= p.MaxX && c.Z >= p.MinZ && c.Z <= p.MaxZ && c.Y < p.RimY;
+            var spare = town.PitStores.FirstOrDefault(p => Wide(p) && !town.Storage.Any(c => Inside(p, c)) && !town.Stacks.Any(c => Inside(p, c)))
+                ?? town.PitFields.FirstOrDefault(p => Wide(p) && !LidPlaces(p).Any(c => ba.GetBlockEntity(new BlockPos(c.X, p.FloorY, c.Z)) is Vintagestory.GameContent.BlockEntityFarmland f && f.GetCrop() != null));
+            if (spare != null)
+            {
+                town.PitStores.Remove(spare);
+                town.PitFields.Remove(spare);
+                spare.Capped = false;
+                spare.IdleSince = 0;
+                town.PitReeds.Add(spare);
+                foreach (var job in new[] { WorkAreas.Farm, WorkAreas.Storage })
+                    foreach (var a in WorkAreas.Pair(town.Markers, job).areas.Where(a => a.MinX <= spare.MaxX && a.MaxX >= spare.MinX && a.MinZ <= spare.MaxZ && a.MaxZ >= spare.MinZ).ToList())
+                        town.Markers.RemoveAll(m => m.Job == job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
+                // Gatherers cut there like anywhere else they are sent
+                int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
+                town.Markers.Add(new WorkMarker { Job = WorkAreas.Gathering, Pos = new BlockCoord(spare.MinX, spare.FloorY + 1, spare.MinZ), Area = id });
+                town.Markers.Add(new WorkMarker { Job = WorkAreas.Gathering, Pos = new BlockCoord(spare.MaxX, spare.FloorY + 1, spare.MaxZ), Area = id });
+                TownRegistry.Record(town, world.Calendar.TotalDays, "An old dig pit is being flooded to grow cattails.");
+                world.Logger.Notification("[VintageTowns] {0}: a cattail bed in the old pit at {1}, {2} to {3}, {4}", town.Name, spare.MinX, spare.MinZ, spare.MaxX, spare.MaxZ);
+            }
+        }
+        // Water still to be poured goes on the list the farmers work through
+        foreach (var pit in town.PitReeds)
+            foreach (var (x, z) in ReedFarm.Cells(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ))
+            {
+                var at = new BlockPos(x, pit.FloorY, z);
+                if (ba.GetChunkAtBlockPos(at) == null || !WaterWork.CanPour(ba, at)) continue;
+                var spot = new BlockCoord(x, pit.FloorY, z);
+                if (!town.WaterSpots.Contains(spot) && ba.GetBlock(at, BlockLayersAccess.Solid) is var b && b.BlockMaterial != EnumBlockMaterial.Plant) town.WaterSpots.Add(spot);
+            }
     }
 
     private static IEnumerable<BlockPos> LidPlaces(PitStoreData pit)

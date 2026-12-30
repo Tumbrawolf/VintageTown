@@ -21,7 +21,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, MoveChest, UpgradeChest }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, MoveChest, UpgradeChest, FetchRoot, PlantRoot }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -136,6 +136,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (!foodFirst && !reedRun && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
         if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
+        if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
@@ -285,6 +286,65 @@ public class AiTaskTownGatherer : AiTaskTownBase
         return (null, null);
     }
 
+    private long plantAfterMs;
+
+    private static bool IsRoot(ItemStack? s) => s?.Collectible?.Code is { Domain: "game", Path: "cattailroot" or "papyrusroot" };
+
+    /// <summary>Water in a cattail bed with nothing planted in it, and ground under it.</summary>
+    private BlockPos? Unplanted(TownData town)
+    {
+        var ba = world.BlockAccessor;
+        foreach (var pit in town.PitReeds)
+            foreach (var (x, z) in ReedFarm.Cells(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ).Reverse())   // from the edge, where it can be reached
+            {
+                var p = new BlockPos(x, pit.FloorY, z);
+                if (ba.GetChunkAtBlockPos(p) == null) continue;
+                if (System.Math.Min(System.Math.Min(x - pit.MinX, pit.MaxX - x), System.Math.Min(z - pit.MinZ, pit.MaxZ - z)) > 2) continue;   // out of reach
+                if (ba.GetBlock(p, BlockLayersAccess.Fluid).LiquidCode == "water" && ba.GetBlock(p, BlockLayersAccess.Solid).Id == 0
+                    && ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) return p;
+            }
+        return null;
+    }
+
+    /// <summary>Roots go into the bed (decision 518): fetched from storage, then set in from the walkway.</summary>
+    private bool? PlanPlanting(TownData town, NpcData npc, EntityTownsperson tp, Vec3d from)
+    {
+        if (town.PitReeds.Count == 0 || world.ElapsedMilliseconds < plantAfterMs || Unplanted(town) is not { } water) return null;
+        if (Mod?.Reservations.TryReserve($"plant:{town.Id}", npc.Id, world.ElapsedMilliseconds, 60_000) != true) return null;
+        if (!tp.Carry!.Any(s => IsRoot(s.Itemstack)))
+        {
+            if (!tp.Carry!.Any(s => s.Empty) || TownStorage.FindNearest(world, town, from, s => IsRoot(s)) is not { } roots) return null;
+            step = Step.FetchRoot;
+            target = roots.storage;
+            return Doing($"fetching roots to plant from storage at {target}", true);
+        }
+        step = Step.PlantRoot;
+        target = new BlockCoord(water.X, water.Y + 1, water.Z);
+        return Doing($"going to plant cattails at {target}", true);
+    }
+
+    /// <summary>Plants what is carried in the open water within reach.</summary>
+    private int PlantAround(EntityTownsperson tp)
+    {
+        var ba = world.BlockAccessor;
+        int planted = 0;
+        foreach (var pit in Membership()?.town.PitReeds ?? new List<PitStoreData>())
+            foreach (var (x, z) in ReedFarm.Cells(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ))
+            {
+                var p = new BlockPos(x, pit.FloorY, z);
+                if (entity.Pos.HorDistanceTo(new Vec3d(x + 0.5, p.Y, z + 0.5)) > 3.5) continue;
+                if (ba.GetBlock(p, BlockLayersAccess.Fluid).LiquidCode != "water" || ba.GetBlock(p, BlockLayersAccess.Solid).Id != 0) continue;
+                if (tp.Carry!.FirstOrDefault(s => IsRoot(s.Itemstack)) is not { } slot) return planted;
+                string kind = slot.Itemstack!.Collectible.Code.Path == "papyrusroot" ? "papyrus" : "coopersreed";
+                if (world.GetBlock(new AssetLocation("game", $"tallplant-{kind}-water-harvested-free")) is not { BlockId: > 0 } plant) return planted;
+                ba.SetBlock(plant.BlockId, p);
+                slot.TakeOut(1);
+                slot.MarkDirty();
+                planted++;
+            }
+        return planted;
+    }
+
     private static string TidyKey(TownData town) => $"tidy:{town.Id}";
 
     /// <summary>The first move of carrying goods from a chest to a storage area (decision 418); null when there is none to move.</summary>
@@ -373,6 +433,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 Mod?.Gathering?.ShunPatch(goal, 10 * 60_000);
                 entity.Api.Logger.Notification("[VintageTowns] {0} could not get to {1}; leaving it for 10 minutes", entity.GetName(), goal);
             }
+            if (failed && step == Step.PlantRoot) plantAfterMs = entity.World.ElapsedMilliseconds + 120_000;
             if (step == Step.FetchHaul && npcId != null) Mod?.Piles?.Unclaim(npcId);
             return false;
         }
@@ -395,6 +456,26 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (got > 0) tidyCode = haulCode;
             else retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
             Doing(got > 0 ? $"took {got} {haulCode} from a chest for the storage area" : $"found no {haulCode} to take", false);
+            return false;
+        }
+
+        if (step == Step.FetchRoot)
+        {
+            if (!Arrived(2.5)) return true;
+            if (TownStorage.Take(world, target, tp.Carry, s => IsRoot(s), 16) == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 30_000;
+            tp.SaveCarry();
+            Doing("took roots to plant", false);
+            return false;
+        }
+
+        if (step == Step.PlantRoot)
+        {
+            if (!Arrived(3.0)) return true;
+            int planted = PlantAround(tp);
+            // Nothing in reach of where the walk ended: not tried again at once
+            if (planted == 0) plantAfterMs = entity.World.ElapsedMilliseconds + 120_000;
+            tp.SaveCarry();
+            Doing($"planted {planted} cattail root(s)", false);
             return false;
         }
 
@@ -568,6 +649,11 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 ba.BreakBlock(g.Pos, null, 1f);
                 // The root stays and regrows. Only the plant's own layer is read: in a pond the water is still there after the cut
                 if (cut != null && ba.GetBlock(g.Pos, BlockLayersAccess.Solid).Id == 0) ba.SetBlock(cut.BlockId, g.Pos);
+                // The town takes a spare root as it cuts, to plant more (decision 517)
+                string root = reeds.Code.Path.Contains("papyrus") ? "papyrusroot" : "cattailroot";
+                if (Membership()?.town is { } grower && HunterWork.Stored(world, grower, s => s?.Collectible?.Code?.Path == root) < ReedFarm.RootsWanted
+                    && world.GetItem(new AssetLocation("game", root)) is { } spare)
+                    TownStorage.GiveOrDrop(world, tp.Carry!, new ItemStack(spare), entity.Pos.XYZ);
                 break;
             }
 

@@ -909,7 +909,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var resting = new[] { new CampData { Kind = Exploration.TimberSite, At = new BlockCoord(150, 100, 0), QuietUntil = 20 } };
     Check("a woodcutter camps at the nearest timber site", Camps.SiteFor(Jobs.Woodcutter) == Exploration.TimberSite && Camps.Pick(siteFinds, System.Array.Empty<CampData>(), centre2, Exploration.TimberSite, 5)!.Pos.X == 150);
     Check("a camp with nothing left is passed over until it has rested", Camps.Pick(siteFinds, resting, centre2, Exploration.TimberSite, 5)!.Pos.X == 300 && Camps.Pick(siteFinds, resting, centre2, Exploration.TimberSite, 25)!.Pos.X == 150);
-    Check("diggers do not camp", Camps.SiteFor(Jobs.Digger) == null);
+    Check("diggers camp at clay, farmers nowhere", Camps.SiteFor(Jobs.Digger) == Exploration.ClaySite && Camps.SiteFor(Jobs.Farmer) == null);
     var dangers = new System.Collections.Generic.List<TownFind>();
     bool firstWolf = Threats.Mark(dangers, new TownFind { Kind = "wolf", Pos = new BlockCoord(0, 0, 0), Day = 1 }, 1);
     bool wolfAgain = Threats.Mark(dangers, new TownFind { Kind = "wolf", Pos = new BlockCoord(20, 0, 0), Day = 2 }, 2);

@@ -150,10 +150,10 @@ public static class Adviser
     /// Every role has someone, filled in this order when there are too few people (decision 439). Whoever's role has nothing to do
     /// drops to other work on the day, so the job itself stays filled.
     /// </summary>
-    private static readonly string[] EveryRole = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Builder, Jobs.Digger, Jobs.Hunter, Jobs.Prospector, Jobs.Scout };
+    private static readonly string[] EveryRole = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Builder, Jobs.Digger, Jobs.Hunter, Jobs.Potter, Jobs.Prospector, Jobs.Scout };
 
     /// <summary>A town smaller than this keeps no hunter.</summary>
-    public const int HunterTown = 6;
+    public const int HunterTown = 6, PotterTown = 9;
 
     /// <summary>Once every role is filled, further people go round these.</summary>
     private static readonly string[] Extra = { Jobs.Farmer, Jobs.Gatherer, Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter };
@@ -161,7 +161,7 @@ public static class Adviser
     /// <summary>Main jobs the town would change, moving as few people as possible.</summary>
     public static List<JobChange> JobChanges(TownView v)
     {
-        var every = EveryRole.Where(j => j != Jobs.Hunter || v.People.Count >= HunterTown).ToArray();
+        var every = EveryRole.Where(j => (j != Jobs.Hunter || v.People.Count >= HunterTown) && (j != Jobs.Potter || v.People.Count >= PotterTown)).ToArray();
         var want = Enumerable.Range(0, v.People.Count)
             .Select(i => i < every.Length ? every[i] : Extra[(i - every.Length) % Extra.Length]).ToList();
         var roles = want.Distinct().ToList();

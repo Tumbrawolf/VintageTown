@@ -150,6 +150,10 @@ public class TownData
     [ProtoMember(40)]
     public List<BlockCoord> Traps { get; set; } = new();
 
+    /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
+    [ProtoMember(41)]
+    public List<PitStoreData> PitReeds { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

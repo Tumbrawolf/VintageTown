@@ -99,6 +99,8 @@ public static class Exploration
     }
 
     /// <summary>Places a scout puts forward for a working camp later (decision 494).</summary>
+    /// <summary>Clay a scout saw: a digger camps there when the potter is short (decision 516).</summary>
+    public const string ClaySite = "clay";
     public const string TimberSite = "a good site for a timber camp", ForageSite = "a good site for a gathering camp";
 
     /// <summary>What one look round must hold to be worth a camp, and how near the town is too near for one.</summary>

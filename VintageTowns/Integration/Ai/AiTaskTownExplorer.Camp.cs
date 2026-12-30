@@ -40,6 +40,13 @@ public partial class AiTaskTownExplorer
         if (town.Npcs.Any(n => n.Id != npc.Id && n.Away && n.Trip?.CampKind == kind)) return null;   // one to a camp
         if (kind == Exploration.TimberSite && Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Axe) return null;
         if (kind == Exploration.TimberSite && town.FoodDaysNow < FoodDaysToPack) return null;   // nothing to eat out there but what is packed
+        if (kind == Exploration.ClaySite)
+        {
+            // Only for a potter who is short, with a shovel to dig it, and no road work waiting on the diggers
+            if (!town.Npcs.Any(n => n.Job == Jobs.Potter) || Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Shovel) return null;
+            if (town.FoodDaysNow < FoodDaysToPack || Mod?.Roads?.HasWork(town) == true) return null;
+            if (HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("clay-") == true) >= Pottery.ClayWanted) return null;
+        }
         if (Camps.Pick(town.Finds, town.Camps, town.Center, kind, world.Calendar.TotalDays) is not { } site) return null;
         // Claimed while packing too, so a second person does not fetch hay for the same camp
         if (Mod is not { } claims || !claims.Reservations.TryReserve($"camp:{town.Id}:{kind}", npc.Id, world.ElapsedMilliseconds, 3 * 60_000)) return null;
@@ -199,6 +206,13 @@ public partial class AiTaskTownExplorer
         {
             if (Mod?.Trees is { } trees) found = trees.BasesNear(at, WorkReach).Where(b => !trees.Shunned(b)).ToList();
         }
+        else if (campKind == Exploration.ClaySite)
+            // Shallow only, with the sky over it, so no pit is dug that would trap the digger
+            ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 1), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 8, at.Z + WorkReach), (block, x, y, z) =>
+            {
+                if (block.Code?.Path.StartsWith("rawclay-") == true && ba.GetBlock(new BlockPos(x, y + 1, z)) is var over && (over.Id == 0 || over.Replaceable >= 6000))
+                    found.Add(new BlockPos(x, y, z));
+            });
         else
             ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>
             {
@@ -211,7 +225,7 @@ public partial class AiTaskTownExplorer
         foreach (var p in found.OrderBy(p => p.DistanceSqTo(me.X, me.Y, me.Z)))
         {
             if (passed.Contains(p) || ba.GetBlock(p).Code.Path.StartsWith("fruitingbush") && !GatherFinder.BushIsRipe(ba, p)) continue;
-            if (StandBeside(p, 2) is { } stand) return (p, stand);
+            if ((campKind == Exploration.ClaySite ? StandBy(p) : StandBeside(p, 2)) is { } stand) return (p, stand);
             passed.Add(p);
         }
         return null;
@@ -225,6 +239,16 @@ public partial class AiTaskTownExplorer
                 for (int dz = -r; dz <= r; dz++)
                     for (int dy = 0; dy >= -3; dy--)
                         if (walkers.Standable(p.X + dx, p.Y + dy, p.Z + dz)) return new BlockCoord(p.X + dx, p.Y + dy, p.Z + dz);
+        return null;
+    }
+
+    /// <summary>Somewhere beside a block in the ground to dig it from: never on top of it.</summary>
+    private BlockCoord? StandBy(BlockPos p)
+    {
+        if (Mod?.Walkers is not { } walkers) return null;
+        foreach (var f in BlockFacing.HORIZONTALS)
+            for (int dy = 1; dy >= 0; dy--)
+                if (walkers.Standable(p.X + f.Normali.X, p.Y + dy, p.Z + f.Normali.Z)) return new BlockCoord(p.X + f.Normali.X, p.Y + dy, p.Z + f.Normali.Z);
         return null;
     }
 

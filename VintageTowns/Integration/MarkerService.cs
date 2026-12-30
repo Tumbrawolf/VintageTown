@@ -182,7 +182,7 @@ public class MarkerService
         // Whatever the town had on this ground before gives way
         // Re-marking a lidded pit opens it: its dirt is still there to dig off
         bool lidded = town.PitFields.Concat(town.PitStores).Any(p => p.Lidded && p.MinX <= maxX && p.MaxX >= minX && p.MinZ <= maxZ && p.MaxZ >= minZ);
-        foreach (var old in town.PitFields.Concat(town.PitStores).Where(p => p.MinX <= maxX && p.MaxX >= minX && p.MinZ <= maxZ && p.MaxZ >= minZ).ToList())
+        foreach (var old in town.PitFields.Concat(town.PitStores).Concat(town.PitReeds).Where(p => p.MinX <= maxX && p.MaxX >= minX && p.MinZ <= maxZ && p.MaxZ >= minZ).ToList())
             Forget(town, old.MinX, old.MinZ, old.MaxX, old.MaxZ);
         (field ? town.PitFields : town.PitStores).Add(new PitStoreData { Lidded = lidded, MinX = minX, MinZ = minZ, MaxX = maxX, MaxZ = maxZ, RimY = rim, FloorY = floor });
         PitWork.Restore(api.World, town);
@@ -196,6 +196,7 @@ public class MarkerService
         bool Same(PitStoreData p) => p.MinX == minX && p.MinZ == minZ && p.MaxX == maxX && p.MaxZ == maxZ;
         town.PitFields.RemoveAll(Same);
         town.PitStores.RemoveAll(Same);
+        town.PitReeds.RemoveAll(Same);
         foreach (var job in new[] { WorkAreas.Farm, WorkAreas.Storage })
             foreach (var a in WorkAreas.Pair(town.Markers, job).areas.Where(a => a.MinX >= minX && a.MaxX <= maxX && a.MinZ >= minZ && a.MaxZ <= maxZ).ToList())
                 RemoveArea(town, a);
