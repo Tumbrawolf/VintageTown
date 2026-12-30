@@ -18,7 +18,7 @@ public static class GoodsInUse
         "slantedroofing*", "ladder-*", "door-*", "bed-*", "roughhewnfence*", "torch-*", "stationarybasket*", "storagevessel*", "chest-*",
         "labeledchest*", "trunk*", "jug-*", "woodbucket*", "wateringcan-*", "baskettrap-*", "arrow-*", "bow-*", "metalnailsandstrips-*",
         "cattailtops", "papyrustops", "claypot-*", "flour-*", "dough-*", "nugget-*", "ore-*", "ingot-*",
-        "crucible-*", "toolmold-*", "charcoal", "pickaxehead-*", "hammerhead-*", "axehead-*", "shovelhead-*", "hoehead-*",
+        "crucible-*", "toolmold-*", "charcoal", "pickaxehead-*", "hammerhead-*", "axehead-*", "shovelhead-*", "hoehead-*", "hide-*", "leather-*", "flaxtwine", "linen-*",
         "flaxfibers",   // nothing is made from it yet; the flax rows build up a stock for when it is (decision 554)
     };
 

@@ -128,6 +128,9 @@ public class NpcData
     /// <summary>The game day a hunter last tried their luck on an empty ground, plus one (decision 573).</summary>
     [ProtoMember(36)] public int ForagedOnDayPlusOne { get; set; }
 
+    /// <summary>The warm coat the tailor made them: leather, linen or none (decision 579).</summary>
+    [ProtoMember(37)] public string Coat { get; set; } = "";
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

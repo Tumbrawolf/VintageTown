@@ -83,6 +83,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownPotter>(AiTaskTownPotter.Code);
         AiTaskRegistry.Register<AiTaskTownMiner>(AiTaskTownMiner.Code);
         AiTaskRegistry.Register<AiTaskTownSmith>(AiTaskTownSmith.Code);
+        AiTaskRegistry.Register<AiTaskTownTailor>(AiTaskTownTailor.Code);
         AiTaskRegistry.Register<AiTaskTownCook>(AiTaskTownCook.Code);
         AiTaskRegistry.Register<AiTaskTownBuilder>(AiTaskTownBuilder.Code);
         AiTaskRegistry.Register<AiTaskTownExplorer>(AiTaskTownExplorer.Code);
@@ -225,6 +226,8 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
         api.Event.RegisterGameTickListener(_ => LabelPeople(), 2_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Discards.Run(api, town); }, 3_000);
+        // Coats stay on after a reload
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Wardrobe.Dress(api.World, town); }, 20_000);
         api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)

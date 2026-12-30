@@ -115,10 +115,12 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// </summary>
     protected float PaceOf(NpcData npc)
     {
-        if (Mod?.Config.PlannerAssignsJobs != true) return 1f;
+        // Cold slows whoever has no warm coat (decision 579)
+        float cold = Tailoring.Pace(world.Calendar.GetSeason(entity.Pos.AsBlockPos) == EnumSeason.Winter, npc);
+        if (Mod?.Config.PlannerAssignsJobs != true) return cold;
         float mood = npc.Steadiness > 0 ? (float)Moods.WorkSpeed(npc.Mood) : 1f;
         string today = JobToday(npc);
-        return today != npc.Job && today != Jobs.Gatherer && today != Jobs.Builder ? mood * (float)Helping.HelperPace : mood;
+        return cold * (today != npc.Job && today != Jobs.Gatherer && today != Jobs.Builder ? mood * (float)Helping.HelperPace : mood);
     }
 
     /// <summary>Set when a task decides to run; multiplies the time that passes for work timers.</summary>

@@ -1036,7 +1036,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var woodSite = VintageTowns.Core.Layout.TownSite.Best(groveMap, 0, 0);
     Check("on open ground a new town sits where trees are in reach", woodSite is { } ws && ws.x >= 16 && ws.x <= 80);
 Check("goods in use: flint, stone and reed tops are kept", GoodsInUse.HasUse("flint", false) && GoodsInUse.HasUse("stone-bauxite", false) && GoodsInUse.HasUse("cattailtops", false));
-Check("goods in use: flowers and hides are not", !GoodsInUse.HasUse("flower-woad-free", false) && !GoodsInUse.HasUse("hide-raw-small", false));
+Check("goods in use: flowers and feathers are not", !GoodsInUse.HasUse("flower-woad-free", false) && !GoodsInUse.HasUse("feather", false));
 Check("goods in use: roots only when there is water to plant", !GoodsInUse.HasUse("cattailroot", false) && GoodsInUse.HasUse("cattailroot", true));
 Check("goods in use: raw meat is kept for cooking", GoodsInUse.HasUse("redmeat-raw", false));
 Check("goods in use: a player's goods are not litter", !GoodsInUse.IsLitter("gear-rusty") && GoodsInUse.IsLitter("flower-woad-free"));
@@ -1118,6 +1118,13 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     Check("then the hammer, counting a head already cast", Smithing.NextTool(p => p == "pickaxehead-copper") == "hammer");
     Check("with one of each nothing more is cast", Smithing.NextTool(p => p.EndsWith("-copper")) == null);
     Check("the potter fires a smith's mould on its own", Pottery.SmithLoad("toolmold-blue-raw-pickaxe").Inputs[0].Matches("game:toolmold-blue-raw-pickaxe"));
+}
+{
+    var bare = new NpcData();
+    Check("winter slows only those with no coat", Tailoring.Pace(true, bare) < 1f && Tailoring.Pace(false, bare) == 1f && Tailoring.Pace(true, new NpcData { Coat = "linen" }) == 1f);
+    Check("linen is made from twine, and twine from flax", Recipes.MadeFrom(Recipes.Find("coat-linen")!).Any(r => r.Id == "linen")
+        && Recipes.MadeFrom(Recipes.Find("linen")!).Any(r => r.Id == "twine"));
+    Check("hides are kept for the tailor", GoodsInUse.HasUse("hide-raw-medium", false) && GoodsInUse.HasUse("leather-normal-plain", false));
 }
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
