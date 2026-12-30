@@ -1082,6 +1082,27 @@ Check("stall: it is listed while it lasts and clears after a day of silence", st
 Check("stall: a building that does not move for a day is told", !stalls.Progress("t", "hut", "a", 0) && !stalls.Progress("t", "hut", "b", 10) && !stalls.Progress("t", "hut", "b", 30) && stalls.Progress("t", "hut", "b", 35));
 Check("stall: only complaints count", StallWatch.Worth("no digging area: mark one") && !StallWatch.Worth("going to gather a low branch"));
 
+var slope = new TestLand();
+for (int x = -60; x <= 60; x++) for (int z = -60; z <= 60; z++) slope.Raise(x, z, 100 + Math.Clamp(x, 0, 12) / 2, 10);
+var slopeMap = new LandMap(0, 0, 56); slopeMap.Build(slope);
+Check("terrace: a gentle slope of earth is terraced", slopeMap.Terrace(0, 0, 11, 11) is { } ter && ter.Level >= 101 && ter.Level <= 103);
+var sheerLand = new TestLand();
+for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) sheerLand.Raise(x, z, 100 + Math.Clamp(x, 0, 16) / 2, 12);
+var sheerMap = new LandMap(0, 0, 24); sheerMap.Build(sheerLand);
+Check("terrace: a rise of more than six is not", sheerMap.Terrace(0, 0, 17, 4) == null);
+var rocky = new TestLand();
+for (int x = -30; x <= 30; x++) for (int z = -30; z <= 30; z++) rocky.Raise(x, z, 100 + Math.Clamp(x, 0, 12) / 2, 1);
+var rockyMap = new LandMap(0, 0, 24); rockyMap.Build(rocky);
+Check("terrace: a slope of rock is left", rockyMap.Terrace(0, 0, 11, 11) == null);
+var wide = new TestLand();
+for (int x = -100; x <= 100; x++) for (int z = -100; z <= 100; z++) wide.Set(x, z, 100);
+var wideMap = new LandMap(0, 0, 96); wideMap.Build(wide);
+var bigger = LayoutPlanner.Plan(wideMap, 0, 0);
+int hadLots = bigger.Lots.Count;
+int more = LayoutPlanner.GrowLots(wideMap, bigger, System.Array.Empty<Rect>());
+Check("growth: a town that has run out gets more lots", more > 0 && bigger.Lots.Count == hadLots + more);
+Check("growth: the new lots overlap nothing", !bigger.Lots.Any(l => l.Area.Overlaps(bigger.Square) || bigger.RoadArms.Any(r => r.Overlaps(l.Area)) || bigger.Lots.Any(o => o != l && o.Area.Overlaps(l.Area))));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -36,11 +36,7 @@ public class AreaWork
         if (data.Streets || streetTried.TryGetValue(town.Id, out var last) && now - last < RetryMs) return;
         streetTried[town.Id] = now;
         var layout = TownLayout.FromData(data);
-        var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
-        keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
-        foreach (var job in WorkAreas.AllJobs)
-            keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
-        if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
+        var keepOff = KeepOff(town);
         var map = new LandMap(town.Center.X, town.Center.Z, Radius);
         map.Build(new GameLandSource(api.World.BlockAccessor));
         int added = LayoutPlanner.AddStreets(map, layout, keepOff);
@@ -50,6 +46,39 @@ public class AreaWork
         TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The town has planned {added} more street(s) off its main road.");
         api.Logger.Notification("[VintageTowns] {0}: planned {1} more street(s)", town.Name, added);
         onChanged(town);
+    }
+
+    private readonly Dictionary<string, long> lotsTried = new();
+
+    /// <summary>A town with nowhere left to build plans more lots, on a new street if need be (decision 548).</summary>
+    public void MoreLots(TownData town)
+    {
+        if (town.Layout is not { Valid: true } data) return;
+        long now = api.World.ElapsedMilliseconds;
+        if (lotsTried.TryGetValue(town.Id, out var last) && now - last < RetryMs) return;
+        lotsTried[town.Id] = now;
+        var layout = TownLayout.FromData(data);
+        var keepOff = KeepOff(town);
+        keepOff.Add(Districts.KilnYard(layout));
+        var map = new LandMap(town.Center.X, town.Center.Z, Radius);
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        int added = LayoutPlanner.GrowLots(map, layout, keepOff);
+        if (added == 0) return;
+        town.Layout = layout.ToData(data.PlannedTotalDays);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The town was short of room and has planned {added} more plot(s).");
+        api.Logger.Notification("[VintageTowns] {0}: planned {1} more lot(s)", town.Name, added);
+        onChanged(town);
+    }
+
+    /// <summary>Ground already spoken for: buildings, old pits, work areas in use and the cellar.</summary>
+    private List<Rect> KeepOff(TownData town)
+    {
+        var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
+        keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
+        foreach (var job in WorkAreas.AllJobs)
+            keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
+        if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
+        return keepOff;
     }
 
     /// <summary>Ground nobody has worked yet: no tilled soil in a field, no digging in a pit. Unloaded ground counts as worked.</summary>

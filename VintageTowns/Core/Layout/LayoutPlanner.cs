@@ -11,6 +11,8 @@ public static class LayoutPlanner
     /// <summary>Streets forking off the main road (decision 523): how short is not worth it, how long at most, and the lots they add.</summary>
     public const int MinStreet = 18, MaxStreet = 40, MaxStreetLots = 32;
     public const int CivicWidth = 20, CivicDepth = 24, CivicReach = 40;
+    /// <summary>A town with fewer lots than this takes terraced ones on a slope too (decision 549).</summary>
+    public const int FewLots = 8;
     private static readonly (int W, int D)[] LotDims = { (12, 14), (8, 10), (16, 20), (8, 10), (12, 14), (8, 10) };
     private static readonly LotSize[] LotSizes = { LotSize.Medium, LotSize.Small, LotSize.Large, LotSize.Small, LotSize.Medium, LotSize.Small };
 
@@ -25,6 +27,7 @@ public static class LayoutPlanner
         PlaceCivic(map, layout);
         PlaceLots(map, layout, arms, 0, MaxLots);
         AddStreets(map, layout, Array.Empty<Rect>());
+        if (layout.Lots.Count < FewLots) PlaceLots(map, layout, AllArms(layout), 0, FewLots, null, terraced: true);
         NoteFilling(map, layout);
         return layout;
     }
@@ -256,9 +259,70 @@ public static class LayoutPlanner
             layout.Notes.Add("The civic site is lower than the square: no higher ground was level enough nearby.");
     }
 
+    // ---- more room for a town that has run out (decision 548) ----
+
+    private static Arm AsArm(TownLayout layout, int i)
+    {
+        var r = layout.RoadArms[i];
+        bool alongX = r.Width == RoadWidth && r.Depth != RoadWidth ? false : r.Depth == RoadWidth && r.Width != RoadWidth || layout.RoadAlongX;
+        return new Arm(r, alongX, 1, alongX ? r.Width : r.Depth, (alongX ? r.Z : r.X) + RoadWidth / 2, (alongX ? r.X : r.Z) - 1, 0, 0, 0);
+    }
+
+    private static List<Arm> AllArms(TownLayout layout) => Enumerable.Range(0, layout.RoadArms.Count).Select(i => AsArm(layout, i)).ToList();
+
+    /// <summary>
+    /// Finds a planned town more lots: along the roads it has, flat ones before terraced, and failing that along a new street
+    /// off one of them. Nothing already planned or built is moved. Returns how many lots were added.
+    /// </summary>
+    public static int GrowLots(LandMap map, TownLayout layout, IReadOnlyList<Rect> keepOff, int want = 4)
+    {
+        if (!layout.Valid || layout.RoadArms.Count == 0) return 0;
+        int before = layout.Lots.Count, most = before + want;
+        foreach (bool terraced in new[] { false, true })
+        {
+            PlaceLots(map, layout, AllArms(layout), 0, most, keepOff, terraced);
+            if (layout.Lots.Count > before) return layout.Lots.Count - before;
+        }
+        foreach (var parent in AllArms(layout))
+            foreach (int side in new[] { -1, 1 })
+            {
+                var blocked = keepOff.Concat(layout.Lots.Select(l => l.Area)).Concat(layout.RoadArms.Where(a => a != parent.Rect)).Append(layout.Square).ToList();
+                if (layout.Civic is { } civic) blocked.Add(civic);
+                if (Fork(map, layout, parent, side, blocked) is not { } street) continue;
+                layout.RoadArms.Add(street.Rect); layout.ArmLow.Add(street.Low); layout.ArmHigh.Add(street.High);
+                foreach (bool terraced in new[] { false, true })
+                {
+                    PlaceLots(map, layout, new List<Arm> { street }, layout.RoadArms.Count - 1, most, keepOff, terraced);
+                    if (layout.Lots.Count > before) return layout.Lots.Count - before;
+                }
+                int last = layout.RoadArms.Count - 1;   // a street with nothing along it is not worth laying
+                layout.RoadArms.RemoveAt(last); layout.ArmLow.RemoveAt(last); layout.ArmHigh.RemoveAt(last);
+            }
+        return 0;
+    }
+
+    /// <summary>A street off one side of a road, as far out along it as there is room.</summary>
+    private static Arm? Fork(LandMap map, TownLayout layout, Arm parent, int side, IReadOnlyList<Rect> blocked)
+    {
+        bool alongX = parent.AlongX;
+        var main = parent.Rect;
+        int mid = alongX ? layout.Square.MidX : layout.Square.MidZ, road = parent.Across;
+        int lo = alongX ? main.X : main.Z, hi = alongX ? main.MaxX : main.MaxZ;
+        bool outward = Math.Abs(hi - mid) > Math.Abs(lo - mid);
+        int near = outward ? lo : hi, far = outward ? hi : lo, step = outward ? 1 : -1;
+        for (int at = far - step * (RoadWidth / 2); Math.Abs(at - near) >= RoadWidth; at -= step * 2)
+        {
+            // The street leaves at the height the road has there, so the two meet
+            int level = alongX ? map.SurfaceHeight(near, road) : map.SurfaceHeight(road, near);
+            for (int a = near; a != at + step; a += step) level = Grade(map, alongX, road, a, level);
+            if (Walk(map, !alongX, at, road + side, side, MaxStreet, MinStreet, blocked, level) is { } street) return street;
+        }
+        return null;
+    }
+
     // ---- lots ----
 
-    private static void PlaceLots(LandMap map, TownLayout layout, List<Arm> arms, int armNo, int most, IReadOnlyList<Rect>? keepOff = null)
+    private static void PlaceLots(LandMap map, TownLayout layout, List<Arm> arms, int armNo, int most, IReadOnlyList<Rect>? keepOff = null, bool terraced = false)
     {
         var sq = layout.Square;
         foreach (var arm in arms)
@@ -275,6 +339,8 @@ public static class LayoutPlanner
                     // Ground too uneven as it lies will still do if it is a mound of earth that fits inside the plot (decision 545)
                     bool mound = false;
                     if (!fit.Usable(MaxRange) && map.Mound(area.X, area.Z, area.Width, area.Depth) is { } cut) { fit = cut; mound = true; }
+                    // And, when flat ones are short, a slope of earth that can be terraced (decision 549)
+                    if (!mound && terraced && !fit.Usable(MaxRange) && map.Terrace(area.X, area.Z, area.Width, area.Depth) is { } step) { fit = step; mound = true; }
                     bool free = (mound || fit.Usable(MaxRange)) && !area.Overlaps(sq) && !(layout.Civic is { } c && area.Overlaps(c, 1))
                                 && !layout.Lots.Any(l => l.Area.Overlaps(area, 1))
                                 && !layout.RoadArms.Any(a => a.Overlaps(area))

@@ -62,6 +62,7 @@ public class Stakes
         {
             var toward = design == Design.Workshop ? Districts.KilnYard(layout) : layout.Square;
             foreach (var lot in layout.Lots.OrderBy(l => design == Design.Shed || design == Design.Workshop ? 0 : (int)l.Size)   // those two go nearest, whatever the lot
+                         .ThenBy(l => l.Cut)   // ground that needs no earth moved first
                          .ThenBy(l => System.Math.Abs(l.Area.MidX - toward.MidX) + System.Math.Abs(l.Area.MidZ - toward.MidZ)))
             {
                 var area = Footprint.Place(design, lot.Area, lot.Faces);

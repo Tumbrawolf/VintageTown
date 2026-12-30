@@ -35,6 +35,10 @@ public static class RoadPlan
             int from = along ? arm.X : arm.Z, to = along ? arm.MaxX : arm.MaxZ;
             int middle = along ? sq.MidX : sq.MidZ;
             int near = Math.Abs(from - middle) <= Math.Abs(to - middle) ? from : to;
+            // A street starts at the end that meets a road or the square, wherever that lies from the middle
+            bool Meets(int a) => along ? Joined(a, midAcross) : Joined(midAcross, a);
+            bool Joined(int x, int z) => sq.Contains(x, z) || layout.RoadArms.Take(armIndex).Any(r => r.Contains(x, z));
+            if (Meets(from - 1) != Meets(to + 1)) near = Meets(from - 1) ? from : to;
             for (int a = from; a <= to; a++)
             {
                 var cells = new List<(int x, int z)>();

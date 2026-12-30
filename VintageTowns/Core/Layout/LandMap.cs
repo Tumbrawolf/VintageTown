@@ -226,6 +226,34 @@ public class LandMap
     }
 
     /// <summary>
+    /// A rectangle on a slope that can be made into a terrace (decision 549): it rises no more than six blocks, the part to be
+    /// cut is all soil and the hollows take no more than sixty blocks of earth. The level leans low, so more is cut than filled.
+    /// </summary>
+    public SiteFit? Terrace(int x, int z, int width, int depth)
+    {
+        const int Rise = 6, MostFill = 60;
+        var fit = Fit(x, z, width, depth);
+        if (!fit.AllKnown || fit.Wet > 0 || fit.Filled > 0 || fit.Built > 0 || fit.Ruins > 0 || fit.Range > Rise) return null;
+        var heights = new List<int>();
+        for (int dz = 0; dz < depth; dz++)
+            for (int dx = 0; dx < width; dx++) heights.Add(At(x + dx, z + dz).Height);
+        heights.Sort();
+        int level = heights[heights.Count * 35 / 100], fill = 0, cut = 0;
+        for (int dz = 0; dz < depth; dz++)
+            for (int dx = 0; dx < width; dx++)
+            {
+                var c = At(x + dx, z + dz);
+                if (c.Height <= level) { fill += level - c.Height; continue; }
+                if (c.SoilDepth < c.Height - level + 1) return null;
+                cut += c.Height - level;
+            }
+        if (fill > MostFill) return null;
+        fit.Level = level;
+        fit.LevelCost = cut + fill;
+        return fit;
+    }
+
+    /// <summary>
     /// The best rectangle of this size: usable, and the least levelling and clearing. Looks every <paramref name="stride"/> blocks.
     /// Null when nothing fits.
     /// </summary>
