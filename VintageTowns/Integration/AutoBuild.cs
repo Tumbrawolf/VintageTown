@@ -55,6 +55,7 @@ public class AutoBuild
             if (!refused.TryGetValue(id, out var last) || last != said)
                 api.Logger.Notification("[VintageTowns] {0} could not stake its {1}: {2}", town.Name, key, said);
             refused[id] = said;
+            mod.Complaint(town, "The town", "building", said);
         }
     }
 }

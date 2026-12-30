@@ -134,6 +134,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// <summary>Returns <paramref name="result"/>, logging the reason when it changes (debug only).</summary>
     protected bool Why(string reason, bool result = false)
     {
+        if (!result && StallWatch.Worth(reason) && Mod is { } watch && Membership() is { } held) watch.Complaint(held.town, held.npc.Name, held.npc.Job, reason);
         if (reason != lastWhy)
         {
             lastWhy = reason;

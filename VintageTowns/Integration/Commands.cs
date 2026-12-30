@@ -339,6 +339,7 @@ public static class Commands
                         {
                             Pages.Of("Town", new[] { sb.ToString() }, ""),
                             Pages.Of("People", new[] { people.ToString() }, "Nobody lives here yet."),
+                            Pages.Of("Stalled", mod.Stalls.Current(town.Id, api.World.Calendar.TotalHours), "Nothing is holding the town up."),
                             Pages.Of("History", town.History.TakeLast(30).Reverse().Select(h => $"Day {h.TotalDays:0}: {h.Text}"), "Nothing has happened yet."),
                         });
                     }))

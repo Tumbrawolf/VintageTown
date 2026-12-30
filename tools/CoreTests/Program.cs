@@ -1073,6 +1073,15 @@ for (int x = 3; x <= 7; x++) moundLand.Raise(x, 5, 105, 2);
 moundMap.Build(moundLand);
 Check("mound: rock in the part to be cut rules it out", moundMap.Mound(0, 0, 11, 11) == null);
 
+var stalls = new StallWatch();
+bool told = false;
+for (double h = 0; h < 3.9; h += 0.5) told |= stalls.Report("t", "Marek", "builder", "waiting for thatch at 1, 2, 3; helping as gatherer", h);
+Check("stall: a short wait is not a stall", !told);
+Check("stall: kept up for hours it is told once", stalls.Report("t", "Marek", "builder", "waiting for thatch", 4.5) && !stalls.Report("t", "Marek", "builder", "waiting for thatch", 5));
+Check("stall: it is listed while it lasts and clears after a day of silence", stalls.Current("t", 6).Count() == 1 && !stalls.Current("t", 40).Any());
+Check("stall: a building that does not move for a day is told", !stalls.Progress("t", "hut", "a", 0) && !stalls.Progress("t", "hut", "b", 10) && !stalls.Progress("t", "hut", "b", 30) && stalls.Progress("t", "hut", "b", 35));
+Check("stall: only complaints count", StallWatch.Worth("no digging area: mark one") && !StallWatch.Worth("going to gather a low branch"));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

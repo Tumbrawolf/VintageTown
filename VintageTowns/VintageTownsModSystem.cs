@@ -37,6 +37,7 @@ public class VintageTownsModSystem : ModSystem
     public TownFoodStock? FoodStock { get; private set; }
     public TownPlanner? Planner { get; private set; }
     public Reservations Reservations { get; } = new();
+    public StallWatch Stalls { get; } = new();
     public TreeFinder? Trees { get; private set; }
     public MarkerService? Markers { get; private set; }
     public FieldPlanner? Fields { get; private set; }
@@ -227,6 +228,8 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town); }, 500);
 
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) WatchSite(town); }, 30_000);
+
         var builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
@@ -251,6 +254,32 @@ public class VintageTownsModSystem : ModSystem
             for (int i = 0; i < steps; i++) body.OnPhysicsTick(Step);
             body.AfterPhysicsTick(steps * Step);
         }
+    }
+
+    /// <summary>A complaint from someone at work; a long-kept one goes in the town's history (decision 547).</summary>
+    public void Complaint(Core.Data.TownData town, string who, string job, string reason)
+    {
+        if (sapi == null || !Stalls.Report(town.Id, who, job, reason, sapi.World.Calendar.TotalHours)) return;
+        Stalled(town, $"{who} ({job}) has been held for hours: {StallWatch.Plain(reason)}");
+    }
+
+    private void Stalled(Core.Data.TownData town, string what)
+    {
+        if (sapi == null) return;
+        TownRegistry.Record(town, sapi.World.Calendar.TotalDays, $"Stalled: {what}.");
+        sapi.Logger.Notification("[VintageTowns] {0} stalled: {1}", town.Name, what);
+    }
+
+    private void WatchSite(Core.Data.TownData town)
+    {
+        if (sapi == null || SiteWork == null) return;
+        if (town.Site is not { } site || !SiteWork.HasWork(town)) { Stalls.Moved(town.Id); return; }
+        var floor = SiteWork.Remaining(town).cells;
+        var (walls, doors, _, _) = SiteWork.Shell(town);
+        var (roof, beds) = SiteWork.Top(town);
+        string at = $"{site.Building} {site.Area.X} {site.Area.Z} {floor.Count} {walls.Count} {doors.Count} {roof.Count} {beds.Count}";
+        if (Stalls.Progress(town.Id, site.Building, at, sapi.World.Calendar.TotalHours))
+            Stalled(town, $"the {site.Building} has not moved for a day (floor {floor.Count}, walls {walls.Count}, doors {doors.Count}, roof {roof.Count}, beds {beds.Count} still to do)");
     }
 
     /// <summary>Whether a standing shell waits for more thatch or dry grass than the town has, for its roof or beds.</summary>
