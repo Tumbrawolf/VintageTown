@@ -24,6 +24,7 @@ public static class BuildOrder
         if (town.Cellar == null) wanted.Add(Cellar);
         else if (cellarDug && !sites.Contains(Design.Food.Key)) wanted.Add(Design.Food.Key);
         if (!sites.Contains(Design.Shed.Key)) wanted.Add(Design.Shed.Key);
+        if (!sites.Contains(Design.Workshop.Key) && town.Npcs.Any(n => n.Job == Jobs.Potter)) wanted.Add(Design.Workshop.Key);
         if (NeedsHut(town, sites.Count(s => s == Design.Hut.Key))) wanted.Add(Design.Hut.Key);
         return wanted;
     }

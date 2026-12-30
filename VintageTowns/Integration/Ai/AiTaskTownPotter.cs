@@ -10,20 +10,25 @@ using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration.Ai;
 
-/// <summary>The potter's day (decision 515): fetch clay and fuel, make a jug or a storage vessel, and take it to storage.</summary>
+/// <summary>
+/// The potter's day (decisions 515 and 521): shape jugs and storage vessels at the workshop, fill and light the pit kilns, and take
+/// what comes out of them to storage.
+/// </summary>
 public class AiTaskTownPotter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-potter";
 
-    private enum Step { Deliver, Fetch, Make }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Empty }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
-    private BlockCoord target;
+    private BlockCoord target, kiln;
     private Recipe? making;
-    private float workTime;
+    private float workTime, workNeeded;
     private bool working;
     private List<string> workAnims = new();
+    private double lightAfterHours;
+    private long siteAfterMs;
 
     public AiTaskTownPotter(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -38,6 +43,10 @@ public class AiTaskTownPotter : AiTaskTownBase
         return Why(activity, result);
     }
 
+    private static bool Fired(ItemStack? s) => WaterWork.IsJug(s) || ChestMaker.TierOf(s) == StorageTiers.Vessel;
+    private static bool RawJug(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("jug-") && c.Path.EndsWith("-raw");
+    private static bool RawVessel(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("storagevessel-") && c.Path.EndsWith("-raw");
+
     public override bool ShouldExecute()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
@@ -46,36 +55,113 @@ public class AiTaskTownPotter : AiTaskTownBase
         var (town, npc) = m;
         if (JobToday(npc) != Jobs.Potter) return Why("not a potter");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
-        if (entity is not EntityTownsperson { Carry: { } bag } tp) return Why("not ready");
+        if (entity is not EntityTownsperson { Carry: { } bag } tp || Mod is not { } mod) return Why("not ready");
         if (Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour)) return Why("asleep hours");
         pace = PaceOf(npc);
+        var ba = world.BlockAccessor;
+
+        town.Kilns.RemoveAll(k => KilnWork.Of(ba, k) == KilnWork.State.Lost);
+        var states = town.Kilns.Select(k => (at: k, state: KilnWork.Of(ba, k))).ToList();
+
+        foreach (var (at, state) in states)
+            if (state == KilnWork.State.Done && bag.Any(s => s.Empty)) return GoToKiln(Step.Empty, at, "going to empty a kiln");
+        if (bag.Any(s => Fired(s.Itemstack)) && Deliver(town, bag, s => Fired(s.Itemstack)) is { } shelved) return shelved;
+        if (world.Calendar.TotalHours >= lightAfterHours)
+            foreach (var (at, state) in states)
+                if (state == KilnWork.State.Unlit) return GoToKiln(Step.Light, at, "going to light a kiln");
 
         int jugs = HunterWork.Stored(world, town, WaterWork.IsJug), vessels = HunterWork.Stored(world, town, s => ChestMaker.TierOf(s) == StorageTiers.Vessel);
-        // A finished pot goes to storage first, or they pile up in the bag uncounted. Otherwise making comes before emptying the
-        // bag, or what was fetched would be taken straight back
-        bool Pot(ItemStack? s) => WaterWork.IsJug(s) || ChestMaker.TierOf(s) == StorageTiers.Vessel;
-        if (bag.Any(s => s.Empty) && !bag.Any(s => Pot(s.Itemstack)))
-            foreach (var id in Pottery.Wanted(jugs, vessels))
-            {
-                if (Recipes.Find(id) is not { } recipe || TownCrafting.Doable(world, town, tp, recipe) is not { } doable || doable.Id != id) continue;
-                making = doable;
-                if (TownCrafting.Ready(tp, doable))
+        int rawJugs = HunterWork.Stored(world, town, RawJug) + bag.Where(s => RawJug(s.Itemstack)).Sum(s => s.StackSize);
+        int rawVessels = HunterWork.Stored(world, town, RawVessel) + bag.Where(s => RawVessel(s.Itemstack)).Sum(s => s.StackSize);
+        bool canShapeJug = new[] { "jug-blue", "jug-red", "jug-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
+        // What is in the kilns counts towards the stock, or it would be made twice
+        foreach (var (at, state) in states)
+            if (state is KilnWork.State.Unlit or KilnWork.State.Burning or KilnWork.State.Done
+                && ba.GetBlockEntity(new Vintagestory.API.MathTools.BlockPos(at.X, at.Y, at.Z)) is Vintagestory.GameContent.BlockEntityContainer held)
+                for (int i = 0; i < 4 && i < held.Inventory.Count; i++)
                 {
-                    step = Step.Make;
-                    return Doing($"making a {doable.Name}", true);
+                    var s = held.Inventory[i].Itemstack;
+                    if (RawJug(s) || WaterWork.IsJug(s)) jugs += s!.StackSize;
+                    else if (RawVessel(s) || Fired(s)) vessels += s!.StackSize;
                 }
-                if (TownCrafting.NextFetch(world, town, tp, doable) is not { } fetch) continue;
-                step = Step.Fetch;
-                target = fetch;
-                return Doing($"fetching clay and fuel from storage at {target}", true);
-            }
-        if (bag.FirstOrDefault(s => !s.Empty) is { } load && TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, load) is { } shelf)
+
+        string waiting = "no clay to shape";
+        if (Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug) is { } load)
         {
-            step = Step.Deliver;
-            target = shelf;
-            return Doing($"taking pots to storage at {target}", true);
+            var free = states.Where(s => s.state == KilnWork.State.Ready).Select(s => (BlockCoord?)s.at).FirstOrDefault();
+            // Looking for a spot reads a lot of ground: not again for a while when there was none
+            bool room = free != null || town.Kilns.Count < Pottery.Kilns && world.ElapsedMilliseconds >= siteAfterMs;
+            if (room && TownCrafting.Ready(tp, load))
+            {
+                if (free == null && KilnWork.Site(world, town) is { } fresh) { town.Kilns.Add(fresh); free = fresh; }
+                if (free is { } spot) { making = load; return GoToKiln(Step.Load, spot, "going to fill a kiln"); }
+                waiting = "nowhere in the kiln yard is safe for a pit kiln";
+                siteAfterMs = world.ElapsedMilliseconds + 5 * 60_000;
+            }
+            else if (room && Recipes.Missing(load, TownCrafting.Held(world, town, tp)).Count == 0)
+            {
+                if (TownCrafting.NextFetch(world, town, tp, load) is { } fetch) return Fetch(load, fetch, "fetching pots and fuel for the kiln");
+            }
+            else if (room)
+            {
+                waiting = "waiting for dry grass, sticks or firewood for the kiln";
+                if (Recipes.Missing(load, TownCrafting.Held(world, town, tp)).Any(x => x.need.Matches("game:firewood"))
+                    && Recipes.Find("firewood") is { } split && Craft(town, tp, bag, split) is { } splitting) return splitting;
+            }
         }
-        return Doing(NoWork(jugs >= Pottery.Jugs && vessels >= Pottery.Vessels ? "the town has the pots it needs" : "no clay or fuel to make pots with", Jobs.Potter), false);
+
+        foreach (var id in Pottery.Wanted(jugs + rawJugs, vessels + rawVessels))
+            if (Recipes.Find(id) is { } shape && Craft(town, tp, bag, shape) is { } shaping) return shaping;
+
+        if (Deliver(town, bag, s => !s.Empty) is { } put) return put;
+        bool stocked = jugs >= Pottery.Jugs && vessels >= Pottery.Vessels;
+        return Doing(NoWork(stocked ? "the town has the pots it needs" : states.Any(s => s.state == KilnWork.State.Burning) ? "waiting on the kiln" : waiting, Jobs.Potter), false);
+    }
+
+    private bool Fetch(Recipe recipe, BlockCoord from, string what)
+    {
+        making = recipe;
+        step = Step.Fetch;
+        target = from;
+        return Doing($"{what} from storage at {target}", true);
+    }
+
+    /// <summary>Makes something if the town has what it takes: fetched first, then worked at the bench. Null when it cannot.</summary>
+    private bool? Craft(TownData town, EntityTownsperson tp, IInventory bag, Recipe recipe)
+    {
+        if (TownCrafting.Doable(world, town, tp, recipe) is not { } doable || doable.Id != recipe.Id) return null;
+        if (TownCrafting.Ready(tp, doable))
+        {
+            making = doable;
+            step = Step.Make;
+            target = KilnWork.Bench(Mod!, town) ?? new BlockCoord((int)entity.Pos.X, (int)entity.Pos.Y, (int)entity.Pos.Z);
+            return Doing($"making a {doable.Name}", true);
+        }
+        if (!bag.Any(s => s.Empty) || TownCrafting.NextFetch(world, town, tp, doable) is not { } fetch) return null;
+        return Fetch(doable, fetch, $"fetching what a {doable.Name} takes");
+    }
+
+    private bool? Deliver(TownData town, IInventory bag, System.Func<ItemSlot, bool> which)
+    {
+        if (bag.FirstOrDefault(s => !s.Empty && which(s)) is not { } load || TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, load) is not { } shelf) return null;
+        step = Step.Deliver;
+        target = shelf;
+        return Doing($"taking goods to storage at {target}", true);
+    }
+
+    /// <summary>A kiln is worked from beside it, never from on it.</summary>
+    private bool GoToKiln(Step what, BlockCoord at, string doing)
+    {
+        kiln = at;
+        step = what;
+        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
+            if (Mod?.Walkers?.Standable(at.X + dx, at.Y + 1, at.Z + dz) == true)
+            {
+                target = new BlockCoord(at.X + dx, at.Y + 1, at.Z + dz);
+                return Doing($"{doing} at {at}", true);
+            }
+        retryAfterMs = world.ElapsedMilliseconds + 60_000;
+        return Doing($"cannot get beside the kiln at {at}", false);
     }
 
     public override void StartExecute()
@@ -83,16 +169,16 @@ public class AiTaskTownPotter : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        if (step == Step.Make) { reached = true; failed = false; return; }
+        workNeeded = step is Step.Make ? 10 : step is Step.Load ? 8 : 3;
         WalkTo(target, 1.6f);
     }
 
     public override bool ContinueExecute(float dt)
     {
-        if (failed || entity is not EntityTownsperson { Carry: { } bag } tp) return false;
-        if (step == Step.Make)
+        if (failed || entity is not EntityTownsperson { Carry: { } bag } tp || Membership()?.town is not { } town) return false;
+        if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 6.25) return true;
+        if (step is Step.Make or Step.Load or Step.Light or Step.Empty)
         {
-            if (making == null) return false;
             if (!working)
             {
                 pathTraverser.Stop();
@@ -101,25 +187,45 @@ public class AiTaskTownPotter : AiTaskTownBase
                 working = true;
             }
             workTime += dt * pace;
-            if (workTime < 10f) return true;
-            var (ok, message) = TownCrafting.Craft(world, tp, making);
-            if (!ok) retryAfterMs = world.ElapsedMilliseconds + 30_000;
-            else entity.Api.Logger.Notification("[VintageTowns] {0} made a {1}", entity.GetName(), making.Name);
-            tp.SaveCarry();
-            Doing(message, false);
-            return false;
+            if (workTime < workNeeded) return true;
         }
-        if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 6.25) return true;
-        if (step == Step.Fetch)
+
+        switch (step)
         {
-            int moved = making == null ? 0 : TownCrafting.FetchInto(world, target, tp, making);
-            if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
-        }
-        else
-        {
-            int moved = Membership()?.town is { } own ? TownStorage.DepositWhereItBelongs(world, own, target, bag, entity.Pos.XYZ) : TownStorage.Deposit(world, target, bag);
-            if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 10_000;
-            Doing($"delivered {moved} item(s) to storage at {target}", false);
+            case Step.Make when making != null:
+                var (ok, message) = TownCrafting.Craft(world, tp, making);
+                if (!ok) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                else entity.Api.Logger.Notification("[VintageTowns] {0} made a {1}", entity.GetName(), making.Name);
+                Doing(message, false);
+                break;
+            case Step.Load when making != null:
+                if (!KilnWork.Load(world, kiln, bag, making)) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else entity.Api.Logger.Notification("[VintageTowns] {0} filled a {1} at {2}", entity.GetName(), making.Name, kiln);
+                break;
+            case Step.Light:
+                // Not again at once: rain can put it out
+                lightAfterHours = world.Calendar.TotalHours + 2;
+                if (KilnWork.Light(world, kiln)) entity.Api.Logger.Notification("[VintageTowns] {0} lit the kiln at {1}", entity.GetName(), kiln);
+                else if (bag.Any(s => s.Empty))
+                {
+                    // The spot is no good any more: the load comes out and another place is found
+                    KilnWork.Empty(world, kiln, bag);
+                    town.Kilns.Remove(kiln);
+                }
+                break;
+            case Step.Empty:
+                int out_ = KilnWork.Empty(world, kiln, bag);
+                if (out_ == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                Doing($"took {out_} thing(s) from the kiln", false);
+                break;
+            case Step.Fetch:
+                if (making == null || TownCrafting.FetchInto(world, target, tp, making) == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                break;
+            default:
+                int moved = TownStorage.DepositWhereItBelongs(world, town, target, bag, entity.Pos.XYZ);
+                if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                Doing($"delivered {moved} item(s) to storage at {target}", false);
+                break;
         }
         tp.SaveCarry();
         return false;

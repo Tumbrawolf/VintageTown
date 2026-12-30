@@ -96,6 +96,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Stake out the longhouse", "/vt stake {town} set"),
             ("Stake out a hut", "/vt stake {town} hut"),
             ("Stake out the storage shed", "/vt stake {town} shed"),
+            ("Stake out the potter's workshop", "/vt stake {town} workshop"),
             ("Dig the town cellar", "/vt stake {town} cellar"),
             ("Stake out the food building", "/vt stake {town} food"),
             ("Tidy the chests now", "/vt stake {town} tidy"),

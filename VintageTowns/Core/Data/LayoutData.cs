@@ -49,4 +49,5 @@ public class LayoutData
     [ProtoMember(15)] public List<string> Notes { get; set; } = new();
     /// <summary>In-game total days when it was planned.</summary>
     [ProtoMember(16)] public double PlannedTotalDays { get; set; }
+    [ProtoMember(17)] public bool Streets { get; set; }
 }

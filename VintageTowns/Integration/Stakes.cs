@@ -30,6 +30,8 @@ public class Stakes
             return $"{town.Name} already has a longhouse.";
         if (design == Design.Shed && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
             return $"{town.Name} already has a storage shed.";
+        if (design == Design.Workshop && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
+            return $"{town.Name} already has a potter's workshop.";
         if (design == Design.Food)
         {
             if (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)) return $"{town.Name} already has a food building.";
@@ -57,12 +59,15 @@ public class Stakes
             places.Add((Footprint.Place(design, civic, layout.CivicFaces), layout.CivicFaces));
         }
         else
-            foreach (var lot in layout.Lots.OrderBy(l => design == Design.Shed ? 0 : (int)l.Size)   // the shed goes nearest the square, whatever the lot
-                         .ThenBy(l => System.Math.Abs(l.Area.MidX - layout.Square.MidX) + System.Math.Abs(l.Area.MidZ - layout.Square.MidZ)))
+        {
+            var toward = design == Design.Workshop ? Districts.KilnYard(layout) : layout.Square;
+            foreach (var lot in layout.Lots.OrderBy(l => design == Design.Shed || design == Design.Workshop ? 0 : (int)l.Size)   // those two go nearest, whatever the lot
+                         .ThenBy(l => System.Math.Abs(l.Area.MidX - toward.MidX) + System.Math.Abs(l.Area.MidZ - toward.MidZ)))
             {
                 var area = Footprint.Place(design, lot.Area, lot.Faces);
                 if (area.Width <= lot.Area.Width && area.Depth <= lot.Area.Depth) places.Add((area, lot.Faces));
             }
+        }
 
         var taken = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
         if (design != Design.Food && town.Cellar is { } cellar) taken.Add(new Rect(cellar.X - 1, cellar.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));

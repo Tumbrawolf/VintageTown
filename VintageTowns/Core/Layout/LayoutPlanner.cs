@@ -8,6 +8,8 @@ namespace VintageTowns.Core.Layout;
 public static class LayoutPlanner
 {
     public const int SquareSize = 25, RoadWidth = 7, MaxArm = 48, MinArm = 6, MaxRange = 3, Verge = 1, Gap = 2, MaxLots = 20;
+    /// <summary>Streets forking off the main road (decision 523): how short is not worth it, how long at most, and the lots they add.</summary>
+    public const int MinStreet = 18, MaxStreet = 40, MaxStreetLots = 32;
     public const int CivicWidth = 20, CivicDepth = 24, CivicReach = 40;
     private static readonly (int W, int D)[] LotDims = { (12, 14), (8, 10), (16, 20), (8, 10), (12, 14), (8, 10) };
     private static readonly LotSize[] LotSizes = { LotSize.Medium, LotSize.Small, LotSize.Large, LotSize.Small, LotSize.Medium, LotSize.Small };
@@ -21,7 +23,8 @@ public static class LayoutPlanner
 
         var arms = PlaceRoad(map, layout);
         PlaceCivic(map, layout);
-        PlaceLots(map, layout, arms);
+        PlaceLots(map, layout, arms, 0, MaxLots);
+        AddStreets(map, layout, Array.Empty<Rect>());
         NoteFilling(map, layout);
         return layout;
     }
@@ -100,40 +103,95 @@ public static class LayoutPlanner
     private static List<Arm> ArmsFor(LandMap map, Rect sq, bool alongX)
     {
         int across = alongX ? sq.MidZ : sq.MidX;
-        int half = RoadWidth / 2;
         var arms = new List<Arm>();
         foreach (int sign in new[] { 1, -1 })
         {
             int edge = alongX ? (sign > 0 ? sq.MaxX : sq.X) : (sign > 0 ? sq.MaxZ : sq.Z);
-            int len = 0, lastHeight = int.MinValue, cLo = int.MaxValue, cHi = int.MinValue;
-            for (int i = 1; i <= MaxArm; i++)
-            {
-                int along = edge + sign * i;
-                int lo = int.MaxValue, hi = int.MinValue;
-                bool blocked = false;
-                for (int a = across - half; a <= across + half && !blocked; a++)
-                {
-                    var col = alongX ? map.At(along, a) : map.At(a, along);
-                    int ax = alongX ? along : a, az = alongX ? a : along;
-                    if (!col.Known || (col.Wet && !map.Fillable(ax, az)) || (col.Cover & (Cover.Built | Cover.Ruin)) != 0) { blocked = true; break; }
-                    int surface = map.SurfaceHeight(ax, az);
-                    lo = Math.Min(lo, surface); hi = Math.Max(hi, surface);
-                }
-                if (blocked || hi - lo > 2) break;
-                int centre = alongX ? map.SurfaceHeight(along, across) : map.SurfaceHeight(across, along);
-                if (lastHeight != int.MinValue && Math.Abs(centre - lastHeight) > 1) break;
-                lastHeight = centre;
-                cLo = Math.Min(cLo, centre); cHi = Math.Max(cHi, centre);
-                len = i;
-            }
-            if (len < MinArm) continue;
-            int near = edge + sign;                 // the cell beside the square
-            int far = edge + sign * len;
-            int lowAlong = Math.Min(near, far), span = len;
-            var rect = alongX ? new Rect(lowAlong, across - half, span, RoadWidth) : new Rect(across - half, lowAlong, RoadWidth, span);
-            arms.Add(new Arm(rect, alongX, sign, len, across, edge, cLo, cHi));
+            if (Walk(map, alongX, across, edge, sign, MaxArm, MinArm, null) is { } arm) arms.Add(arm);
         }
         return arms;
+    }
+
+    // ---- streets off the main road ----
+
+    /// <summary>
+    /// Streets the other ways (decision 523): from the square's other two sides, and one forking off each way from each arm of
+    /// the main road, as far out as there is room, with lots along them. Nothing already planned or built is moved. Returns how
+    /// many streets were added.
+    /// </summary>
+    public static int AddStreets(LandMap map, TownLayout layout, IReadOnlyList<Rect> keepOff)
+    {
+        if (!layout.Valid || layout.RoadArms.Count == 0) return 0;
+        var sq = layout.Square;
+        bool alongX = layout.RoadAlongX;
+        var mains = layout.RoadArms.ToList();
+        var blocked = keepOff.ToList();
+        blocked.AddRange(layout.Lots.Select(l => l.Area));
+        if (layout.Civic is { } civic) blocked.Add(civic);
+        var streets = new List<Arm>();
+
+        bool Add(Arm? street)
+        {
+            if (street == null) return false;
+            streets.Add(street);
+            layout.RoadArms.Add(street.Rect); layout.ArmLow.Add(street.Low); layout.ArmHigh.Add(street.High);
+            return true;
+        }
+
+        // The cross street, out of the square's other two sides
+        foreach (int sign in new[] { 1, -1 })
+        {
+            bool x = !alongX;
+            int across = x ? sq.MidZ : sq.MidX, edge = x ? (sign > 0 ? sq.MaxX : sq.X) : (sign > 0 ? sq.MaxZ : sq.Z);
+            Add(Walk(map, x, across, edge, sign, MaxArm, MinStreet, blocked));
+        }
+        // And the forks: from just past the paving, the furthest out that has room
+        foreach (var main in mains)
+        {
+            int mid = alongX ? sq.MidX : sq.MidZ, road = alongX ? sq.MidZ : sq.MidX;
+            int lo = alongX ? main.X : main.Z, hi = alongX ? main.MaxX : main.MaxZ;
+            bool outward = Math.Abs(hi - mid) > Math.Abs(lo - mid);
+            int near = outward ? lo : hi, far = outward ? hi : lo, step = outward ? 1 : -1;
+            foreach (int side in new[] { -1, 1 })
+                for (int at = far - step * (RoadWidth / 2); Math.Abs(at - near) >= RoadWidth; at -= step * 2)
+                    if (Add(Walk(map, !alongX, at, road + side, side, MaxStreet, MinStreet, blocked))) break;
+        }
+        PlaceLots(map, layout, streets, mains.Count, MaxStreetLots, keepOff);
+        return streets.Count;
+    }
+
+    /// <summary>A straight 7-wide strip from an edge, as far as the ground and what is in the way allow; null when too short.</summary>
+    private static Arm? Walk(LandMap map, bool alongX, int across, int edge, int sign, int max, int min, IReadOnlyList<Rect>? keepOff)
+    {
+        int half = RoadWidth / 2;
+        int len = 0, lastHeight = int.MinValue, cLo = int.MaxValue, cHi = int.MinValue;
+        for (int i = 1; i <= max; i++)
+        {
+            int along = edge + sign * i;
+            int lo = int.MaxValue, hi = int.MinValue;
+            bool blocked = false;
+            for (int a = across - half; a <= across + half && !blocked; a++)
+            {
+                int ax = alongX ? along : a, az = alongX ? a : along;
+                if (ax < map.MinX || ax > map.MaxX || az < map.MinZ || az > map.MaxZ) { blocked = true; break; }
+                var col = map.At(ax, az);
+                if (!col.Known || (col.Wet && !map.Fillable(ax, az)) || (col.Cover & (Cover.Built | Cover.Ruin)) != 0
+                    || keepOff?.Any(k => k.Contains(ax, az)) == true) { blocked = true; break; }
+                int surface = map.SurfaceHeight(ax, az);
+                lo = Math.Min(lo, surface); hi = Math.Max(hi, surface);
+            }
+            if (blocked || hi - lo > 2) break;
+            int centre = alongX ? map.SurfaceHeight(along, across) : map.SurfaceHeight(across, along);
+            if (lastHeight != int.MinValue && Math.Abs(centre - lastHeight) > 1) break;
+            lastHeight = centre;
+            cLo = Math.Min(cLo, centre); cHi = Math.Max(cHi, centre);
+            len = i;
+        }
+        if (len < min) return null;
+        int near = edge + sign, far = edge + sign * len;
+        int lowAlong = Math.Min(near, far);
+        var rect = alongX ? new Rect(lowAlong, across - half, len, RoadWidth) : new Rect(across - half, lowAlong, RoadWidth, len);
+        return new Arm(rect, alongX, sign, len, across, edge, cLo, cHi);
     }
 
     // ---- the civic site ----
@@ -178,23 +236,24 @@ public static class LayoutPlanner
 
     // ---- lots ----
 
-    private static void PlaceLots(LandMap map, TownLayout layout, List<Arm> arms)
+    private static void PlaceLots(LandMap map, TownLayout layout, List<Arm> arms, int armNo, int most, IReadOnlyList<Rect>? keepOff = null)
     {
         var sq = layout.Square;
-        int armNo = 0;
         foreach (var arm in arms)
         {
             foreach (int side in new[] { -1, 1 })
             {
                 int cursor = 1, pick = 0;
-                while (layout.Lots.Count < MaxLots)
+                while (layout.Lots.Count < most)
                 {
                     var (w, d) = LotDims[pick % LotDims.Length];
                     if (cursor + w - 1 > arm.Length) break;
                     var area = LotRect(arm, side, cursor, w, d);
                     var fit = map.Fit(area.X, area.Z, area.Width, area.Depth);
                     bool free = fit.Usable(MaxRange) && !area.Overlaps(sq) && !(layout.Civic is { } c && area.Overlaps(c, 1))
-                                && !layout.Lots.Any(l => l.Area.Overlaps(area, 1));
+                                && !layout.Lots.Any(l => l.Area.Overlaps(area, 1))
+                                && !layout.RoadArms.Any(a => a.Overlaps(area))
+                                && keepOff?.Any(k => k.Overlaps(area, 1)) != true;
                     if (free)
                     {
                         layout.Lots.Add(new Lot

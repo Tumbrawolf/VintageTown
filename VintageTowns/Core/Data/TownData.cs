@@ -154,6 +154,10 @@ public class TownData
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
 
+    /// <summary>The potter's pit kiln holes (decision 521).</summary>
+    [ProtoMember(42)]
+    public List<BlockCoord> Kilns { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

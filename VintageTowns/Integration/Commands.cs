@@ -595,7 +595,7 @@ public static class Commands
             .EndSubCommand()
 
             .BeginSubCommand("stake")
-                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'food' the food building over it, 'shed' the storage shed, 'finds' what scouts and prospectors have learned, 'water' to fill the block you look at (nowater clears), 'info' says where, 'remove' takes them up")
+                .WithDescription("Staking out a building: 'set' stakes the longhouse on the civic site, 'hut' a hut on a free lot, 'cellar' the town cellar, 'food' the food building over it, 'shed' the storage shed, 'workshop' the potter's workshop, 'finds' what scouts and prospectors have learned, 'water' to fill the block you look at (nowater clears), 'info' says where, 'remove' takes them up")
                 .WithArgs(parsers.Word("town"), parsers.Word("what"))
                 .HandleWith(args => WithTown(args, town =>
                 {
@@ -607,6 +607,7 @@ public static class Commands
                         "hut" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Hut),
                         "shed" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Shed),
                         "food" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Food),
+                        "workshop" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Workshop),
                         "repair" => mod.SiteWork?.CheckRepairs(town, now: true) ?? "Not ready.",
                         "tidy" => $"Tidied {town.Name}'s chests: {ChestSorter.SortAll(mod.ServerApi!.World, town)} item(s) moved.",
                         "water" or "nowater" => WaterWork.Pick(mod.ServerApi!.World.BlockAccessor, town, args.Caller.Player?.CurrentBlockSelection?.Position,

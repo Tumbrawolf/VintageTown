@@ -43,7 +43,8 @@ public static class AreaPlanner
     /// <see cref="MaxGap"/> of <paramref name="plan"/>, the town's square, roads and lots (all that is taken, if not said).
     /// </summary>
     public static List<PlannedArea> Plan(LandMap map, (int x, int z) centre, IReadOnlyList<Rect> taken, IReadOnlyDictionary<string, int> have,
-        int people, IReadOnlyList<(int x, int z)>? refused = null, IReadOnlyList<Rect>? plan = null, int marked = 0)
+        int people, IReadOnlyList<(int x, int z)>? refused = null, IReadOnlyList<Rect>? plan = null, int marked = 0,
+        IReadOnlyDictionary<string, IReadOnlyList<Rect>>? slots = null)
     {
         var near = plan ?? taken;
         var used = taken.ToList();
@@ -51,7 +52,8 @@ public static class AreaPlanner
         foreach (var job in Planned)
             for (int n = have.GetValueOrDefault(job); n < Quota(job, people, marked); n++)
             {
-                if (Best(map, job, centre, near, used, refused) is not { } found) break;
+                var found = slots == null ? Best(map, job, centre, near, used, refused) : InYards(map, job, slots[job], used, refused);
+                if (found == null) break;
                 result.Add(found);
                 used.Add(found.Area);
             }
@@ -88,6 +90,26 @@ public static class AreaPlanner
                 if (score < bestScore) { bestScore = score; best = new PlannedArea(job, area, fit.Level); }
             }
         return best;
+    }
+
+    /// <summary>
+    /// The first of the town's planned yards that will do (decision 522): level ones first, then rougher ones. Nothing is put
+    /// anywhere but a yard.
+    /// </summary>
+    public static PlannedArea? InYards(LandMap map, string job, IReadOnlyList<Rect> yards, IReadOnlyList<Rect> used, IReadOnlyList<(int x, int z)>? refused = null)
+    {
+        for (int rough = job == WorkAreas.Farm ? 1 : 2; rough <= 3; rough++)
+            foreach (var area in yards)
+            {
+                if (used.Any(u => u.Overlaps(area, 2)) || refused?.Any(r => area.Contains(r.x, r.z)) == true) continue;
+                if (area.X < map.MinX || area.Z < map.MinZ || area.MaxX > map.MaxX || area.MaxZ > map.MaxZ) continue;
+                var fit = map.Fit(area.X, area.Z, area.Width, area.Depth);
+                if (!fit.AllKnown || fit.Built > 0 || fit.Ruins > 0 || fit.Wet > 0 || fit.Filled > 0 || fit.Range > rough || !AllSoil(map, area)) continue;
+                if (job != WorkAreas.Forestry && fit.Trees > 0) continue;
+                if (job == WorkAreas.Digging && Water(map, area, 3)) continue;
+                return new PlannedArea(job, area, fit.Level);
+            }
+        return null;
     }
 
     private static bool AllSoil(LandMap map, Rect r)

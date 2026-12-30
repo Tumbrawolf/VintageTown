@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
@@ -25,9 +26,65 @@ public class AreaWork
 
     private static Rect RectOf(RectData r) => new(r.X, r.Z, r.Width, r.Depth);
 
+    private readonly Dictionary<string, long> streetTried = new();
+
+    /// <summary>A town planned with only its main road gets the other streets (decision 523), round what already stands.</summary>
+    private void AddStreets(TownData town)
+    {
+        var data = town.Layout!;
+        long now = api.World.ElapsedMilliseconds;
+        if (data.Streets || streetTried.TryGetValue(town.Id, out var last) && now - last < RetryMs) return;
+        streetTried[town.Id] = now;
+        var layout = TownLayout.FromData(data);
+        var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
+        keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
+        foreach (var job in WorkAreas.AllJobs)
+            keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
+        if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
+        var map = new LandMap(town.Center.X, town.Center.Z, Radius);
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        int added = LayoutPlanner.AddStreets(map, layout, keepOff);
+        if (added == 0) return;   // tried again later: land not loaded yet looks like no room
+        layout.Streets = true;
+        town.Layout = layout.ToData(data.PlannedTotalDays);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The town has planned {added} more street(s) off its main road.");
+        api.Logger.Notification("[VintageTowns] {0}: planned {1} more street(s)", town.Name, added);
+        onChanged(town);
+    }
+
+    /// <summary>Ground nobody has worked yet: no tilled soil in a field, no digging in a pit. Unloaded ground counts as worked.</summary>
+    private bool Untouched(WorkArea a)
+    {
+        var ba = api.World.BlockAccessor;
+        int ground = a.CornerA.Y - 1;
+        // A fence round it means the town has started on it
+        for (int x = a.MinX - PitPlan.FenceOut; x <= a.MaxX + PitPlan.FenceOut; x++)
+        {
+            var side = new BlockPos(x, ground + 1, a.MinZ - PitPlan.FenceOut);
+            if (ba.GetBlock(side).Code?.Path.Contains("fence") == true || ba.GetBlock(side.DownCopy()).Code?.Path.Contains("fence") == true) return false;
+        }
+        for (int x = a.MinX; x <= a.MaxX; x++)
+            for (int z = a.MinZ; z <= a.MaxZ; z++)
+            {
+                if (ba.GetChunkAtBlockPos(new BlockPos(x, ground, z)) == null) return false;
+                if (a.Job == WorkAreas.Digging)
+                {
+                    int top = ba.GetRainMapHeightAt(x, z);
+                    // Dug ground is low, or bare soil where the turf was
+                    if (top < ground - 2 || ba.GetBlock(new BlockPos(x, top, z)).Code?.Path.EndsWith("-none") == true) return false;
+                }
+                else
+                    for (int y = ground - 2; y <= ground + 2; y++)
+                        if (ba.GetBlock(new BlockPos(x, y, z)) is Vintagestory.GameContent.BlockFarmland) return false;
+            }
+        return true;
+    }
+
     public void Run(TownData town)
     {
-        if (town.Layout is not { Valid: true } data) return;
+        if (town.Layout is not { Valid: true }) return;
+        AddStreets(town);
+        var data = town.Layout;
         int people = town.Npcs.Count;
         var layout = TownLayout.FromData(data);
         var plan = new List<Rect> { layout.Square };
@@ -35,19 +92,25 @@ public class AreaWork
         plan.AddRange(layout.Lots.Select(l => l.Area));
         if (layout.Civic is { } civic) plan.Add(civic);
 
+        var yards = Districts.For(layout);
+        bool InAYard(WorkArea a) => yards[a.Job].Any(y => y.X == a.MinX && y.Z == a.MinZ && y.Width == a.Width && y.Depth == a.Depth);
         // An area of the town's own that lies away from the plan is given up and picked again
         var far = AreaPlanner.Planned.SelectMany(j => WorkAreas.Pair(town.Markers, j).areas)
-            .Where(a => a.Planned && AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan) > AreaPlanner.MaxGap).ToList();
+            .Where(a => a.Planned && !InAYard(a) && AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan) > AreaPlanner.MaxGap).ToList();
         foreach (var a in far) town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
         if (far.Count > 0) onChanged(town);
         var have = AreaPlanner.Planned.ToDictionary(j => j, j => town.Markers.Where(m => m.Planned && m.Job == j).Select(m => m.Area).Distinct().Count());
         int marked = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Where(a => !a.Planned).Sum(a => a.Width * a.Depth);
-        if (AreaPlanner.Planned.All(j => have[j] >= AreaPlanner.Quota(j, people, marked))) return;
+        // Fields and pits set aside but not yet started move into their yards (decision 522)
+        var stray = new[] { WorkAreas.Farm, WorkAreas.Digging }.SelectMany(j => WorkAreas.Pair(town.Markers, j).areas)
+            .Where(a => a.Planned && !InAYard(a) && Untouched(a)).ToList();
+        if (stray.Count == 0 && AreaPlanner.Planned.All(j => have[j] >= AreaPlanner.Quota(j, people, marked))) return;
         long now = api.World.ElapsedMilliseconds;
         if (looked.TryGetValue(town.Id, out var last) && last.people == people && now - last.at < RetryMs) return;
         looked[town.Id] = (now, people);
 
         var taken = plan.ToList();
+        taken.Add(Districts.KilnYard(layout));
         taken.AddRange(town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)));
         // Old pits are not ground for anything new, marked or not
         taken.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX, p.MinZ, p.MaxX - p.MinX + 1, p.MaxZ - p.MinZ + 1)));
@@ -56,7 +119,17 @@ public class AreaWork
 
         var map = new LandMap(town.Center.X, town.Center.Z, Radius);
         map.Build(new GameLandSource(api.World.BlockAccessor));
-        var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, town.Refused.Select(r => (r.X, r.Z)).ToList(), plan, marked);
+        var refused = town.Refused.Select(r => (r.X, r.Z)).ToList();
+        foreach (var a in stray)
+        {
+            // Only when there is a yard to go to, or the town would be left with none
+            if (AreaPlanner.InYards(map, a.Job, yards[a.Job], taken, refused) == null) continue;
+            town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
+            taken.Remove(new Rect(a.MinX, a.MinZ, a.Width, a.Depth));
+            have[a.Job]--;
+            onChanged(town);
+        }
+        var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, refused, plan, marked, yards);
         foreach (var area in found)
         {
             int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;

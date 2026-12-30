@@ -44,7 +44,7 @@ public class GameWalkWorld : IWalkWorld
         // Liquids: water can be waded, anything else (lava) hurts
         if (block.IsLiquid())
             return path.Contains("lava") ? Cell.Hazard : Cell.Water;
-        if (path.Contains("fire") || path.Contains("lava")) return Cell.Hazard;
+        if (path.Contains("fire") || path.Contains("lava") || path == "pitkiln") return Cell.Hazard;
 
         if (block.Climbable) return Cell.Ladder;
 

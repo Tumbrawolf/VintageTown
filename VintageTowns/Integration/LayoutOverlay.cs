@@ -12,7 +12,7 @@ namespace VintageTowns.Integration;
 /// </summary>
 public class LayoutOverlay
 {
-    private const int FirstSlot = 4800, MaxBoxes = 40;
+    private const int FirstSlot = 4800, MaxBoxes = 60;
     private readonly ICoreServerAPI api;
     private readonly Dictionary<string, int> shown = new();
 

@@ -45,13 +45,15 @@ public static class Recipes
         new("bow", "Crude bow", "item:game:bow-crude", 1, new[] { Ingredient.Of(18, "game:cattailtops"), Ingredient.Of(3, "game:stick") }),
         new("arrows", "Flint arrows", "item:game:arrow-crude", 4, new[] { Ingredient.Of(4, "game:flint"), Ingredient.Of(4, "game:stick") }),
         new("trap", "Basket trap", "block:game:baskettrap-reed", 1, new[] { Ingredient.Of(24, "game:cattailtops"), Ingredient.Of(1, "game:stick") }),
-        // Shaped and fired; the town has no kiln to be seen yet, so the fuel is used with the clay (decision 515)
-        new("jug-blue", "Clay jug", "block:game:jug-blue-fired", 1, new[] { Ingredient.Of(6, "game:clay-blue"), Ingredient.Of(2, "game:stick"), Ingredient.Of(4, "game:drygrass") }),
-        new("vessel-blue", "Storage vessel", "block:game:storagevessel-blue-fired", 1, new[] { Ingredient.Of(20, "game:clay-blue"), Ingredient.Of(4, "game:stick"), Ingredient.Of(8, "game:drygrass") }, Type: "normal"),
-        new("jug-red", "Clay jug", "block:game:jug-red-fired", 1, new[] { Ingredient.Of(6, "game:clay-red"), Ingredient.Of(2, "game:stick"), Ingredient.Of(4, "game:drygrass") }),
-        new("vessel-red", "Storage vessel", "block:game:storagevessel-red-fired", 1, new[] { Ingredient.Of(20, "game:clay-red"), Ingredient.Of(4, "game:stick"), Ingredient.Of(8, "game:drygrass") }, Type: "normal"),
-        new("jug-fire", "Clay jug", "block:game:jug-fire-fired", 1, new[] { Ingredient.Of(6, "game:clay-fire"), Ingredient.Of(2, "game:stick"), Ingredient.Of(4, "game:drygrass") }),
-        new("vessel-fire", "Storage vessel", "block:game:storagevessel-fire-fired", 1, new[] { Ingredient.Of(20, "game:clay-fire"), Ingredient.Of(4, "game:stick"), Ingredient.Of(8, "game:drygrass") }, Type: "normal"),
+        // Shaped here, fired in a pit kiln (decision 521)
+        new("jug-blue", "Raw clay jug", "block:game:jug-blue-raw", 1, new[] { Ingredient.Of(6, "game:clay-blue") }),
+        new("vessel-blue", "Raw storage vessel", "block:game:storagevessel-blue-raw", 1, new[] { Ingredient.Of(20, "game:clay-blue") }),
+        new("jug-red", "Raw clay jug", "block:game:jug-red-raw", 1, new[] { Ingredient.Of(6, "game:clay-red") }),
+        new("vessel-red", "Raw storage vessel", "block:game:storagevessel-red-raw", 1, new[] { Ingredient.Of(20, "game:clay-red") }),
+        new("jug-fire", "Raw clay jug", "block:game:jug-fire-raw", 1, new[] { Ingredient.Of(6, "game:clay-fire") }),
+        new("vessel-fire", "Raw storage vessel", "block:game:storagevessel-fire-raw", 1, new[] { Ingredient.Of(20, "game:clay-fire") }),
+        // Split with an axe: one log makes four
+        new("firewood", "Firewood", "item:game:firewood", 4, new[] { Ingredient.Of(1, "game:log-placed-*-ud") }, Tool: "axe"),
         new("axe", "Flint axe", "item:game:axe-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
         new("knife", "Flint knife", "item:game:knife-generic-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
         new("shovel", "Flint shovel", "item:game:shovel-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),

@@ -54,6 +54,8 @@ public class TownLayout
     public int CivicLevel, CivicLevelCost;
     public List<Lot> Lots { get; } = new();
     public List<string> Notes { get; } = new();
+    /// <summary>The streets off the main road are planned (decision 523).</summary>
+    public bool Streets = true;
 
     static RectData ToData(Rect r) => new() { X = r.X, Z = r.Z, Width = r.Width, Depth = r.Depth };
     static Rect FromData(RectData r) => new(r.X, r.Z, r.Width, r.Depth);
@@ -64,7 +66,7 @@ public class TownLayout
         {
             Valid = Valid, Square = ToData(Square), SquareLevel = SquareLevel, SquareClean = SquareClean, RoadAlongX = RoadAlongX,
             HasCivic = Civic != null, Civic = Civic is { } c ? ToData(c) : new(), CivicFaces = (int)CivicFaces,
-            CivicLevel = CivicLevel, CivicLevelCost = CivicLevelCost, PlannedTotalDays = totalDays,
+            CivicLevel = CivicLevel, CivicLevelCost = CivicLevelCost, PlannedTotalDays = totalDays, Streets = Streets,
         };
         foreach (var a in RoadArms) d.Arms.Add(ToData(a));
         d.ArmLow.AddRange(ArmLow); d.ArmHigh.AddRange(ArmHigh);
@@ -78,7 +80,7 @@ public class TownLayout
     {
         var t = new TownLayout
         {
-            Valid = d.Valid, Square = FromData(d.Square), SquareLevel = d.SquareLevel, SquareClean = d.SquareClean, RoadAlongX = d.RoadAlongX,
+            Valid = d.Valid, Streets = d.Streets, Square = FromData(d.Square), SquareLevel = d.SquareLevel, SquareClean = d.SquareClean, RoadAlongX = d.RoadAlongX,
             Civic = d.HasCivic ? FromData(d.Civic) : null, CivicFaces = (Facing)d.CivicFaces, CivicLevel = d.CivicLevel, CivicLevelCost = d.CivicLevelCost,
         };
         foreach (var a in d.Arms) t.RoadArms.Add(FromData(a));

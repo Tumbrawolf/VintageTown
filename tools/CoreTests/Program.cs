@@ -414,7 +414,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     }
     static bool NoOverlap(TownLayout t)
     {
-        var all = new List<Rect> { t.Square }; all.AddRange(t.RoadArms); if (t.Civic is { } c) all.Add(c); all.AddRange(t.Lots.Select(l => l.Area));
+        if (t.RoadArms.Any(a => a.Overlaps(t.Square) || t.Lots.Any(l => l.Area.Overlaps(a)) || t.Civic is { } k && k.Overlaps(a))) return false;   // streets may cross each other
+        var all = new List<Rect> { t.Square }; if (t.Civic is { } c) all.Add(c); all.AddRange(t.Lots.Select(l => l.Area));
         for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++) if (all[i].Overlaps(all[j])) return false;
         return true;
     }
@@ -423,15 +424,26 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var plan = LayoutPlanner.Plan(flatMap, 0, 0);
     Check("flat land: a layout is planned", plan.Valid);
     Check("the square is 25 by 25 and centred on the town", plan.Square.Width == 25 && plan.Square.Depth == 25 && Math.Abs(plan.Square.MidX) <= 2 && Math.Abs(plan.Square.MidZ) <= 2 && plan.SquareClean);
-    Check("the main road runs east to west with two arms", plan.RoadAlongX && plan.RoadArms.Count == 2);
-    Check("each arm is 7 wide and long", plan.RoadArms.All(a => a.Depth == 7 && a.Width >= 30));
+    Check("the main road runs east to west with two arms", plan.RoadAlongX && plan.RoadArms.Count(a => a.Depth == 7 && (a.X == plan.Square.MaxX + 1 || a.MaxX == plan.Square.X - 1)) == 2);
+    Check("streets leave the square the other two ways too", plan.RoadArms.Any(a => a.Width == 7 && a.MaxZ == plan.Square.Z - 1) || plan.RoadArms.Any(a => a.Width == 7 && a.Z == plan.Square.MaxZ + 1));
+    Check("streets fork off the main road", plan.RoadArms.Count >= 5);
+    Check("each street is 7 wide and long enough", plan.RoadArms.All(a => Math.Min(a.Width, a.Depth) == 7 && Math.Max(a.Width, a.Depth) >= 18));
     Check("the arms meet the square's sides", plan.RoadArms.Any(a => a.X == plan.Square.MaxX + 1) && plan.RoadArms.Any(a => a.MaxX == plan.Square.X - 1));
     Check("there is a civic site beside the square, not in it", plan.Civic is { } cv && !cv.Overlaps(plan.Square) && cv.Width == 20 && cv.Depth == 24);
     Check("lots are planned on both sides of the road", plan.Lots.Count >= 8 && plan.Lots.Any(l => l.Faces == Facing.South) && plan.Lots.Any(l => l.Faces == Facing.North));
+    var realYards = VintageTowns.Core.Layout.Districts.For(plan);
+    Check("on a planned town there is room for every field and pit, off the streets and lots", realYards[VintageTowns.Core.WorkAreas.Farm].Count >= 6 && realYards[VintageTowns.Core.WorkAreas.Digging].Count >= 3
+        && realYards[VintageTowns.Core.WorkAreas.Farm].Concat(realYards[VintageTowns.Core.WorkAreas.Digging]).Append(VintageTowns.Core.Layout.Districts.KilnYard(plan)).All(r => !plan.RoadArms.Any(a => a.Overlaps(r)) && !plan.Lots.Any(x => x.Area.Overlaps(r))));
     Check("all three lot sizes are used", plan.Lots.Select(l => l.Size).Distinct().Count() == 3);
     Check("nothing overlaps: square, road, civic site, lots", NoOverlap(plan));
-    Check("every lot faces the road it stands beside", plan.Lots.All(l => l.Faces == Facing.South ? l.Area.MaxZ < plan.RoadArms[0].Z : l.Area.Z > plan.RoadArms[0].MaxZ));
-    Check("lot sizes are the decided ones", plan.Lots.All(l => l.Size switch { LotSize.Small => l.Area.Width == 8 && l.Area.Depth == 10, LotSize.Medium => l.Area.Width == 12 && l.Area.Depth == 14, _ => l.Area.Width == 16 && l.Area.Depth == 20 }));
+    Check("every lot faces a street right beside it", plan.Lots.All(l => plan.RoadArms.Any(a => l.Faces switch
+    {
+        Facing.South => a.Z - l.Area.MaxZ is > 0 and <= 3 && a.X <= l.Area.MaxX && a.MaxX >= l.Area.X,
+        Facing.North => l.Area.Z - a.MaxZ is > 0 and <= 3 && a.X <= l.Area.MaxX && a.MaxX >= l.Area.X,
+        Facing.East => a.X - l.Area.MaxX is > 0 and <= 3 && a.Z <= l.Area.MaxZ && a.MaxZ >= l.Area.Z,
+        _ => l.Area.X - a.MaxX is > 0 and <= 3 && a.Z <= l.Area.MaxZ && a.MaxZ >= l.Area.Z,
+    })));
+    Check("lot sizes are the decided ones", plan.Lots.All(l => (Math.Min(l.Area.Width, l.Area.Depth), Math.Max(l.Area.Width, l.Area.Depth)) == l.Size switch { LotSize.Small => (8, 10), LotSize.Medium => (12, 14), _ => (16, 20) }));
 
     // saved with the town and read back whole
     var loaded = new TownData { Id = "t", Layout = plan.ToData(12.5) };
@@ -462,8 +474,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
 
     var lakeMap = Flat(l => { for (int x = 25; x <= 50; x++) for (int z = -30; z <= 30; z++) l.SetWater(x, z, 97, 3); });
     var lake = LayoutPlanner.Plan(lakeMap, 0, 0);
-    Check("a lake across the road stops that arm short of the water", lake.Valid && lake.RoadArms.All(a => a.MaxX < 25 - 0 || a.X < 0) && NoOverlap(lake));
-    Check("no lot is planned in the water", lake.Lots.All(l => !(l.Area.MaxX >= 25 && l.Area.X <= 50)));
+    Check("a lake across the road stops that arm short of the water", lake.Valid && !lake.RoadArms.Any(a => a.Overlaps(new Rect(25, -30, 26, 61))) && NoOverlap(lake));
+    Check("no lot is planned in the water", !lake.Lots.Any(l => l.Area.Overlaps(new Rect(25, -30, 26, 61))));
 
     var hillMap = Flat(l => { for (int x = 20; x <= 60; x++) for (int z = -20; z <= 20; z++) l.Set(x, z, 100 + Math.Min(6, (x - 18) / 3)); });
     var hill = LayoutPlanner.Plan(hillMap, 0, 0);
@@ -990,6 +1002,16 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     clayers.Npcs.Add(new NpcData { Id = "d1", Name = "a", Job = Jobs.Digger });
     clayers.Npcs.Add(new NpcData { Id = "d2", Name = "b", Job = Jobs.Digger });
     Check("the second digger puts clay first, the first does not", Pottery.PutsClayFirst(clayers, clayers.Npcs[1]) && !Pottery.PutsClayFirst(clayers, clayers.Npcs[0]));
+    Check("a kiln of jugs waits until it is full", Pottery.NextLoad(0, 2, 6, 0, true) == null && Pottery.NextLoad(0, 4, 6, 0, true)!.Inputs[0].Quantity == 4);
+    Check("a part load is fired when no more jugs can be shaped", Pottery.NextLoad(0, 2, 6, 0, false)!.Inputs[0].Quantity == 2);
+    Check("a kiln takes one vessel and more firewood", Pottery.NextLoad(8, 0, 0, 1, false) is { } pot && pot.Inputs[0].Quantity == 1 && pot.Inputs[3].Quantity == Pottery.VesselFirewood);
+    var planned = new VintageTowns.Core.Layout.TownLayout { Valid = true, Square = new VintageTowns.Core.Layout.Rect(0, 0, 25, 25), RoadAlongX = true, Civic = new VintageTowns.Core.Layout.Rect(0, 30, 20, 24) };
+    var yards = VintageTowns.Core.Layout.Districts.For(planned);
+    var kilnYard = VintageTowns.Core.Layout.Districts.KilnYard(planned);
+    Check("pits and kilns lie across the road from the longhouse, fields on its side", kilnYard.MaxZ < 12 && yards[WorkAreas.Digging].All(r => r.MaxZ < 12) && yards[WorkAreas.Farm].All(r => r.Z > 12));
+    var every = yards[WorkAreas.Farm].Concat(yards[WorkAreas.Digging]).Append(kilnYard).ToList();
+    Check("no two yards overlap", !every.Where((a, i) => every.Skip(i + 1).Any(b => a.Overlaps(b))).Any());
+    Check("no field lies on the longhouse site", !yards[WorkAreas.Farm].Any(r => r.Overlaps(planned.Civic!.Value)));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

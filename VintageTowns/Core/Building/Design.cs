@@ -18,7 +18,10 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
     /// <summary>A shed for general goods (decision 429): a hut's outline, no beds.</summary>
     public static readonly Design Shed = new("shed", "storage shed", 7, 7, 1, System.Array.Empty<int>());
 
-    public static Design Of(string key) => key == Hut.Key ? Hut : key == Food.Key ? Food : key == Shed.Key ? Shed : Longhouse;
+    /// <summary>The potter's workshop (decision 520): a hut's outline, no beds. Its pit kilns are dug beside it.</summary>
+    public static readonly Design Workshop = new("workshop", "potter's workshop", 7, 7, 1, System.Array.Empty<int>());
+
+    public static Design Of(string key) => key == Workshop.Key ? Workshop : key == Hut.Key ? Hut : key == Food.Key ? Food : key == Shed.Key ? Shed : Longhouse;
 
     /// <summary>A bed against each long side at every place along.</summary>
     public int Beds => BedsAlong.Length * 2;

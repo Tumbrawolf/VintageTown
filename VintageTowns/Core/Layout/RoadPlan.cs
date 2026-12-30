@@ -33,6 +33,8 @@ public static class RoadPlan
             int low = midAcross - paved / 2, high = low + paved - 1;
             var armRows = new List<RoadRow>();
             int from = along ? arm.X : arm.Z, to = along ? arm.MaxX : arm.MaxZ;
+            int middle = along ? sq.MidX : sq.MidZ;
+            int near = Math.Abs(from - middle) <= Math.Abs(to - middle) ? from : to;
             for (int a = from; a <= to; a++)
             {
                 var cells = new List<(int x, int z)>();
@@ -42,7 +44,7 @@ public static class RoadPlan
                     if (!sq.Contains(cell.Item1, cell.Item2)) cells.Add(cell);   // the square stays unpaved for now
                 }
                 if (cells.Count == 0) continue;
-                int dist = along ? Math.Max(Math.Max(sq.X - a, a - sq.MaxX), 0) : Math.Max(Math.Max(sq.Z - a, a - sq.MaxZ), 0);
+                int dist = Math.Abs(a - near) + 1;
                 armRows.Add(new RoadRow(armIndex, dist, cells));
             }
             rows.AddRange(armRows.OrderBy(r => r.FromSquare));
