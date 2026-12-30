@@ -35,6 +35,11 @@ public class DayPlan
 /// </summary>
 public static class Helping
 {
+    /// <summary>With this many days of food in store, the builder cuts grass for a waiting roof rather than gathering food (decision 551).</summary>
+    public const double ThatchFoodDays = 2;
+
+    public static bool KeepThatching(double foodDays, bool roofWaitsOnGrass) => roofWaitsOnGrass && foodDays >= ThatchFoodDays;
+
     /// <summary>From this urgency the planner pulls extra people onto a project, up to half the town.</summary>
     public const double DragUrgency = 0.8;
 

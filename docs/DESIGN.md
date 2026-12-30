@@ -1014,3 +1014,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 548 | A town with no plot left for a hut, shed or workshop plans more: along the roads it has, and failing that along a new street off one of them. This also works for towns planned before. |
 | 549 | When flat plots are short (fewer than eight, or a town has run out), plots on a slope are terraced: up to six blocks of rise, only soil cut, no more than sixty blocks filled. |
 | 550 | Roads and streets carry on across water up to sixteen wide where there is dry road beyond. A log deck three wide is laid out from the bank a row at a time, once the town has logs, and nothing is staked on the far side until it is there. |
+| 551 | While the town holds at least two days of food, a builder whose roof or beds wait on grass keeps cutting it instead of joining the food gathering. Grass cut by others is taken to storage once there is enough for a few pieces. |

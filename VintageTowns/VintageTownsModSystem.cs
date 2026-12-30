@@ -283,6 +283,10 @@ public class VintageTownsModSystem : ModSystem
             Stalled(town, $"the {site.Building} has not moved for a day (floor {floor.Count}, walls {walls.Count}, doors {doors.Count}, roof {roof.Count}, beds {beds.Count} still to do)");
     }
 
+    /// <summary>Whether this is a builder who is to keep cutting grass for the roof, food day or not (decision 551).</summary>
+    public bool Roofer(Core.Data.TownData town, Core.Data.NpcData npc) =>
+        SiteWork?.IsBuilder(town, npc) == true && Core.Planning.Helping.KeepThatching(town.FoodDaysNow, SiteNeedsGrass(town));
+
     /// <summary>Whether a standing shell waits for more thatch or dry grass than the town has, for its roof or beds.</summary>
     public bool SiteNeedsGrass(Core.Data.TownData town)
     {

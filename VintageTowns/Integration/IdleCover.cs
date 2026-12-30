@@ -44,7 +44,9 @@ public class IdleCover
         e.Tried.Add(currentJob);
         e.Tried.Add(npc.Job);
 
-        string next = Candidates(town).FirstOrDefault(j => !e.Tried.Contains(j) && canDo(j)) ?? "";
+        var order = Candidates(town);
+        if (mod.Roofer(town, npc)) order.Insert(0, Jobs.Gatherer);   // the builder's own roof comes before other help (decision 551)
+        string next = order.FirstOrDefault(j => !e.Tried.Contains(j) && canDo(j)) ?? "";
         e.Job = next;
         e.Until = now + (next == "" ? WaitMs : CoverMs);
         mod.Reservations.ReleaseAll(npc.Id);

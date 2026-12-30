@@ -118,7 +118,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool chestDue = ChestMaker.StoreShort(world, town) && (town.FoodDaysNow >= 1 || ChestMaker.NoRoom(world, town));
         bool errand = (noTool || chestDue) && !tp.Carry.All(s => !s.Empty)
             && mod.Reservations.TryReserve($"errand:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000);
-        if (errand) foodFirst = false;
+        // A builder with a roof waiting keeps thatching while there is food enough in store (decision 551)
+        bool builds = mod.SiteWork?.IsBuilder(town, npc) == true, roofer = mod.Roofer(town, npc);
+        if (errand || roofer) foodFirst = false;
         onErrand = errand;
         if (deliverNext && tp.Carry.Any(s => !s.Empty))
         {
@@ -143,7 +145,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool reedRun = reeds && mod.Reservations.TryReserve($"reeds:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
         // A roof or beds waiting on grass: the idle builder and one gatherer keep at cutting it, food apart (decision 546)
         bool thatching = !errand && !foodFirst && mod.SiteNeedsGrass(town)
-            && (npc.Job == Jobs.Builder || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000));
+            && (builds || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000));
         bool other = !foodFirst && !reedRun && !thatching;
         if (other && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (other && PlanChest(town, tp, from) is { } placing) return placing;
@@ -168,6 +170,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
             wanted1st = t => t.Kind == GatherKind.Tule || t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wanted1st);
 
+        // Someone else's cuttings go to storage once there is enough for a few pieces of roof, where the builder can get at them
+        if (thatching && !builds && goal != null
+            && tp.Carry.Where(s => s.Itemstack?.Collectible?.Code?.Path is "drygrass" or "thatch").Sum(s => s.StackSize) >= 16)
+        {
+            mod.Gathering.Release(goal, npc.Id);
+            goal = null;
+        }
+
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty && TownStorage.FindNearestWithRoomFor(world, town, from, s) != null)
             ?? tp.Carry.FirstOrDefault(s => !s.Empty);
         // A town with nowhere to store much keeps its makings in the bag until it has a chest
@@ -180,7 +190,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             return Doing($"bringing what it gathered to storage at {target}", true);
         }
         // What is needed and not to hand is gone for further off, where it has been noted (decision 539)
-        bool foodDay = !errand && mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;
+        bool foodDay = !errand && !roofer && mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;
         SupplyKind[]? lacking =
             sticksLacking && !(goal?.Kind is GatherKind.Branch or GatherKind.Item) ? new[] { SupplyKind.Branches, SupplyKind.Sticks }
             : reedRun && goal?.Kind != GatherKind.Reeds ? new[] { SupplyKind.Reeds }

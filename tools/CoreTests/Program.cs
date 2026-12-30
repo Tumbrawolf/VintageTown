@@ -1115,6 +1115,9 @@ Check("bridge: the way to a lot beyond the river crosses it", farLot != null && 
 var nearLot = bridged.Lots.First(l => l.Area.MaxX < 24);
 Check("bridge: the way to a lot on this side does not", !RoadPlan.Way(bridged, nearLot).Any(c => c.x >= 24 && c.x <= 31));
 
+Check("roofing: the builder thatches while there is food enough", VintageTowns.Core.Planning.Helping.KeepThatching(2.3, true));
+Check("roofing: food comes first when it is short", !VintageTowns.Core.Planning.Helping.KeepThatching(1.9, true) && !VintageTowns.Core.Planning.Helping.KeepThatching(9, false));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
