@@ -202,10 +202,11 @@ public class AiTaskTownHunter : AiTaskTownBase
         }
 
         if (!hungry || town.Traps.Count >= Hunting.Traps || now < noSpotUntilMs || !baitHeld && baitAt == null) return null;
+        // Somewhere to put it is looked for before anything is fetched, or trap and bait go out of storage and straight back
+        if (HunterWork.TrapSpot(world, town) is not { } spot) { noSpotUntilMs = now + LeftMs; return null; }
         if (!bag.Any(s => HunterWork.IsTrap(s.Itemstack)))
             return TownStorage.FindNearest(world, town, entity.Pos.XYZ, HunterWork.IsTrap) is { } shelf ? FetchKit(shelf.storage, "a basket trap") : null;
         if (!baitHeld) return FetchKit(baitAt!.Value, "bait for a trap");
-        if (HunterWork.TrapSpot(world, town) is not { } spot) { noSpotUntilMs = now + LeftMs; return null; }
         step = Step.SetTrap;
         trapAt = spot;
         target = new BlockCoord(spot.X, spot.Y, spot.Z);

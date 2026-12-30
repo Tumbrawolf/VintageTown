@@ -196,6 +196,12 @@ public static partial class DevTest
         var temperature = ba.GetClimateAt(new BlockPos(town.Center.X, town.Center.Y, town.Center.Z), EnumGetClimateMode.NowValues)?.Temperature ?? 0f;
         api.Logger.Notification(Soak + "larder day {0}: {1:0.0} days for one person stored ({2}), {3:0.0} in bags, {4:0.0} in bed chests; hunger average {5:0.00}, worst {6:0.00}, {7} hungry; {8:0.0} degrees",
             day, Worth(stores), string.Join(", ", kinds.Take(10).Select(k => $"{k.Key} {k.days:0.0}")), bags, beds, hunger.Average(), hunger.Max(), hunger.Count(h => h >= 0.6), temperature);
+
+        // What there is to hunt: without a player the game may put no animals out at all
+        var creatures = api.World.GetEntitiesAround(new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), Core.Hunting.Range, 40,
+                e => e.Alive && e is EntityAgent && e is not EntityTownsperson)
+            .GroupBy(e => e.Code.Path.Split('-')[0]).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}").ToList();
+        api.Logger.Notification(Soak + "animals day {0}: {1}", day, creatures.Count == 0 ? "none" : string.Join(", ", creatures));
     }
 
     private static void Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,
