@@ -982,3 +982,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 516 | Diggers camp at clay the scouts have seen (user request) when the potter is short of it and no road work waits: surface clay only, dug from beside, so no pit is left to trap anyone. |
 | 517 | Townspeople take a spare root each time they cut cattails or papyrus, up to 32 in store (user request): the game gives only one root per plant, so this is the town's own rule. |
 | 518 | An old dig pit at least five a side can become a cattail bed (user request), one per town, once the town can carry water: farmers pour a source into each block of its floor inside a walkway, gatherers plant roots there, and the pit is a gathering area. |
+| 519 | With two or more diggers, all but the first camp for clay even while road work waits (user request). |

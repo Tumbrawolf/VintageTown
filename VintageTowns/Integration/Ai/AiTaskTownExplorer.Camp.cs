@@ -42,9 +42,11 @@ public partial class AiTaskTownExplorer
         if (kind == Exploration.TimberSite && town.FoodDaysNow < FoodDaysToPack) return null;   // nothing to eat out there but what is packed
         if (kind == Exploration.ClaySite)
         {
-            // Only for a potter who is short, with a shovel to dig it, and no road work waiting on the diggers
+            // Only for a potter who is short, with a shovel to dig it. A lone digger stays while there is road work; with more, the
+            // others put clay first (decision 519)
+            bool spare = Pottery.PutsClayFirst(town, npc);
             if (!town.Npcs.Any(n => n.Job == Jobs.Potter) || Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Shovel) return null;
-            if (town.FoodDaysNow < FoodDaysToPack || Mod?.Roads?.HasWork(town) == true) return null;
+            if (town.FoodDaysNow < FoodDaysToPack || !spare && Mod?.Roads?.HasWork(town) == true) return null;
             if (HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("clay-") == true) >= Pottery.ClayWanted) return null;
         }
         if (Camps.Pick(town.Finds, town.Camps, town.Center, kind, world.Calendar.TotalDays) is not { } site) return null;

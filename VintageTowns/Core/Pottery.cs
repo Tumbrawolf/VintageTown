@@ -7,6 +7,14 @@ public static class Pottery
     public const int Jugs = 8, Vessels = 6, ClayWanted = 96;
     private static readonly string[] Clays = { "blue", "red", "fire" };
 
+    /// <summary>Every digger but the first puts fetching clay ahead of the town's road work.</summary>
+    public static bool PutsClayFirst(Data.TownData town, Data.NpcData npc)
+    {
+        var diggers = System.Linq.Enumerable.ToList(System.Linq.Enumerable.OrderBy(
+            System.Linq.Enumerable.Where(town.Npcs, n => n.Job == Jobs.Digger), n => n.Id, System.StringComparer.Ordinal));
+        return diggers.FindIndex(n => n.Id == npc.Id) > 0;
+    }
+
     /// <summary>The recipes worth trying now, first choice first.</summary>
     public static System.Collections.Generic.IEnumerable<string> Wanted(int jugs, int vessels)
     {

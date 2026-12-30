@@ -986,6 +986,10 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var pair = Hunting.Party(wild, _ => true);
     Check("a lone hunter takes a gatherer along, and leads", pair.Count == 2 && pair[0].Id == "w0" && pair[1].Id == "w1");
     Check("nobody goes alone", Hunting.Party(wild, n => n.Id == "w0").Count == 0);
+    var clayers = new TownData { Name = "T" };
+    clayers.Npcs.Add(new NpcData { Id = "d1", Name = "a", Job = Jobs.Digger });
+    clayers.Npcs.Add(new NpcData { Id = "d2", Name = "b", Job = Jobs.Digger });
+    Check("the second digger puts clay first, the first does not", Pottery.PutsClayFirst(clayers, clayers.Npcs[1]) && !Pottery.PutsClayFirst(clayers, clayers.Npcs[0]));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
