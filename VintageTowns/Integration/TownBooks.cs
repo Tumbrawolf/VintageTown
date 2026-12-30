@@ -36,6 +36,9 @@ public class TownBooks
     /// <summary>Whether a town has digging to do; set once the pile and road work exist.</summary>
     public System.Func<TownData, bool>? DigWork { get; set; }
 
+    /// <summary>Whether a building site is waiting on earth.</summary>
+    public System.Func<TownData, bool>? EarthWanted { get; set; }
+
     public TownBooks(ICoreServerAPI api, TownsConfig config)
     {
         this.api = api;
@@ -151,6 +154,7 @@ public class TownBooks
             Today = api.World.Calendar.TotalDays,
             LastLossDay = town.LastLossDay,
             DigWork = DigWork?.Invoke(town) == true,
+            SiteNeedsEarth = EarthWanted?.Invoke(town) == true,
         };
     }
 

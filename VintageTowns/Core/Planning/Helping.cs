@@ -108,6 +108,8 @@ public static class Helping
         {
             int missing = Wanted(slot, v.People.Count) - duties.Values.Count(d => d.Need == slot.Code);
             var candidates = v.People
+                // Only the digger brings earth, so while a floor waits on it they keep digging short of an emergency (decision 541)
+                .Where(p => !(v.SiteNeedsEarth && p.Job == Jobs.Digger && slot.Urgency < 1))
                 .Where(p => !p.JobPinned && p.Job != Jobs.None && duties[p].Need != slot.Code
                             && (slot == large || duties[p].Need != large?.Code) && !Protected(p, slot))
                 .OrderBy(p => Urgency(duties[p].Need)).ThenBy(p => p.Id, StringComparer.Ordinal);

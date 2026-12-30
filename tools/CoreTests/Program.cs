@@ -1048,6 +1048,14 @@ Check("supplies: a spot that gave nothing is left till later", SupplyLog.Nearest
 SupplyLog.Record(supplyTown, 31, 31, new[] { (SupplyKind.Berries, 995, 996) }, 2);
 Check("supplies: looking again replaces the column's notes", supplyTown.Supplies.Count == 2 && supplyTown.Surveyed[SupplyLog.Key(31, 31)] == 2);
 
+var earthView = new TownView { SiteNeedsEarth = true };
+var earthLess = new TownView();
+foreach (var (id, job) in new[] { ("a", Jobs.Digger), ("b", Jobs.Farmer), ("c", Jobs.Gatherer), ("d", Jobs.Woodcutter), ("e", Jobs.Builder) })
+{ earthView.People.Add(new NpcData { Id = id, Job = job }); earthLess.People.Add(new NpcData { Id = id, Job = job }); }
+var shelterOnly = new List<Need> { new("shelter", "Shelter", 0.8, "", "") };
+Check("duties: the digger keeps digging while a floor waits on earth", Helping.Plan(earthView, shelterOnly, null, null).Duties.First(d => d.Person.Id == "a").Job == Jobs.Digger);
+Check("duties: otherwise the digger helps fell for shelter", Helping.Plan(earthLess, shelterOnly, null, null).Duties.First(d => d.Person.Id == "a").Job == Jobs.Woodcutter);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

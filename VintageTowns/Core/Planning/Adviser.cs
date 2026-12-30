@@ -25,6 +25,8 @@ public class TownView
     public double LastLossDay { get; init; }
     /// <summary>The town has digging to do: the building pile wants soil, or a road is waiting to be laid.</summary>
     public bool DigWork { get; init; }
+    /// <summary>The building site is waiting on earth for its floor, and there isn't enough in store.</summary>
+    public bool SiteNeedsEarth { get; init; }
 }
 
 /// <summary>Something the town needs: how much (0 to 1), why, and what it would do about it.</summary>

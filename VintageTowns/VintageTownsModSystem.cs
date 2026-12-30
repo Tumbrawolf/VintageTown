@@ -139,7 +139,8 @@ public class VintageTownsModSystem : ModSystem
             Roads = new RoadWork(api, GameIds, Reservations);
             Cover = new IdleCover(this);
             Piles = new Piles(api);
-            Books.DigWork = town => Piles.WantsRaw(town, "game:soil") || Roads.HasWork(town);
+            Books.EarthWanted = SiteNeedsEarth;
+            Books.DigWork = town => Piles.WantsRaw(town, "game:soil") || Roads.HasWork(town) || SiteNeedsEarth(town);
             Stakes = new Stakes(api);
             SiteWork = new SiteWork(api, Reservations);
             SiteWork.Trees = Trees;
@@ -250,6 +251,20 @@ public class VintageTownsModSystem : ModSystem
             for (int i = 0; i < steps; i++) body.OnPhysicsTick(Step);
             body.AfterPhysicsTick(steps * Step);
         }
+    }
+
+    /// <summary>Whether a floor is waiting for more soil or packed earth than the town has stored.</summary>
+    private bool SiteNeedsEarth(Core.Data.TownData town)
+    {
+        if (sapi == null || town.Site == null || SiteWork == null) return false;
+        int cells = SiteWork.Remaining(town).cells.Count;
+        if (cells == 0) return false;
+        int held = 0;
+        foreach (var at in town.Holdings)
+            if (Integration.TownStorage.Inventory(sapi.World, at) is { } inv)
+                foreach (var slot in inv)
+                    if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c && (c.Path.StartsWith("soil-") || c.Path == "packeddirt")) held += slot.StackSize;
+        return held < cells;
     }
 
     /// <summary>Who is out of town and where, so the land under them stays loaded.</summary>

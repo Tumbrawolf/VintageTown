@@ -86,6 +86,9 @@ public class TownData
     [ProtoMember(20)]
     public string SmallPlanNeed { get; set; } = "";
 
+    /// <summary>Whether a floor was waiting on earth when duties were last handed out. Not saved.</summary>
+    public bool DutyEarth { get; set; }
+
     /// <summary>Game day duties were last handed out; 0 = never.</summary>
     [ProtoMember(21)]
     public int DutyDay { get; set; }

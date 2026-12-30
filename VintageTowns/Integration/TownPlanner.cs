@@ -64,7 +64,9 @@ public class TownPlanner
     {
         var needs = Adviser.Needs(view);
         bool emergency = needs.Any(n => n.Urgency >= 1);
-        if (town.DutyDay == today && town.DutyEmergency == emergency) return;
+        // A floor starting to wait on earth is also worth a fresh look; not its ending, or the digger would be pulled about
+        if (town.DutyDay == today && town.DutyEmergency == emergency && (town.DutyEarth || !view.SiteNeedsEarth)) return;
+        town.DutyEarth = view.SiteNeedsEarth;
 
         var plan = Helping.Plan(view, needs, town.PlanNeed, town.SmallPlanNeed);
         town.PlanNeed = plan.Large?.Code ?? "";
