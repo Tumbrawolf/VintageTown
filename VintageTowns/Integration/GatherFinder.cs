@@ -9,9 +9,11 @@ using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 
+using VintageTowns.Integration.Entities;
+
 namespace VintageTowns.Integration;
 
-public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass, WildCrop }
+public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass, WildCrop, Branch }
 
 /// <summary>Something to gather: a block at <see cref="Pos"/>, or (Item) an item entity lying there.</summary>
 public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
@@ -23,6 +25,7 @@ public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
         GatherKind.Mushroom => $"a mushroom at {Pos}",
         GatherKind.Loose => $"loose sticks/stones at {Pos}",
         GatherKind.Grass => $"tall grass at {Pos}",
+        GatherKind.Branch => $"a low branch at {Pos}",
         GatherKind.WildCrop => $"a wild crop at {Pos}",
         _ => $"an item lying at {Pos}",
     };
@@ -134,6 +137,7 @@ public class GatherFinder
     private GatherKind? Kind(Block b)
     {
         if (b is BlockCrop) return GatherKind.WildCrop;
+        if (b.Code?.Path.StartsWith("leavesbranchy-grown") == true) return GatherKind.Branch;
         if (ids.IsBlockIn("fruitingBushes", b)) return GatherKind.Berries;
         if (ids.IsBlockIn("gatherReeds", b)) return GatherKind.Reeds;
         if (ids.IsBlockIn("gatherMushrooms", b)) return GatherKind.Mushroom;
@@ -198,7 +202,7 @@ public class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false, System.Func<Block, bool>? first = null)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false, System.Func<GatherTarget, bool>? first = null)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
         long now = api.World.ElapsedMilliseconds;
@@ -231,6 +235,11 @@ public class GatherFinder
             }
         }
 
+        // With no area marked, sticks lying about are picked up too: what felling and decay shake loose (decision 537)
+        if (areas.Count == 0)
+            foreach (var e in LyingSticks(town))
+                candidates.Add(new GatherTarget(GatherKind.Item, e.Pos.AsBlockPos, e.EntityId));
+
         // Food is gathered by what the town wants (decision 388): not once it holds enough of that food, and the foods that keep best first
         var foodRule = new Dictionary<string, (bool wanted, int tier)>();
         (bool wanted, int tier) RuleFor(GatherTarget t)
@@ -248,8 +257,13 @@ public class GatherFinder
             if (TownStorage.Inventory(api.World, at) is { } inv)
                 foreach (var s in inv)
                     if (s.Itemstack?.Collectible?.Code?.Path is { } path) held[path] = held.GetValueOrDefault(path) + s.StackSize;
+        // Branches are only broken while sticks are short, what people carry counted with what is stored (decision 537)
+        bool sticksShort = held.GetValueOrDefault("stick") + api.World.LoadedEntities.Values.OfType<EntityTownsperson>()
+            .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null)
+            .Sum(e => e.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path == "stick").Sum(s => s.StackSize)) < Bootstrap.SticksWanted;
         bool Enough(GatherTarget t)
         {
+            if (t.Kind == GatherKind.Branch) return !sticksShort || StandUnder(api.World.BlockAccessor, t.Pos) == null;
             var block = api.World.BlockAccessor.GetBlock(t.Pos);
             if (t.Kind == GatherKind.WildCrop) return held.GetValueOrDefault("seeds-" + block.Variant?["type"]) >= Bootstrap.SeedsWanted;
             if (t.Kind != GatherKind.Loose || areas.Count > 0) return false;
@@ -257,7 +271,7 @@ public class GatherFinder
             string item = parts[0] == "loosestick" ? "stick" : parts[0] == "looseflints" ? "flint" : parts.Length > 1 ? "stone-" + parts[1] : "";
             return held.GetValueOrDefault(item) >= Bootstrap.LooseWanted;
         }
-        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(api.World.BlockAccessor.GetBlock(t.Pos)) ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
             if (Enough(t)) continue;
@@ -279,6 +293,37 @@ public class GatherFinder
         reason = foodOnly ? $"no ripe berries or mushrooms {where} (food comes first)" : $"nothing ripe or lying around {where}";
         if (skippedFull > 0) reason += $" ({skippedFull} food spot(s) left alone: the town already holds enough of that food)";
         return null;
+    }
+
+    private const int BranchReach = 4;
+
+    /// <summary>Where someone stands to break the branch at <paramref name="branch"/>: open ground no further than they can reach below it.</summary>
+    public static BlockPos? StandUnder(IBlockAccessor ba, BlockPos branch)
+    {
+        bool Open(BlockPos p) => ba.GetBlock(p).GetCollisionBoxes(ba, p) is not { Length: > 0 };
+        for (int dy = 1; dy <= BranchReach; dy++)
+        {
+            var at = branch.DownCopy(dy);
+            var block = ba.GetBlock(at);
+            if (Open(at) || block.BlockMaterial == EnumBlockMaterial.Leaves) continue;
+            var stand = at.UpCopy();
+            return block.BlockMaterial != EnumBlockMaterial.Wood && Open(stand) && Open(stand.UpCopy()) ? stand : null;
+        }
+        return null;
+    }
+
+    /// <summary>Sticks on the ground round the town; those caught up in leaves are out of reach.</summary>
+    private IEnumerable<EntityItem> LyingSticks(TownData town) =>
+        api.World.GetEntitiesAround(new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), Bootstrap.Ring, 20,
+                e => e is EntityItem { Alive: true } i && i.Itemstack?.Collectible?.Code?.Path == "stick")
+            .OfType<EntityItem>()
+            .Where(e => api.World.BlockAccessor.GetBlock(e.Pos.AsBlockPos.DownCopy()).BlockMaterial != EnumBlockMaterial.Leaves);
+
+    /// <summary>What there is within reach of the town, for the log.</summary>
+    public string Describe(TownData town)
+    {
+        var spots = RingSpots(town).GroupBy(s => s.Item1).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}");
+        return $"{string.Join(", ", spots)}; {ReedsNear(town).Count} reeds within {ReedRadius}; {LyingSticks(town).Count()} stick pile(s) lying";
     }
 
     private const long RingRescanMs = 2 * 60_000;
@@ -311,6 +356,9 @@ public class GatherFinder
             });
         // Crops growing on farmland are somebody's field, not wild
         found.RemoveAll(s => s.Item1 == GatherKind.WildCrop && api.World.BlockAccessor.GetBlock(s.Item2.DownCopy()) is BlockFarmland);
+        // Only branches that can be reached from the ground, and one to a column is enough to know of
+        var columns = new HashSet<(int, int)>();
+        found.RemoveAll(s => s.Item1 == GatherKind.Branch && (StandUnder(api.World.BlockAccessor, s.Item2) == null || !columns.Add((s.Item2.X, s.Item2.Z))));
         ring[town.Id] = (now, found);
         return found;
     }

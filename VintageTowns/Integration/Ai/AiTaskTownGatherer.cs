@@ -112,10 +112,12 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
         bool foodFirst = mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
-        // Stores too full to take food make a chest part of getting it (decision 535): one gatherer at a time sees to that
-        bool chestRun = foodFirst && !tp.Carry.All(s => !s.Empty) && ChestMaker.StoreShort(world, town)
-            && mod.Reservations.TryReserve($"chestrun:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
+        // Stores too full to take food need a chest whatever the day's work (decision 535): one gatherer sees to it, and keeps at it
+        // long enough to have all it is made of in one bag
+        bool chestRun = !tp.Carry.All(s => !s.Empty) && ChestMaker.StoreShort(world, town)
+            && mod.Reservations.TryReserve($"chestrun:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000);
         if (chestRun) foodFirst = false;
+        onChestRun = chestRun;
         if (deliverNext && tp.Carry.Any(s => !s.Empty))
         {
             deliverNext = false;
@@ -142,8 +144,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
         // With no reeds about, the chest is woven of sticks and grass, so those come first for whoever is after it
-        System.Func<Block, bool>? wovenFirst = chestRun && mod.Gathering.ReedsNear(town).Count == 0
-            ? b => b.Code?.Path is { } p && (p.StartsWith("loosestick") || p.StartsWith("tallgrass") && GrassAllowed(town, tp, from)) : null;
+        System.Func<GatherTarget, bool>? wovenFirst = chestRun && mod.Gathering.ReedsNear(town).Count == 0
+            ? t => t.Kind is GatherKind.Branch or GatherKind.Item
+                   || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true
+                   || t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from) : null;
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wovenFirst);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty && TownStorage.FindNearestWithRoomFor(world, town, from, s) != null)
@@ -183,7 +187,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
         }
 
         step = Step.Gather;
-        target = new BlockCoord(goal.Pos.X, goal.Pos.Y, goal.Pos.Z);
+        // A branch is broken from the ground under it
+        var walk = goal.Kind == GatherKind.Branch ? GatherFinder.StandUnder(world.BlockAccessor, goal.Pos) ?? goal.Pos : goal.Pos;
+        target = new BlockCoord(walk.X, walk.Y, walk.Z);
         return Doing("going to gather " + goal, true);
     }
 
@@ -252,16 +258,19 @@ public class AiTaskTownGatherer : AiTaskTownBase
         Recipe? wanted = null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
+        // Whoever is after a chest makes nothing else meanwhile: a torch or a spare tool would take its sticks and fill the bag
         var order = orders.For(town).OrderBy(o => o.RecipeId.StartsWith("basket") ? 0 : 1).FirstOrDefault(o => orders.Free(town, o, npc.Id, world.ElapsedMilliseconds)
+            && (!onChestRun || o.RecipeId.StartsWith("basket") || o.RecipeId == "chest")
             && Recipes.Find(o.RecipeId) is { } r && TownCrafting.Doable(world, town, tp, r) != null);
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
-        if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
+        if (wanted == null && !onChestRun && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
         var doable = wanted == null ? null : TownCrafting.Doable(world, town, tp, wanted);
         if (doable == null)
         {
             // Nothing asked for that can be made now: top up the town's spare tools (decision 412)
             orderId = "";
-            (wanted, doable) = SpareTool(town, npc, tp);
+            // With the stores full only the knife a woven chest needs is made: tools would have nowhere to go
+            (wanted, doable) = !ChestMaker.StoreShort(world, town) ? SpareTool(town, npc, tp) : onChestRun ? KnifeForGrass(town, tp, from) : (null, null);
         }
         if (wanted == null || doable == null) return null;
         crafting = doable;
@@ -280,6 +289,15 @@ public class AiTaskTownGatherer : AiTaskTownBase
         step = Step.FetchInputs;
         target = fetch.Value;
         return Doing($"fetching what it needs for {doable.Name} from storage at {target}", true);
+    }
+
+    private bool onChestRun;
+
+    private (Recipe? wanted, Recipe? doable) KnifeForGrass(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        if (Mod?.Gathering?.ReedsNear(town).Count > 0 || GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
+            || TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s)) != null) return (null, null);
+        return Recipes.Find("knife") is { } knife && TownCrafting.Doable(world, town, tp, knife) is { } doable ? (knife, doable) : (null, null);
     }
 
     /// <summary>Spare tools of each kind the town tries to keep lying in storage, on top of the ones people are holding.</summary>
@@ -698,6 +716,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 
             case GatherKind.Mushroom:
             case GatherKind.Loose:
+            case GatherKind.Branch:   // by hand: the game gives a stick, and now and then a tree seed
                 ba.BreakBlock(g.Pos, null, 1f);
                 break;
 

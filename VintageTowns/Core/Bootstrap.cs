@@ -21,6 +21,8 @@ public static class Bootstrap
     public const double FlintChance = 0.05;
     public const int FlintWanted = 32;
     public const string SeedSite = "wild crops";
+    /// <summary>Branches are broken for sticks while the town holds fewer than this, stored or carried (decision 537).</summary>
+    public const int SticksWanted = 24;
 
     /// <summary>The rocks the game lets a tool head be knapped from, besides flint.</summary>
     public static readonly string[] ToolRocks = { "granite", "andesite", "basalt", "chert", "obsidian", "peridotite" };
