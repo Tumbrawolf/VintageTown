@@ -4,6 +4,7 @@ using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
+using VintageTowns.Core;
 using VintageTowns.Core.Data;
 
 namespace VintageTowns.Integration;
@@ -63,11 +64,26 @@ public static class TownStorage
     }
 
     /// <summary>
+    /// The last empty slots in the chests are for food (decision 560): anything else only tops up stacks of its own once they are
+    /// all that is left.
+    /// </summary>
+    private static bool Spared(IWorldAccessor world, TownData town, ItemSlot source) =>
+        source.Itemstack is { } stack && !IsFoodStuff(world, stack)
+        && town.Storage.Sum(at => Inventory(world, at)?.Count(s => s.Empty) ?? 0) <= Bootstrap.SlotsForFood;
+
+    private static bool IsFoodStuff(IWorldAccessor world, ItemStack stack) =>
+        TownFood.Satiety(world, stack, null) > 0 || stack.Collectible.Code.Path is { } path && (path.StartsWith("flour-") || path.StartsWith("dough-"));
+
+    private static bool ToppedUp(IInventory inv, ItemSlot source) => source.Itemstack is { } goods
+        && inv.Any(s => s.Itemstack is { } there && there.Collectible.GetMergableQuantity(there, goods, EnumMergePriority.AutoMerge) > 0);
+
+    /// <summary>
     /// The best storage for a stack (decisions 386, 430): one that already holds the same thing, so goods stay together; then the one
     /// with the most empty slots, so the chests fill evenly; then the nearest. A chest with no empty slot is used only to top up stacks.
     /// </summary>
     public static BlockCoord? FindNearestWithRoomFor(IWorldAccessor world, TownData town, Vec3d from, ItemSlot source)
     {
+        bool spared = Spared(world, town, source);
         // What spoils goes down to the cellar while there is room (decision 427); nothing else does
         bool keeps = town.Cellar != null && CellarWork.Keeps(world, source.Itemstack);
         if (keeps)
@@ -83,7 +99,7 @@ public static class TownStorage
             if (CellarWork.Inside(town, storage) || Refused(world, storage, source)) continue;
             var inv = Inventory(world, storage);
             if (inv == null) continue;
-            bool room = Takes(inv, source);
+            bool room = spared ? ToppedUp(inv, source) : Takes(inv, source);
             if (!room) continue;
             bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code.Equals(code));
             int emptySlots = inv.Count(s => s.Empty);
@@ -111,7 +127,7 @@ public static class TownStorage
         if (CellarWork.Inside(town, here)) list = list.Where(s => CellarWork.Keeps(world, s.Itemstack)).ToList();
         foreach (var slot in list)
             if (FindNearestWithRoomFor(world, town, from, slot) is { } best && best.Equals(here)) moved += DepositSlot(world, here, slot);
-        if (moved == 0) foreach (var slot in list) moved += DepositSlot(world, here, slot);
+        if (moved == 0) foreach (var slot in list.Where(s => !Spared(world, town, s))) moved += DepositSlot(world, here, slot);
         if (moved == 0 && list.Count > 0) Refuse(world, here, list);
         if (moved > 0) ChestSorter.OnDelivery(world, town, here);   // once a day (decision 430)
         return moved;

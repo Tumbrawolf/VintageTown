@@ -4,6 +4,8 @@ using Vintagestory.API.Datastructures;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 
+using VintageTowns.Integration.Entities;
+
 namespace VintageTowns.Integration.Ai;
 
 /// <summary>
@@ -33,6 +35,8 @@ public class AiTaskTownEat : AiTaskTownBase
         if (npc.Away && System.Math.Abs(entity.Pos.X - town.Center.X) + System.Math.Abs(entity.Pos.Z - town.Center.Z) > 48) return Why("away from town: eating from the pack");
         if (Mod?.AwaitingCatchUp(town) == true) return Why("waiting for the town to settle time away");
         if (Needs.Hunger(npc, world.Calendar.TotalHours) < hungerThreshold) return Why("not hungry");
+
+        if (EatFromBag(town, npc)) return Why("ate from their bag");
 
         var pos = entity.Pos;
         double best = double.MaxValue;
@@ -75,6 +79,20 @@ public class AiTaskTownEat : AiTaskTownBase
         if (m == null || config == null) return;
         if (Mod?.AwaitingCatchUp(m.Value.town) == true) return;   // the clock jumped while walking over
         TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay);
+    }
+
+    /// <summary>What is on them is eaten where they stand (decision 560). A cook leaves the makings of the next meal alone,
+    /// and a hunter leaves raw meat for the fire.</summary>
+    private bool EatFromBag(TownData town, NpcData npc)
+    {
+        if (entity is not EntityTownsperson { Carry: { } bag } tp || Mod?.Config is not { } config) return false;
+        string job = JobToday(npc);
+        bool mine(ItemStack stack) => TownFood.Satiety(world, stack, entity) > 0
+            && !(job == Jobs.Cook && stack.Collectible.Code.Path.StartsWith("grain-"))
+            && !(job == Jobs.Hunter && stack.Collectible.Code.Path.EndsWith("-raw"));
+        if (!TownFood.EatMeal(world, bag, npc, entity, config.SatietyPerDay, mine)) return false;
+        tp.SaveCarry();
+        return true;
     }
 
     private bool HasFood(BlockCoord storage) =>

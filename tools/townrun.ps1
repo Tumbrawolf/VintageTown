@@ -12,7 +12,8 @@ param(
     [string]$Name = "town1",
     [double]$Hours = 12,
     [int]$SegmentMinutes = 120,
-    [switch]$Rebuild
+    [switch]$Rebuild,
+    [int]$Port = 42999
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,7 +54,7 @@ while ((Get-Date) -lt $end -and -not (Test-Path $stop)) {
     $env:VINTAGETOWNS_DEVTEST_MINUTES = [Math]::Max(1, [Math]::Min($SegmentMinutes, [int][Math]::Round(($end - (Get-Date)).TotalMinutes)))
     Write-Host "$(Get-Date -Format T) $segment for $env:VINTAGETOWNS_DEVTEST_MINUTES minutes"
 
-    & $server --dataPath $data --addModPath $mods "--withconfig={ PassTimeWhenEmpty: true, Ip: '127.0.0.1', Port: 42999, AdvertiseServer: false, Upnp: false }" |
+    & $server --dataPath $data --addModPath $mods "--withconfig={ PassTimeWhenEmpty: true, Ip: '127.0.0.1', Port: $Port, AdvertiseServer: false, Upnp: false }" |
         Out-File (Join-Path $run "console.txt") -Encoding utf8
 
     $log = Join-Path $logs "$segment.log"

@@ -254,7 +254,7 @@ public static class ChestMaker
         foreach (var crop in Bootstrap.StarterCrops)
         {
             if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;
-            slot.Itemstack = new ItemStack(seed, Bootstrap.StarterSeeds);
+            slot.Itemstack = new ItemStack(seed, seed.Code.Path.EndsWith("-turnip") ? Bootstrap.StarterTurnipSeeds : Bootstrap.StarterSeeds);
             slot.MarkDirty();
         }
     }

@@ -284,7 +284,12 @@ public partial class GatherFinder
             string item = parts[0] == "loosestick" ? "stick" : parts[0] == "looseflints" ? "flint" : parts.Length > 1 ? "stone-" + parts[1] : "";
             return held.GetValueOrDefault(item) >= Bootstrap.LooseWanted;
         }
-        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -1 : t.Kind is GatherKind.Grass or GatherKind.Tule ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        bool Ripe(GatherTarget t) => t.Kind == GatherKind.WildCrop && api.World.BlockAccessor.GetBlock(t.Pos) is var b && b is BlockCrop { CropProps: { } crop }
+            && int.TryParse(b.Code.Path.Split('-').Last(), out int stage) && stage >= crop.GrowthStages;
+        bool Edible(GatherTarget t) => t.Kind is GatherKind.Berries or GatherKind.Mushroom || Ripe(t);
+        bool hungry = town.FoodDaysNow < Bootstrap.LowFoodDays;
+        // An errand comes first; then, while stores are low, anything to eat; grass last
+        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -2 : hungry && Edible(t) ? -1 : t.Kind is GatherKind.Grass or GatherKind.Tule ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
             if (Enough(t)) continue;
@@ -298,7 +303,7 @@ public partial class GatherFinder
                 knifeOk ??= IsCutter(hand.Itemstack) || town.Holdings.Any(at => TownStorage.Inventory(api.World, at) is { } inv && inv.Any(s => IsCutter(s.Itemstack)));
                 if (knifeOk != true) continue;
             }
-            if (foodOnly && t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) continue;   // a food emergency: no sticks and stones
+            if (foodOnly && !Edible(t)) continue;   // a food emergency: no sticks and stones
             if (t.Kind == GatherKind.Reeds && !wantReeds) continue;   // only chests are made of them: none are cut for stock (decision 479)
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
             if (unreachable.Any(u => u.until > now && System.Math.Abs(u.x - t.Pos.X) <= PatchReach && System.Math.Abs(u.z - t.Pos.Z) <= PatchReach)) continue;

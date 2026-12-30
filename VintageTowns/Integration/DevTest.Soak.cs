@@ -119,6 +119,36 @@ public static partial class DevTest
                 if (ChestMaker.Spot(api.World, town) is { } spot && BakeWork.Place(api.World, town, spot)) api.Logger.Notification(Soak + "Built an oven at {0} to try things out", spot);
                 continue;
             }
+            if (line[0].Trim() == "hunters" && int.TryParse(line[1], out int extra))
+            {
+                var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
+                for (int i = 0; i < extra; i++)
+                {
+                    var (npc, spawned) = mod.Spawner!.CreateAndSpawn(town, new Vec3d(town.Center.X + 0.5 + i, town.Center.Y + 1, town.Center.Z + 1.5));
+                    // Gear in hand and bag: a spear for one, a bow and arrows for the next, a basket trap each
+                    if (spawned is EntityTownsperson { Carry: { } bag, RightHandItemSlot: { } hand } tp)
+                    {
+                        ItemStack? Of(string path, int n)
+                        {
+                            var code = new AssetLocation("game", path);
+                            if (api.World.GetItem(code) is { } made) return new ItemStack(made, n);
+                            return api.World.GetBlock(code) is { Id: > 0 } block ? new ItemStack(block, n) : null;
+                        }
+                        hand.Itemstack = Of(i % 2 == 0 ? "spear-generic-flint" : "bow-crude", 1);
+                        hand.MarkDirty();
+                        if (i % 2 == 1 && Of("arrow-flint", 32) is { } arrows) TownStorage.GiveOrDrop(api.World, bag, arrows, spawned.Pos.XYZ);
+                        if (Of("baskettrap-reed", 1) is { } trap) TownStorage.GiveOrDrop(api.World, bag, trap, spawned.Pos.XYZ);
+                        tp.SaveCarry();
+                        api.Logger.Notification(Soak + "{0} carries {1}, {2}", npc.Name, hand.Itemstack?.Collectible.Code.Path ?? "no weapon",
+                            string.Join(", ", bag.Where(s => !s.Empty).Select(s => $"{s.StackSize} {s.Itemstack!.Collectible.Code.Path}")));
+                    }
+                    npc.Job = Jobs.Hunter;
+                    npc.JobPinned = true;
+                    npc.JobSetDay = api.World.Calendar.TotalDays;
+                    api.Logger.Notification(Soak + "Added {0}, locked to hunting, to try things out", npc.Name);
+                }
+                continue;
+            }
             var code = new AssetLocation("game", line[0].Trim());
             var item = (CollectibleObject?)api.World.GetItem(code) ?? api.World.GetBlock(code);
             var slot = town.Storage.Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!).FirstOrDefault(s => s.Empty);
@@ -134,9 +164,9 @@ public static partial class DevTest
         Dictionary<string, (double x, double z, int still)> was, HashSet<(double, string)> logged)
     {
         var cal = api.World.Calendar;
-        api.Logger.Notification(Soak + "---- {0:0} min, day {1:0.00}, hour {2:0.0}: {3} people, {4:0.#} days of food, {5} buildings done, {6} storage, {7} stacks",
+        api.Logger.Notification(Soak + "---- {0:0} min, day {1:0.00}, hour {2:0.0}: {3} people, {4:0.#} days of food, {5} buildings done, {6} storage, {7} stacks, {8}",
             ran, cal.TotalDays - town.FoundedTotalDays, cal.HourOfDay, town.Npcs.Count,
-            town.FoodDaysNow > 999 ? -1 : town.FoodDaysNow, town.Built.Count, town.Storage.Count, town.Stacks.Count);
+            town.FoodDaysNow > 999 ? -1 : town.FoodDaysNow, town.Built.Count, town.Storage.Count, town.Stacks.Count, cal.PrettyDate());
 
         foreach (var npc in town.Npcs)
         {

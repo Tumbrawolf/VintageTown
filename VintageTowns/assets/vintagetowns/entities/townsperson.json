@@ -558,6 +558,14 @@
 						wakeHour: 6
 					},
 					{
+						code: "vintagetowns-foodrun",
+						priority: 1.36,
+						movespeed: 0.012,
+						animation: "Walk",
+						mincooldown: 8000,
+						maxcooldown: 12000
+					},
+					{
 						code: "vintagetowns-eat",
 						priority: 1.5,
 						movespeed: 0.012,

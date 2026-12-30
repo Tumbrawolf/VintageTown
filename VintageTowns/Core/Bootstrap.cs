@@ -10,7 +10,16 @@ public static class Bootstrap
     /// <summary>Gathering with no area marked: how far from the middle of town.</summary>
     public const int Ring = 80;
     /// <summary>The most loose goods of one kind the ring is gathered for.</summary>
-    public const int LooseWanted = 64;
+    public const int LooseWanted = 32;
+
+    /// <summary>Empty chest slots only food may take (decision 560).</summary>
+    public const int SlotsForFood = 2;
+
+    /// <summary>Turnip seed a new town starts with: the quick crop that fills its first food plots.</summary>
+    public const int StarterTurnipSeeds = 32;
+
+    /// <summary>Below this many days of food in store, wild food is gathered before anything else.</summary>
+    public const double LowFoodDays = 3;
     /// <summary>Wild crops are picked while the town holds fewer seeds of them than this, and trips made under the total.</summary>
     public const int SeedsWanted = 8, SeedTripUnder = 4;
     public const int StarterSeeds = 8;

@@ -63,12 +63,13 @@ public static class TownFood
     }
 
     /// <summary>The same from any inventory, such as the pack of someone away from town.</summary>
-    public static bool EatMeal(IWorldAccessor world, IInventory inventory, NpcData npc, Entity eater, double satietyPerDay)
+    public static bool EatMeal(IWorldAccessor world, IInventory inventory, NpcData npc, Entity eater, double satietyPerDay, System.Func<ItemStack, bool>? only = null)
     {
         double now = world.Calendar.TotalHours;
         bool ate = false;
         foreach (var slot in inventory.OrderByDescending(s => KitchenWork.IsMeal(s.Itemstack)).ToList())   // cooked food first, as it goes off
         {
+            if (only != null && (slot.Itemstack == null || !only(slot.Itemstack))) continue;
             while (!slot.Empty && Portion(world, slot.Itemstack, eater) > 0 && Needs.Hunger(npc, now) > Needs.FullEnough)
             {
                 Needs.Eat(npc, Consume(world, slot, eater), satietyPerDay, now);

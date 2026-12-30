@@ -72,6 +72,7 @@ public class VintageTownsModSystem : ModSystem
         api.RegisterItemClass(Integration.Items.ItemSurveyStick.ClassName, typeof(Integration.Items.ItemSurveyStick));
         api.RegisterItemClass(Integration.Items.ItemDeed.ClassName, typeof(Integration.Items.ItemDeed));
         AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
+        AiTaskRegistry.Register<AiTaskTownFoodRun>(AiTaskTownFoodRun.Code);
         AiTaskRegistry.Register<AiTaskTownSleep>(AiTaskTownSleep.Code);
         AiTaskRegistry.Register<AiTaskTownWoodcutter>(AiTaskTownWoodcutter.Code);
         AiTaskRegistry.Register<AiTaskTownDigger>(AiTaskTownDigger.Code);
