@@ -764,8 +764,9 @@ public class TownWalkers
     }
 
     /// <summary>
-    /// A step up that is just over a block, which people cannot jump: from tilled soil (a little under full height) onto a full
-    /// block, or onto a block with something lying on it.
+    /// A step up that people do not manage: just over a block, from tilled soil (a little under full height) onto a full block
+    /// or onto a block with something lying on it; or any step while the game holds them to be off the ground, when they will
+    /// not jump.
     /// </summary>
     private bool IsLowStep(Walk w, int index)
     {
@@ -773,6 +774,7 @@ public class TownWalkers
         var step = w.Path.Steps[index];
         if (step.Move != Move.StepUp) return false;
         if (Clutter(step.Pos) > 0) return true;
+        if (!w.Entity.OnGround && step.Pos.Y == (int)Math.Floor(w.Entity.Pos.Y + 0.05) + 1) return true;
         var prev = w.Path.Steps[index - 1].Pos;
         world.Clear();
         return (world.At(prev.X, prev.Y - 1, prev.Z) & Cell.Low) != 0;
@@ -782,7 +784,7 @@ public class TownWalkers
     private void Hop(Walk w, WalkStep step, long now)
     {
         var e = w.Entity;
-        Log($"#{e.EntityId} helped up onto {step.Pos} (the climb is just over a block)");
+        Log($"#{e.EntityId} helped up onto {step.Pos} (they could not jump it)");
         e.TeleportToDouble(step.Pos.X + 0.5, step.Pos.Y + Clutter(step.Pos) + 0.02, step.Pos.Z + 0.5);
         w.LastPos = e.Pos.XYZ.Clone();
         w.LastMoveMs = now;
