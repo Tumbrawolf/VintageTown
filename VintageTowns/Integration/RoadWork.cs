@@ -319,7 +319,9 @@ public class RoadWork
                         cells.Add(at); covering.Add(KeyOf(at)); total++;
                     }
             // Unused pits get a lid of poor dirt, when nobody is down in them
-            if (cells.Count == 0)
+            // Only while there is poor dirt to do it with, or the job would sit there holding up what comes after
+            if (cells.Count == 0 && (Stored(town, IsLidSoil) > 0 || api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
+                    .Any(e => e.TownId == town.Id && e.Alive && e.Carry?.Any(s => IsLidSoil(s.Itemstack)) == true)))
                 foreach (var pit in town.PitStores.Concat(town.PitFields).Where(p => p.Capped))
                 {
                     if (PitWork.Occupied(api.World, pit)) continue;
