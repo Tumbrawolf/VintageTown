@@ -228,6 +228,7 @@ public static class ChestMaker
     {
         var world = api.World;
         StorageStacks.Retire(world, town);
+        if (!town.SquareLevelled) town.SquareLevelled = LevelSquare(world, town);
         if (town.Layout is { Valid: true } data && !StorageStacks.ShedStores(world, town) && !town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Goods == StorageAreas.Laid))
         {
             var square = TownLayout.FromData(data).Square;
@@ -315,6 +316,16 @@ public static class ChestMaker
             && !keepOff.Any(r => r.Contains(p.X, p.Z))
             && BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) >= 3;   // never wall anyone or any chest in
 
+        BlockCoord? Standing(int x, int z)
+        {
+            foreach (int rise in new[] { 0, -1, 1, -2, 2 })
+            {
+                var p = new BlockPos(x, town.Center.Y + rise, z);
+                if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
+            }
+            return null;
+        }
+
         if (town.Layout is not { Valid: true })
             foreach (var c in town.Storage.Where(c => !CellarWork.Inside(town, c)))
             for (int step = 1; step <= 3; step++)
@@ -334,10 +345,7 @@ public static class ChestMaker
                         select (x, z);
             foreach (var (x, z) in cells)
             {
-                var p = new BlockPos(x, 1, z);
-                if (ba.GetChunkAtBlockPos(p) == null) continue;
-                p.Y = ba.GetTerrainMapheightAt(p) + 1;
-                if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
+                if (Standing(x, z) is { } found) return found;
             }
         }
 
@@ -346,12 +354,53 @@ public static class ChestMaker
                 for (int dz = -r; dz <= r; dz++)
                 {
                     if (Math.Max(Math.Abs(dx), Math.Abs(dz)) != r) continue;
-                    var p = new BlockPos(town.Center.X + dx, 1, town.Center.Z + dz);
-                    if (ba.GetChunkAtBlockPos(p) == null) continue;
-                    p.Y = ba.GetTerrainMapheightAt(p) + 1;
-                    if (Good(p)) return new BlockCoord(p.X, p.Y, p.Z);
+                    if (Standing(town.Center.X + dx, town.Center.Z + dz) is { } found) return found;
                 }
         return null;
+    }
+
+    /// <summary>Humps and hollows up to this far from the town's level are cut or filled.</summary>
+    private const int MostLevelled = 6;
+
+    /// <summary>
+    /// Levels the town square, where chests wait until there is a shed (decision 581): hollows filled with packed dirt and humps
+    /// cut away, so no chest, fire or oven is set down where it cannot be walked to. Only natural ground is touched. False while
+    /// some of it could not be done yet: land not loaded, or somebody standing there.
+    /// </summary>
+    private static bool LevelSquare(IWorldAccessor world, TownData town)
+    {
+        if (town.Layout is not { Valid: true } data || world.GetBlock(new AssetLocation("game:packeddirt")) is not { } dirt) return false;
+        var ba = world.BlockAccessor;
+        var square = TownLayout.FromData(data).Square;
+        int ground = town.Center.Y - 1, done = 0;
+        bool all = true;
+        bool Natural(Block b) => RoadWork.Clearable(b) || FieldPlanner.IsDiggable(b) && b is not Vintagestory.GameContent.BlockFarmland || b.Code?.Path.StartsWith("rock-") == true;
+        var p = new BlockPos(0, 0, 0);
+        for (int x = square.X; x < square.X + square.Width; x++)
+            for (int z = square.Z; z < square.Z + square.Depth; z++)
+            {
+                if (ba.GetChunkAtBlockPos(p.Set(x, ground, z)) == null) { all = false; continue; }
+                // The highest thing that is not plants or loose bits
+                int top = ground + MostLevelled + 1;
+                while (top > ground - MostLevelled - 1 && RoadWork.Clearable(ba.GetBlock(p.Set(x, top, z)))) top--;
+                if (top == ground || Math.Abs(top - ground) > MostLevelled) continue;
+                bool fine = true;
+                for (int y = Math.Min(top, ground); y <= Math.Max(top, ground) + 1 && fine; y++)
+                    fine = ba.GetBlock(p.Set(x, y, z), BlockLayersAccess.Fluid).Id == 0 && ba.GetBlockEntity(p) == null && Natural(ba.GetBlock(p));
+                if (!fine) continue;   // water, or something built: leave it
+                if (world.GetEntitiesAround(new Vec3d(x + 0.5, ground + 1, z + 0.5), 1.2f, MostLevelled + 1, e => e.Alive && e is EntityAgent).Length > 0) { all = false; continue; }
+                if (top < ground)
+                    for (int y = top + 1; y <= ground; y++) ba.SetBlock(dirt.BlockId, p.Set(x, y, z));
+                else
+                {
+                    for (int y = top + 3; y > ground; y--)
+                        if (ba.GetBlock(p.Set(x, y, z)) is var b && b.Id != 0 && Natural(b)) ba.SetBlock(0, p);
+                    if (!ba.GetBlock(p.Set(x, ground, z)).SideSolid[BlockFacing.UP.Index]) ba.SetBlock(dirt.BlockId, p);
+                }
+                done++;
+            }
+        if (done > 0) world.Logger.Notification("[VintageTowns] {0}: levelled {1} column(s) of the square", town.Name, done);
+        return all;
     }
 
     /// <summary>Sets the chest down from the bag and makes it town storage. False when it could not go there.</summary>

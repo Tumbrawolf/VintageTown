@@ -181,6 +181,10 @@ public class TownData
     [ProtoMember(57)]
     public double CharLitDay { get; set; }
 
+    /// <summary>The square has been levelled for the chests to stand on (decision 581).</summary>
+    [ProtoMember(58)]
+    public bool SquareLevelled { get; set; }
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();

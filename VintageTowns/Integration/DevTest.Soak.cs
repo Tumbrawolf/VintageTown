@@ -127,6 +127,7 @@ public static partial class DevTest
                     {
                         api.World.BlockAccessor.SetBlock(box.BlockId, new BlockPos(put.X, put.Y, put.Z));
                         town.Storage.Add(put);
+                        town.Owned.Add(put);
                     }
                 api.Logger.Notification(Soak + "Set down chests to try things out; the town has {0}", town.Storage.Count);
                 continue;

@@ -74,7 +74,7 @@ public abstract class AiTaskTownBase : AiTaskBase
         bool planned = Mod?.Config.PlannerAssignsJobs == true;
         // A builder builds whenever there is building; otherwise lends a hand (decision 438)
         if (npc.Job == Jobs.Builder)
-            return Building(npc) ?? (planned ? Mod!.Cover?.Override(npc.Id) : null) ?? Jobs.Gatherer;
+            return (planned ? Mod!.Cover?.Override(npc.Id) : null) ?? Building(npc) ?? Jobs.Gatherer;
         if (planned && Mod!.Cover?.Override(npc.Id) is { } cover) return cover;
         if (Building(npc) is { } building) return building;
         return planned ? Helping.JobToday(npc, (int)world.Calendar.TotalDays) : npc.Job;
@@ -200,7 +200,13 @@ public abstract class AiTaskTownBase : AiTaskBase
                 () => { reached = true; atHatch?.Invoke(); DebugLog("reached " + target); },
                 () => { failed = true; DebugLog("stuck going to " + target); },
                 out string why);
-            if (!ok) { failed = true; DebugLog($"no path to {target}: {why}"); }
+            if (!ok)
+            {
+                failed = true;
+                var at = new BlockPos(target.X, target.Y, target.Z);
+                if (TownStorage.Inventory(world, target) != null) TownStorage.CannotReach(world, target);
+                DebugLog($"no path to {target} ({world.BlockAccessor.GetBlock(at).Code?.Path}): {why}");
+            }
             return;
         }
         var targetPos = new Vec3d(target.X + 0.5, target.Y, target.Z + 0.5);

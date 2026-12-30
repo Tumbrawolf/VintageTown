@@ -41,6 +41,7 @@ public class IdleCover
         long now = Now;
         if (!entries.TryGetValue(npc.Id, out var e) || now >= e.Until) entries[npc.Id] = e = new Entry();
         else if (e.Job == "") return "";   // already waiting
+        else if (currentJob != e.Job) return e.Job;   // already helping elsewhere: their own work asking again changes nothing
         e.Tried.Add(currentJob);
         e.Tried.Add(npc.Job);
 

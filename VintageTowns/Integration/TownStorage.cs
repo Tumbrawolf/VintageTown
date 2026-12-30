@@ -16,6 +16,11 @@ public static class TownStorage
         (world.BlockAccessor.GetBlockEntity(new BlockPos(c.X, c.Y, c.Z)) as IBlockEntityContainer)?.Inventory;
 
     /// <summary>The nearest storage slot holding a stack that matches.</summary>
+    /// <summary>Storage someone lately found no way to: left alone for a while, or the same walk is tried for ever.</summary>
+    private static readonly System.Collections.Generic.Dictionary<BlockCoord, long> noWay = new();
+
+    public static void CannotReach(IWorldAccessor world, BlockCoord at) => noWay[at] = world.ElapsedMilliseconds + 300_000;
+
     public static (BlockCoord storage, ItemSlot slot)? FindNearest(IWorldAccessor world, TownData town, Vec3d from,
         System.Func<ItemStack, bool> match)
     {
@@ -24,7 +29,7 @@ public static class TownStorage
         foreach (var storage in town.Holdings)
         {
             double d = storage.DistanceSq(from.X, from.Y, from.Z);
-            if (d >= bestDist) continue;
+            if (d >= bestDist || noWay.TryGetValue(storage, out long until) && world.ElapsedMilliseconds < until) continue;
             var inv = Inventory(world, storage);
             if (inv == null) continue;
             foreach (var slot in inv)
