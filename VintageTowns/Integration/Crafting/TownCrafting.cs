@@ -214,7 +214,7 @@ public static class TownCrafting
             if (holder is { Empty: false } && IsTool(holder.Itemstack, r.Tool)) { holder.Itemstack.Collectible.DamageItem(world, tp, holder, 1, true); holder.MarkDirty(); }
         }
         int count = product.StackSize;   // putting it in the bag empties the stack
-        TownStorage.GiveOrDrop(world, tp.Carry!, product, tp.Pos.XYZ);
+        Tally.Gained(world, "made", tp.Carry!, () => TownStorage.GiveOrDrop(world, tp.Carry!, product, tp.Pos.XYZ));
         tp.SaveCarry();
         return (true, $"made {count}x {r.Name}");
     }

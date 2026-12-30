@@ -806,7 +806,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
         // An item is taken from where it lies, not from where the gatherer stands: it may be a few blocks in, among bushes
         var itemEntity = g.Kind == GatherKind.Item ? world.GetEntityById(g.EntityId) : null;
         var centre = g.Kind == GatherKind.Item ? itemEntity?.Pos.XYZ ?? entity.Pos.XYZ : around;
-        int got = TownStorage.PickUp(world, tp.Carry!, centre, g.Kind == GatherKind.Item ? 1.5f : 3f, g.Kind == GatherKind.Item ? 2f : 3f, since);
+        int got = 0;
+        Tally.Gained(world, "forage-" + g.Kind.ToString().ToLowerInvariant(), tp.Carry!,
+            () => got = TownStorage.PickUp(world, tp.Carry!, centre, g.Kind == GatherKind.Item ? 1.5f : 3f, g.Kind == GatherKind.Item ? 2f : 3f, since));
         Mod.Gathering.Invalidate(Membership()!.Value.town);
         if (g.Kind == GatherKind.Item && got == 0)
         {

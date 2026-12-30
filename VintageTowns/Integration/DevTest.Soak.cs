@@ -160,6 +160,44 @@ public static partial class DevTest
         File.Delete(file);
     }
 
+    private static int figuresDay = -1;
+
+    /// <summary>Once a game day: what is in the fields, what food there is and where, and how hungry people are (decision 563).</summary>
+    private static void Figures(ICoreServerAPI api, TownData town, double perDay, int day)
+    {
+        var ba = api.World.BlockAccessor;
+        var plots = new SortedDictionary<string, int>();
+        foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas)
+            for (int x = area.MinX; x < area.MinX + area.Width; x++)
+                for (int z = area.MinZ; z < area.MinZ + area.Depth; z++)
+                {
+                    // The ground is at or a little below the marker posts
+                    string what = "not tilled";
+                    for (int y = area.CornerA.Y + 1; y >= area.CornerA.Y - 4; y--)
+                    {
+                        if (ba.GetBlockEntity(new BlockPos(x, y, z)) is not BlockEntityFarmland land) continue;
+                        var above = ba.GetBlock(new BlockPos(x, y + 1, z));
+                        what = above.Code?.Path.StartsWith("deadcrop") == true ? "dead" : land.GetCrop() is BlockCrop crop
+                            ? crop.Variant["type"] + (land.HasRipeCrop() ? " ripe" : " growing") : "bare";
+                        break;
+                    }
+                    plots[what] = plots.GetValueOrDefault(what) + 1;
+                }
+        api.Logger.Notification(Soak + "fields day {0}: {1}", day, plots.Count == 0 ? "none" : string.Join(", ", plots.Select(p => p.Value + " " + p.Key)));
+
+        double Worth(IEnumerable<ItemSlot> slots) => slots.Where(s => !s.Empty).Sum(s => TownFood.Satiety(api.World, s.Itemstack, null) * s.StackSize) / perDay;
+        var stores = town.Holdings.Select(at => TownStorage.Inventory(api.World, at)).Where(i => i != null).SelectMany(i => i!).ToList();
+        var kinds = stores.Where(s => !s.Empty && TownFood.Satiety(api.World, s.Itemstack, null) > 0).GroupBy(s => s.Itemstack!.Collectible.Code.Path)
+            .Select(g => (g.Key, days: Worth(g))).OrderByDescending(k => k.days);
+        var people = town.Npcs.Select(n => api.World.GetEntityById(n.EntityId) as EntityTownsperson).Where(e => e != null).ToList();
+        double bags = people.Sum(e => e!.Carry == null ? 0 : Worth(e.Carry));
+        double beds = Worth(town.Npcs.Where(n => n.HasOwnChest).Select(n => TownStorage.Inventory(api.World, n.OwnChest)).Where(i => i != null).SelectMany(i => i!));
+        var hunger = town.Npcs.Select(n => Needs.Hunger(n, api.World.Calendar.TotalHours)).DefaultIfEmpty(0).ToList();
+        var temperature = ba.GetClimateAt(new BlockPos(town.Center.X, town.Center.Y, town.Center.Z), EnumGetClimateMode.NowValues)?.Temperature ?? 0f;
+        api.Logger.Notification(Soak + "larder day {0}: {1:0.0} days for one person stored ({2}), {3:0.0} in bags, {4:0.0} in bed chests; hunger average {5:0.00}, worst {6:0.00}, {7} hungry; {8:0.0} degrees",
+            day, Worth(stores), string.Join(", ", kinds.Take(10).Select(k => $"{k.Key} {k.days:0.0}")), bags, beds, hunger.Average(), hunger.Max(), hunger.Count(h => h >= 0.6), temperature);
+    }
+
     private static void Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,
         Dictionary<string, (double x, double z, int still)> was, HashSet<(double, string)> logged)
     {
@@ -167,6 +205,12 @@ public static partial class DevTest
         api.Logger.Notification(Soak + "---- {0:0} min, day {1:0.00}, hour {2:0.0}: {3} people, {4:0.#} days of food, {5} buildings done, {6} storage, {7} stacks, {8}",
             ran, cal.TotalDays - town.FoundedTotalDays, cal.HourOfDay, town.Npcs.Count,
             town.FoodDaysNow > 999 ? -1 : town.FoodDaysNow, town.Built.Count, town.Storage.Count, town.Stacks.Count, cal.PrettyDate());
+
+        double perDay = mod.Config.SatietyPerDay;
+        string ledger = Tally.Take(perDay);
+        if (ledger != "") api.Logger.Notification(Soak + "ledger day {0}: {1}", (int)(cal.TotalDays - town.FoundedTotalDays), ledger);
+        int day = (int)(cal.TotalDays - town.FoundedTotalDays);
+        if (day != figuresDay) { figuresDay = day; Figures(api, town, perDay, day); }
 
         foreach (var npc in town.Npcs)
         {

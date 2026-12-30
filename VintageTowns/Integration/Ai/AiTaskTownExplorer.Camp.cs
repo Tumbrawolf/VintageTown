@@ -399,7 +399,7 @@ public partial class AiTaskTownExplorer
                     drops = block.Code.Path.StartsWith("mushroom-") ? new[] { new ItemStack(block) } : block.GetDrops(world, p, null) ?? Array.Empty<ItemStack>();
                     ba.SetBlock(0, p);
                 }
-                foreach (var stack in drops) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ);
+                Tally.Gained(world, "camp", bag, () => { foreach (var stack in drops) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ); });
             }
         }
         catch (Exception e) { world.Logger.Warning("[VintageTowns] Camp work failed at {0}: {1}", p, e.Message); }

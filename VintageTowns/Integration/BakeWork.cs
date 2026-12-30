@@ -93,7 +93,7 @@ public static class BakeWork
             slot.MarkDirty();
             taken += stack.StackSize;
             world.Logger.Notification("[VintageTowns] Out of the oven: {0} at {1:0} degrees", stack.Collectible.Code.Path, oven.ovenTemperature);
-            TownStorage.GiveOrDrop(world, bag, stack, feet);
+            Tally.Gained(world, "oven", bag, () => TownStorage.GiveOrDrop(world, bag, stack, feet));
         }
         if (taken > 0) oven.MarkDirty(true);
         return taken;

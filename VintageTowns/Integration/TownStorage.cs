@@ -166,6 +166,15 @@ public static class TownStorage
     /// <summary>Moves as much of one slot as fits into the storage. Returns the number of items moved.</summary>
     public static int DepositSlot(IWorldAccessor world, BlockCoord storage, ItemSlot source)
     {
+        double each = source.Itemstack is { } goods ? TownFood.Satiety(world, goods, null) : 0;
+        int had = source.StackSize;
+        int moved = Put(world, storage, source);
+        Tally.Add("stored", each * moved);
+        return moved;
+    }
+
+    private static int Put(IWorldAccessor world, BlockCoord storage, ItemSlot source)
+    {
         var inv = Inventory(world, storage);
         if (inv == null) return 0;
         int moved = 0;

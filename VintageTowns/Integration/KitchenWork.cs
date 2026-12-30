@@ -141,7 +141,7 @@ public static class KitchenWork
             if (slot.Empty) continue;
             var stack = slot.TakeOutWhole();
             slot.MarkDirty();
-            TownStorage.GiveOrDrop(world, bag, stack, feet);
+            Tally.Gained(world, "pot", bag, () => TownStorage.GiveOrDrop(world, bag, stack, feet));
             taken++;
         }
         fire.canIgniteFuel = false;

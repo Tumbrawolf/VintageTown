@@ -417,7 +417,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
                     world.Logger.Notification("[VintageTowns] Dead crop at {0}: {1}, {2}; now {3:0.0} degrees", up, dead.Inventory?[0]?.Itemstack?.Collectible?.Code?.Path ?? "unknown",
                         dead.deathReason, ba.GetClimateAt(up, EnumGetClimateMode.NowValues)?.Temperature ?? 0f);
                 ba.BreakBlock(up, null, 1f);
-                TownStorage.PickUp(world, tp.Carry!, around, 3, 3, since);
+                Tally.Gained(world, "harvest", tp.Carry!, () => TownStorage.PickUp(world, tp.Carry!, around, 3, 3, since));
                 if (type != null) town.PlotCrops[Farming.PlotKey(pos.X, pos.Y, pos.Z)] = type;
                 return type != null ? $"harvested {type} at {pos}" : $"cleared a dead crop at {pos}";
             }

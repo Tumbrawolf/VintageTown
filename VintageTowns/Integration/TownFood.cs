@@ -72,7 +72,9 @@ public static class TownFood
             if (only != null && (slot.Itemstack == null || !only(slot.Itemstack))) continue;
             while (!slot.Empty && Portion(world, slot.Itemstack, eater) > 0 && Needs.Hunger(npc, now) > Needs.FullEnough)
             {
-                Needs.Eat(npc, Consume(world, slot, eater), satietyPerDay, now);
+                double worth = Consume(world, slot, eater);
+                Tally.Add("eaten", worth);
+                Needs.Eat(npc, worth, satietyPerDay, now);
                 ate = true;
             }
             if (Needs.Hunger(npc, now) <= Needs.FullEnough) break;

@@ -249,7 +249,7 @@ public class AiTaskTownHunter : AiTaskTownBase
         else if (trap.TrapState == EnumTrapState.Trapped)
         {
             var got = HunterWork.EmptyTrap(world, trap);
-            foreach (var stack in got) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ);
+            Tally.Gained(world, "trap", bag, () => { foreach (var stack in got) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ); });
             if (got.Count > 0) entity.Api.Logger.Notification("[VintageTowns] {0} took {1} from a trap", entity.GetName(), string.Join(", ", got.Select(s => $"{s.StackSize}x {s.Collectible.Code.Path}")));
             HunterWork.Bait(world, trap, bag);
             Doing(got.Count > 0 ? "took the catch from a trap" : "reset a trap that had shut on nothing", false);
@@ -465,7 +465,7 @@ public class AiTaskTownHunter : AiTaskTownBase
             if (workTime < 4f) return true;
             var got = HunterWork.Butcher(world, quarry);
             string what = string.Join(", ", got.Select(s => $"{s.StackSize}x {s.Collectible.Code.Path}"));
-            foreach (var stack in got) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ);
+            Tally.Gained(world, "butcher", bag, () => { foreach (var stack in got) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ); });
             tp.SaveCarry();
             entity.Api.Logger.Notification("[VintageTowns] {0} butchered a {1}: {2}", entity.GetName(), quarry.Code.Path, what.Length == 0 ? "nothing" : what);
             Doing("butchered the catch", false);
