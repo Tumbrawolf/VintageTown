@@ -101,7 +101,7 @@ public static class KilnWork
     }
 
     /// <summary>A place for a kiln in the town's kiln yard (decision 522), the two marked spots first; null when none will do.</summary>
-    public static BlockCoord? Site(IWorldAccessor world, TownData town)
+    public static BlockCoord? Site(IWorldAccessor world, TownData town, System.Func<BlockPos, bool>? also = null)
     {
         if (town.Layout is not { Valid: true } data) return null;
         var ba = world.BlockAccessor;
@@ -140,7 +140,7 @@ public static class KilnWork
                 for (int j = -Clear; j <= Clear && safe; j++)
                     for (int y = -1; y <= 3 && safe; y++)
                         safe = !Burns(world, new BlockPos(x + i, p.Y + y, z + j));
-            if (safe) return new BlockCoord(x, p.Y, z);
+            if (safe && (also == null || also(p.Copy()))) return new BlockCoord(x, p.Y, z);
         }
         return null;
     }

@@ -206,63 +206,120 @@ public static class SmithWork
         return "cast " + names;
     }
 
-    /// <summary>Fills a charcoal pit with firewood from the bag, lights it and covers it over.</summary>
+    /// <summary>
+    /// Whether a charcoal pit can be dug here: the piles go below ground and the pit block level with it, so every side of them
+    /// has to be solid ground that will not burn. The game converts the wood only when no face of it is open.
+    /// </summary>
+    public static bool FitsPit(IWorldAccessor world, BlockPos top)
+    {
+        var ba = world.BlockAccessor;
+        bool Seals(BlockPos p, BlockFacing side) => ba.GetBlock(p) is var b && b.SideSolid[side.Opposite.Index]
+            && b.CombustibleProps is not { BurnDuration: > 0 } && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0;
+        for (int down = 0; down <= Smithing.PitPiles; down++)
+        {
+            var cell = top.DownCopy(down);
+            var here = ba.GetBlock(cell);
+            if (ba.GetBlock(cell, BlockLayersAccess.Fluid).Id != 0 || !FieldPlanner.IsDiggable(here) || here is BlockFarmland) return false;
+            if (BlockFacing.HORIZONTALS.Any(f => !Seals(cell.AddCopy(f), f))) return false;
+        }
+        return Seals(top.DownCopy(Smithing.PitPiles + 1), BlockFacing.DOWN);
+    }
+
+    /// <summary>
+    /// Digs the pit, lays the firewood in it, builds the game's charcoal pit on top from the bag as a firepit is built (dry grass
+    /// and four firewood), lights it and seals it with soil.
+    /// </summary>
     public static bool LoadPit(IWorldAccessor world, TownData town, IInventory bag)
     {
-        if (town.CharPit is not { } at || world.GetItem(new AssetLocation("game:firewood")) == null) return false;
+        if (town.CharPit is not { } at) return false;
         var ba = world.BlockAccessor;
-        var p = At(at);
-        if (bag.Where(s => Path(s.Itemstack) == "firewood").Sum(s => s.StackSize) < Smithing.PitFirewood) return false;
-        if (ba.GetBlock(p).Id != 0) ba.SetBlock(0, p);
-        if (ba.GetBlock(p.UpCopy()).Id != 0) ba.SetBlock(0, p.UpCopy());
-        if (TakeOne(bag, s => Path(s) == "firewood", Smithing.PitFirewood) is not { } wood) return false;
-        if (GroundStacks.Add(world, p, wood, out var why) is var put && put < wood.StackSize)
+        var top = At(at);
+        var pit = world.GetBlock(new AssetLocation("game:charcoalpit"));
+        var cover = world.GetBlock(new AssetLocation("game:soil-low-none"));
+        if (pit == null || cover == null) return false;
+        if (bag.Where(s => Path(s.Itemstack) == "firewood").Sum(s => s.StackSize) < Smithing.PitFirewood
+            || !bag.Any(s => Path(s.Itemstack) == "drygrass")) return false;
+
+        for (int down = Smithing.PitPiles; down >= 0; down--) ba.SetBlock(0, top.DownCopy(down));
+        ba.SetBlock(0, top.UpCopy());
+        for (int down = Smithing.PitPiles; down >= 1; down--)
         {
+            var wood = TakeOne(bag, s => Path(s) == "firewood", Smithing.PileFirewood)!;
+            int put = GroundStacks.Add(world, top.DownCopy(down), wood, out var why);
+            if (put >= wood.StackSize) continue;
             wood.StackSize -= put;
-            TownStorage.GiveOrDrop(world, bag, wood, p.ToVec3d().Add(0.5, 1, 0.5));
-            if (put == 0) { world.Logger.Notification("[VintageTowns] {0}: the firewood would not lie in the pit at {1}: {2}", town.Name, at, why); return false; }
+            TownStorage.GiveOrDrop(world, bag, wood, top.ToVec3d().Add(0.5, 1, 0.5));
+            world.Logger.Notification("[VintageTowns] {0}: the firewood would not lie in the pit at {1}: {2}", town.Name, at, why);
+            FillPit(world, at, bag);
+            return false;
         }
-        (ba.GetBlockEntity(p) as BlockEntityGroundStorage)?.TryIgnite();
-        if (world.GetBlock(new AssetLocation("game:soil-low-none")) is { } cover) ba.SetBlock(cover.BlockId, p.UpCopy());
+        ba.SetBlock(pit.BlockId, top);
+        if (ba.GetBlockEntity(top) is not BlockEntityCharcoalPit lit)
+        {
+            FillPit(world, at, bag);
+            return false;
+        }
+        TakeOne(bag, s => Path(s) == "drygrass", 1);
+        TakeOne(bag, s => Path(s) == "firewood", Smithing.PitTopFirewood);
+        ba.SetBlock(cover.BlockId, top.UpCopy());
+        lit.Init(null);
+        lit.IgniteNow();
         town.CharLitDay = world.Calendar.TotalDays;
+        world.Logger.Notification("[VintageTowns] {0}: lit a charcoal pit at {1}", town.Name, at);
         return true;
+    }
+
+    /// <summary>Takes up anything left in the pit and puts the ground back, so no hole is left to fall into.</summary>
+    private static void FillPit(IWorldAccessor world, BlockCoord at, IInventory bag)
+    {
+        var ba = world.BlockAccessor;
+        var top = At(at);
+        var soil = world.GetBlock(new AssetLocation("game:soil-low-none"));
+        for (int down = Smithing.PitPiles; down >= 0; down--)
+        {
+            var cell = top.DownCopy(down);
+            if (GroundStacks.Slot(ba, cell) is { Empty: false } slot)
+                TownStorage.GiveOrDrop(world, bag, slot.TakeOutWhole(), top.ToVec3d().Add(0.5, 1, 0.5));
+            if (soil != null) ba.SetBlock(soil.BlockId, cell);
+        }
+        if (ba.GetBlock(top.UpCopy()).Code?.Path == "soil-low-none") ba.SetBlock(0, top.UpCopy());
     }
 
     public static bool PitLit(TownData town) => town.CharLitDay > 0;
 
+    /// <summary>The game has turned the pit's wood to charcoal (its pit block is gone), or it has burned far too long.</summary>
     public static bool PitReady(IWorldAccessor world, TownData town) =>
-        PitLit(town) && world.Calendar.TotalDays - town.CharLitDay >= Smithing.PitHours / (double)world.Calendar.HoursPerDay;
+        PitLit(town) && town.CharPit is { } at && world.BlockAccessor.GetChunkAtBlockPos(At(at)) != null
+        && (world.BlockAccessor.GetBlockEntity(At(at)) is not BlockEntityCharcoalPit
+            || world.Calendar.TotalDays - town.CharLitDay >= Smithing.PitGiveUpHours / (double)world.Calendar.HoursPerDay);
 
-    /// <summary>Uncovers the pit and takes the charcoal. Where the game's pit did not turn the wood, it is taken as burned at a quarter.</summary>
+    /// <summary>Uncovers the pit, takes the charcoal the game made and fills the ground back in; the same spot serves next time.</summary>
     public static string OpenPit(IWorldAccessor world, TownData town, IInventory bag, Vec3d feet)
     {
         if (town.CharPit is not { } at) return "there was no pit";
         var ba = world.BlockAccessor;
-        var p = At(at);
+        var top = At(at);
         int charcoal = 0;
-        for (int dx = -1; dx <= 1; dx++)
-            for (int dy = -1; dy <= 1; dy++)
-                for (int dz = -1; dz <= 1; dz++)
-                {
-                    var near = p.AddCopy(dx, dy, dz);
-                    if (ba.GetBlock(near).Code?.Path is { } path && path.StartsWith("charcoalpile-") && int.TryParse(path.Split('-')[1], out int layers))
-                    {
-                        charcoal += layers;
-                        ba.SetBlock(0, near);
-                    }
-                }
+        for (int down = Smithing.PitPiles; down >= -1; down--)
+        {
+            var cell = top.DownCopy(down);
+            if (ba.GetBlock(cell).Code?.Path is { } path && path.StartsWith("charcoalpile-") && int.TryParse(path.Split('-')[1], out int layers))
+            {
+                charcoal += layers;
+                ba.SetBlock(0, cell);
+            }
+        }
+        FillPit(world, at, bag);
+        town.CharLitDay = 0;
         if (charcoal == 0)
         {
-            var left = GroundStacks.Slot(ba, p)?.StackSize ?? Smithing.PitFirewood;
-            charcoal = Math.Max(1, left / 4);
-            world.Logger.Notification("[VintageTowns] {0}: the pit at {1} made no charcoal of the game's own ({2}); taken as burned", town.Name, at, ba.GetBlock(p).Code?.Path);
+            // Something was wrong with the ground here: try another spot next time
+            town.CharPit = null;
+            world.Logger.Notification("[VintageTowns] {0}: the charcoal pit at {1} made nothing", town.Name, at);
+            return "could not get charcoal from the pit";
         }
-        ba.SetBlock(0, p);
-        if (ba.GetBlock(p.UpCopy()).Code?.Path.StartsWith("soil-") == true) ba.SetBlock(0, p.UpCopy());
         if (world.GetItem(new AssetLocation("game:charcoal")) is { } item)
             Tally.Gained(world, "smith", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(item, charcoal), feet));
-        town.CharLitDay = 0;
-        town.CharPit = null;
         world.Logger.Notification("[VintageTowns] {0}: {1} charcoal from the pit", town.Name, charcoal);
         return $"took {charcoal} charcoal from the pit";
     }

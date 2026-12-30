@@ -190,14 +190,17 @@ public class AiTaskTownSmith : AiTaskTownBase
             if (!SmithWork.PitLit(town) && town.CharPit == null && world.ElapsedMilliseconds >= pitAfterMs)
             {
                 pitAfterMs = world.ElapsedMilliseconds + 60_000;
-                town.CharPit = KilnWork.Site(world, town);
+                town.CharPit = KilnWork.Site(world, town, p => SmithWork.FitsPit(world, p));
+                if (town.CharPit == null) entity.Api.Logger.Notification("[VintageTowns] {0}: no ground by the kilns deep enough for a charcoal pit", town.Name);
             }
             if (!SmithWork.PitLit(town) && town.CharPit is { } site)
             {
+                var (haveGrass, goingGrass) = Get(town, bag, s => SmithWork.Path(s) == "drygrass", 1, "dry grass");
+                if (goingGrass) return true;
                 var (have, going) = Get(town, bag, s => SmithWork.Path(s) == "firewood", Smithing.PitFirewood, "firewood");
                 if (going) return true;
-                if (have) return Go(Step.LoadPit, site, "going to fill a charcoal pit");
-                else if (Recipes.Find("firewood") is { } split && TownCrafting.Doable(world, town, tp, split) is { } doable)
+                if (have && haveGrass) return Go(Step.LoadPit, site, "going to fill a charcoal pit");
+                else if (!have && Recipes.Find("firewood") is { } split && TownCrafting.Doable(world, town, tp, split) is { } doable)
                 {
                     if (TownCrafting.Ready(tp, doable)) { making = doable; return Go(Step.Make, Here(), "splitting firewood"); }
                     if (bag.Any(s => s.Empty) && TownCrafting.NextFetch(world, town, tp, doable) is { } wood)
