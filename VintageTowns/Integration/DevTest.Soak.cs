@@ -137,7 +137,7 @@ public static partial class DevTest
                 var system = api.ModLoader.GetModSystem<VintageTownsModSystem>();
                 for (int i = 0; i < more; i++)
                 {
-                    var (npc, _) = system.Spawner!.CreateAndSpawn(town, new Vec3d(town.Center.X + 0.5 + i, town.Center.Y + 1, town.Center.Z + 2.5));
+                    var (npc, _) = system.Spawner!.CreateAndSpawn(town, new Vec3d(town.Center.X + 0.5 + town.Npcs.Count % 7 - 3, town.Center.Y + 1, town.Center.Z + 2.5 + town.Npcs.Count / 7));
                     npc.Job = job;
                     npc.JobPinned = true;
                     api.Logger.Notification(Soak + "{0} joins as a {1} to try things out", npc.Name, job);

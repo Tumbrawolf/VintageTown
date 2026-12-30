@@ -146,6 +146,8 @@ public class AiTaskTownSmith : AiTaskTownBase
             if (have) return Go(Step.Stoke, town.Forge!.Value, "going to feed the forge");
             if (going) return true;
         }
+        // The smith stays by a melt: called away, the metal cools in the crucible before it is poured
+        if (molten && fire!.IsBurning) return Doing("watching the forge", false);
         bool crucible = SmithWork.Has(world, town, p => p.StartsWith("crucible-") && p.EndsWith("-fired"));
         int charcoal = SmithWork.Count(world, town, p => p == "charcoal");
         if (next != null && !molten && fire?.outputSlot.Empty != false && crucible && nuggets >= Smithing.Nuggets && charcoal >= Smithing.FuelLeast
