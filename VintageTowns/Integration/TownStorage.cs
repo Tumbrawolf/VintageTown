@@ -74,7 +74,7 @@ public static class TownStorage
             foreach (var c in town.Storage.Where(c => CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
                 if (Inventory(world, c) is { } below && !Refused(world, c, source) && Takes(below, source)) return c;
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
-        if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack) return stack;
+        if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack && !Refused(world, stack, source)) return stack;
         var code = source.Itemstack?.Collectible?.Code;
         BlockCoord? best = null;
         (int apart, int filled, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
@@ -105,6 +105,7 @@ public static class TownStorage
         if (there is not IBlockEntityContainer || there is BlockEntityGroundStorage)   // a storage-area stack: only its own goods go on it
         {
             foreach (var slot in list) moved += StorageStacks.Put(world, town, here, slot);
+            if (moved == 0 && list.Count > 0) Refuse(world, here, list);
             return moved;
         }
         if (CellarWork.Inside(town, here)) list = list.Where(s => CellarWork.Keeps(world, s.Itemstack)).ToList();

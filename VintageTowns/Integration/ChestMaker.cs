@@ -217,38 +217,33 @@ public static class ChestMaker
     }
 
     /// <summary>
-    /// What a town with nothing gets (decisions 526 and 528): places in the square to lay sticks, stones and firewood until it has
-    /// a chest, and once it has one, the seeds it was founded with.
+    /// What a town with nothing gets: a patch of the square to heap what stacks until the shed stores it (decision 529), and at its
+    /// founding one reed chest with its first seeds in it (decisions 526 and 529).
     /// </summary>
     public static void Founding(ICoreServerAPI api, TownData town)
     {
         var world = api.World;
-        if (town.Storage.Count == 0 && town.Layout is { Valid: true } data)
+        StorageStacks.Retire(world, town);
+        if (town.Layout is { Valid: true } data && !StorageStacks.ShedStores(world, town) && !town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Goods == StorageAreas.Laid))
         {
             var square = TownLayout.FromData(data).Square;
-            foreach (var (goods, dx) in new[] { ("sticks", 2), ("stones", 6), ("firewood", 10) })
-            {
-                var at = new BlockPos(square.X + dx, 0, square.Z + 2);
-                if (world.BlockAccessor.GetChunkAtBlockPos(at) == null) return;
-                at.Y = world.BlockAccessor.GetTerrainMapheightAt(at) + 1;
-                var first = new BlockCoord(at.X, at.Y, at.Z);
-                if (!town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Goods == goods))
-                    ShedWork.MarkStore(town, first, new BlockCoord(at.X + 1, at.Y, at.Z), goods);
-            }
+            var at = new BlockPos(square.X + 2, 0, square.Z + 2);
+            if (world.BlockAccessor.GetChunkAtBlockPos(at) == null) return;
+            at.Y = world.BlockAccessor.GetTerrainMapheightAt(at) + 1;
+            ShedWork.MarkStore(town, new BlockCoord(at.X, at.Y, at.Z), new BlockCoord(at.X + 8, at.Y, at.Z + 8), StorageAreas.Laid);
         }
-        if (!town.SeedsOwed) return;
-        foreach (var at in town.Storage)
+        if (!town.FoundingOwed || Spot(world, town) is not { } spot) return;
+        if (world.GetBlock(new AssetLocation("game:stationarybasket-east")) is not { } basket) return;
+        var chest = new DummySlot(new ItemStack(basket));
+        chest.Itemstack!.Attributes.SetString("type", "reed");
+        if (!Place(api, town, chest, spot)) return;
+        town.FoundingOwed = false;   // one chest, once; the seeds go in as it is set down
+        if (TownStorage.Inventory(world, spot) is not { } inv) return;
+        foreach (var crop in Bootstrap.StarterCrops)
         {
-            if (TownStorage.Inventory(world, at) is not { } inv || inv.Count(s => s.Empty) < Bootstrap.StarterCrops.Length) continue;
-            foreach (var crop in Bootstrap.StarterCrops)
-            {
-                if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;
-                slot.Itemstack = new ItemStack(seed, Bootstrap.StarterSeeds);
-                slot.MarkDirty();
-            }
-            town.SeedsOwed = false;
-            TownRegistry.Record(town, world.Calendar.TotalDays, "The seeds the town was founded with are in store.");
-            return;
+            if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;
+            slot.Itemstack = new ItemStack(seed, Bootstrap.StarterSeeds);
+            slot.MarkDirty();
         }
     }
 

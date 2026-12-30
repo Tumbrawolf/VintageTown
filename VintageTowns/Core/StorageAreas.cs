@@ -26,6 +26,14 @@ public static class StorageAreas
 
     public static StorageKind? Kind(string key) => Kinds.FirstOrDefault(k => k.Key == key);
 
+    /// <summary>
+    /// The patch a town without a storage shed lays out in its square: anything that stacks on the ground (decision 529). Not one
+    /// of the kinds a player picks.
+    /// </summary>
+    public const string Laid = "laid";
+
+    public static string? Label(string key) => key == Laid ? "Anything that stacks" : Kind(key)?.Label;
+
     public static bool Accepts(string key, string code) => Kind(key)?.Matches(code) == true;
 
     /// <summary>The columns stacks go in: every other row, starting with the north one, leaving out the corner marker posts.</summary>

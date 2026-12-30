@@ -1016,6 +1016,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var stoneAxes = Bootstrap.InStone(flintAxe).ToList();
     Check("with no flint a tool is made in stone", stoneAxes.Any(r => r.Id == "axe" && r.Output == "item:game:axe-granite" && r.Inputs.Any(i => i.Matches("game:stone-granite")) && !r.Inputs.Any(i => i.Matches("game:flint"))));
     Check("only tools are made in stone", !Bootstrap.InStone(VintageTowns.Core.Crafting.Recipes.Find("arrows")!).Any());
+    Check("the square's patch is not a kind a player picks", StorageAreas.Kind(StorageAreas.Laid) == null && StorageAreas.Label(StorageAreas.Laid) != null);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -158,9 +158,9 @@ public class TownData
     [ProtoMember(42)]
     public List<BlockCoord> Kilns { get; set; } = new();
 
-    /// <summary>A new town is still to be given its first seeds (decision 526).</summary>
+    /// <summary>A new town is still to be given its first chest and seeds (decisions 526 and 529).</summary>
     [ProtoMember(43)]
-    public bool SeedsOwed { get; set; }
+    public bool FoundingOwed { get; set; }
 
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 

@@ -13,6 +13,25 @@ public static class StorageStacks
 {
     private static BlockPos Pos(BlockCoord c) => new(c.X, c.Y, c.Z);
 
+    /// <summary>Whether the game lays these on the ground in heaps; food and tools it lays singly or against a wall, and those stay indoors.</summary>
+    public static bool Lies(ItemStack goods) => goods.Collectible.GetBehavior<CollectibleBehaviorGroundStorable>()?.StorageProps?.Layout
+        is EnumGroundStorageLayout.Stacking or EnumGroundStorageLayout.Messy12;
+
+    /// <summary>Whether the storage shed is up and has a chest in it: from then on the square takes nothing new.</summary>
+    public static bool ShedStores(IWorldAccessor world, TownData town) =>
+        world.Api is Vintagestory.API.Server.ICoreServerAPI api && ShedWork.ChestSpots(api, town).Any(town.Storage.Contains);
+
+    private static bool Wants(IWorldAccessor world, TownData town, string kind, string code) =>
+        kind == StorageAreas.Laid ? !ShedStores(world, town) : StorageAreas.Accepts(kind, code);
+
+    /// <summary>Takes away the square's patch once the shed stores and the last heap in it is used up.</summary>
+    public static void Retire(IWorldAccessor world, TownData town)
+    {
+        if (!town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Goods == StorageAreas.Laid) || !ShedStores(world, town)) return;
+        if (Cells(world, town).Any(c => c.goods == StorageAreas.Laid && GroundStacks.Slot(world.BlockAccessor, Pos(c.cell)) != null)) return;
+        town.Markers.RemoveAll(m => m.Job == WorkAreas.Storage && m.Goods == StorageAreas.Laid);
+    }
+
     /// <summary>Every cell of the town's storage areas that can take or holds a stack, with what its area is for ("" when not picked).</summary>
     public static IEnumerable<(BlockCoord cell, string goods)> Cells(IWorldAccessor world, TownData town)
     {
@@ -49,13 +68,14 @@ public static class StorageStacks
     /// <summary>Where these goods belong: the nearest unfilled stack of them, else the nearest free cell of an area for them.</summary>
     public static BlockCoord? FindRoom(IWorldAccessor world, TownData town, Vec3d from, ItemStack goods)
     {
+        if (!Lies(goods)) return null;
         string code = goods.Collectible.Code.ToString();
         var ba = world.BlockAccessor;
         BlockCoord? best = null;
         (int empty, double dist) bestKey = default;
         foreach (var (cell, kind) in Cells(world, town))
         {
-            if (!StorageAreas.Accepts(kind, code)) continue;
+            if (!Wants(world, town, kind, code)) continue;
             var there = GroundStacks.Slot(ba, Pos(cell));
             if (there != null && (there.Itemstack!.Collectible.Code.ToString() != code || !GroundStacks.HasRoom(ba, Pos(cell)))) continue;
             var key = (empty: there == null ? 1 : 0, dist: cell.DistanceSq(from.X, from.Y, from.Z));
@@ -85,7 +105,7 @@ public static class StorageStacks
             {
                 if (slot.Empty) continue;
                 string code = slot.Itemstack.Collectible.Code.ToString();
-                if (noRoom.Contains(code) || !kinds.Any(k => StorageAreas.Accepts(k, code))) continue;
+                if (noRoom.Contains(code) || !kinds.Any(k => Wants(world, town, k, code))) continue;
                 if (FindRoom(world, town, from, slot.Itemstack) != null) return (chest, code);
                 noRoom.Add(code);
             }
@@ -98,7 +118,7 @@ public static class StorageStacks
     {
         if (source.Empty) return 0;
         string code = source.Itemstack.Collectible.Code.ToString();
-        if (!Cells(world, town).Any(c => c.cell.Equals(here) && StorageAreas.Accepts(c.goods, code))) return 0;
+        if (!Lies(source.Itemstack) || !Cells(world, town).Any(c => c.cell.Equals(here) && Wants(world, town, c.goods, code))) return 0;
         var ba = world.BlockAccessor;
         var p = Pos(here);
         if (ba.GetBlockEntity(p) is not BlockEntityGroundStorage && ba.GetBlock(p).Id != 0) ba.SetBlock(0, p);   // a plant

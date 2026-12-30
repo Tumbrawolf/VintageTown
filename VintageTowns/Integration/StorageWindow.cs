@@ -70,7 +70,7 @@ public static class StorageWindow
                 HasGoods = true,
                 Command = $"/vt storage {town.Name.Replace(' ', '_')} {number}",
                 Text = $"Area {number}: {area.Width} x {area.Depth} at {area.CornerA}{here}\n" +
-                       $"Holds {StorageAreas.Kind(goods)?.Label.ToLowerInvariant() ?? "nothing yet"}; {stacks} of {places} places in use\n" + List(held, 4),
+                       $"Holds {StorageAreas.Label(goods)?.ToLowerInvariant() ?? "nothing yet"}; {stacks} of {places} places in use\n" + List(held, 4),
             });
         }
 
@@ -97,7 +97,7 @@ public static class StorageWindow
                 {
                     bool storage = job == WorkAreas.Storage;
                     string goods = storage ? town.Markers.FirstOrDefault(m => m.Job == job && m.Pos.Equals(area.CornerA))?.Goods ?? "" : "";
-                    string holds = storage ? $"Holds {StorageAreas.Kind(goods)?.Label.ToLowerInvariant() ?? "nothing yet"}\n" : "";
+                    string holds = storage ? $"Holds {StorageAreas.Label(goods)?.ToLowerInvariant() ?? "nothing yet"}\n" : "";
                     packet.Areas.Add(new StorageAreaRow
                     {
                         Goods = goods,

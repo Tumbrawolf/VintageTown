@@ -215,7 +215,7 @@ public static class Commands
                         var town = towns.CreateTown(name, new BlockCoord(pos.X, pos.Y, pos.Z),
                             api.World.Calendar.TotalDays);
                         mod.Scanner?.Adopt(town);
-                        town.SeedsOwed = true;
+                        town.FoundingOwed = true;
                         string layoutNote = "";
                         try
                         {

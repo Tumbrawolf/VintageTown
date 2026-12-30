@@ -69,7 +69,7 @@ public static class HunterWork
     public static bool IsTrap(ItemStack? s) => s?.Collectible?.Code?.Path.StartsWith("baskettrap-") == true && s.Attributes?.GetBool("destroyed") != true;
 
     public static int Stored(IWorldAccessor world, TownData town, System.Func<ItemStack?, bool> match) =>
-        town.Storage.Sum(at => TownStorage.Inventory(world, at)?.Where(s => match(s.Itemstack)).Sum(s => s.StackSize) ?? 0);
+        town.Holdings.Sum(at => TownStorage.Inventory(world, at)?.Where(s => match(s.Itemstack)).Sum(s => s.StackSize) ?? 0);
 
     /// <summary>Arrows while there is a bow, and traps until there are enough (decision 514).</summary>
     public static void EnsureOrder(IWorldAccessor world, TownData town, CraftOrders orders)
