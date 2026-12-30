@@ -27,6 +27,11 @@ public static class Bootstrap
 
     /// <summary>Turnip seed a new town starts with: the quick crop that fills its first food plots.</summary>
     public const int StarterTurnipSeeds = 32;
+    /// <summary>
+    /// Food a new town arrives with (decision 574): cured meat and grain, which both keep for months. About a week for the
+    /// founders, so building does not wait while the first food is gathered.
+    /// </summary>
+    public static readonly (string code, int count)[] StarterFood = { ("redmeat-cured", 64), ("grain-spelt", 64) };
 
     /// <summary>Below this many days of food in store, wild food is gathered before anything else.</summary>
     public const double LowFoodDays = 3;

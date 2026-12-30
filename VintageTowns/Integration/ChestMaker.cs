@@ -268,6 +268,18 @@ public static class ChestMaker
             slot.Itemstack = new ItemStack(seed, seed.Code.Path.EndsWith("-turnip") ? Bootstrap.StarterTurnipSeeds : Bootstrap.StarterSeeds);
             slot.MarkDirty();
         }
+        // Food last: seed is what the town cannot find again if it has no room
+        foreach (var (code, count) in Bootstrap.StarterFood)
+        {
+            if (world.GetItem(new AssetLocation("game", code)) is not { } food) continue;
+            if (inv.FirstOrDefault(s => s.Empty) is not { } slot)
+            {
+                api.Logger.Warning("[VintageTowns] No room in the founding chest for the town's {0} ({1} slots)", code, inv.Count);
+                continue;
+            }
+            slot.Itemstack = new ItemStack(food, Math.Min(count, food.MaxStackSize));
+            slot.MarkDirty();
+        }
     }
 
     /// <summary>A new town is given a quern, set down by its first chest: a chisel to make one needs metal (decision 555).</summary>
