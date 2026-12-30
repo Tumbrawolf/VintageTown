@@ -30,8 +30,9 @@ public static class BakeWork
 
     public static float Heat(IWorldAccessor world, BlockCoord c) => Oven(world, c)?.ovenTemperature ?? 0;
 
-    /// <summary>What is on the oven's floor: everything but the fuel.</summary>
-    private static IEnumerable<ItemSlot> Floor(BlockEntityOven oven) => oven.Inventory.Where(s => s != oven.FuelSlot && !s.Empty);
+    /// <summary>What is baking. The game shares the first place with the fuel, so it is told apart by what lies there.</summary>
+    private static IEnumerable<ItemSlot> Floor(BlockEntityOven oven) =>
+        oven.Inventory.Where(s => s.Itemstack?.Collectible.Code.Path is { } p && (p.StartsWith("dough-") || p.StartsWith("bread-")));
 
     private static bool Done(ItemStack s) => s.Collectible.Code.Path is var p && !p.StartsWith("dough-") && !p.EndsWith("-partbaked");
 
