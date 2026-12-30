@@ -162,6 +162,17 @@ public class TownData
     [ProtoMember(43)]
     public bool FoundingOwed { get; set; }
 
+    /// <summary>What is known to lie round the town (decision 539).</summary>
+    [ProtoMember(44)]
+    public List<SupplyNote> Supplies { get; set; } = new();
+
+    /// <summary>The chunk columns looked over for it, and on which day.</summary>
+    [ProtoMember(45)]
+    public Dictionary<long, double> Surveyed { get; set; } = new();
+
+    /// <summary>Where people are bound for supplies, so that land is loaded until they have been. Not saved.</summary>
+    public Dictionary<string, (int x, int z, long untilMs)> Heading { get; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

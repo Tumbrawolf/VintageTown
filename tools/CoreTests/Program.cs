@@ -1037,6 +1037,17 @@ Check("goods in use: roots only when there is water to plant", !GoodsInUse.HasUs
 Check("goods in use: raw meat is kept for cooking", GoodsInUse.HasUse("redmeat-raw", false));
 Check("goods in use: a player's goods are not litter", !GoodsInUse.IsLitter("gear-rusty") && GoodsInUse.IsLitter("flower-woad-free"));
 
+var supplyTown = new TownData { Center = new BlockCoord(1000, 110, 1000) };
+SupplyLog.Record(supplyTown, 31, 31, new[] { (SupplyKind.Berries, 995, 996), (SupplyKind.Berries, 997, 996), (SupplyKind.Stones, 1000, 1000) }, 1);
+SupplyLog.Record(supplyTown, 37, 31, new[] { (SupplyKind.Berries, 1200, 1000) }, 1);
+Check("supplies: one note a kind in a column, with how many", supplyTown.Supplies.Count == 3 && supplyTown.Supplies.Single(n => n.Kind == SupplyKind.Berries && n.X == 995).Count == 2);
+Check("supplies: the nearest within reach", SupplyLog.Nearest(supplyTown, 256, k => k == SupplyKind.Berries, 1, 1000, 1000)?.X == 995);
+Check("supplies: nothing beyond reach", SupplyLog.Nearest(supplyTown, 2, k => k == SupplyKind.Berries, 1, 1000, 1000) == null);
+SupplyLog.Nearest(supplyTown, 256, k => k == SupplyKind.Berries, 1, 1000, 1000)!.SkipUntil = 2;
+Check("supplies: a spot that gave nothing is left till later", SupplyLog.Nearest(supplyTown, 256, k => k == SupplyKind.Berries, 1.5, 1000, 1000)?.X == 1200);
+SupplyLog.Record(supplyTown, 31, 31, new[] { (SupplyKind.Berries, 995, 996) }, 2);
+Check("supplies: looking again replaces the column's notes", supplyTown.Supplies.Count == 2 && supplyTown.Surveyed[SupplyLog.Key(31, 31)] == 2);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

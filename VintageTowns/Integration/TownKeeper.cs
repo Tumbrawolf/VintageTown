@@ -29,7 +29,7 @@ public class TownKeeper
         var wanted = new HashSet<(int x, int z)>();
         foreach (var town in towns.Where(t => t.Npcs.Count > 0))
         {
-            var mine = ColumnsOf(town);
+            var mine = ColumnsOf(town, api.World.ElapsedMilliseconds);
             if (mine.Count > Most)
                 mine = mine.OrderBy(c => Math.Abs(c.x - town.Center.X / Chunk) + Math.Abs(c.z - town.Center.Z / Chunk)).Take(Most).ToHashSet();
             wanted.UnionWith(mine);
@@ -60,7 +60,7 @@ public class TownKeeper
         }
     }
 
-    private static HashSet<(int x, int z)> ColumnsOf(TownData town)
+    private static HashSet<(int x, int z)> ColumnsOf(TownData town, long now)
     {
         var columns = new HashSet<(int, int)>();
         void Box(int x1, int z1, int x2, int z2, int margin)
@@ -81,8 +81,15 @@ public class TownKeeper
             }
         }
 
-        // As far out as the town is looking for supplies (decision 538)
-        Box(centre.X, centre.Z, centre.X, centre.Z, Math.Max(AroundCentre, (town.SupplyReach + Chunk - 1) / Chunk));
+        Box(centre.X, centre.Z, centre.X, centre.Z, Math.Max(AroundCentre, (SupplyLog.Edge(town) + Chunk - 1) / Chunk));
+        // Further land only while somebody is out on it or bound for it, and the way there (decision 539)
+        foreach (var (x, z, until) in town.Heading.Values)
+            if (until > now) { Box(x, z, x, z, 1); Way(x, z); }
+        foreach (var npc in town.Npcs.Where(n => n.OutX != 0 || n.OutZ != 0))
+        {
+            Box(npc.OutX, npc.OutZ, npc.OutX, npc.OutZ, 1);
+            Way(npc.OutX, npc.OutZ);
+        }
         foreach (var job in WorkAreas.AllJobs.Append(WorkAreas.Forestry).Distinct())
             foreach (var area in WorkAreas.Pair(town.Markers, job).areas)
             {

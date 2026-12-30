@@ -115,6 +115,10 @@ public class NpcData
     [ProtoMember(31)] public bool HasOwnChest { get; set; }
     [ProtoMember(32)] public BlockCoord OwnChest { get; set; }
 
+    /// <summary>Where they were last seen out of town, so that land is loaded for them after a restart; both 0 when at home.</summary>
+    [ProtoMember(33)] public int OutX { get; set; }
+    [ProtoMember(34)] public int OutZ { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

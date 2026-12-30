@@ -223,7 +223,7 @@ public class VintageTownsModSystem : ModSystem
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging); } }, 5_000);
         var keeper = new TownKeeper(api);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town); }, 500);
 
         var builds = new AutoBuild(api, this);
@@ -249,6 +249,19 @@ public class VintageTownsModSystem : ModSystem
             if (person.SidedProperties.Behaviors.OfType<Vintagestory.API.Common.Entities.IPhysicsTickable>().FirstOrDefault() is not { } body) continue;
             for (int i = 0; i < steps; i++) body.OnPhysicsTick(Step);
             body.AfterPhysicsTick(steps * Step);
+        }
+    }
+
+    /// <summary>Who is out of town and where, so the land under them stays loaded.</summary>
+    private void NoteWhereabouts()
+    {
+        if (sapi == null) return;
+        foreach (var entity in sapi.World.LoadedEntities.Values)
+        {
+            if (entity is not EntityTownsperson person || Towns.FindNpc(person.TownId, person.NpcId) is not { } m) continue;
+            bool out_ = System.Math.Max(System.Math.Abs(person.Pos.X - m.town.Center.X), System.Math.Abs(person.Pos.Z - m.town.Center.Z)) > 64;
+            m.npc.OutX = out_ ? (int)person.Pos.X : 0;
+            m.npc.OutZ = out_ ? (int)person.Pos.Z : 0;
         }
     }
 

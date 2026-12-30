@@ -139,20 +139,22 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (food == null) foodFirst = false;
         }
         // One gatherer at a time goes for the reeds a chest wants before other work, or hauling and crafting crowd them out
-        bool reeds = ChestMaker.NeedsReeds(world, town, tp) && mod.Gathering.ReedsNear(town).Count > 0;
+        bool reeds = ChestMaker.NeedsReeds(world, town, tp) && mod.Gathering.ReedsKnown(town);
         bool reedRun = reeds && mod.Reservations.TryReserve($"reeds:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
         if (!foodFirst && !reedRun && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
         if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
+        bool sticksLacking = false;
         // On an errand, what it still lacks comes first: sticks for a tool, and sticks and grass where there are no reeds for a chest
         System.Func<GatherTarget, bool>? wanted1st = null;
         if (errand)
         {
             var have = TownCrafting.Held(world, town, tp);
             int sticks = have.GetValueOrDefault("game:stick");
-            bool woven = chestDue && mod.Gathering.ReedsNear(town).Count == 0;
+            bool woven = chestDue && !mod.Gathering.ReedsKnown(town);
             bool wantSticks = noTool && sticks < 4 || woven && sticks < 16;
+            sticksLacking = wantSticks;
             bool wantGrass = woven && have.GetValueOrDefault("game:drygrass") < 32;
             if (wantSticks || wantGrass)
                 wanted1st = t => wantSticks && (t.Kind is GatherKind.Branch or GatherKind.Item || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true)
@@ -170,6 +172,19 @@ public class AiTaskTownGatherer : AiTaskTownBase
             step = Step.Deliver;
             target = dest.Value;
             return Doing($"bringing what it gathered to storage at {target}", true);
+        }
+        // What is needed and not to hand is gone for further off, where it has been noted (decision 539)
+        bool foodDay = !errand && mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;
+        SupplyKind[]? lacking =
+            sticksLacking && !(goal?.Kind is GatherKind.Branch or GatherKind.Item) ? new[] { SupplyKind.Branches, SupplyKind.Sticks }
+            : reedRun && goal?.Kind != GatherKind.Reeds ? new[] { SupplyKind.Reeds }
+            : foodDay && !(goal?.Kind is GatherKind.Berries or GatherKind.Mushroom) ? new[] { SupplyKind.Berries, SupplyKind.Mushroom }
+            : null;
+        if (!full && lacking != null && mod.Gathering.Seek(town, npc.Id, lacking, from) is { } setting)
+        {
+            if (goal != null) mod.Gathering.Release(goal, npc.Id);
+            goal = null;
+            return Doing(setting, false);
         }
         if (goal == null && foodFirst && PlanHaul(town, npc, tp, from) is { } idleHaul) return idleHaul;   // no food to be found: haul rather than stand about
         if (goal == null && PlanTidy(town, tp, from) is { } tidying) return tidying;   // last of all: chests into storage areas
@@ -197,6 +212,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         }
 
         step = Step.Gather;
+        mod.Gathering.Bound(town, npc.Id, goal.Pos);
         // A branch is broken from the ground under it
         var walk = goal.Kind == GatherKind.Branch ? GatherFinder.StandUnder(world.BlockAccessor, goal.Pos) ?? goal.Pos : goal.Pos;
         target = new BlockCoord(walk.X, walk.Y, walk.Z);
@@ -262,7 +278,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var orders = Mod?.CraftOrders;
         if (orders == null) return null;
         Mod?.Roads?.EnsureEarthOrder(town, orders);
-        ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsNear(town).Count == 0);
+        ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsKnown(town) == false);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
         Recipe? wanted = onErrand ? MissingTool(town, tp) : null;
@@ -325,7 +341,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 
     private (Recipe? wanted, Recipe? doable) KnifeForGrass(TownData town, EntityTownsperson tp, Vec3d from)
     {
-        if (Mod?.Gathering?.ReedsNear(town).Count > 0 || ToolsOf(town, "knife") >= 2 || GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
+        if (Mod?.Gathering?.ReedsKnown(town) == true || ToolsOf(town, "knife") >= 2 || GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
             || TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s)) != null) return (null, null);
         return Recipes.Find("knife") is { } knife && TownCrafting.Doable(world, town, tp, knife) is { } doable ? (knife, doable) : (null, null);
     }

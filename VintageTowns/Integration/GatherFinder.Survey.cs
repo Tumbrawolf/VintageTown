@@ -11,13 +11,14 @@ using VintageTowns.Integration.Entities;
 namespace VintageTowns.Integration;
 
 /// <summary>
-/// What there is to gather round a town. The land is looked over a chunk column at a time, a few each half second: near ground
-/// often, far ground now and then. A town that is short of food, sticks or room looks much further out (decision 538).
+/// What there is to gather round a town. Land not yet looked over is loaded just long enough to note what lies on it, then let
+/// go; it is loaded again when somebody sets out for it (decision 539). A town short of food, sticks or room looks further out.
 /// </summary>
 public partial class GatherFinder
 {
-    private const int Chunk = 32, PerColumn = 8, ColumnsATime = 6;
-    private const long NearAgainMs = 2 * 60_000, FarAgainMs = 10 * 60_000, FarHeldMs = 30 * 60_000, RoundAgainMs = 20_000;
+    private const int Chunk = SupplyLog.Column, PerColumn = 8, ColumnsATime = 6, ScansAtOnce = 4, PastEdge = 100;
+    private const double ScanAgainDays = 9;
+    private const long AgainMs = 2 * 60_000, FarHeldMs = 30 * 60_000, RoundAgainMs = 20_000, HeadingMs = 5 * 60_000, ScanWaitMs = 60_000;
 
     private sealed record Column(long AtMs, List<(GatherKind kind, BlockPos pos)> Spots, List<BlockPos> Reeds);
     private sealed record Round(long AtMs, int Reach, List<(GatherKind, BlockPos)> Spots, List<BlockPos> Reeds);
@@ -26,30 +27,105 @@ public partial class GatherFinder
     private readonly Dictionary<string, Round> rounds = new();
     private readonly Dictionary<string, long> farUntil = new();
     private readonly Dictionary<int, GatherKind?> kinds = new();   // asked once a block type: the land is large
+    private readonly Dictionary<(int x, int z), long> scanning = new();
 
     /// <summary>How far the town looks just now. Once it has been short it keeps looking far for a while.</summary>
     public void SetReach(TownData town, int far)
     {
         long now = api.World.ElapsedMilliseconds;
         if (town.Rallying || SticksHeld(town) < Bootstrap.SticksWanted || ChestMaker.StoreShort(api.World, town)) farUntil[town.Id] = now + FarHeldMs;
-        town.SupplyReach = farUntil.TryGetValue(town.Id, out var until) && until > now ? Math.Max(Bootstrap.Ring, far) : Bootstrap.Ring;
+        int usual = SupplyLog.Edge(town) + PastEdge;
+        town.SupplyReach = farUntil.TryGetValue(town.Id, out var until) && until > now ? Math.Max(usual, far) : usual;
     }
 
-    /// <summary>Looks over a few more columns of the town's land, the nearest that are due.</summary>
+    private bool Loaded(int cx, int cz, int y) => api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(cx * Chunk + 16, y, cz * Chunk + 16)) != null;
+
+    /// <summary>Looks over a few more columns of the town's land: those in memory, and then some nobody has seen.</summary>
     public void Survey(TownData town)
     {
         if (town.Npcs.Count == 0) return;
         long now = api.World.ElapsedMilliseconds;
+        double day = api.World.Calendar.TotalDays;
+        var within = ColumnsWithin(town).ToList();
+
         int done = 0;
-        foreach (var (x, z) in ColumnsWithin(town))
+        foreach (var (x, z) in within)
         {
-            bool near = Math.Max(Math.Abs(x * Chunk + 16 - town.Center.X), Math.Abs(z * Chunk + 16 - town.Center.Z)) <= Bootstrap.Ring + 16;
-            if (columns.TryGetValue((x, z), out var old) && now - old.AtMs < (near ? NearAgainMs : FarAgainMs)) continue;
-            if (Look(x, z, town.Center.Y, now) is not { } column) continue;   // not loaded yet
-            columns[(x, z)] = column;
-            if (++done >= ColumnsATime) return;
+            if (columns.TryGetValue((x, z), out var old) && now - old.AtMs < AgainMs) continue;
+            if (LookAt(town, x, z) && ++done >= ColumnsATime) break;
+        }
+
+        foreach (var key in scanning.Where(s => now - s.Value > ScanWaitMs).Select(s => s.Key).ToList()) scanning.Remove(key);
+        foreach (var (x, z) in within)
+        {
+            if (scanning.Count >= ScansAtOnce) break;
+            if (scanning.ContainsKey((x, z)) || town.Surveyed.TryGetValue(SupplyLog.Key(x, z), out double seen) && day - seen < ScanAgainDays || Loaded(x, z, town.Center.Y)) continue;
+            scanning[(x, z)] = now;
+            Fetch(town, x, z);
         }
     }
+
+    /// <summary>Loads a column, looks it over and leaves it to the game to unload.</summary>
+    private void Fetch(TownData town, int x, int z)
+    {
+        columns.Remove((x, z));
+        api.WorldManager.LoadChunkColumnPriority(x, z, new Vintagestory.API.Server.ChunkLoadOptions
+        {
+            OnLoaded = () => { scanning.Remove((x, z)); LookAt(town, x, z); },
+        });
+    }
+
+    /// <summary>Looks over a column that is in memory and writes down what it holds. False when it isn't.</summary>
+    private bool LookAt(TownData town, int x, int z)
+    {
+        if (Look(x, z, town.Center.Y, api.World.ElapsedMilliseconds) is not { } column) return false;
+        columns[(x, z)] = column;
+        var ba = api.World.BlockAccessor;
+        SupplyLog.Record(town, x, z,
+            column.Spots.Where(s => s.kind != GatherKind.Reeds).Select(s => (NoteOf(s.kind, ba.GetBlock(s.pos)), s.pos.X, s.pos.Z))
+                .Concat(column.Reeds.Select(p => (SupplyKind.Reeds, p.X, p.Z))),
+            api.World.Calendar.TotalDays);
+        rounds.Remove(town.Id);
+        return true;
+    }
+
+    private static SupplyKind NoteOf(GatherKind kind, Block block) => kind switch
+    {
+        GatherKind.Berries => SupplyKind.Berries,
+        GatherKind.Mushroom => SupplyKind.Mushroom,
+        GatherKind.Grass => SupplyKind.Grass,
+        GatherKind.WildCrop => SupplyKind.WildCrop,
+        GatherKind.Branch => SupplyKind.Branches,
+        GatherKind.Reeds => SupplyKind.Reeds,
+        _ => block.Code.Path.StartsWith("loosestick") ? SupplyKind.Sticks : block.Code.Path.StartsWith("looseflint") ? SupplyKind.Flint : SupplyKind.Stones,
+    };
+
+    /// <summary>Keeps the land at a target loaded while somebody is bound for it.</summary>
+    public void Bound(TownData town, string who, BlockPos at) => town.Heading[who] = (at.X, at.Z, api.World.ElapsedMilliseconds + HeadingMs);
+
+    /// <summary>
+    /// Sends someone to where one of these was noted, when none is to hand. Returns what they are doing about it, or null when
+    /// nowhere is known. A place that has nothing to give once there is left alone until tomorrow.
+    /// </summary>
+    public string? Seek(TownData town, string who, SupplyKind[] wanted, Vec3d from)
+    {
+        double day = api.World.Calendar.TotalDays;
+        for (int tried = 0; tried < 4; tried++)
+        {
+            if (SupplyLog.Nearest(town, town.SupplyReach, wanted.Contains, day, (int)from.X, (int)from.Z) is not { } note) return null;
+            int x = note.X / Chunk, z = note.Z / Chunk;
+            Bound(town, who, new BlockPos(note.X, town.Center.Y, note.Z));
+            string going = $"making ready to go out for {note.Kind.ToString().ToLowerInvariant()} at {new BlockCoord(note.X, town.Center.Y, note.Z)}";
+            if (!Loaded(x, z, town.Center.Y)) { Fetch(town, x, z); return going; }
+            if (!columns.ContainsKey((x, z))) { LookAt(town, x, z); return going; }
+            note.SkipUntil = day + 1;   // it has been looked over as it is now, and nothing there will do
+        }
+        return null;
+    }
+
+    /// <summary>Whether reeds are to be had anywhere the town knows of.</summary>
+    public bool ReedsKnown(TownData town) =>
+        ReedsNear(town).Count > 0 || SupplyLog.Nearest(town, town.SupplyReach, k => k == SupplyKind.Reeds, api.World.Calendar.TotalDays, town.Center.X, town.Center.Z) != null;
 
     private IEnumerable<(int x, int z)> ColumnsWithin(TownData town)
     {
@@ -79,7 +155,7 @@ public partial class GatherFinder
 
         var spots = new List<(GatherKind, BlockPos)>();
         var reeds = new List<BlockPos>();
-        var count = new Dictionary<GatherKind, int>();
+        var count = new Dictionary<SupplyKind, int>();
         var branches = new HashSet<(int, int)>();
         ba.WalkBlocks(new BlockPos(x0, Math.Max(1, low - 6), z0), new BlockPos(x0 + Chunk - 1, high + 24, z0 + Chunk - 1),
             (block, x, y, z) =>
@@ -90,12 +166,13 @@ public partial class GatherFinder
                 var path = block.Code.Path;
                 if (k == GatherKind.Reeds && reeds.Count < PerColumn && (path.StartsWith("tallplant-coopersreed-") || path.StartsWith("tallplant-papyrus-")))
                     reeds.Add(new BlockPos(x, y, z));
-                if (count.GetValueOrDefault(k) >= PerColumn) return;
+                var noted = NoteOf(k, block);
+                if (count.GetValueOrDefault(noted) >= PerColumn) return;
                 var pos = new BlockPos(x, y, z);
                 // Crops on farmland are somebody's field; a branch only counts if it can be reached from the ground
                 if (k == GatherKind.WildCrop && ba.GetBlock(pos.DownCopy()) is BlockFarmland) return;
                 if (k == GatherKind.Branch && (branches.Contains((x, z)) || StandUnder(ba, pos) == null || !branches.Add((x, z)))) return;
-                count[k] = count.GetValueOrDefault(k) + 1;
+                count[noted] = count.GetValueOrDefault(noted) + 1;
                 spots.Add((k, pos));
             });
         return new Column(now, spots, reeds);
@@ -117,7 +194,7 @@ public partial class GatherFinder
             keepOff.AddRange(layout.RoadArms);
         }
         bool Within(BlockPos p) => Math.Max(Math.Abs(p.X - town.Center.X), Math.Abs(p.Z - town.Center.Z)) <= town.SupplyReach;
-        var surveyed = ColumnsWithin(town).Where(columns.ContainsKey).Select(k => columns[k]).ToList();
+        var surveyed = ColumnsWithin(town).Where(k => columns.ContainsKey(k) && Loaded(k.x, k.z, town.Center.Y)).Select(k => columns[k]).ToList();
         var round = new Round(now, town.SupplyReach,
             surveyed.SelectMany(s => s.Spots).Where(s => Within(s.pos) && !keepOff.Any(r => r.Contains(s.pos.X, s.pos.Z))).Select(s => (s.kind, s.pos)).ToList(),
             surveyed.SelectMany(s => s.Reeds).Where(Within).ToList());
@@ -154,6 +231,6 @@ public partial class GatherFinder
     public string Describe(TownData town)
     {
         var spots = RingSpots(town).GroupBy(s => s.Item1).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}");
-        return $"within {town.SupplyReach}: {string.Join(", ", spots)}; {ReedsNear(town).Count} reeds; {LyingSticks(town).Count()} stick pile(s) lying";
+        return $"within {town.SupplyReach}: {string.Join(", ", spots)}; {ReedsNear(town).Count} reeds; {LyingSticks(town).Count()} stick pile(s) lying; {town.Supplies.Count} notes from {town.Surveyed.Count} columns";
     }
 }
