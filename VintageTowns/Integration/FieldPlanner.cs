@@ -102,12 +102,14 @@ public class FieldPlanner
         // Where a watering hole is to go is left unfarmed, once there is a bucket to fill it with (decision 433)
         var holes = WaterWork.HasVessels(api.World, town) ? WaterWork.FarmHoles(town).Select(c => (c.X, c.Z)).ToHashSet() : new HashSet<(int, int)>();
 
-        // No more is sown than the town's people need (decision 489)
+        // No more is sown than the town's people need (decision 489), counting only crops worth a plot (decision 552)
+        double bestFood = supplies.Seeds.Where(s => s.Value > 0 && !excludedCrops.Contains(s.Key)).Select(s => FoodOf(s.Key)).DefaultIfEmpty(0).Max();
         int growing = 0, wanted = AreaPlanner.PlotsWanted(town.Npcs.Count);
         foreach (var area in areas)
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)
-                    if (api.World.BlockAccessor.GetBlockEntity(new BlockPos(x, SurfaceY(area), z)) is BlockEntityFarmland f && f.GetCrop() != null) growing++;
+                    if (api.World.BlockAccessor.GetBlockEntity(new BlockPos(x, SurfaceY(area), z)) is BlockEntityFarmland f && f.GetCrop() is { } standing
+                        && Farming.Worthwhile(FoodOf(standing.Variant["type"]), bestFood)) growing++;
         bool enough = growing >= wanted;
 
         foreach (var area in areas)
@@ -254,6 +256,26 @@ public class FieldPlanner
     public BlockCrop? CropBlock(string type) =>
         api.World.GetBlock(new AssetLocation("game", $"crop-{type}-1")) as BlockCrop;
 
+    private readonly Dictionary<string, double> foodOf = new();
+
+    /// <summary>Food one plot of a crop gives for each month it grows, from the game's own ripe drops.</summary>
+    private double FoodOf(string? type)
+    {
+        if (type == null) return 0;
+        if (foodOf.TryGetValue(type, out double known)) return known;
+        double food = 0;
+        if (CropBlock(type)?.CropProps is { } props
+            && api.World.GetBlock(new AssetLocation("game", $"crop-{type}-{props.GrowthStages}")) is { } ripe)
+        {
+            foreach (var drop in ripe.Drops ?? Array.Empty<BlockDropItemStack>())
+                if (drop.ResolvedItemstack is { } stack) food += drop.Quantity.avg * TownFood.Satiety(api.World, stack, null);
+            double months = props.TotalGrowthDays > 0 ? props.TotalGrowthDays / 12.0 : props.TotalGrowthMonths;
+            food /= Math.Max(0.1, months);
+        }
+        api.Logger.Notification("[VintageTowns] A plot of {0} gives {1:0} food for each month it grows", type, food);
+        return foodOf[type] = food;
+    }
+
     /// <summary>Crop rotation for one plot, among crops with seeds that can ripen before frost.</summary>
     private string? ChooseCrop(TownData town, BlockPos pos, BlockEntityFarmland farmland, FarmSupplies supplies)
     {
@@ -266,7 +288,7 @@ public class FieldPlanner
             if (seeds <= 0 || excludedCrops.Contains(type)) continue;
             var props = CropBlock(type)?.CropProps;
             if (props == null || !CanRipen(type, props, pos)) continue;
-            options.Add(new Farming.CropOption(type, (int)props.RequiredNutrient, seeds));
+            options.Add(new Farming.CropOption(type, (int)props.RequiredNutrient, seeds, FoodOf(type)));
         }
         return Farming.ChooseCrop(farmland.Nutrients, last, lastNutrient, options);
     }

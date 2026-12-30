@@ -1123,6 +1123,10 @@ Check("roofing: the last few pieces need no more than they take", !VintageTowns.
 
 Check("stall: the pause after a failed walk is no complaint", !StallWatch.Worth("waiting to retry after a failed walk"));
 
+Check("crops: flax is not sown while there is something that feeds", VintageTowns.Core.Farming.ChooseCrop(new float[] { 80, 80, 80 }, null, -1, new[] { new VintageTowns.Core.Farming.CropOption("flax", 0, 50, 51), new VintageTowns.Core.Farming.CropOption("turnip", 1, 3, 875) }) == "turnip");
+Check("crops: with only flax seeds it is sown", VintageTowns.Core.Farming.ChooseCrop(new float[] { 80, 80, 80 }, null, -1, new[] { new VintageTowns.Core.Farming.CropOption("flax", 0, 50, 51) }) == "flax");
+Check("crops: grain stays in the rotation beside vegetables", VintageTowns.Core.Farming.Worthwhile(200, 875) && !VintageTowns.Core.Farming.Worthwhile(51, 875));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

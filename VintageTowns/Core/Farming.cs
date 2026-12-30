@@ -16,7 +16,11 @@ public static class Farming
     /// <param name="Type">Crop type, e.g. "spelt".</param>
     /// <param name="Nutrient">Nutrient it feeds on: 0 = N, 1 = P, 2 = K.</param>
     /// <param name="Seeds">Seeds the town can get for it.</param>
-    public record CropOption(string Type, int Nutrient, int Seeds);
+    /// <param name="Food">Food a plot of it gives for each month it grows (satiety).</param>
+    public record CropOption(string Type, int Nutrient, int Seeds, double Food = 0);
+
+    /// <summary>Whether a crop is worth a plot: at least a fifth of the food of the best there are seeds for (decision 552).</summary>
+    public static bool Worthwhile(double food, double best) => food >= best / 5;
 
     /// <summary>
     /// Crop rotation: plant the crop that feeds on the nutrient this plot has most of, so the
@@ -25,8 +29,9 @@ public static class Farming
     /// </summary>
     public static string? ChooseCrop(float[] nutrients, string? lastCrop, int lastNutrient, IEnumerable<CropOption> options)
     {
-        return options
-            .Where(o => o.Seeds > 0 && o.Nutrient >= 0 && o.Nutrient < nutrients.Length)
+        var sown = options.Where(o => o.Seeds > 0 && o.Nutrient >= 0 && o.Nutrient < nutrients.Length).ToList();
+        double best = sown.Count == 0 ? 0 : sown.Max(o => o.Food);
+        return sown.Where(o => Worthwhile(o.Food, best))   // flax only when there is nothing better
             .OrderByDescending(o => nutrients[o.Nutrient]
                 - (o.Type == lastCrop ? 15 : 0)
                 - (o.Nutrient == lastNutrient ? 10 : 0))
