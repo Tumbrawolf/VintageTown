@@ -112,6 +112,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
         bool foodFirst = mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
+        // Stores too full to take food make a chest part of getting it (decision 535): one gatherer at a time sees to that
+        bool chestRun = foodFirst && !tp.Carry.All(s => !s.Empty) && ChestMaker.StoreShort(world, town)
+            && mod.Reservations.TryReserve($"chestrun:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
+        if (chestRun) foodFirst = false;
         if (deliverNext && tp.Carry.Any(s => !s.Empty))
         {
             deliverNext = false;
@@ -137,7 +141,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
         if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
-        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds);
+        // With no reeds about, the chest is woven of sticks and grass, so those come first for whoever is after it
+        System.Func<Block, bool>? wovenFirst = chestRun && mod.Gathering.ReedsNear(town).Count == 0
+            ? b => b.Code?.Path is { } p && (p.StartsWith("loosestick") || p.StartsWith("tallgrass") && GrassAllowed(town, tp, from)) : null;
+        goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wovenFirst);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty && TownStorage.FindNearestWithRoomFor(world, town, from, s) != null)
             ?? tp.Carry.FirstOrDefault(s => !s.Empty);
@@ -245,7 +252,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         Recipe? wanted = null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
-        var order = orders.For(town).FirstOrDefault(o => orders.Free(town, o, npc.Id, world.ElapsedMilliseconds)
+        var order = orders.For(town).OrderBy(o => o.RecipeId.StartsWith("basket") ? 0 : 1).FirstOrDefault(o => orders.Free(town, o, npc.Id, world.ElapsedMilliseconds)
             && Recipes.Find(o.RecipeId) is { } r && TownCrafting.Doable(world, town, tp, r) != null);
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
         if (wanted == null && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);

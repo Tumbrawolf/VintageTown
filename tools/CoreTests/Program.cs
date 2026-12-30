@@ -1031,6 +1031,12 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var groveMap = new LandMap(0, 0, 192); groveMap.Build(groves);
     var woodSite = VintageTowns.Core.Layout.TownSite.Best(groveMap, 0, 0);
     Check("on open ground a new town sits where trees are in reach", woodSite is { } ws && ws.x >= 16 && ws.x <= 80);
+Check("goods in use: flint, stone and reed tops are kept", GoodsInUse.HasUse("flint", false) && GoodsInUse.HasUse("stone-bauxite", false) && GoodsInUse.HasUse("cattailtops", false));
+Check("goods in use: flowers and hides are not", !GoodsInUse.HasUse("flower-woad-free", false) && !GoodsInUse.HasUse("hide-raw-small", false));
+Check("goods in use: roots only when there is water to plant", !GoodsInUse.HasUse("cattailroot", false) && GoodsInUse.HasUse("cattailroot", true));
+Check("goods in use: raw meat is kept for cooking", GoodsInUse.HasUse("redmeat-raw", false));
+Check("goods in use: a player's goods are not litter", !GoodsInUse.IsLitter("gear-rusty") && GoodsInUse.IsLitter("flower-woad-free"));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

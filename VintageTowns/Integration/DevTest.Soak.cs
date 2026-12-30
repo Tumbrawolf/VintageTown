@@ -76,6 +76,16 @@ public static partial class DevTest
         int minutes = int.TryParse(Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST_MINUTES"), out var m) && m > 0 ? m : 90;
         string stop = Path.Combine(GamePaths.DataPath, "stop");
         var started = DateTime.UtcNow;
+        // Nights are jumped over (decision 536): people sleep from 20:00 to 6:00, and the days are what is being watched
+        long nights = 0;
+        if (Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST_SKIPNIGHTS") != "0")
+            nights = api.Event.RegisterGameTickListener(_ =>
+            {
+                float now = api.World.Calendar.HourOfDay;
+                if (now < 21 && now >= 5) return;
+                api.World.Calendar.Add((float)((5.25 - now + 24) % 24));
+                api.Logger.Notification(Soak + "skipped the night, from hour {0:0.0}", now);
+            }, 5000);
         var was = new Dictionary<string, (double x, double z, int still)>();
         // What an earlier run already wrote down isn't written again
         var logged = town.History.Select(h => (h.TotalDays, h.Text)).ToHashSet();
@@ -88,6 +98,7 @@ public static partial class DevTest
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
             if (ran < minutes && !File.Exists(stop)) return;
             api.Event.UnregisterGameTickListener(listener);
+            if (nights != 0) api.Event.UnregisterGameTickListener(nights);
             api.Logger.Notification(Soak + "Done after {0:0} minutes; shutting down.", ran);
             api.Server.ShutDown();
         }, SnapshotSeconds * 1000);

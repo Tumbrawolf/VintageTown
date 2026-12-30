@@ -1,0 +1,34 @@
+using System.Linq;
+using VintageTowns.Core.Crafting;
+
+namespace VintageTowns.Core;
+
+/// <summary>
+/// What a town can do something with (decision 535). Food and tools are recognised from the game by the caller; this is the rest:
+/// what recipes use or make, and what gets built, sown or stored in. Anything else a townsperson picks up is dropped, until there
+/// is a storehouse with room to keep it for trade.
+/// </summary>
+public static class GoodsInUse
+{
+    // Goods no recipe lists, or lists only as its product
+    private static readonly string[] Used =
+    {
+        "seeds-*", "treeseed-*", "sapling-*", "grain-*", "compost", "powder-*", "soil-*", "packeddirt*", "drypackeddirt*", "rammed-*",
+        "stonepath-*", "stone-*", "flint", "clay-*", "log-*", "logsection-*", "firewood", "plank-*", "stick", "drygrass", "hay-*", "thatch",
+        "slantedroofing*", "ladder-*", "door-*", "bed-*", "roughhewnfence*", "torch-*", "stationarybasket*", "storagevessel*", "chest-*",
+        "labeledchest*", "trunk*", "jug-*", "woodbucket*", "wateringcan-*", "baskettrap-*", "arrow-*", "bow-*", "metalnailsandstrips-*",
+        "cattailtops", "papyrustops",
+    };
+
+    /// <summary>Whether the town has a use for a game good, by its code path. Roots only count while there is water to plant them in.</summary>
+    public static bool HasUse(string path, bool rootsWanted)
+    {
+        if (path is "cattailroot" or "papyrusroot") return rootsWanted;
+        if (Used.Any(p => Recipes.Match(p, path))) return true;
+        string code = "game:" + path;
+        return Recipes.All.Concat(Recipes.All.SelectMany(Bootstrap.InStone)).Any(r => r.Code == code || r.Inputs.Any(i => i.Matches(code)));
+    }
+
+    /// <summary>Plant litter that may be thrown out of a full chest: only what townspeople themselves bring in, never a player's goods.</summary>
+    public static bool IsLitter(string path) => path.StartsWith("flower-") || path is "cattailroot" or "papyrusroot" or "rot";
+}

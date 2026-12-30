@@ -198,7 +198,7 @@ public class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false, System.Func<Block, bool>? first = null)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
         long now = api.World.ElapsedMilliseconds;
@@ -226,7 +226,8 @@ public class GatherFinder
             foreach (var e in api.World.GetEntitiesAround(mid, hor, vert, e => e is EntityItem { Alive: true }))
             {
                 var p = e.Pos.AsBlockPos;
-                if (area.Contains(p.X, p.Z)) candidates.Add(new GatherTarget(GatherKind.Item, p, e.EntityId));
+                if (area.Contains(p.X, p.Z) && !(Discards.NoUse(api.World, town, ((EntityItem)e).Itemstack) && !Discards.StorehouseRoom(api.World, town)))
+                    candidates.Add(new GatherTarget(GatherKind.Item, p, e.EntityId));
             }
         }
 
@@ -256,7 +257,7 @@ public class GatherFinder
             string item = parts[0] == "loosestick" ? "stick" : parts[0] == "looseflints" ? "flint" : parts.Length > 1 ? "stone-" + parts[1] : "";
             return held.GetValueOrDefault(item) >= Bootstrap.LooseWanted;
         }
-        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(api.World.BlockAccessor.GetBlock(t.Pos)) ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
             if (Enough(t)) continue;
