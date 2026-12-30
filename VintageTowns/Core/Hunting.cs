@@ -13,7 +13,12 @@ public static class Hunting
     /// <summary>With this many days of food in store the hunter does other work.</summary>
     public const double PlentyDays = 45;
     public const double FromHour = 6, ToHour = 17;
-    public const double ThrowRange = 10;
+    public const double ThrowRange = 12, BowRange = 20;
+    /// <summary>Wounded game is followed this far from the town, and given up only after this long without a hit.</summary>
+    public const int ChaseRange = 200;
+    public const long WoundedMs = 240_000;
+    /// <summary>Traps the town keeps out, and how far from its centre they go.</summary>
+    public const int Traps = 3, TrapNear = 24, TrapFar = 72;
 
     // Not wolves, bears, boar or moose: those are dangers, and one person is no match for them
     private static readonly string[] Prey = { "hare-", "chicken-", "deer-", "goat-", "sheep-bighorn-", "gazelle-" };
@@ -61,6 +66,7 @@ public static class Hunting
         return party;
     }
 
-    public static double HitChance(double distance) =>
-        distance <= 3 ? 0.9 : distance >= ThrowRange ? 0.45 : 0.9 - (distance - 3) / (ThrowRange - 3) * 0.45;
+    /// <summary>Nearly sure close to, three in four at the far end of the weapon's range.</summary>
+    public static double HitChance(double distance, double range) =>
+        distance <= range / 3 ? 0.95 : distance >= range ? 0.75 : 0.95 - (distance - range / 3) / (range * 2 / 3) * 0.2;
 }

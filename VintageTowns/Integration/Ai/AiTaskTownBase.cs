@@ -91,7 +91,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// <summary>Idle people are only sent to a job that needs a tool when one is free for them: in storage, or already on them.</summary>
     private bool HasToolFor(TownData town, string job)
     {
-        string? tool = job == Jobs.Woodcutter ? "axe" : job == Jobs.Digger ? "shovel" : job == Jobs.Hunter ? "spear" : null;
+        string? tool = job == Jobs.Woodcutter ? "axe" : job == Jobs.Digger ? "shovel" : job == Jobs.Hunter ? "weapon" : null;
         if (tool == null || entity is not EntityTownsperson tp) return true;
         if (TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, tool) || tp.Carry?.Any(s => TownCrafting.IsTool(s.Itemstack, tool)) == true) return true;
         return TownStorage.FindNearest(entity.World, town, entity.Pos.XYZ, s => TownCrafting.IsTool(s, tool)) != null;
@@ -120,6 +120,9 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// <summary>Set when a task decides to run; multiplies the time that passes for work timers.</summary>
     protected float pace = 1f;
 
+    /// <summary>More than 1 while in a hurry, as after wounded game.</summary>
+    protected float hurry = 1f;
+
     private string lastWhy = "";
 
     /// <summary>After a failed walk, don't retry until this time (ms), so a blocked NPC doesn't spin.</summary>
@@ -145,7 +148,7 @@ public abstract class AiTaskTownBase : AiTaskBase
         var mod = Mod;
         double factor = mod?.Config.WalkSpeedFactor ?? 1;
         double own = Membership() is { } m ? Needs.WalkPace(m.npc.Id, mod?.Config.WalkSpeedVariety ?? 0) : 1;
-        return (float)(moveSpeed * factor * own);
+        return (float)(moveSpeed * factor * own * hurry);
     }
 
     /// <summary>They have a chest by their bed, so there is no evening trip to storage (decision 507).</summary>

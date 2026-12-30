@@ -976,7 +976,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a pair of each kind is left", Hunting.LeavesAPair(new[] { "hare-a-adult-male", "hare-a-adult-female" })
         && !Hunting.LeavesAPair(new[] { "hare-a-adult-male", "hare-a-adult-male" }) && !Hunting.LeavesAPair(System.Array.Empty<string>())
         && Hunting.Sex("chicken-jungle-hen") == "female");
-    Check("a closer throw is likelier to hit", Hunting.HitChance(2) > Hunting.HitChance(6) && Hunting.HitChance(6) > Hunting.HitChance(10));
+    Check("a closer shot is likelier to hit, and even a long one mostly does", Hunting.HitChance(2, 12) > Hunting.HitChance(8, 12) && Hunting.HitChance(8, 12) > Hunting.HitChance(12, 12) && Hunting.HitChance(20, 20) >= 0.75);
     var wild = new TownData { Name = "T", Center = new BlockCoord(0, 100, 0) };
     for (int i = 0; i < 6; i++) wild.Npcs.Add(new NpcData { Id = "w" + i, Name = "w" + i, Job = i == 0 ? Jobs.Hunter : i == 1 ? Jobs.Gatherer : Jobs.Builder });
     wild.Threats.Add(new TownFind { Kind = "bear", Pos = new BlockCoord(10, 100, 0), Day = 5 });

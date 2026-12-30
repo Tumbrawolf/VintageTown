@@ -41,6 +41,10 @@ public static class Recipes
         new("cook-redmeat", "Cooked meat", "item:game:redmeat-cooked", 2, new[] { Ingredient.Of(2, "game:redmeat-raw"), Ingredient.Of(1, "game:stick") }),
         new("cook-poultry", "Cooked poultry", "item:game:poultry-cooked", 2, new[] { Ingredient.Of(2, "game:poultry-raw"), Ingredient.Of(1, "game:stick") }),
         new("cook-bushmeat", "Cooked bushmeat", "item:game:bushmeat-cooked", 2, new[] { Ingredient.Of(2, "game:bushmeat-raw"), Ingredient.Of(1, "game:stick") }),
+        // As the game makes them: a crude bow is three sticks and three ropes' worth of cattails (decision 514)
+        new("bow", "Crude bow", "item:game:bow-crude", 1, new[] { Ingredient.Of(18, "game:cattailtops"), Ingredient.Of(3, "game:stick") }),
+        new("arrows", "Flint arrows", "item:game:arrow-crude", 4, new[] { Ingredient.Of(4, "game:flint"), Ingredient.Of(4, "game:stick") }),
+        new("trap", "Basket trap", "block:game:baskettrap-reed", 1, new[] { Ingredient.Of(24, "game:cattailtops"), Ingredient.Of(1, "game:stick") }),
         new("axe", "Flint axe", "item:game:axe-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
         new("knife", "Flint knife", "item:game:knife-generic-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
         new("shovel", "Flint shovel", "item:game:shovel-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),

@@ -228,6 +228,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         Mod?.Roads?.EnsureEarthOrder(town, orders);
         ChestMaker.EnsureOrder(world, town, tp, orders);
         TorchWork.EnsureOrder(world, town, orders);
+        HunterWork.EnsureOrder(world, town, orders);
         Recipe? wanted = null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
@@ -264,7 +265,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     /// <summary>Spare tools of each kind the town tries to keep lying in storage, on top of the ones people are holding.</summary>
     private const int SpareTools = 2;
 
-    private static readonly string[] SpareKinds = { "axe", "shovel", "hoe", "knife", "spear" };
+    private static readonly string[] SpareKinds = { "axe", "shovel", "hoe", "knife", "spear", "bow" };
 
     /// <summary>The first kind of tool storage is short of that can be made now; one person at a time makes each kind, so they don't all make the same one.</summary>
     private (Recipe? wanted, Recipe? doable) SpareTool(TownData town, NpcData npc, EntityTownsperson tp)

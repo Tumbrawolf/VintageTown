@@ -15,14 +15,14 @@ using VintageTowns.Integration.Entities;
 namespace VintageTowns.Integration.Ai;
 
 /// <summary>
-/// The hunter's day (decision 512): cook what meat is waiting, then stalk game near the town with a spear, butcher what falls and
-/// carry it home. There is no spear in flight: the throw is rolled at the range it is made from.
+/// The hunter's day (decisions 512, 514): cook what meat is waiting, see to the traps, then hunt with a bow or a spear, follow what
+/// is wounded, butcher what falls and carry it home. Nothing is seen in flight: each shot is rolled at the range it is made from.
 /// </summary>
 public class AiTaskTownHunter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-hunter";
 
-    private enum Step { Deliver, FetchSpear, Stalk, Butcher, FetchInputs, Cook, Join, Track }
+    private enum Step { Deliver, FetchWeapon, Stalk, Butcher, FetchInputs, Cook, Join, Track, FetchTrapKit, SetTrap, SeeTrap }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -40,6 +40,13 @@ public class AiTaskTownHunter : AiTaskTownBase
     private string mateId = "";
     private TownFind? danger;
     private long waitingSince, fightingSince;
+    // The animal it has wounded and is after, and when it last hit it
+    private long woundedId, hitAtMs;
+    private BlockPos? trapAt;
+    private long trapsLookedMs, noSpotUntilMs;
+    private const int ArrowsCarried = 16;
+    // A trap or bait has been fetched and not yet used, so it is not to be put straight back
+    private bool carryingKit;
 
     public AiTaskTownHunter(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -74,13 +81,20 @@ public class AiTaskTownHunter : AiTaskTownBase
         if (Needs.IsSleepTime(hour, bedtimeHour, wakeHour)) return Why("asleep hours");
 
         var from = entity.Pos.XYZ;
+        hurry = 1f;
         mateId = "";
         danger = null;
+        if (carryingKit)
+        {
+            trapsLookedMs = 0;
+            if (PlanTraps(town, npc, tp) is { } onward) return onward;
+            carryingKit = false;
+        }
         // Meat does not keep, so it is cooked before anything else; this comes before emptying the bag, or what was fetched for
         // cooking would be taken straight back
         if (bag.Any(s => s.Empty) && PlanCooking(town, tp) is { } cook) return cook;
-        // Then the catch and the cooked food go home
-        if (bag.FirstOrDefault(s => !s.Empty) is { } load && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
+        // Then the catch and the cooked food go home; arrows stay with them
+        if (Load(tp).FirstOrDefault() is { } load && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
         {
             step = Step.Deliver;
             target = shelf;
@@ -88,18 +102,30 @@ public class AiTaskTownHunter : AiTaskTownBase
         }
         if (hour < Hunting.FromHour || hour >= Hunting.ToHour) return Doing("home for the evening", false);
         if (entity.GetBehavior<EntityBehaviorHealth>() is { } health && health.Health < health.MaxHealth * 0.6f) return Doing("hurt: not hunting today", false);
+        if (woundedId != 0 && (world.GetEntityById(woundedId) is not { Alive: true } || world.ElapsedMilliseconds - hitAtMs > Hunting.WoundedMs)) woundedId = 0;
         var party = HunterWork.Party(world, town);
         bool paired = party.Any(n => n.Id == npc.Id);
-        if (!paired && town.FoodDaysNow >= Hunting.PlentyDays) return Doing(NoWork("plenty of food in store, so no hunting", Jobs.Hunter), false);
+        if (!paired && woundedId == 0 && PlanTraps(town, npc, tp) is { } trapping) return trapping;
+        if (!paired && woundedId == 0 && town.FoodDaysNow >= Hunting.PlentyDays) return Doing(NoWork("plenty of food in store, so no hunting", Jobs.Hunter), false);
 
-        if (!TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, "spear"))
+        // A bow when there is one and arrows for it, a spear otherwise
+        var held = tp.RightHandItemSlot?.Itemstack;
+        bool bow = TownCrafting.IsTool(held, "bow"), arrows = bag.Any(s => HunterWork.IsArrow(s.Itemstack));
+        BlockCoord? rack = null;
+        if (bow && !arrows) rack = TownStorage.FindNearest(world, town, from, HunterWork.IsArrow)?.storage
+                                   ?? TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear"))?.storage;
+        else if (!bow && woundedId == 0 && HunterWork.Stored(world, town, HunterWork.IsArrow) > 0)
+            rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "bow"))?.storage;
+        if (rack == null && !TownCrafting.IsTool(held, "weapon"))
+            rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear"))?.storage;
+        if (rack is { } weapons)
         {
-            if (TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear")) is not { } rack)
-                return Doing(NoWork("needs a spear from storage, and there is none", Jobs.Hunter), false);
-            step = Step.FetchSpear;
-            target = rack.storage;
-            return Doing($"fetching a spear from storage at {target}", true);
+            step = Step.FetchWeapon;
+            target = weapons;
+            return Doing($"fetching what they hunt with from storage at {target}", true);
         }
+        if (!TownCrafting.IsTool(held, "weapon") || bow && !arrows)
+            return Doing(NoWork("needs a spear, or a bow and arrows, from storage", Jobs.Hunter), false);
 
         if (paired) return PlanDanger(town, npc, tp, party);
 
@@ -111,10 +137,17 @@ public class AiTaskTownHunter : AiTaskTownBase
         }
         else
         {
-            if (HunterWork.Prey(world, town, from, e => Allowed(e, npc.Id)) is not { } game)
-                return Doing(NoWork("no game to be had near the town", Jobs.Hunter), false);
+            // What is already wounded comes first, however far it has run within reason
+            var game = woundedId == 0 ? null : world.GetEntityById(woundedId);
+            if (game != null && game.Pos.HorDistanceTo(new Vec3d(town.Center.X, town.Center.Y, town.Center.Z)) > Hunting.ChaseRange)
+            {
+                woundedId = 0;
+                game = null;
+            }
+            game ??= HunterWork.Prey(world, town, from, e => Allowed(e, npc.Id));
+            if (game == null) return Doing(NoWork("no game to be had near the town", Jobs.Hunter), false);
             if (!chasing.TryGetValue(game.EntityId, out long since) || now - since > ChaseMs * 2) chasing[game.EntityId] = since = now;
-            if (now - since > ChaseMs)
+            if (game.EntityId != woundedId && now - since > ChaseMs)
             {
                 leftAlone[game.EntityId] = now + LeftMs;
                 chasing.Remove(game.EntityId);
@@ -126,7 +159,102 @@ public class AiTaskTownHunter : AiTaskTownBase
         Mod?.Reservations.TryReserve($"prey:{quarry.EntityId}", npc.Id, now, 30_000);
         var at = quarry.Pos.AsBlockPos;
         target = new BlockCoord(at.X, at.Y, at.Z);
-        return Doing(step == Step.Butcher ? $"going to butcher a {Hunting.Kind(quarry.Code.Path)}" : $"stalking a {Hunting.Kind(quarry.Code.Path)} at {target}", true);
+        if (step == Step.Stalk) hurry = 1.8f;
+        return Doing(step == Step.Butcher ? $"going to butcher a {Hunting.Kind(quarry.Code.Path)}"
+            : $"{(quarry.EntityId == woundedId ? "following a wounded" : "stalking a")} {Hunting.Kind(quarry.Code.Path)} at {target}", true);
+    }
+
+    /// <summary>What goes back to storage: everything but the arrows they hunt with.</summary>
+    private static IEnumerable<ItemSlot> Load(EntityTownsperson tp) =>
+        tp.Carry!.Where(s => !s.Empty && !HunterWork.IsArrow(s.Itemstack));
+
+    /// <summary>
+    /// The traps (decision 514): take what one has caught, bait one that stands empty, or set out another. Null when there is
+    /// nothing to do with them.
+    /// </summary>
+    private bool? PlanTraps(TownData town, NpcData npc, EntityTownsperson tp)
+    {
+        var ba = world.BlockAccessor;
+        long now = world.ElapsedMilliseconds;
+        HunterWork.CatchUnwatched(world, town);
+        if (now - trapsLookedMs < 15_000) return null;
+        trapsLookedMs = now;
+        var bag = tp.Carry!;
+        bool baitHeld = bag.Any(s => HunterWork.IsBait(world, s.Itemstack));
+        BlockCoord? baitAt = baitHeld ? null : TownStorage.FindNearest(world, town, entity.Pos.XYZ, s => HunterWork.IsBait(world, s))?.storage;
+        bool hungry = town.FoodDaysNow < Hunting.PlentyDays;
+
+        foreach (var at in town.Traps.ToList())
+        {
+            var pos = new BlockPos(at.X, at.Y, at.Z);
+            if (ba.GetChunkAtBlockPos(pos) == null) continue;
+            if (ba.GetBlockEntity(pos) is not BlockEntityAnimalTrap trap) { town.Traps.Remove(at); continue; }   // gone, or taken by a player
+            bool wants = trap.TrapState is EnumTrapState.Trapped or EnumTrapState.Destroyed
+                // Baited again only while there is enough small game about to stand it
+                || trap.TrapState == EnumTrapState.Empty && hungry && (baitHeld || baitAt != null) && HunterWork.SmallGame(world, pos.ToVec3d(), 48).Length >= 3;
+            if (!wants) continue;
+            if (Mod?.Reservations.TryReserve($"trap:{at.X},{at.Z}", npc.Id, now, 60_000) != true) continue;
+            if (trap.TrapState == EnumTrapState.Empty && !baitHeld) return FetchKit(baitAt!.Value, "bait for a trap");
+            step = Step.SeeTrap;
+            trapAt = pos;
+            target = at;
+            return Doing($"going to see to a trap at {target}", true);
+        }
+
+        if (!hungry || town.Traps.Count >= Hunting.Traps || now < noSpotUntilMs || !baitHeld && baitAt == null) return null;
+        if (!bag.Any(s => HunterWork.IsTrap(s.Itemstack)))
+            return TownStorage.FindNearest(world, town, entity.Pos.XYZ, HunterWork.IsTrap) is { } shelf ? FetchKit(shelf.storage, "a basket trap") : null;
+        if (!baitHeld) return FetchKit(baitAt!.Value, "bait for a trap");
+        if (HunterWork.TrapSpot(world, town) is not { } spot) { noSpotUntilMs = now + LeftMs; return null; }
+        step = Step.SetTrap;
+        trapAt = spot;
+        target = new BlockCoord(spot.X, spot.Y, spot.Z);
+        return Doing($"going to set a trap at {target}", true);
+    }
+
+    private bool FetchKit(BlockCoord from, string what)
+    {
+        step = Step.FetchTrapKit;
+        target = from;
+        return Doing($"fetching {what} from storage at {target}", true);
+    }
+
+    private void DoTrap(TownData town, EntityTownsperson tp)
+    {
+        var bag = tp.Carry!;
+        var ba = world.BlockAccessor;
+        carryingKit = false;
+        if (trapAt is not { } pos) return;
+        if (step == Step.SetTrap)
+        {
+            var slot = bag.FirstOrDefault(s => HunterWork.IsTrap(s.Itemstack));
+            if (slot?.Itemstack?.Block is not { } block || ba.GetBlock(pos).Id != 0 && ba.GetBlock(pos).Replaceable < 6000) return;
+            ba.SetBlock(block.BlockId, pos, slot.Itemstack);
+            if (ba.GetBlockEntity(pos) is not BlockEntityAnimalTrap placed) return;
+            slot.TakeOut(1);
+            slot.MarkDirty();
+            town.Traps.Add(new BlockCoord(pos.X, pos.Y, pos.Z));
+            HunterWork.Bait(world, placed, bag);
+            Doing("set a trap", false);
+            return;
+        }
+        if (ba.GetBlockEntity(pos) is not BlockEntityAnimalTrap trap) return;
+        if (trap.TrapState == EnumTrapState.Destroyed)
+        {
+            ba.SetBlock(0, pos);
+            town.Traps.RemoveAll(t => t.X == pos.X && t.Y == pos.Y && t.Z == pos.Z);
+            if (world.GetItem(new AssetLocation("game:cattailtops")) is { } tops) TownStorage.GiveOrDrop(world, bag, new ItemStack(tops, 6), entity.Pos.XYZ);
+            Doing("cleared away a broken trap", false);
+        }
+        else if (trap.TrapState == EnumTrapState.Trapped)
+        {
+            var got = HunterWork.EmptyTrap(world, trap);
+            foreach (var stack in got) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ);
+            if (got.Count > 0) entity.Api.Logger.Notification("[VintageTowns] {0} took {1} from a trap", entity.GetName(), string.Join(", ", got.Select(s => $"{s.StackSize}x {s.Collectible.Code.Path}")));
+            HunterWork.Bait(world, trap, bag);
+            Doing(got.Count > 0 ? "took the catch from a trap" : "reset a trap that had shut on nothing", false);
+        }
+        else if (HunterWork.Bait(world, trap, bag)) Doing("baited a trap", false);
     }
 
     /// <summary>Raw meat in storage and sticks to roast it on: the first move towards cooking it, or null.</summary>
@@ -246,6 +374,7 @@ public class AiTaskTownHunter : AiTaskTownBase
         working = false;
         workTime = 0;
         stalkedAtMs = world.ElapsedMilliseconds;
+        // Looked at again sooner while closing on an animal, which will not wait
         if (step == Step.Cook) { reached = true; failed = false; return; }
         WalkTo(target, 1.6f);
     }
@@ -283,7 +412,10 @@ public class AiTaskTownHunter : AiTaskTownBase
         if (failed)
         {
             if (mate != null && danger != null && step is Step.Stalk or Step.Track && Membership()?.town is { } town) HunterWork.GiveUp(world, town, danger, LeftMs);
-            if (step is Step.Stalk or Step.Butcher && quarry != null) leftAlone[quarry.EntityId] = world.ElapsedMilliseconds + LeftMs;
+            // A trap that cannot be got to is forgotten; a wounded animal is tried for again
+            if (step == Step.SeeTrap && Membership()?.town is { } t) t.Traps.RemoveAll(x => x.Equals(target));
+            if (step == Step.SetTrap) noSpotUntilMs = world.ElapsedMilliseconds + LeftMs;
+            if (step is Step.Stalk or Step.Butcher && quarry != null && quarry.EntityId != woundedId) leftAlone[quarry.EntityId] = world.ElapsedMilliseconds + LeftMs;
             return false;
         }
 
@@ -303,15 +435,15 @@ public class AiTaskTownHunter : AiTaskTownBase
             double distance = entity.Pos.DistanceTo(quarry.Pos.XYZ);
             if (!working)
             {
-                if (distance <= Hunting.ThrowRange && HunterWork.InSight(world.BlockAccessor, entity.Pos.XYZ.Add(0, 1.5, 0), quarry.Pos.XYZ.Add(0, 0.4, 0)))
+                if (distance <= Range(tp) && HunterWork.InSight(world.BlockAccessor, entity.Pos.XYZ.Add(0, 1.5, 0), quarry.Pos.XYZ.Add(0, 0.4, 0)))
                     StopAndWork("hit");
                 // It has moved on: look where it is now
-                else return !reached && world.ElapsedMilliseconds - stalkedAtMs < RepathMs;
+                else return !reached && world.ElapsedMilliseconds - stalkedAtMs < (quarry.EntityId == woundedId ? RepathMs / 3 : RepathMs);
             }
             Face(quarry.Pos.XYZ);
             workTime += dt * pace;
-            if (workTime < 1.5f) return true;
-            Throw(tp, distance);
+            if (workTime < 1f) return true;
+            Shoot(tp, distance);
             return false;
         }
 
@@ -353,7 +485,29 @@ public class AiTaskTownHunter : AiTaskTownBase
             return false;
         }
 
+        if (step is Step.SetTrap or Step.SeeTrap)
+        {
+            if (!working)
+            {
+                if (!Arrived(2.5)) return true;
+                StopAndWork("hit");
+            }
+            workTime += dt * pace;
+            if (workTime < 2f) return true;
+            if (Membership()?.town is { } keeper) DoTrap(keeper, tp);
+            tp.SaveCarry();
+            return false;
+        }
+
         if (!Arrived(2.5)) return true;
+        if (step == Step.FetchTrapKit)
+        {
+            if (!bag.Any(s => HunterWork.IsTrap(s.Itemstack))) TownStorage.Take(world, target, bag, HunterWork.IsTrap, 1);
+            if (!bag.Any(s => HunterWork.IsBait(world, s.Itemstack))) TownStorage.Take(world, target, bag, s => HunterWork.IsBait(world, s), 4);
+            tp.SaveCarry();
+            carryingKit = true;
+            return false;
+        }
         if (step == Step.FetchInputs)
         {
             int moved = cooking == null ? 0 : TownCrafting.FetchInto(world, target, tp, cooking);
@@ -361,23 +515,31 @@ public class AiTaskTownHunter : AiTaskTownBase
             if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
             return false;
         }
-        if (step == Step.FetchSpear)
+        if (step == Step.FetchWeapon)
         {
             var hand = tp.RightHandItemSlot;
-            var slot = TownStorage.Inventory(world, target)?.FirstOrDefault(s => TownCrafting.IsTool(s.Itemstack, "spear"));
-            if (hand == null || slot == null) return false;
+            var store = TownStorage.Inventory(world, target);
+            if (hand == null || store == null) return false;
+            bool bowHeld = TownCrafting.IsTool(hand.Itemstack, "bow"), arrowsHeld = bag.Any(s => HunterWork.IsArrow(s.Itemstack));
+            if (bowHeld && !arrowsHeld && TownStorage.Take(world, target, bag, HunterWork.IsArrow, ArrowsCarried) > 0) { tp.SaveCarry(); Doing("took arrows", false); return false; }
+            // A bow where there are arrows for one, else a spear
+            var slot = (HunterWork.Stored(world, Membership()!.Value.town, HunterWork.IsArrow) > 0 || arrowsHeld && !bowHeld
+                           ? store.FirstOrDefault(s => TownCrafting.IsTool(s.Itemstack, "bow")) : null)
+                       ?? store.FirstOrDefault(s => TownCrafting.IsTool(s.Itemstack, "spear"));
+            if (slot == null) { retryAfterMs = world.ElapsedMilliseconds + 30_000; return false; }
             if (!hand.Empty) TownStorage.GiveOrDrop(world, bag, hand.TakeOutWhole(), entity.Pos.XYZ);
             hand.Itemstack = slot.TakeOutWhole();
             slot.MarkDirty();
             hand.MarkDirty();
+            if (TownCrafting.IsTool(hand.Itemstack, "bow")) TownStorage.Take(world, target, bag, HunterWork.IsArrow, ArrowsCarried);
             tp.SaveCarry();
-            Doing("took a spear from storage", false);
+            Doing("took up a weapon from storage", false);
             return false;
         }
         if (step == Step.Deliver)
         {
             int moved = Membership()?.town is { } own
-                ? TownStorage.DepositWhereItBelongs(world, own, target, bag, entity.Pos.XYZ)
+                ? TownStorage.DepositWhereItBelongs(world, own, target, Load(tp).ToList(), entity.Pos.XYZ)
                 : TownStorage.Deposit(world, target, bag);
             tp.SaveCarry();
             if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 10_000;
@@ -386,18 +548,39 @@ public class AiTaskTownHunter : AiTaskTownBase
         return false;
     }
 
-    private void Throw(EntityTownsperson tp, double distance)
+    private static double Range(EntityTownsperson tp) =>
+        TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, "bow") ? Hunting.BowRange : Hunting.ThrowRange;
+
+    private void Shoot(EntityTownsperson tp, double distance)
     {
         var hand = tp.RightHandItemSlot;
-        if (quarry == null || hand?.Itemstack is not { } spear) return;
-        bool hit = world.Rand.NextDouble() < Hunting.HitChance(distance);
+        if (quarry == null || hand?.Itemstack is not { } weapon) return;
+        bool bow = TownCrafting.IsTool(weapon, "bow");
+        var arrow = bow ? tp.Carry!.FirstOrDefault(s => HunterWork.IsArrow(s.Itemstack)) : null;
+        if (bow && arrow == null) return;
+        bool hit = world.Rand.NextDouble() < Hunting.HitChance(distance, Range(tp));
         if (hit)
+        {
+            if (Hunting.IsPrey(quarry.Code.Path)) woundedId = quarry.EntityId;   // a wounded wolf is for the pair, not one alone
+            hitAtMs = world.ElapsedMilliseconds;
             quarry.ReceiveDamage(new DamageSource { Source = EnumDamageSource.Entity, SourceEntity = entity, CauseEntity = entity, Type = EnumDamageType.PiercingAttack },
-                Math.Max(4f, spear.Collectible.GetAttackPower(spear) * 1.5f));
-        spear.Collectible.DamageItem(world, entity, hand, 1, true);
+                bow ? 7f : Math.Max(8f, weapon.Collectible.GetAttackPower(weapon) * 2f));
+        }
+        // Most arrows are picked up again; one in four is lost or broken
+        if (arrow != null && world.Rand.NextDouble() < 0.25)
+        {
+            arrow.TakeOut(1);
+            arrow.MarkDirty();
+            tp.SaveCarry();
+        }
+        weapon.Collectible.DamageItem(world, entity, hand, 1, true);
         hand.MarkDirty();
-        if (!quarry.Alive) entity.Api.Logger.Notification("[VintageTowns] {0} brought down a {1}", entity.GetName(), quarry.Code.Path);
-        Doing(!quarry.Alive ? "brought it down" : hit ? "wounded it" : "missed", false);
+        if (!quarry.Alive)
+        {
+            woundedId = 0;
+            entity.Api.Logger.Notification("[VintageTowns] {0} brought down a {1}", entity.GetName(), quarry.Code.Path);
+        }
+        Doing(!quarry.Alive ? "brought it down" : hit ? "wounded it, and is after it" : "missed", false);
     }
 
     public override void FinishExecute(bool cancelled)

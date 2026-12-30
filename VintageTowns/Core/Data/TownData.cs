@@ -146,6 +146,10 @@ public class TownData
     [ProtoMember(39)]
     public double NextNewcomerDay { get; set; }
 
+    /// <summary>Where the hunter's basket traps are set (decision 514).</summary>
+    [ProtoMember(40)]
+    public List<BlockCoord> Traps { get; set; } = new();
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
