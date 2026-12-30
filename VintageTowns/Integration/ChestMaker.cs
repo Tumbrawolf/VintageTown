@@ -310,7 +310,8 @@ public static class ChestMaker
             var here = ba.GetBlock(p);
             return (here.Id == 0 || here.Replaceable >= 6000 && !here.IsLiquid()) && ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index];
         }
-        bool Good(BlockPos p) => ba.GetChunkAtBlockPos(p) != null && Open(p) && !stored.Contains((p.X, p.Z))
+        // Level with the town: a chest down in a hollow can be one nobody can walk to
+        bool Good(BlockPos p) => ba.GetChunkAtBlockPos(p) != null && Math.Abs(p.Y - town.Center.Y) <= 2 && Open(p) && !stored.Contains((p.X, p.Z))
             && !keepOff.Any(r => r.Contains(p.X, p.Z))
             && BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) >= 3;   // never wall anyone or any chest in
 
