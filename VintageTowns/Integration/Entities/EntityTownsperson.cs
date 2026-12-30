@@ -39,6 +39,21 @@ public class EntityTownsperson : EntityVillager
     /// <summary>What the townsperson is doing, for /vt town info. Not saved.</summary>
     public string Activity { get; set; } = "";
 
+    private Core.Crafting.Recipe? kitchen;
+    private long kitchenUntilMs;
+    private const long KitchenHoldMs = 3 * 60_000;
+
+    /// <summary>Marks what the cook is gathering for, so their other errands do not carry it off before it is used.</summary>
+    public void HoldForKitchen(Core.Crafting.Recipe recipe)
+    {
+        kitchen = recipe;
+        kitchenUntilMs = World.ElapsedMilliseconds + KitchenHoldMs;
+    }
+
+    /// <summary>Whether this is in the bag for the pot or the oven. It lapses, so what an abandoned recipe leaves goes back to storage.</summary>
+    public bool KeptForKitchen(ItemStack stack) => kitchen != null && World.ElapsedMilliseconds < kitchenUntilMs
+        && kitchen.Inputs.Any(i => i.Matches(stack.Collectible.Code.ToString()));
+
     /// <summary>Townspeople carry on with no player near (decision 422): the game would otherwise stop their AI.</summary>
     public override bool AlwaysActive
     {

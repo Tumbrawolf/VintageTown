@@ -42,7 +42,8 @@ public class AiTaskTownFoodRun : AiTaskTownBase
         if (npc.Away || Mod.AwaitingCatchUp(town)) return false;
         string job = JobToday(npc);
         bool cooks = Cooking.Cook(town)?.Id == npc.Id;
-        var food = bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks)).ToList();
+        var self = (EntityTownsperson)entity;
+        var food = bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks) && !self.KeptForKitchen(s.Itemstack!)).ToList();
         if (food.Sum(s => TownFood.Satiety(world, s.Itemstack, entity) * s.StackSize) < config.SatietyPerDay) return false;
         if (TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, food[0]) is not { } shelf) return false;
         target = shelf;
@@ -65,7 +66,7 @@ public class AiTaskTownFoodRun : AiTaskTownBase
         string job = JobToday(m.Value.npc);
         bool cooks = Cooking.Cook(m.Value.town)?.Id == m.Value.npc.Id;
         int moved = TownStorage.DepositWhereItBelongs(world, m.Value.town, target,
-            bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks)).ToList(), entity.Pos.XYZ);
+            bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks) && !tp.KeptForKitchen(s.Itemstack!)).ToList(), entity.Pos.XYZ);
         tp.SaveCarry();
         if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
         return false;

@@ -137,6 +137,7 @@ public class AiTaskTownCook : AiTaskTownBase
             return Idle(npc, "nowhere to set down a cooking fire");
         }
         making = porridge;
+        tp.HoldForKitchen(porridge);
         if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, Step.Load, "going to put porridge on");
         if (Fetch(town, tp, bag, porridge) is { } fetch) return fetch;
         lookAfterMs = world.ElapsedMilliseconds + 60_000;
@@ -259,6 +260,7 @@ public class AiTaskTownCook : AiTaskTownBase
         if (TownCrafting.NextFetch(world, town, tp, recipe) is not { } from) return null;
         if (!bag.Any(s => s.Empty)) return Deliver(town, bag, s => !s.Empty && !recipe.Inputs.Any(i => i.Matches(s.Itemstack!.Collectible.Code.ToString())), "making room in their bag");
         making = recipe;
+        tp.HoldForKitchen(recipe);
         step = Step.Fetch;
         target = from;
         return Doing($"fetching for the kitchen from storage at {target}", true);

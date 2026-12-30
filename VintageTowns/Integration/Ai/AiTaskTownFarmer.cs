@@ -255,6 +255,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         foreach (var slot in tp.Carry!)
         {
             if (slot.Empty) continue;
+            if (tp.KeptForKitchen(slot.Itemstack!)) continue;   // the cook is often a farmer too
             var seed = SeedType(slot.Itemstack);
             if (seed != null && keptSeeds.Add(seed)) continue;
             if (SoilRank(slot.Itemstack) >= 0 && !keptSoil) { keptSoil = true; continue; }
