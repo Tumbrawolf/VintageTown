@@ -238,9 +238,8 @@ public static class ChestMaker
         }
         if (!town.FoundingOwed) { SetQuern(api, town); return; }
         if (Spot(world, town) is not { } spot) return;
-        if (world.GetBlock(new AssetLocation("game:stationarybasket-east")) is not { } basket) return;
-        var chest = new DummySlot(new ItemStack(basket));
-        chest.Itemstack!.Attributes.SetString("type", "reed");
+        if (world.GetBlock(new AssetLocation("game", Bootstrap.FoundingContainer)) is not { } vessel) return;
+        var chest = new DummySlot(new ItemStack(vessel));
         if (!Place(api, town, chest, spot)) return;
         town.FoundingOwed = false;   // one chest, once; the seeds go in as it is set down
         if (TownStorage.Inventory(world, spot) is not { } inv) return;
@@ -260,7 +259,12 @@ public static class ChestMaker
             }
         foreach (var crop in Bootstrap.StarterCrops)
         {
-            if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;
+            if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed) continue;
+            if (inv.FirstOrDefault(s => s.Empty) is not { } slot)
+            {
+                api.Logger.Warning("[VintageTowns] No room in the founding chest for the town's {0} seed ({1} slots)", crop, inv.Count);
+                continue;
+            }
             slot.Itemstack = new ItemStack(seed, seed.Code.Path.EndsWith("-turnip") ? Bootstrap.StarterTurnipSeeds : Bootstrap.StarterSeeds);
             slot.MarkDirty();
         }

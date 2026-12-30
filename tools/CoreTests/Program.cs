@@ -1157,6 +1157,8 @@ Check("bread: nothing is ground with a loaf a head in store", VintageTowns.Core.
     var areas = VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, new Dictionary<string, int>(), 8, slots: noYards);
     Check("with no yard fit for a field, fields still go on good ground by the plan", areas.Count(a => a.Job == "farm") == 3 && areas.All(a => a.Job == "farm"));
 }
+Check("everything a new town is given fits in its first chest, with room left for food",
+    Cooking.StarterPots + Bootstrap.StarterTools.Length + Bootstrap.StarterCrops.Length + Bootstrap.SlotsForFood <= Bootstrap.FoundingSlots);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

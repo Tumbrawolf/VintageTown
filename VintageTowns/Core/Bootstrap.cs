@@ -15,6 +15,13 @@ public static class Bootstrap
     /// <summary>Empty chest slots only food may take (decision 560).</summary>
     public const int SlotsForFood = 2;
 
+    /// <summary>
+    /// The founding container is a storage vessel: a reed chest's 8 slots would not hold the pots, tools and seeds together, and
+    /// what did not fit was lost without a word (decision 566).
+    /// </summary>
+    public const string FoundingContainer = "storagevessel-blue-fired";
+    public const int FoundingSlots = 12;
+
     /// <summary>A new town's first chest holds one flint tool for each kind of work (decision 562).</summary>
     public static readonly string[] StarterTools = { "axe-flint", "hoe-flint", "shovel-flint", "knife-generic-flint", "spear-generic-flint" };
 
