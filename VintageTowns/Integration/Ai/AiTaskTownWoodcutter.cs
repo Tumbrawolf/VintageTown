@@ -179,6 +179,10 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         long now = world.ElapsedMilliseconds;
         var tree = mod.Trees.FindTreeFor(town, npc.Id, from, workRadius, spareResinTrees,
             b => mod.Trees.OutOfReach(b) || unreachableUntil.TryGetValue(TreeFinder.KeyOf(b), out long until) && until > now, out string reason);
+        // With its fill of logs the town has no more felled, except what stands where it is building (decision 575)
+        if (tree != null && !Discards.StorehouseRoom(world, town) && mod.SiteWork?.TreesInTheWay(town).Count is not > 0
+            && Stockpile.Full(Discards.Held(world, town), "log-"))
+            (tree, reason) = (null, "the town holds logs enough");
         if (tree == null)
         {
             // 5. No tree is ready: clear the forestry area of bushes, floating leaves and leftover logs (decision 391)

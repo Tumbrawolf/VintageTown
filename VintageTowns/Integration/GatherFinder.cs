@@ -270,8 +270,17 @@ public partial class GatherFinder
                     if (s.Itemstack?.Collectible?.Code?.Path is { } path) held[path] = held.GetValueOrDefault(path) + s.StackSize;
         // Branches are only broken while sticks are short, what people carry counted with what is stored (decision 537)
         bool sticksShort = SticksHeld(town) < Bootstrap.SticksWanted;
+        // Nothing more of what the town already has its fill of, unless a storehouse has room for it (decision 575)
+        bool keepAll = Discards.StorehouseRoom(api.World, town);
         bool Enough(GatherTarget t)
         {
+            if (!keepAll && t.Kind == GatherKind.Item && api.World.GetEntityById(t.EntityId) is EntityItem { Itemstack.Collectible.Code: { } lying }
+                && Stockpile.Full(held, lying.Path)) return true;
+            if (!keepAll && t.Kind == GatherKind.Loose && api.World.BlockAccessor.GetBlock(t.Pos).Code?.Path.Split('-') is { } bits)
+            {
+                string piece = bits[0] == "loosestick" ? "stick" : bits[0] == "looseflints" ? "flint" : bits.Length > 1 ? "stone-" + bits[1] : "";
+                if (piece.Length > 0 && Stockpile.Full(held, piece)) return true;
+            }
             if (t.Kind == GatherKind.Branch) return !sticksShort || StandUnder(api.World.BlockAccessor, t.Pos) == null;
             var block = api.World.BlockAccessor.GetBlock(t.Pos);
             if (t.Kind == GatherKind.Tule) return held.GetValueOrDefault("thatch") >= ThatchCap;

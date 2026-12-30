@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
@@ -33,6 +35,38 @@ public static class Discards
             .Sum(c => TownStorage.Inventory(world, c)?.Count(s => s.Empty) ?? 0) >= StorehouseSpare;
     }
 
+    /// <summary>What the town's chests and stacks hold, by code path.</summary>
+    public static Dictionary<string, int> Held(IWorldAccessor world, TownData town)
+    {
+        var held = new Dictionary<string, int>();
+        foreach (var at in town.Holdings)
+            if (TownStorage.Inventory(world, at) is { } inv)
+                foreach (var s in inv)
+                    if (s.Itemstack?.Collectible?.Code is { Domain: "game" } code) held[code.Path] = held.GetValueOrDefault(code.Path) + s.StackSize;
+        return held;
+    }
+
+    /// <summary>Clears what is beyond the town's limits out of its chests once they are nearly full (decision 575).</summary>
+    private static void ClearSurplus(ICoreServerAPI api, TownData town)
+    {
+        var world = api.World;
+        var chests = town.Storage.Where(c => !CellarWork.Inside(town, c)).Select(c => (at: c, inv: TownStorage.Inventory(world, c))).ToList();
+        if (chests.Any(c => c.inv == null) || chests.Sum(c => c.inv!.Count(s => s.Empty)) > Bootstrap.SlotsForFood + 2) return;
+        var held = Held(world, town);
+        foreach (var (at, inv) in chests)
+            foreach (var slot in inv!.Where(s => !s.Empty).ToList())
+            {
+                if (slot.Itemstack!.Collectible.Code is not { Domain: "game" } code) continue;
+                int over = Math.Min(Stockpile.Over(held, code.Path), slot.StackSize);
+                if (over <= 0) continue;
+                var stack = slot.TakeOut(over);
+                slot.MarkDirty();
+                held[code.Path] -= over;
+                api.Logger.Notification("[VintageTowns] {0}: cleared {1} {2} out of a nearly full store, having enough", town.Name, over, code.Path);
+                world.SpawnItemEntity(stack, new Vec3d(at.X + 0.5, at.Y + 1.1, at.Z + 0.5));
+            }
+    }
+
     public static void Run(ICoreServerAPI api, TownData town)
     {
         var world = api.World;
@@ -53,6 +87,7 @@ public static class Discards
             if (dropped) who.SaveCarry();
         }
 
+        ClearSurplus(api, town);
         if (!ChestMaker.StoreShort(world, town)) return;
         foreach (var at in town.Storage.ToList())
         {

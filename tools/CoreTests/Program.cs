@@ -1086,6 +1086,12 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     Check("some days give nothing", Hunting.EmptyGroundMeat(hungry, 5, 0.9, 0.5) == 0 && Hunting.EmptyGroundMeat(hungry, 5, 0, 0.5) == 0);
     Check("the stack is never more than the most", Hunting.EmptyGroundMeat(hungry, 6, 0, 1) == Hunting.EmptyGroundMost);
 }
+{
+    var store = new Dictionary<string, int> { ["stone-granite"] = 40, ["stone-andesite"] = 40, ["log-placed-oak-ud"] = 100, ["seeds-rye"] = 500 };
+    Check("all rocks count together as stone", Stockpile.Over(store, "stone-chert") == 16 && Stockpile.Full(store, "stone-granite"));
+    Check("there is still room for logs", !Stockpile.Full(store, "log-placed-pine-ud"));
+    Check("seed and food have no limit", !Stockpile.Full(store, "seeds-rye") && !Stockpile.Full(store, "grain-rye"));
+}
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
 Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);
