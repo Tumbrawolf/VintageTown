@@ -7,7 +7,7 @@ using VintageTowns.Core.Layout;
 
 namespace VintageTowns.Core;
 
-public enum SupplyKind { Berries, Reeds, Mushroom, Sticks, Branches, Stones, Flint, WildCrop, Grass }
+public enum SupplyKind { Berries, Reeds, Mushroom, Sticks, Branches, Stones, Flint, WildCrop, Grass, Tule }
 
 /// <summary>Something known to lie somewhere: a flat spot on the map, what is there, and how much was seen (decision 539).</summary>
 [ProtoContract]

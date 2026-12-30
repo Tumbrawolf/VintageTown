@@ -82,7 +82,7 @@ public class Stakes
                 if (ba.GetChunkAtBlockPos(p) == null) { why = "the place is not loaded"; break; }
                 p.Y = ba.GetTerrainMapheightAt(p) + 1;
                 var there = ba.GetBlock(p);
-                if (ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid() || (there.Id != 0 && there.Replaceable < 6000))
+                if (ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid() || !RoadWork.Clearable(there))
                 { why = $"the corner at {new BlockCoord(p.X, p.Y, p.Z)} is not free ({there.Code.Path})"; break; }
                 spots.Add(p);
             }

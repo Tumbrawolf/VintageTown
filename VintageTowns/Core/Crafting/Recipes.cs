@@ -33,6 +33,9 @@ public static class Recipes
     // Soil that makes packed earth: poor soils with no fertility (the game's recipe)
     private static readonly string[] PackableSoil = { "game:soil-verylow-none", "game:soil-low-none", "game:soil-medium-none" };
 
+    /// <summary>The woods the game makes planks, rough fences and gates of (decision 544).</summary>
+    public static readonly string[] Woods = { "oak", "birch", "pine", "maple", "acacia", "walnut", "kapok", "larch", "redwood", "baldcypress", "aged" };
+
     public static readonly IReadOnlyList<Recipe> All = new List<Recipe>
     {
         // Stone tools: a flint knapped to a head, then bound to a stick
@@ -84,7 +87,7 @@ public static class Recipes
         new("basket", "Reed chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:cattailtops") }, Type: "reed"),
         // For a town with no cattails or papyrus: the same chest, woven of sticks and dry grass (decision 528)
         new("basket-sticks", "Stick and grass chest", "block:game:stationarybasket-east", 1,
-            new[] { Ingredient.Of(16, "game:stick"), Ingredient.Of(32, "game:drygrass") }, Type: "reed"),
+            new[] { Ingredient.Of(16, "game:stick"), Ingredient.Of(32, "game:drygrass", "game:thatch") }, Type: "reed"),
         new("basket-papyrus", "Papyrus chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:papyrustops") }, Type: "papyrus"),
 
         // A wooden chest, the game's own recipe: the nails are metal, so the town needs to have been given some (decision 485)
@@ -96,10 +99,10 @@ public static class Recipes
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),
 
         // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
-    }.Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.Select(w =>
+    }.Concat(Woods.Select(w =>
         new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal)))
         // Rough-hewn fences and gates need only logs, sticks and an axe (decision 463)
-        .Concat(new[] { "oak", "birch", "pine", "maple", "acacia", "walnut" }.SelectMany(w => new[]
+        .Concat(Woods.SelectMany(w => new[]
         {
             new Recipe("fence-" + w, "Rough fence (" + w + ")", "block:game:roughhewnfence-" + w + "-ew-free", 8,
                 new[] { Ingredient.Of(2, "game:log-placed-" + w + "-ud"), Ingredient.Of(2, "game:stick") }, Tool: "axe"),
@@ -108,6 +111,34 @@ public static class Recipes
         })).ToList();
 
     public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
+
+    /// <summary>
+    /// The other things the same goods can be made of, as the game has it (decision 544): tule thatch for hay in roofing,
+    /// cattails or papyrus for the dry grass of a torch, papyrus for cattails in a bow or a trap, and any knappable rock for
+    /// the flint of a tool.
+    /// </summary>
+    public static IEnumerable<Recipe> OtherWays(Recipe r)
+    {
+        switch (r.Id)
+        {
+            case "roof": yield return r with { Inputs = new[] { Ingredient.Of(16, "game:thatch") } }; break;
+            case "ridge": yield return r with { Inputs = new[] { Ingredient.Of(24, "game:thatch") } }; break;
+            case "tip": yield return r with { Inputs = new[] { Ingredient.Of(32, "game:thatch") } }; break;
+            case "torch":
+                yield return r with { Inputs = new[] { Ingredient.Of(1, "game:cattailtops"), Ingredient.Of(1, "game:stick") } };
+                yield return r with { Inputs = new[] { Ingredient.Of(1, "game:papyrustops"), Ingredient.Of(1, "game:stick") } };
+                break;
+            case "bow": yield return r with { Inputs = new[] { Ingredient.Of(18, "game:papyrustops"), Ingredient.Of(3, "game:stick") } }; break;
+            case "trap":
+                yield return r with { Output = "block:game:baskettrap-papyrus", Inputs = new[] { Ingredient.Of(24, "game:papyrustops"), Ingredient.Of(1, "game:stick") } };
+                break;
+        }
+        foreach (var stone in VintageTowns.Core.Bootstrap.InStone(r)) yield return stone;
+    }
+
+    /// <summary>The way to make it that the goods in hand allow: the usual one if it can be, else another, else the usual one.</summary>
+    public static Recipe Way(Recipe r, IReadOnlyDictionary<string, int> held) =>
+        Missing(r, held).Count == 0 ? r : OtherWays(r).FirstOrDefault(o => Missing(o, held).Count == 0) ?? r;
 
     /// <summary>The recipe that makes a tool the planner asked for ("tool:axe"), if the town can make it.</summary>
     public static Recipe? ForTool(string need) => need.StartsWith("tool:") ? Find(need.Substring(5)) : null;

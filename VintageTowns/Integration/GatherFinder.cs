@@ -13,7 +13,7 @@ using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration;
 
-public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass, WildCrop, Branch }
+public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass, WildCrop, Branch, Tule }
 
 /// <summary>Something to gather: a block at <see cref="Pos"/>, or (Item) an item entity lying there.</summary>
 public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
@@ -26,6 +26,7 @@ public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
         GatherKind.Loose => $"loose sticks/stones at {Pos}",
         GatherKind.Grass => $"tall grass at {Pos}",
         GatherKind.Branch => $"a low branch at {Pos}",
+        GatherKind.Tule => $"tule at {Pos}",
         GatherKind.WildCrop => $"a wild crop at {Pos}",
         _ => $"an item lying at {Pos}",
     };
@@ -139,7 +140,14 @@ public partial class GatherFinder
         if (b is BlockCrop) return GatherKind.WildCrop;
         if (b.Code?.Path.StartsWith("leavesbranchy-grown") == true) return GatherKind.Branch;
         if (ids.IsBlockIn("fruitingBushes", b)) return GatherKind.Berries;
-        if (ids.IsBlockIn("gatherReeds", b)) return GatherKind.Reeds;
+        if (ids.IsBlockIn("gatherReeds", b))
+        {
+            // Only cattails and papyrus make chests. Tule on land gives thatch, and brown sedge dry grass (decision 544)
+            var path = b.Code?.Path ?? "";
+            if (path.StartsWith("tallplant-coopersreed-") || path.StartsWith("tallplant-papyrus-")) return GatherKind.Reeds;
+            if (path.StartsWith("tallplant-tule-land-normal")) return GatherKind.Tule;
+            return path.StartsWith("tallplant-brownsedge-land-normal") ? GatherKind.Grass : null;
+        }
         if (ids.IsBlockIn("gatherMushrooms", b)) return GatherKind.Mushroom;
         if (ids.IsBlockIn("gatherLoose", b)) return GatherKind.Loose;
         if (ids.IsBlockIn("gatherGrass", b) && IsCuttableGrass(b)) return GatherKind.Grass;
@@ -160,6 +168,8 @@ public partial class GatherFinder
 
     /// <summary>Don't cut more once the town has this much dry grass in store: it keeps for building, but there is no use in a flood.</summary>
     public const int DryGrassCap = 400;
+    /// <summary>Tule is cut while the town holds less thatch than this.</summary>
+    public const int ThatchCap = 96;
 
     /// <summary>
     /// Cuts the grass ourselves (the game's cut needs a player). The grass is cut right down and grows back; the dry grass lands
@@ -252,6 +262,7 @@ public partial class GatherFinder
         }
         int skippedFull = 0;
         bool? grassOk = null;   // asked once, and only if grass is the next best thing to do
+        bool? knifeOk = null;
         var held = new Dictionary<string, int>();
         foreach (var at in town.Holdings)
             if (TownStorage.Inventory(api.World, at) is { } inv)
@@ -263,13 +274,14 @@ public partial class GatherFinder
         {
             if (t.Kind == GatherKind.Branch) return !sticksShort || StandUnder(api.World.BlockAccessor, t.Pos) == null;
             var block = api.World.BlockAccessor.GetBlock(t.Pos);
+            if (t.Kind == GatherKind.Tule) return held.GetValueOrDefault("thatch") >= ThatchCap;
             if (t.Kind == GatherKind.WildCrop) return held.GetValueOrDefault("seeds-" + block.Variant?["type"]) >= Bootstrap.SeedsWanted;
             if (t.Kind != GatherKind.Loose || areas.Count > 0) return false;
             var parts = (block.Code?.Path ?? "").Split('-');
             string item = parts[0] == "loosestick" ? "stick" : parts[0] == "looseflints" ? "flint" : parts.Length > 1 ? "stone-" + parts[1] : "";
             return held.GetValueOrDefault(item) >= Bootstrap.LooseWanted;
         }
-        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
+        foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -1 : t.Kind is GatherKind.Grass or GatherKind.Tule ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
             if (Enough(t)) continue;
@@ -277,6 +289,11 @@ public partial class GatherFinder
             {
                 grassOk ??= allowGrass?.Invoke() ?? false;
                 if (grassOk != true) continue;
+            }
+            if (t.Kind == GatherKind.Tule)
+            {
+                knifeOk ??= IsCutter(hand.Itemstack) || town.Holdings.Any(at => TownStorage.Inventory(api.World, at) is { } inv && inv.Any(s => IsCutter(s.Itemstack)));
+                if (knifeOk != true) continue;
             }
             if (foodOnly && t.Kind is not (GatherKind.Berries or GatherKind.Mushroom)) continue;   // a food emergency: no sticks and stones
             if (t.Kind == GatherKind.Reeds && !wantReeds) continue;   // only chests are made of them: none are cut for stock (decision 479)

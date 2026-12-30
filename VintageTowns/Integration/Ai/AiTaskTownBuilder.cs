@@ -149,7 +149,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
     private bool? GetPart(TownData town, EntityTownsperson tp, Vec3d from, Recipe recipe, System.Func<ItemStack, bool> ready, int count, string what)
     {
         if (Source(town, from, ready) is { } made) return Fetch(made, ready, count, what);
-        return Make(town, tp, from, recipe);
+        return Make(town, tp, from, Recipes.Way(recipe, TownCrafting.Held(world, town, tp)));
     }
 
     private bool? Make(TownData town, EntityTownsperson tp, Vec3d from, Recipe recipe)
@@ -176,7 +176,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
             floor ? RoadWork.IsEarth(s) || IsPackable(s)
             : walls ? IsPlank(s) || IsRammed(s) || RoadWork.IsEarth(s) || IsPackable(s)
             : doors ? IsDoor(s) || TownCrafting.IsTool(s, door.Tool!) || door.Inputs.Any(i => i.Matches(TownCrafting.CodeOf(s)))
-            : IsGame(s, "stick") || IsGame(s, "slantedroofing") || IsGame(s, "bed-hay-") || IsGame(s, "hay-") || IsGame(s, "drygrass");
+            : IsGame(s, "stick") || IsGame(s, "slantedroofing") || IsGame(s, "bed-hay-") || IsGame(s, "hay-") || IsGame(s, "drygrass") || IsGame(s, "thatch");
         return tp.Carry!.Where(s => !s.Empty && !Needed(s.Itemstack));
     }
 

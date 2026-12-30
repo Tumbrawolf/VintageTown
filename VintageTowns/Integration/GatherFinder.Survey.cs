@@ -97,6 +97,7 @@ public partial class GatherFinder
         GatherKind.WildCrop => SupplyKind.WildCrop,
         GatherKind.Branch => SupplyKind.Branches,
         GatherKind.Reeds => SupplyKind.Reeds,
+        GatherKind.Tule => SupplyKind.Tule,
         _ => block.Code.Path.StartsWith("loosestick") ? SupplyKind.Sticks : block.Code.Path.StartsWith("looseflint") ? SupplyKind.Flint : SupplyKind.Stones,
     };
 

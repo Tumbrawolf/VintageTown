@@ -1056,6 +1056,13 @@ var shelterOnly = new List<Need> { new("shelter", "Shelter", 0.8, "", "") };
 Check("duties: the digger keeps digging while a floor waits on earth", Helping.Plan(earthView, shelterOnly, null, null).Duties.First(d => d.Person.Id == "a").Job == Jobs.Digger);
 Check("duties: otherwise the digger helps fell for shelter", Helping.Plan(earthLess, shelterOnly, null, null).Duties.First(d => d.Person.Id == "a").Job == Jobs.Woodcutter);
 
+var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
+var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
+Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);
+Check("alternatives: hay is still used first", Recipes.Way(Recipes.Find("roof")!, new Dictionary<string, int> { ["game:hay-normal-ud"] = 2, ["game:thatch"] = 20 }).Inputs[0].Matches("game:hay-normal-ud"));
+Check("alternatives: a cattail torch", Recipes.Way(Recipes.Find("torch")!, new Dictionary<string, int> { ["game:cattailtops"] = 1, ["game:stick"] = 1 }).Inputs[0].Matches("game:cattailtops"));
+Check("alternatives: a stone axe", Recipes.Way(Recipes.Find("axe")!, new Dictionary<string, int> { ["game:stone-chert"] = 1, ["game:stick"] = 1 }).Output.EndsWith("axe-chert"));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

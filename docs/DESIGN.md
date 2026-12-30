@@ -1007,3 +1007,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 541 | While a building's floor, or walls it has no planks for, wait on earth and the town hasn't enough stored, the digger keeps digging and isn't pulled to help elsewhere unless the need is an emergency. |
 | 542 | Townspeople walk round chests, baskets, storage vessels, trunks, crates, barrels and ground stacks, never over them. |
 | 543 | A town orders ladders itself when its digging pit can go no deeper without them. |
+| 544 | A town uses what the game lets stand in for the usual goods: tule thatch instead of hay for roofing (cut with a knife, so it grows back), brown sedge for dry grass, cattails or papyrus for torches, papyrus for bows and traps, any knappable rock for flint tools, and every wood the game makes fences, gates and planks of. A plant on a building's corner is cleared, not a reason to refuse the spot. Cob and mud brick walls are not used. |

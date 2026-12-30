@@ -122,11 +122,11 @@ public static class TownCrafting
         var missing = Recipes.Missing(wanted, Held(world, town, tp));
         bool toolOk = ToolAvailable(world, town, tp, wanted);
         if (missing.Count == 0 && toolOk) return wanted;
-        // No flint: the same tool in stone, if the town has the rock for it
-        if (toolOk && missing.Any(m => m.need.Matches("game:flint")))
+        // Short of the usual goods: the same thing of something else the town does have (decision 544)
+        if (toolOk && missing.Count > 0)
         {
             var held = Held(world, town, tp);
-            if (VintageTowns.Core.Bootstrap.InStone(wanted).FirstOrDefault(s => Recipes.Missing(s, held).Count == 0) is { } stone) return stone;
+            if (Recipes.OtherWays(wanted).FirstOrDefault(s => Recipes.Missing(s, held).Count == 0) is { } other) return other;
         }
         if (!toolOk && wanted.Tool != null)
         {

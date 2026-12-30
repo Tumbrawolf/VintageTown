@@ -190,7 +190,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (goal == null && PlanTidy(town, tp, from) is { } tidying) return tidying;   // last of all: chests into storage areas
         if (goal == null) return Doing(NoWork(reason, Jobs.Gatherer), false);
 
-        if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
+        if (goal.Kind is GatherKind.Grass or GatherKind.Tule && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
         {
             if (tp.Carry.FirstOrDefault(s => GatherFinder.IsCutter(s.Itemstack)) is { } own && tp.RightHandItemSlot is { } hand)
             {
@@ -741,10 +741,19 @@ public class AiTaskTownGatherer : AiTaskTownBase
             }
 
             case GatherKind.Grass:
+            case GatherKind.Tule:
             {
                 var hand = HandOrDummy;
                 if (!GatherFinder.IsCutter(hand.Itemstack)) return "had no knife in hand; skipped the grass";
-                GatherFinder.CutGrass(world, ba, g.Pos);
+                var plant = ba.GetBlock(g.Pos);
+                if (plant.Code?.Path.StartsWith("tallplant-") == true)
+                {
+                    // Cut with a knife the roots stay, as reeds are cut (decision 544)
+                    var stubble = world.GetBlock(plant.CodeWithVariant("state", "harvested"));
+                    ba.BreakBlock(g.Pos, null, 1f);
+                    if (stubble != null && ba.GetBlock(g.Pos, BlockLayersAccess.Solid).Id == 0) ba.SetBlock(stubble.BlockId, g.Pos);
+                }
+                else GatherFinder.CutGrass(world, ba, g.Pos);
                 hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
                 hand.MarkDirty();
                 break;
