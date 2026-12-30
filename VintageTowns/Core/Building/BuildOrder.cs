@@ -28,9 +28,14 @@ public static class BuildOrder
         return wanted;
     }
 
-    /// <summary>More people without a bed of their own than free beds for them. Never more huts than would house everyone.</summary>
+    /// <summary>
+    /// More people without a bed of their own than free beds for them. Never more huts than would house everyone, and none while a
+    /// house still stands empty (decision 511).
+    /// </summary>
     private static bool NeedsHut(TownData town, int huts)
     {
+        bool Lived(RectData a) => town.Npcs.Any(n => n.HasBed && n.Bed.X >= a.X && n.Bed.X < a.X + a.Width && n.Bed.Z >= a.Z && n.Bed.Z < a.Z + a.Depth);
+        if (town.Built.Append(town.Site).Any(b => b?.Building == Design.Hut.Key && !Lived(b.Area))) return false;
         var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == Design.Longhouse.Key).Select(b => b!.Area).ToList();
         bool Shared(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
         int without = town.Npcs.Count(n => !n.HasBed || Shared(n.Bed));

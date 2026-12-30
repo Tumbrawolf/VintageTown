@@ -974,3 +974,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 508 | Nobody stops early for the evening if they have a bedside chest; the others stop half an hour before bed instead of an hour (user report of workers standing around). |
 | 509 | Bedside chests may stand in the edge of the aisle, not only against a wall (user report: only the end bed got one), and one gatherer at a time cuts reeds for a wanted chest before other work. |
 | 510 | An old pit that is neither used nor wanted for two days gets a lid of poor dirt level with the ground (user request); it is dug off again when stores run short or more field is needed, or a player re-marks it. A store with anything in it and a field with a crop stay open; in winter no field is wanted. |
+| 511 | The town stakes no new house while one of its houses has nobody living in it (user request). The longhouse, being shared, does not count. |

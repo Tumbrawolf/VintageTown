@@ -964,6 +964,12 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("an old pit unused for two days is lidded", !lidTooSoon && lid.Capped);
     VintageTowns.Core.PitPlan.Idle(lid, false, true, 13);
     Check("it is opened again when wanted", !lid.Capped && lid.IdleSince == 0);
+    var roomy = new TownData { Name = "T", Cellar = new BlockCoord(0, 100, 0) };
+    for (int i = 0; i < 10; i++) roomy.Npcs.Add(new NpcData { Name = "r" + i });
+    roomy.Built.Add(new BuildSiteData { Building = "hut", Area = new RectData { X = 40, Z = 40, Width = 7, Depth = 7 } });
+    bool heldBack = !VintageTowns.Core.Building.BuildOrder.Wanted(roomy, false).Contains("hut");
+    roomy.Npcs[0].HasBed = true; roomy.Npcs[0].Bed = new BlockCoord(42, 100, 42);
+    Check("no new house while one stands empty, and one again once it is lived in", heldBack && VintageTowns.Core.Building.BuildOrder.Wanted(roomy, false).Contains("hut"));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
