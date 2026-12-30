@@ -169,8 +169,8 @@ public static class TownStorage
         double each = source.Itemstack is { } goods ? TownFood.Satiety(world, goods, null) : 0;
         string code = source.Itemstack?.Collectible?.Code?.Path ?? "";
         int moved = Put(world, storage, source);
-        Tally.Stored(code, each, moved);
-        if (each > 1000) world.Logger.Notification("[VintageTowns] Odd food value: one {0} counts {1:0}", code, each);
+        if (Tally.Stored(code, each, moved))
+            world.Logger.Warning("[VintageTowns] {0} is being put into storage over and over at {1}, by: {2}", code, storage, System.Environment.StackTrace);
         return moved;
     }
 

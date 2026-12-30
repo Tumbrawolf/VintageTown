@@ -21,12 +21,17 @@ public static class Tally
     }
 
     /// <summary>Food put into storage, by name too, so an odd figure can be traced to what made it.</summary>
-    public static void Stored(string code, double each, int moved)
+    /// <returns>True once, when so much of one thing has been put away since the last look that something is surely moving it in circles.</returns>
+    public static bool Stored(string code, double each, int moved)
     {
-        if (each <= 0 || moved <= 0) return;
-        items["stored." + code] = items.GetValueOrDefault("stored." + code) + moved;
+        if (each <= 0 || moved <= 0) return false;
+        int was = items.GetValueOrDefault("stored." + code);
+        items["stored." + code] = was + moved;
         Add("stored", each * moved);
+        return was <= Churn && was + moved > Churn;
     }
+
+    private const int Churn = 500;
 
     private static Dictionary<string, (int count, double satiety)> Food(IWorldAccessor world, IInventory inventory) =>
         inventory.Where(s => !s.Empty && TownFood.Satiety(world, s.Itemstack, null) > 0)
