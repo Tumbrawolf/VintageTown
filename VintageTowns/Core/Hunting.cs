@@ -19,6 +19,8 @@ public static class Hunting
     public const long WoundedMs = 240_000;
     /// <summary>Traps the town keeps out, and how far from its centre they go.</summary>
     public const int Traps = 3, TrapNear = 24, TrapFar = 72;
+    /// <summary>The odds, each game day, that a baited town trap is found holding a hare (decision 571).</summary>
+    public const double TrapCatchChance = 0.5;
 
     // Everything a hunter can bring down (decision 568). Not wolves, hyenas, boar, bears or moose: those are dangers, and one
     // person is no match for them

@@ -153,6 +153,10 @@ public class TownData
     [ProtoMember(40)]
     public List<BlockCoord> Traps { get; set; } = new();
 
+    /// <summary>The game day the traps were last rolled for, plus one (decision 571).</summary>
+    [ProtoMember(50)]
+    public int TrapRollDay { get; set; }
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();

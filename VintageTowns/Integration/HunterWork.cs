@@ -83,27 +83,21 @@ public static class HunterWork
         if (town.Traps.Count + Stored(world, town, IsTrap) < Hunting.Traps && !Ordered("trap")) orders.Add(town, "trap", 1);
     }
 
-    /// <summary>Small game about: what a basket trap can take.</summary>
-    public static Entity[] SmallGame(IWorldAccessor world, Vec3d at, float radius) =>
-        world.GetEntitiesAround(at, radius, 12, e => e.Alive && e.Code?.Path is { } p && (p.StartsWith("hare-") || p.StartsWith("chicken-")));
-
-    /// <summary>A place to set a trap: near small game, on solid ground, away from the middle of town and off claimed land.</summary>
+    /// <summary>A place to set a trap: out of the middle of town, on solid ground, off claimed land and apart from the others.</summary>
     public static BlockPos? TrapSpot(IWorldAccessor world, TownData town)
     {
         var ba = world.BlockAccessor;
-        var centre = new Vec3d(town.Center.X + 0.5, town.Center.Y, town.Center.Z + 0.5);
-        foreach (var game in SmallGame(world, centre, Hunting.TrapFar).Where(g => g.Pos.HorDistanceTo(centre) >= Hunting.TrapNear)
-            .OrderBy(g => g.Pos.HorDistanceTo(centre)))
+        for (int i = 0; i < 64; i++)
         {
-            var p = game.Pos.AsBlockPos;
-            for (int i = 0; i < 16; i++)
-            {
-                var spot = p.AddCopy(world.Rand.Next(-4, 5), 0, world.Rand.Next(-4, 5));
-                if (ba.GetBlock(spot).Id != 0 && ba.GetBlock(spot).Replaceable < 6000 || ba.GetBlock(spot, BlockLayersAccess.Fluid).Id != 0) continue;
-                if (!ba.GetBlock(spot.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
-                if (world.Claims.Get(spot)?.Length > 0 || town.Traps.Any(t => Math.Abs(t.X - spot.X) + Math.Abs(t.Z - spot.Z) < 10)) continue;
-                return spot;
-            }
+            double turn = world.Rand.NextDouble() * Math.PI * 2, away = Hunting.TrapNear + world.Rand.NextDouble() * (Hunting.TrapFar - Hunting.TrapNear);
+            var spot = new BlockPos(town.Center.X + (int)(Math.Cos(turn) * away), town.Center.Y, town.Center.Z + (int)(Math.Sin(turn) * away));
+            if (ba.GetChunkAtBlockPos(spot) == null) continue;
+            spot.Y = ba.GetTerrainMapheightAt(spot) + 1;
+            if (Math.Abs(spot.Y - town.Center.Y) > 12) continue;
+            if (ba.GetBlock(spot).Id != 0 && ba.GetBlock(spot).Replaceable < 6000 || ba.GetBlock(spot, BlockLayersAccess.Fluid).Id != 0) continue;
+            if (!ba.GetBlock(spot.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
+            if (world.Claims.Get(spot)?.Length > 0 || town.Traps.Any(t => Math.Abs(t.X - spot.X) + Math.Abs(t.Z - spot.Z) < 10)) continue;
+            return spot;
         }
         return null;
     }
@@ -124,30 +118,30 @@ public static class HunterWork
         return true;
     }
 
-    private static readonly Dictionary<string, double> triedCatch = new();
-
     /// <summary>
-    /// The game's animals stand still with no player near, so none would ever walk into a trap: then a catch is rolled now and
-    /// then for small game close by.
+    /// Town traps cheat (decision 571): once a game day each baited one may be found holding a hare, whether or not any animal
+    /// is about. The hare is made at the trap and taken straight into it, so what comes out is what a real one gives.
     /// </summary>
-    public static void CatchUnwatched(IWorldAccessor world, TownData town)
+    public static void RollTraps(IWorldAccessor world, TownData town)
     {
-        double now = world.Calendar.TotalHours;
+        int today = (int)world.Calendar.TotalDays + 1;
+        if (town.Traps.Count == 0 || town.TrapRollDay >= today) return;
+        town.TrapRollDay = today;
+        var hares = world.EntityTypes.Where(t => t.Code.Domain == "game" && t.Code.Path.StartsWith("hare-") && !Hunting.IsYoung(t.Code.Path)).ToList();
         foreach (var at in town.Traps)
         {
             var pos = new BlockPos(at.X, at.Y, at.Z);
-            if (world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityAnimalTrap { TrapState: EnumTrapState.Ready } trap) continue;
-            string key = $"{town.Id}:{at.X},{at.Z}";
-            if (triedCatch.TryGetValue(key, out double last) && now - last < 3 && now >= last) continue;
-            triedCatch[key] = now;
-            var middle = pos.ToVec3d().Add(0.5, 0, 0.5);
-            if (world.AllOnlinePlayers.Any(p => p.Entity != null && p.Entity.Pos.HorDistanceTo(middle) < 128)) continue;
-            if (world.Rand.NextDouble() > 0.3 || SmallGame(world, middle, 16) is not { Length: > 0 } game) continue;
+            if (hares.Count == 0 || world.BlockAccessor.GetBlockEntity(pos) is not BlockEntityAnimalTrap { TrapState: EnumTrapState.Ready } trap) continue;
+            if (world.Rand.NextDouble() >= Hunting.TrapCatchChance) continue;
             if (trap.Block.Attributes?["creatureContainer"].AsObject<JsonItemStack>(null!) is not { } holder || !holder.Resolve(world, "VintageTowns trap")) continue;
+            var hare = world.ClassRegistry.CreateEntity(hares[world.Rand.Next(hares.Count)]);
+            hare.Pos.SetPos(pos.ToVec3d().Add(0.5, 0, 0.5));
+            world.SpawnEntity(hare);
             trap.Inventory[0].Itemstack = holder.ResolvedItemstack!.Clone();
-            BlockBehaviorCreatureContainer.CatchCreature(trap.Inventory[0], game[0]);
+            BlockBehaviorCreatureContainer.CatchCreature(trap.Inventory[0], hare);
             trap.TrapState = EnumTrapState.Trapped;
             trap.MarkDirty(true);
+            world.Logger.Notification("[VintageTowns] {0}'s trap at {1} holds a {2}", town.Name, at, hare.Code.Path);
         }
     }
 

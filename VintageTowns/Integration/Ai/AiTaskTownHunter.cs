@@ -176,7 +176,7 @@ public class AiTaskTownHunter : AiTaskTownBase
     {
         var ba = world.BlockAccessor;
         long now = world.ElapsedMilliseconds;
-        HunterWork.CatchUnwatched(world, town);
+        HunterWork.RollTraps(world, town);
         if (now - trapsLookedMs < 15_000) return null;
         trapsLookedMs = now;
         var bag = tp.Carry!;
@@ -190,8 +190,7 @@ public class AiTaskTownHunter : AiTaskTownBase
             if (ba.GetChunkAtBlockPos(pos) == null) continue;
             if (ba.GetBlockEntity(pos) is not BlockEntityAnimalTrap trap) { town.Traps.Remove(at); continue; }   // gone, or taken by a player
             bool wants = trap.TrapState is EnumTrapState.Trapped or EnumTrapState.Destroyed
-                // Baited again only while there is enough small game about to stand it
-                || trap.TrapState == EnumTrapState.Empty && hungry && (baitHeld || baitAt != null) && HunterWork.SmallGame(world, pos.ToVec3d(), 48).Length >= 3;
+                || trap.TrapState == EnumTrapState.Empty && hungry && (baitHeld || baitAt != null);
             if (!wants) continue;
             if (Mod?.Reservations.TryReserve($"trap:{at.X},{at.Z}", npc.Id, now, 60_000) != true) continue;
             if (trap.TrapState == EnumTrapState.Empty && !baitHeld) return FetchKit(baitAt!.Value, "bait for a trap");
