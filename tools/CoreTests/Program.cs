@@ -1103,6 +1103,18 @@ int more = LayoutPlanner.GrowLots(wideMap, bigger, System.Array.Empty<Rect>());
 Check("growth: a town that has run out gets more lots", more > 0 && bigger.Lots.Count == hadLots + more);
 Check("growth: the new lots overlap nothing", !bigger.Lots.Any(l => l.Area.Overlaps(bigger.Square) || bigger.RoadArms.Any(r => r.Overlaps(l.Area)) || bigger.Lots.Any(o => o != l && o.Area.Overlaps(l.Area))));
 
+var river = new TestLand();
+for (int x = -100; x <= 100; x++) for (int z = -100; z <= 100; z++) river.Set(x, z, 100);
+for (int x = 24; x <= 31; x++) for (int z = -100; z <= 100; z++) { river.Set(x, z, 98); river.SetWater(x, z, 97, 3); }
+var riverMap = new LandMap(0, 0, 96); riverMap.Build(river);
+var bridged = LayoutPlanner.Plan(riverMap, 0, 0);
+Check("bridge: a road carries on across narrow water", bridged.RoadArms.Any(a => a.Overlaps(new Rect(24, a.Z, 8, a.Depth)) && a.MaxX >= 35 && a.X < 24));
+Check("bridge: no lot is planned in the river", !bridged.Lots.Any(l => l.Area.Overlaps(new Rect(24, -100, 8, 201))));
+var farLot = bridged.Lots.FirstOrDefault(l => l.Area.X > 31);
+Check("bridge: the way to a lot beyond the river crosses it", farLot != null && RoadPlan.Way(bridged, farLot).Any(c => c.x >= 24 && c.x <= 31));
+var nearLot = bridged.Lots.First(l => l.Area.MaxX < 24);
+Check("bridge: the way to a lot on this side does not", !RoadPlan.Way(bridged, nearLot).Any(c => c.x >= 24 && c.x <= 31));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

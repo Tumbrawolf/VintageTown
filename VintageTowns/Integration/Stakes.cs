@@ -76,6 +76,9 @@ public class Stakes
         foreach (var (area, faces) in places)
         {
             if (taken.Any(t => t.Overlaps(area, 1))) { why = "every lot has a building on it"; continue; }
+            // Not across water that has no bridge yet: nobody could walk there
+            if (layout.Lots.FirstOrDefault(l => l.Area.Contains(area.MidX, area.MidZ)) is { } plot
+                && RoadPlan.Way(layout, plot).Any(c => RoadWork.OverWater(ba, c.x, c.z) is { deck: null })) { why = "the bridge on the way there is not built yet"; continue; }
             var spots = new List<BlockPos>();
             foreach (var (x, z) in Footprint.StakeSpots(area))
             {

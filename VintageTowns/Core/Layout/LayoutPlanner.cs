@@ -13,6 +13,8 @@ public static class LayoutPlanner
     public const int CivicWidth = 20, CivicDepth = 24, CivicReach = 40;
     /// <summary>A town with fewer lots than this takes terraced ones on a slope too (decision 549).</summary>
     public const int FewLots = 8;
+    /// <summary>The widest water a road is bridged across, and the dry road it needs beyond (decision 550).</summary>
+    public const int MaxSpan = 16, MinBank = 4;
     private static readonly (int W, int D)[] LotDims = { (12, 14), (8, 10), (16, 20), (8, 10), (12, 14), (8, 10) };
     private static readonly LotSize[] LotSizes = { LotSize.Medium, LotSize.Small, LotSize.Large, LotSize.Small, LotSize.Medium, LotSize.Small };
 
@@ -185,19 +187,52 @@ public static class LayoutPlanner
     {
         int half = RoadWidth / 2;
         int len = 0, grade = start, work = 0, cLo = int.MaxValue, cHi = int.MinValue;
+        // Whether the row this far out can carry a road at all, and whether there is water in it
+        bool Open(int i, out bool wet)
+        {
+            wet = false;
+            int along = edge + sign * i;
+            for (int a = across - half; a <= across + half; a++)
+            {
+                int ax = alongX ? along : a, az = alongX ? a : along;
+                if (ax < map.MinX || ax > map.MaxX || az < map.MinZ || az > map.MaxZ) return false;
+                var col = map.At(ax, az);
+                if (!col.Known || (col.Cover & (Cover.Built | Cover.Ruin)) != 0 || keepOff?.Any(k => k.Contains(ax, az)) == true) return false;
+                wet |= col.Wet && !map.Fillable(ax, az);
+            }
+            return true;
+        }
+        // Narrow water with a bank beyond that the road can meet is bridged (decision 550)
+        int? Across(int i)
+        {
+            int far = i;
+            while (far <= max && far - i <= MaxSpan && Open(far, out bool w) && w)
+            {
+                int along = edge + sign * far;
+                for (int a = across - RoadPlan.PavedWidth / 2; a <= across + RoadPlan.PavedWidth / 2; a++)
+                {
+                    var col = map.At(alongX ? along : a, alongX ? a : along);
+                    if (col.Wet && (col.Height + col.WaterDepth > grade + 1 || grade - (col.Height + col.WaterDepth) > 3)) return null;
+                }
+                far++;
+            }
+            if (far - i > MaxSpan || far + MinBank - 1 > max) return null;
+            for (int j = far; j < far + MinBank; j++)
+                if (!Open(j, out bool w) || w) return null;
+            int bank = edge + sign * far;
+            return Math.Abs((alongX ? map.SurfaceHeight(bank, across) : map.SurfaceHeight(across, bank)) - grade) <= 3 ? far : null;
+        }
         for (int i = 1; i <= max; i++)
         {
             int along = edge + sign * i;
-            bool blocked = false;
-            for (int a = across - half; a <= across + half && !blocked; a++)
+            if (!Open(i, out bool water)) break;
+            if (water)
             {
-                int ax = alongX ? along : a, az = alongX ? a : along;
-                if (ax < map.MinX || ax > map.MaxX || az < map.MinZ || az > map.MaxZ) { blocked = true; break; }
-                var col = map.At(ax, az);
-                if (!col.Known || (col.Wet && !map.Fillable(ax, az)) || (col.Cover & (Cover.Built | Cover.Ruin)) != 0
-                    || keepOff?.Any(k => k.Contains(ax, az)) == true) { blocked = true; break; }
+                if (Across(i) is not { } beyond) break;
+                work += (beyond - i) * 3;   // dry ground is preferred
+                i = beyond - 1;
+                continue;
             }
-            if (blocked) break;
             int next = Grade(map, alongX, across, along, grade), move = 0;
             bool cliff = false;
             for (int a = across - RoadPlan.PavedWidth / 2; a <= across + RoadPlan.PavedWidth / 2; a++)

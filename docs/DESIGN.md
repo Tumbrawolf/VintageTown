@@ -1013,3 +1013,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 547 | A stall watcher: a complaint kept up by the same trade for four game hours, a refused building likewise, or a building that has not moved for a day is written in the town's history and the server log, and listed on a Stalled tab of the town window. |
 | 548 | A town with no plot left for a hut, shed or workshop plans more: along the roads it has, and failing that along a new street off one of them. This also works for towns planned before. |
 | 549 | When flat plots are short (fewer than eight, or a town has run out), plots on a slope are terraced: up to six blocks of rise, only soil cut, no more than sixty blocks filled. |
+| 550 | Roads and streets carry on across water up to sixteen wide where there is dry road beyond. A log deck three wide is laid out from the bank a row at a time, once the town has logs, and nothing is staked on the far side until it is there. |

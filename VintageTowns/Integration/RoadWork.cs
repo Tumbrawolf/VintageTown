@@ -164,6 +164,7 @@ public class RoadWork
         if (cache.TryGetValue(town.Id, out var c) && now - c.atMs < RescanMs) return (c.cells, c.blocked, c.total);
         var cells = new List<BlockPos>();
         int blocked = 0, total = 0;
+        var decks = new List<(BlockPos at, bool alongX)>();
         if (town.Layout is { Valid: true } data)
         {
             var ba = api.World.BlockAccessor;
@@ -173,6 +174,7 @@ public class RoadWork
             var rungs = new List<(BlockPos foot, int top, int side)>();
             var planned = TownLayout.FromData(data);
             var given = new Dictionary<(int, int), int>();   // the height each road cell so far is to have
+            var water = new Dictionary<(int, int), (int top, bool decked, bool alongX)>();
             foreach (var arm in RoadPlan.Rows(planned).GroupBy(r => r.Arm))
             {
                 var rows = arm.ToList();
@@ -186,12 +188,18 @@ public class RoadWork
                     foreach (var (x, z) in row.Cells)
                     {
                         var probe = new BlockPos(x, 1, z);
-                        line.Add(ba.GetChunkAtBlockPos(probe) == null ? null : new BlockPos(x, PitWork.Top(ba, new BlockPos(x, ba.GetTerrainMapheightAt(probe), z)), z));
+                        if (ba.GetChunkAtBlockPos(probe) != null && OverWater(ba, x, z) is { } wet)
+                        {
+                            water[(x, z)] = (wet.top, wet.deck != null, planned.RoadArms[arm.Key].Width >= planned.RoadArms[arm.Key].Depth);
+                            line.Add(new BlockPos(x, wet.deck ?? wet.top, z));
+                        }
+                        else
+                            line.Add(ba.GetChunkAtBlockPos(probe) == null ? null : new BlockPos(x, PitWork.Top(ba, new BlockPos(x, ba.GetTerrainMapheightAt(probe), z)), z));
                     }
                     var known = line.Where(p => p != null).ToList();
                     var laid = known.Where(p => TownLaid(ba.GetBlock(p!))).ToList();
                     grounds.Add(laid.Count > 0 ? laid.Average(p => p!.Y) : known.Count == 0 ? (grounds.Count > 0 ? grounds[^1] : 0) : known.Average(p => p!.Y));
-                    paved.Add(laid.Count > 0);
+                    paved.Add(laid.Count > 0 || row.Cells.All(c => water.TryGetValue(c, out var w) && w.decked));
                     surfaces.Add(line);
                 }
                 // Where the arm leaves from: the square, or a road already worked out
@@ -203,12 +211,20 @@ public class RoadWork
                 var height = RoadPlan.Profile(grounds, paved, start);
                 for (int r = 0; r < rows.Count; r++)
                     foreach (var cell in rows[r].Cells) given[cell] = height[r];
+                int deckRow = -1;   // a bridge is built out a row at a time, so there is always somewhere to stand
                 for (int r = 0; r < rows.Count; r++)
                     for (int ci = 0; ci < rows[r].Cells.Count; ci++)
                     {
                         var surface = surfaces[r][ci];
                         if (surface == null || !seen.Add((surface.X, surface.Z))) continue;   // not loaded: not counted either way
                         total++;
+                        if (water.TryGetValue((surface.X, surface.Z), out var over))
+                        {
+                            if (over.decked) continue;
+                            if (deckRow < 0) deckRow = r;
+                            if (r == deckRow) decks.Add((new BlockPos(surface.X, System.Math.Max(height[r], over.top), surface.Z), over.alongX));
+                            continue;
+                        }
                         var there = ba.GetBlock(surface);
                         if (ids.IsBlockIn("roadBlocks", there) && (TownLaid(there) || surface.Y == height[r] || !RoadGround(there)))
                         {
@@ -424,6 +440,16 @@ public class RoadWork
             cells = new List<BlockPos> { cell };
             total++;
         }
+        // Bridges first, once there is timber for them: what lies beyond waits on them
+        if (decks.Count > 0)
+        {
+            if (Had(town, IsDeckLog) > 0)
+            {
+                cells.Clear();
+                foreach (var (at, alongX) in decks) { cells.Add(at); targets[KeyOf(at)] = at.Y; bridges[KeyOf(at)] = alongX; tidy.Remove(KeyOf(at)); }
+            }
+            else blocked += decks.Count;
+        }
         cache[town.Id] = (now, cells, blocked, total);
         return (cells, blocked, total);
     }
@@ -437,6 +463,53 @@ public class RoadWork
     /// <summary>Whether the cells left are retaining wall.</summary>
     public bool Walling(TownData town) => Remaining(town).cells.Any(c => wallPhase.Contains(KeyOf(c)));
 
+    // ---- bridges (decision 550) ----
+
+    /// <summary>Road cells over water to be decked, and whether the road there runs along X.</summary>
+    private readonly Dictionary<string, bool> bridges = new();
+
+    public static bool IsDeckLog(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("log-placed-");
+
+    /// <summary>For a column over water: the water's top and the height of the log deck across it, if one is laid. Null on land.</summary>
+    internal static (int top, int? deck)? OverWater(IBlockAccessor ba, int x, int z)
+    {
+        var p = new BlockPos(x, 1, z);
+        if (ba.GetChunkAtBlockPos(p) == null) return null;
+        int? deck = null;
+        p.Y = ba.GetRainMapHeightAt(x, z) + 1;
+        for (int i = 0; i < 10 && p.Y > 1; i++, p.Y--)
+        {
+            var block = ba.GetBlock(p);
+            bool log = block.Code?.Path.StartsWith("log-placed-") == true;
+            if (log) deck ??= p.Y;
+            if (ba.GetBlock(p, BlockLayersAccess.Fluid) is { Id: not 0 } fluid && fluid.IsLiquid())
+                return fluid.Code?.Path.Contains("lava") == true ? null : (p.Y, deck);
+            if (!log && block.Id != 0 && block.SideSolid[BlockFacing.UP.Index]) return null;
+        }
+        return null;
+    }
+
+    public bool Bridging(TownData town) => Remaining(town).cells.Any(c => bridges.ContainsKey(KeyOf(c)));
+
+    private bool Deck(TownData town, BlockPos at, bool alongX, IReadOnlyList<ItemSlot> goods)
+    {
+        var ba = api.World.BlockAccessor;
+        var slot = goods.FirstOrDefault(s => !s.Empty && IsDeckLog(s.Itemstack));
+        if (slot?.Itemstack?.Block is not { } held) return false;
+        var across = api.World.GetBlock(held.CodeWithVariant("rotation", alongX ? "ns" : "we")) ?? held;   // laid across the way
+        ba.SetBlock(0, at, BlockLayersAccess.Fluid);
+        ba.SetBlock(across.BlockId, at);
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        bridges.Remove(KeyOf(at));
+        cache.Remove(town.Id);
+        return true;
+    }
+
+    /// <summary>What the town holds of something, in its stores and in people's bags.</summary>
+    private int Had(TownData town, System.Func<ItemStack?, bool> match) => Stored(town, match) + api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
+        .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null).Sum(e => e.Carry!.Where(s => match(s.Itemstack)).Sum(s => s.StackSize));
+
     /// <summary>Whether the cells left are ladders to hang.</summary>
     public bool Laddering(TownData town) => Remaining(town).cells.Any(c => ladders.ContainsKey(KeyOf(c)));
 
@@ -446,7 +519,7 @@ public class RoadWork
     public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
 
     /// <summary>What a road worker carries for the work there is now.</summary>
-    public System.Func<ItemStack?, bool> Material(TownData town) => Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Hanging(town) ? PitFence.IsDoor : Fencing(town) is { } gate ? (gate ? PitFence.IsGate : PitFence.IsFence) : Lidding(town) ? IsLidSoil : Covering(town) ? IsHay : Stoning(town) ? IsStonePath : IsEarth;
+    public System.Func<ItemStack?, bool> Material(TownData town) => Bridging(town) ? IsDeckLog : Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Hanging(town) ? PitFence.IsDoor : Fencing(town) is { } gate ? (gate ? PitFence.IsGate : PitFence.IsFence) : Lidding(town) ? IsLidSoil : Covering(town) ? IsHay : Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
@@ -474,7 +547,7 @@ public class RoadWork
     }
 
     /// <summary>Packed earth this cell takes; 1 when unknown.</summary>
-    public int NeedOf(BlockPos surface) => cellars.Values.Any(k => k.key == KeyOf(surface)) ? (tidy.Contains(KeyOf(surface)) ? 0 : 1) : ladders.TryGetValue(KeyOf(surface), out var l) ? System.Math.Max(1, l.top - surface.Y) : tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
+    public int NeedOf(BlockPos surface) => bridges.ContainsKey(KeyOf(surface)) ? 1 : cellars.Values.Any(k => k.key == KeyOf(surface)) ? (tidy.Contains(KeyOf(surface)) ? 0 : 1) : ladders.TryGetValue(KeyOf(surface), out var l) ? System.Math.Max(1, l.top - surface.Y) : tidy.Contains(KeyOf(surface)) ? 0 : wallPhase.Contains(KeyOf(surface)) ? System.Math.Max(1, System.Math.Abs(TargetOf(surface) - surface.Y)) : targets.TryGetValue(KeyOf(surface), out var t) ? System.Math.Max(1, t - surface.Y) : 1;   // a fill puts one per block raised
 
     public int TargetOf(BlockPos surface) => targets.TryGetValue(KeyOf(surface), out var t) ? t : surface.Y;
 
@@ -518,8 +591,7 @@ public class RoadWork
         var posts = PitFence.Missing(api.World.BlockAccessor, town);
         if (posts.Count == 0) return;
         // Those just made are still in someone's bag
-        int Had(System.Func<ItemStack?, bool> match) => Stored(town, match) + api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
-            .Where(e => e.TownId == town.Id && e.Alive && e.Carry != null).Sum(e => e.Carry!.Where(s => match(s.Itemstack)).Sum(s => s.StackSize));
+        int Had(System.Func<ItemStack?, bool> match) => this.Had(town, match);
         bool gate = posts.Any(p => p.Gate && !p.Door) && Had(PitFence.IsGate) < posts.Count(p => p.Gate && !p.Door);
         int lacking = gate ? 1 : (posts.Where(p => !p.Gate).Sum(p => p.Count) - Had(PitFence.IsFence) + 7) / 8;
         if (lacking <= 0) return;
@@ -674,6 +746,7 @@ public class RoadWork
             cache.Remove(town.Id);
             return stage == k.stage && CellarWork.Work(api, stage, at, earth, dug, dropsOf);
         }
+        if (bridges.TryGetValue(KeyOf(surface), out bool alongX)) return Deck(town, surface, alongX, earth);
         if (ladders.TryGetValue(KeyOf(surface), out var rung)) return Hang(town, surface, rung.top, rung.side, earth);
         int target = TargetOf(surface), need = NeedOf(surface);
         if (uncovering.Remove(KeyOf(surface)))

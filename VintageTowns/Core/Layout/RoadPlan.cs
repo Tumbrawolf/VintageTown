@@ -33,12 +33,7 @@ public static class RoadPlan
             int low = midAcross - paved / 2, high = low + paved - 1;
             var armRows = new List<RoadRow>();
             int from = along ? arm.X : arm.Z, to = along ? arm.MaxX : arm.MaxZ;
-            int middle = along ? sq.MidX : sq.MidZ;
-            int near = Math.Abs(from - middle) <= Math.Abs(to - middle) ? from : to;
-            // A street starts at the end that meets a road or the square, wherever that lies from the middle
-            bool Meets(int a) => along ? Joined(a, midAcross) : Joined(midAcross, a);
-            bool Joined(int x, int z) => sq.Contains(x, z) || layout.RoadArms.Take(armIndex).Any(r => r.Contains(x, z));
-            if (Meets(from - 1) != Meets(to + 1)) near = Meets(from - 1) ? from : to;
+            int near = NearEnd(layout, armIndex);
             for (int a = from; a <= to; a++)
             {
                 var cells = new List<(int x, int z)>();
@@ -54,6 +49,42 @@ public static class RoadPlan
             rows.AddRange(armRows.OrderBy(r => r.FromSquare));
         }
         return rows;
+    }
+
+    /// <summary>The end of an arm it starts from: the one that meets the square or an earlier road, else the one nearer the middle.</summary>
+    private static int NearEnd(TownLayout layout, int index)
+    {
+        var arm = layout.RoadArms[index];
+        var sq = layout.Square;
+        bool along = arm.Width >= arm.Depth;
+        int midAcross = along ? arm.Z + arm.Depth / 2 : arm.X + arm.Width / 2;
+        int from = along ? arm.X : arm.Z, to = along ? arm.MaxX : arm.MaxZ;
+        bool Joined(int x, int z) => sq.Contains(x, z) || layout.RoadArms.Take(index).Any(r => r.Contains(x, z));
+        bool Meets(int a) => along ? Joined(a, midAcross) : Joined(midAcross, a);
+        if (Meets(from - 1) != Meets(to + 1)) return Meets(from - 1) ? from : to;
+        int middle = along ? sq.MidX : sq.MidZ;
+        return Math.Abs(from - middle) <= Math.Abs(to - middle) ? from : to;
+    }
+
+    /// <summary>The middle of the road from a lot back to the square, arm by arm: what has to be passable to get there.</summary>
+    public static List<(int x, int z)> Way(TownLayout layout, Lot lot)
+    {
+        var way = new List<(int x, int z)>();
+        if (lot.Arm < 0 || lot.Arm >= layout.RoadArms.Count) return way;
+        var at = (x: lot.Area.MidX, z: lot.Area.MidZ);
+        for (int index = lot.Arm; index >= 0;)
+        {
+            var arm = layout.RoadArms[index];
+            bool along = arm.Width >= arm.Depth;
+            int midAcross = along ? arm.Z + arm.Depth / 2 : arm.X + arm.Width / 2;
+            int from = along ? arm.X : arm.Z, to = along ? arm.MaxX : arm.MaxZ;
+            int near = NearEnd(layout, index), step = near == from ? -1 : 1;
+            for (int a = Math.Clamp(along ? at.x : at.z, from, to); a != near + step; a += step) way.Add(along ? (a, midAcross) : (midAcross, a));
+            at = along ? (near + step, midAcross) : (midAcross, near + step);
+            if (layout.Square.Contains(at.x, at.z)) break;
+            index = layout.RoadArms.Take(index).ToList().FindIndex(r => r.Contains(at.x, at.z));
+        }
+        return way;
     }
 
     public static List<(int x, int z)> Cells(TownLayout layout, int paved = PavedWidth)
