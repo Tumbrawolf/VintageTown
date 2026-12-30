@@ -1127,6 +1127,8 @@ Check("stall: the pause after a failed walk is no complaint", !StallWatch.Worth(
 Check("crops: of two that suit the soil as well, the one that feeds more is sown", VintageTowns.Core.Farming.ChooseCrop(new float[] { 80, 80, 80 }, null, -1, new[] { new VintageTowns.Core.Farming.CropOption("rye", 1, 50, 185), new VintageTowns.Core.Farming.CropOption("turnip", 1, 3, 875) }) == "turnip");
 Check("fields: the last two rows of nine are kept for other crops", VintageTowns.Core.Farming.IsOtherPlot(7, 8, 9) && VintageTowns.Core.Farming.IsOtherPlot(8, 8, 9) && !VintageTowns.Core.Farming.IsOtherPlot(6, 8, 9) && VintageTowns.Core.Farming.OtherRows(4) == 0);
 
+Check("goods in use: flax fibre is kept for later", GoodsInUse.HasUse("flaxfibers", false));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

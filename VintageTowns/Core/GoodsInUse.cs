@@ -18,6 +18,7 @@ public static class GoodsInUse
         "slantedroofing*", "ladder-*", "door-*", "bed-*", "roughhewnfence*", "torch-*", "stationarybasket*", "storagevessel*", "chest-*",
         "labeledchest*", "trunk*", "jug-*", "woodbucket*", "wateringcan-*", "baskettrap-*", "arrow-*", "bow-*", "metalnailsandstrips-*",
         "cattailtops", "papyrustops",
+        "flaxfibers",   // nothing is made from it yet; the flax rows build up a stock for when it is (decision 554)
     };
 
     /// <summary>Whether the town has a use for a game good, by its code path. Roots only count while there is water to plant them in.</summary>
