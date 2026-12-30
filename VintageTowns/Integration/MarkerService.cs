@@ -180,10 +180,12 @@ public class MarkerService
         if (rim - floor < 2) { Tell(player, "That isn't a pit: its floor needs to be two or more below the ground round it."); return; }
 
         // Whatever the town had on this ground before gives way
+        // Re-marking a lidded pit opens it: its dirt is still there to dig off
+        bool lidded = town.PitFields.Concat(town.PitStores).Any(p => p.Lidded && p.MinX <= maxX && p.MaxX >= minX && p.MinZ <= maxZ && p.MaxZ >= minZ);
         foreach (var old in town.PitFields.Concat(town.PitStores).Where(p => p.MinX <= maxX && p.MaxX >= minX && p.MinZ <= maxZ && p.MaxZ >= minZ).ToList())
             Forget(town, old.MinX, old.MinZ, old.MaxX, old.MaxZ);
-        (field ? town.PitFields : town.PitStores).Add(new PitStoreData { MinX = minX, MinZ = minZ, MaxX = maxX, MaxZ = maxZ, RimY = rim, FloorY = floor });
-        PitWork.Restore(town);
+        (field ? town.PitFields : town.PitStores).Add(new PitStoreData { Lidded = lidded, MinX = minX, MinZ = minZ, MaxX = maxX, MaxZ = maxZ, RimY = rim, FloorY = floor });
+        PitWork.Restore(api.World, town);
         onChanged(town);
         Tell(player, $"{(field ? "Pit field" : "Pit store")} for {town.Name}: {width} x {depth}, {rim - floor} deep.");
     }

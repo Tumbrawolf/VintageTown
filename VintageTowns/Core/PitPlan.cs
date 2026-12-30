@@ -44,6 +44,17 @@ public static class PitPlan
         return posts;
     }
 
+    /// <summary>Days an old pit stands unused before it is lidded.</summary>
+    public const double IdleDays = 2;
+
+    /// <summary>A pit in use, or wanted, is open; one that has been neither for a while is lidded with dirt (decision 510).</summary>
+    public static void Idle(Data.PitStoreData pit, bool used, bool needed, double today)
+    {
+        if (used || needed) { pit.Capped = false; pit.IdleSince = 0; return; }
+        if (pit.IdleSince <= 0) pit.IdleSince = today;
+        else if (today - pit.IdleSince >= IdleDays) pit.Capped = true;
+    }
+
     /// <summary>The cover goes on from the edge inward, so each piece is laid from the rim or from cover already down.</summary>
     public static IEnumerable<(int x, int z)> CoverOrder(int minX, int minZ, int maxX, int maxZ) =>
         from x in Enumerable.Range(minX, maxX - minX + 1)

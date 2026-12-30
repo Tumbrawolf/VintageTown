@@ -29,7 +29,8 @@ public static class PitWork
         Repair(world, town);
         TakeUpLadders(world, town);
         Remember(world, town);
-        Restore(town);
+        Rest(world, town);
+        Restore(world, town);
         TrimFences(world, town);
         List<(DigColumn col, int floorY)>? left = null;
 
@@ -103,11 +104,14 @@ public static class PitWork
     }
 
     /// <summary>An old pit stays in use (decision 490): a field or store area taken off one is marked again.</summary>
-    public static void Restore(TownData town)
+    public static void Restore(IWorldAccessor world, TownData town)
     {
-        foreach (var pit in town.PitStores) MarkQuarters(town, pit);
+        foreach (var pit in town.PitStores)
+            if (!pit.Capped && !UnderLid(world.BlockAccessor, pit)) MarkQuarters(town, pit);
         foreach (var pit in town.PitFields)
         {
+            // Nothing is marked under a lid: nobody could get to it
+            if (pit.Capped || UnderLid(world.BlockAccessor, pit)) continue;
             if (WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Any(a => a.MinX <= pit.MaxX && a.MaxX >= pit.MinX && a.MinZ <= pit.MaxZ && a.MaxZ >= pit.MinZ)) continue;
             int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
             var near = new BlockCoord(pit.MinX, pit.FloorY + 1, pit.MinZ);
@@ -117,6 +121,69 @@ public static class PitWork
             town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = far, Area = id });
         }
     }
+
+    private static IEnumerable<BlockPos> LidPlaces(PitStoreData pit)
+    {
+        for (int x = pit.MinX; x <= pit.MaxX; x++)
+            for (int z = pit.MinZ; z <= pit.MaxZ; z++) yield return new BlockPos(x, pit.RimY, z);
+    }
+
+    private static bool UnderLid(IBlockAccessor ba, PitStoreData pit) => pit.Lidded && LidPlaces(pit).Any(p => RoadWork.IsLid(ba.GetBlock(p)));
+
+    /// <summary>
+    /// Which old pits stand unused and are to be lidded, and which are wanted again (decision 510). A pit about to be lidded loses
+    /// its field or store marks, so nobody is sent to work under the dirt.
+    /// </summary>
+    private static void Rest(IWorldAccessor world, TownData town)
+    {
+        var ba = world.BlockAccessor;
+        if (town.PitStores.Count + town.PitFields.Count == 0) return;
+        double today = world.Calendar.TotalDays;
+        int slots = 0, free = 0;
+        foreach (var at in town.Storage)
+            if (TownStorage.Inventory(world, at) is { } inv)
+                foreach (var s in inv) { slots++; if (s.Empty) free++; }
+        bool Inside(PitStoreData p, BlockCoord c) => c.X >= p.MinX && c.X <= p.MaxX && c.Z >= p.MinZ && c.Z <= p.MaxZ && c.Y < p.RimY;
+
+        foreach (var pit in town.PitStores)
+        {
+            if (LidPlaces(pit).Any(p => ba.GetChunkAtBlockPos(p) == null)) continue;
+            // In use: any chest down there, or anything stacked there
+            bool used = town.Storage.Any(c => Inside(pit, c)) || town.Stacks.Any(c => Inside(pit, c));
+            // Wanted again when the stores run short; only lidded while they have plenty of room
+            bool needed = slots > 0 && free * 5 < slots * (pit.Capped ? 1 : 2);
+            PitPlan.Idle(pit, used, needed, today);
+        }
+
+        int growing = 0, wanted = Core.Layout.AreaPlanner.PlotsWanted(town.Npcs.Count);
+        foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas)
+            for (int x = area.MinX; x <= area.MaxX; x++)
+                for (int z = area.MinZ; z <= area.MaxZ; z++)
+                    if (ba.GetBlockEntity(new BlockPos(x, FieldPlanner.SurfaceY(area), z)) is Vintagestory.GameContent.BlockEntityFarmland f && f.GetCrop() != null) growing++;
+        bool winter = world.Calendar.GetSeason(new BlockPos(town.Center.X, town.Center.Y, town.Center.Z)) == EnumSeason.Winter;
+        foreach (var pit in town.PitFields)
+        {
+            if (LidPlaces(pit).Any(p => ba.GetChunkAtBlockPos(p) == null)) continue;
+            bool used = LidPlaces(pit).Any(p => ba.GetBlockEntity(new BlockPos(p.X, pit.FloorY, p.Z)) is Vintagestory.GameContent.BlockEntityFarmland f && f.GetCrop() != null);
+            // In winter no field is wanted; otherwise open again only when well short, so the lid does not come and go
+            bool needed = !winter && growing < (pit.Capped ? wanted * 3 / 4 : wanted);
+            PitPlan.Idle(pit, used, needed, today);
+        }
+
+        foreach (var (pit, job) in town.PitStores.Select(p => (p, WorkAreas.Storage)).Concat(town.PitFields.Select(p => (p, WorkAreas.Farm))))
+        {
+            if (pit.Lidded && !LidPlaces(pit).Any(p => ba.GetChunkAtBlockPos(p) == null || RoadWork.IsLid(ba.GetBlock(p)))) pit.Lidded = false;
+            if (!pit.Capped) continue;
+            foreach (var a in WorkAreas.Pair(town.Markers, job).areas.Where(a => a.MinX <= pit.MaxX && a.MaxX >= pit.MinX && a.MinZ <= pit.MaxZ && a.MaxZ >= pit.MinZ).ToList())
+                town.Markers.RemoveAll(m => m.Job == job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
+        }
+    }
+
+    /// <summary>Someone is down in the pit, so it is not closed over them.</summary>
+    public static bool Occupied(IWorldAccessor world, PitStoreData pit) => world.GetEntitiesAround(
+        new Vec3d((pit.MinX + pit.MaxX + 1) / 2.0, pit.RimY, (pit.MinZ + pit.MaxZ + 1) / 2.0),
+        Math.Max(pit.MaxX - pit.MinX, pit.MaxZ - pit.MinZ) + 2, Deepest, e => e is EntityAgent { Alive: true })
+        .Any(e => e.Pos.X >= pit.MinX && e.Pos.X <= pit.MaxX + 1 && e.Pos.Z >= pit.MinZ && e.Pos.Z <= pit.MaxZ + 1 && e.Pos.Y < pit.RimY);
 
     /// <summary>Fields down in a hole that have no record yet are pits made before records were kept, or dug by hand.</summary>
     private static void Remember(IWorldAccessor world, TownData town)
@@ -194,8 +261,9 @@ public static class PitWork
     private static void TakeUpLadders(IWorldAccessor world, TownData town)
     {
         var ba = world.BlockAccessor;
-        foreach (var pit in town.PitStores)
+        foreach (var pit in town.PitStores.Concat(town.PitFields.Where(p => p.Capped)))
         {
+            if (pit.Capped && Occupied(world, pit)) continue;   // whoever is down there needs the way up
             var shafts = new List<(int x, int z, int bottom)>();
             for (int x = pit.MinX; x <= pit.MaxX; x++)
                 for (int z = pit.MinZ; z <= pit.MaxZ; z++)

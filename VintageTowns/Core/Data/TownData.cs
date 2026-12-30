@@ -251,4 +251,9 @@ public class PitStoreData
     [ProtoMember(4)] public int MaxZ { get; set; }
     [ProtoMember(5)] public int RimY { get; set; }
     [ProtoMember(6)] public int FloorY { get; set; }
+    /// <summary>Not in use, so it is to have a dirt lid (decision 510); since when it has stood idle (0 = in use).</summary>
+    [ProtoMember(7)] public bool Capped { get; set; }
+    [ProtoMember(8)] public double IdleSince { get; set; }
+    /// <summary>Some of the lid has been laid, so there is dirt to dig off when it is wanted again.</summary>
+    [ProtoMember(9)] public bool Lidded { get; set; }
 }

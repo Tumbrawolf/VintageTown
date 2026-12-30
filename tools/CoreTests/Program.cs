@@ -957,6 +957,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     mourned.Npcs.Add(owner);
     TownRegistry.RemoveDead(mourned, owner, 1);
     Check("a dead person's chest goes to the town", mourned.Storage.Contains(new BlockCoord(4, 5, 6)) && mourned.Owned.Contains(new BlockCoord(4, 5, 6)));
+    var lid = new PitStoreData();
+    VintageTowns.Core.PitPlan.Idle(lid, false, false, 10);
+    bool lidTooSoon = lid.Capped;
+    VintageTowns.Core.PitPlan.Idle(lid, false, false, 12);
+    Check("an old pit unused for two days is lidded", !lidTooSoon && lid.Capped);
+    VintageTowns.Core.PitPlan.Idle(lid, false, true, 13);
+    Check("it is opened again when wanted", !lid.Capped && lid.IdleSince == 0);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

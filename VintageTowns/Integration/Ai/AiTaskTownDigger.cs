@@ -27,8 +27,8 @@ public class AiTaskTownDigger : AiTaskTownBase
     /// <summary>Ladders the digger carries to hang in its pit (decision 395); they are not put back in storage with the soil.</summary>
     private const int LaddersCarried = 18;
 
-    private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp, bool keepEarth = false) =>
-        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsDoor(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));
+    private static IEnumerable<ItemSlot> Deliverable(EntityTownsperson tp, bool keepEarth = false, bool keepLid = false) =>
+        tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepLid && RoadWork.IsLidSoil(s.Itemstack)) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsDoor(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));
 
     private bool spotLadder;
     private int spotWall = -1;
@@ -105,7 +105,7 @@ public class AiTaskTownDigger : AiTaskTownBase
 
         bool full = tp.Carry.All(s => !s.Empty);
         bool roadWork = mod.Roads?.HasWork(town) == true && mod.Roads.Join(town, npc.Id);
-        var carried = Deliverable(tp, roadWork).FirstOrDefault();
+        var carried = Deliverable(tp, roadWork, roadWork && mod.Roads!.Lidding(town)).FirstOrDefault();
         bool enough = SoilInStore(town) >= Digging.SoilCap && mod.Piles?.WantsRaw(town, "game:soil") != true;   // the building pile can ask for more
 
         // 1. Take the load home: when the bag is full, or there is nothing more to dig.
@@ -263,7 +263,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             if (!Arrived(2.5)) return true;
             int moved = Membership()?.town is { } own
-                ? TownStorage.DepositWhereItBelongs(world, own, target, Deliverable(tp, Mod?.Roads?.HasWork(own) == true).ToList(), entity.Pos.XYZ)
+                ? TownStorage.DepositWhereItBelongs(world, own, target, Deliverable(tp, Mod?.Roads?.HasWork(own) == true, Mod?.Roads?.Lidding(own) == true).ToList(), entity.Pos.XYZ)
                 : TownStorage.Deposit(world, target, tp.Carry);
             tp.SaveCarry();
             if (moved == 0)

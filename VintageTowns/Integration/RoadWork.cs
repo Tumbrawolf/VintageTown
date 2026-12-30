@@ -30,6 +30,7 @@ public class RoadWork
     /// <summary>Square cells already in packed earth that are waiting for stone path.</summary>
     private readonly HashSet<string> stone = new();
     private readonly HashSet<string> covering = new();
+    private readonly HashSet<string> lidding = new(), uncovering = new();
     private readonly Dictionary<string, FencePost> fences = new();
     private readonly HashSet<string> banked = new();
     private readonly HashSet<string> thresholds = new();
@@ -298,8 +299,18 @@ public class RoadWork
             }
             // Then a cover over any pit that is now a store (decision 449)
             covering.Clear();
+            lidding.Clear();
+            uncovering.Clear();
+            // An old pit wanted again has its dirt lid dug off first (decision 510)
+            foreach (var pit in town.PitStores.Concat(town.PitFields).Where(p => p.Lidded && !p.Capped))
+                foreach (var (x, z) in VintageTowns.Core.PitPlan.CoverOrder(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ))
+                {
+                    var at = new BlockPos(x, pit.RimY, z);
+                    if (ba.GetChunkAtBlockPos(at) == null || !IsLid(ba.GetBlock(at))) continue;
+                    cells.Add(at); uncovering.Add(KeyOf(at)); tidy.Add(KeyOf(at)); total++;
+                }
             if (cells.Count == 0)
-                foreach (var pit in town.PitStores)
+                foreach (var pit in town.PitStores.Where(p => !p.Capped))
                     foreach (var (x, z) in VintageTowns.Core.PitPlan.CoverOrder(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ))
                     {
                         var at = new BlockPos(x, pit.RimY, z);
@@ -307,6 +318,18 @@ public class RoadWork
                         if (DigFinder.IsLadderBlock(ba.GetBlock(at.DownCopy()))) continue;   // the way down stays open
                         cells.Add(at); covering.Add(KeyOf(at)); total++;
                     }
+            // Unused pits get a lid of poor dirt, when nobody is down in them
+            if (cells.Count == 0)
+                foreach (var pit in town.PitStores.Concat(town.PitFields).Where(p => p.Capped))
+                {
+                    if (PitWork.Occupied(api.World, pit)) continue;
+                    foreach (var (x, z) in VintageTowns.Core.PitPlan.CoverOrder(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ))
+                    {
+                        var at = new BlockPos(x, pit.RimY, z);
+                        if (ba.GetChunkAtBlockPos(at) == null || !Clearable(ba.GetBlock(at)) || DigFinder.IsLadderBlock(ba.GetBlock(at))) continue;
+                        cells.Add(at); lidding.Add(KeyOf(at)); covering.Add(KeyOf(at)); total++;
+                    }
+                }
             if (cells.Count == 0)
                 foreach (var p in toStone.OrderBy(p => VintageTowns.Core.Layout.Patches.Order(p.X, p.Z)).Take(StoneLeft(town))) {   // a few a day, when there is nothing else (user choice)
                     cells.Add(p); targets[KeyOf(p)] = p.Y; stone.Add(KeyOf(p)); }
@@ -314,7 +337,7 @@ public class RoadWork
         // A cover already begun is finished before paving and fences, while there is hay or grass for it (decision 477)
         var half = new List<BlockPos>();
         var bulk = api.World.BlockAccessor;
-        foreach (var pit in town.PitStores)
+        foreach (var pit in town.PitStores.Where(p => !p.Capped))
         {
             var whole = VintageTowns.Core.PitPlan.CoverOrder(pit.MinX, pit.MinZ, pit.MaxX, pit.MaxZ).Select(c => new BlockPos(c.x, pit.RimY, c.z))
                 .Where(p => bulk.GetChunkAtBlockPos(p) != null).ToList();
@@ -364,7 +387,7 @@ public class RoadWork
     public bool Stoning(TownData town) => Remaining(town).cells.Any(c => stone.Contains(KeyOf(c)));
 
     /// <summary>What a road worker carries for the work there is now.</summary>
-    public System.Func<ItemStack?, bool> Material(TownData town) => Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Hanging(town) ? PitFence.IsDoor : Fencing(town) is { } gate ? (gate ? PitFence.IsGate : PitFence.IsFence) : Covering(town) ? IsHay : Stoning(town) ? IsStonePath : IsEarth;
+    public System.Func<ItemStack?, bool> Material(TownData town) => Remaining(town).cells.Count > 0 && cellars.TryGetValue(town.Id, out var k) ? CellarWork.Material(k.stage) : Walling(town) ? IsRammed : Laddering(town) ? DigFinder.IsLadder : Hanging(town) ? PitFence.IsDoor : Fencing(town) is { } gate ? (gate ? PitFence.IsGate : PitFence.IsFence) : Lidding(town) ? IsLidSoil : Covering(town) ? IsHay : Stoning(town) ? IsStonePath : IsEarth;
 
     /// <summary>
     /// What it takes to bring this cell to the road's height: the packed earth it needs (a cut needs one, a fill one per block raised),
@@ -488,6 +511,14 @@ public class RoadWork
     /// <summary>Whether the cells left are the cover of a pit store.</summary>
     public bool Covering(TownData town) => Remaining(town).cells.Any(c => covering.Contains(KeyOf(c)));
 
+    /// <summary>Whether the cells left are a dirt lid going on an unused pit.</summary>
+    public bool Lidding(TownData town) => Remaining(town).cells.Any(c => lidding.Contains(KeyOf(c)));
+
+    /// <summary>The poor dirt a lid is made of, whatever has grown on it since.</summary>
+    public static bool IsLid(Block? b) => b?.Code is { Domain: "game" } c && (c.Path.StartsWith("soil-low-") || c.Path.StartsWith("soil-verylow-"));
+
+    public static bool IsLidSoil(ItemStack? s) => s?.Block != null && IsLid(s.Block);
+
     public static bool IsHay(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("hay-");
 
     /// <summary>The next cell to pave, reserved for <paramref name="owner"/>: the first one outward from the square that nobody else has.</summary>
@@ -572,6 +603,15 @@ public class RoadWork
         }
         if (ladders.TryGetValue(KeyOf(surface), out var rung)) return Hang(town, surface, rung.top, rung.side, earth);
         int target = TargetOf(surface), need = NeedOf(surface);
+        if (uncovering.Remove(KeyOf(surface)))
+        {
+            tidy.Remove(KeyOf(surface));
+            if (!IsLid(ba.GetBlock(surface))) return false;
+            dug.AddRange(dropsOf(surface));
+            ba.SetBlock(0, surface);
+            if (cache.TryGetValue(town.Id, out var opened)) opened.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
+            return true;
+        }
         if (tidy.Remove(KeyOf(surface)))   // already paved: just clear what stands on it
         {
             var q = surface.Copy();
@@ -595,6 +635,9 @@ public class RoadWork
             ba.SetBlock(block.BlockId, surface);
             Spend(earth, need);
             covering.Remove(KeyOf(surface));
+            if (lidding.Remove(KeyOf(surface)))
+                foreach (var pit in town.PitStores.Concat(town.PitFields))
+                    if (surface.X >= pit.MinX && surface.X <= pit.MaxX && surface.Z >= pit.MinZ && surface.Z <= pit.MaxZ) pit.Lidded = true;
             if (cache.TryGetValue(town.Id, out var covered)) covered.cells.RemoveAll(q => q.X == surface.X && q.Z == surface.Z);
             return true;
         }
@@ -735,6 +778,7 @@ public class RoadWork
         EnsureCellarOrder(town, orders);
         EnsureFenceOrder(town, orders);
         if (cellars.ContainsKey(town.Id) || Fencing(town) != null) return;
+        if (Lidding(town)) return;   // the dirt comes from what has been dug
         if (Covering(town))
         {
             int hay = 0, grass = 0;
