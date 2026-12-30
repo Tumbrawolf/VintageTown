@@ -977,6 +977,15 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
         && !Hunting.LeavesAPair(new[] { "hare-a-adult-male", "hare-a-adult-male" }) && !Hunting.LeavesAPair(System.Array.Empty<string>())
         && Hunting.Sex("chicken-jungle-hen") == "female");
     Check("a closer throw is likelier to hit", Hunting.HitChance(2) > Hunting.HitChance(6) && Hunting.HitChance(6) > Hunting.HitChance(10));
+    var wild = new TownData { Name = "T", Center = new BlockCoord(0, 100, 0) };
+    for (int i = 0; i < 6; i++) wild.Npcs.Add(new NpcData { Id = "w" + i, Name = "w" + i, Job = i == 0 ? Jobs.Hunter : i == 1 ? Jobs.Gatherer : Jobs.Builder });
+    wild.Threats.Add(new TownFind { Kind = "bear", Pos = new BlockCoord(10, 100, 0), Day = 5 });
+    wild.Threats.Add(new TownFind { Kind = "wolf", Pos = new BlockCoord(80, 100, 0), Day = 5 });
+    wild.Threats.Add(new TownFind { Kind = "wolf", Pos = new BlockCoord(300, 100, 0), Day = 5 });
+    Check("the nearest danger two can take is chosen", Hunting.Danger(wild, 6, _ => false)!.Pos.X == 80 && Hunting.Danger(wild, 40, _ => false) == null);
+    var pair = Hunting.Party(wild, _ => true);
+    Check("a lone hunter takes a gatherer along, and leads", pair.Count == 2 && pair[0].Id == "w0" && pair[1].Id == "w1");
+    Check("nobody goes alone", Hunting.Party(wild, n => n.Id == "w0").Count == 0);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

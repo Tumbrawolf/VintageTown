@@ -46,6 +46,11 @@ public class EntityTownsperson : EntityVillager
         set => base.AlwaysActive = value;
     }
 
+    /// <summary>Until this time (ms) they do not run from animals: they are hunting one, with company.</summary>
+    public long StandingGroundUntilMs { get; set; }
+
+    public bool StandingGround => Api?.World.ElapsedMilliseconds < StandingGroundUntilMs;
+
     /// <summary>Until this time (ms) they could reach hardly anywhere from where they stand.</summary>
     public long TrappedUntilMs { get; set; }
 

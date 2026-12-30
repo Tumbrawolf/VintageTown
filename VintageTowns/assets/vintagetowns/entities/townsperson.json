@@ -540,7 +540,7 @@
 						whenInEmotionState: "fleeondamage"
 					},
 					{
-						code: "fleeentity",
+						code: "vintagetowns-flee",
 						entityCodes: ["drifter-*", "shiver-*", "bowtorn-*", "wolf-*", "bear-*", "hyena-*", "pig-wild-*", "deer-moose-*", "locust-*"],
 						priority: 1.9,
 						movespeed: 0.035,

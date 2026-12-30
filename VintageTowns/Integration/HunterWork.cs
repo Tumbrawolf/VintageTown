@@ -7,6 +7,8 @@ using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
+using VintageTowns.Integration.Crafting;
+using VintageTowns.Integration.Entities;
 
 namespace VintageTowns.Integration;
 
@@ -16,11 +18,55 @@ namespace VintageTowns.Integration;
 /// </summary>
 public static class HunterWork
 {
+    private static readonly Dictionary<string, long> givenUp = new();
+    private static readonly Dictionary<string, (long at, List<NpcData> who)> parties = new();
+
+    private static string Key(TownData town, TownFind danger) => $"{town.Id}:{danger.Kind}:{danger.Pos.X},{danger.Pos.Z}";
+
+    public static void GiveUp(IWorldAccessor world, TownData town, TownFind danger, long ms)
+    {
+        givenUp[Key(town, danger)] = world.ElapsedMilliseconds + ms;
+        parties.Remove(town.Id);
+    }
+
+    public static TownFind? Danger(IWorldAccessor world, TownData town) => Hunting.Danger(town, world.Calendar.TotalDays,
+        t => givenUp.TryGetValue(Key(town, t), out long until) && until > world.ElapsedMilliseconds);
+
+    public static EntityTownsperson? Person(IWorldAccessor world, TownData town, string npcId) =>
+        ((Vintagestory.API.Server.IServerWorldAccessor)world).LoadedEntities.Values.OfType<EntityTownsperson>().FirstOrDefault(e => e.TownId == town.Id && e.NpcId == npcId && e.Alive);
+
+    /// <summary>
+    /// Who is out after a danger now; empty when there is none to deal with. Someone hurt, away or without a spear to be had is
+    /// not fit to go, so a party that is losing breaks up and runs.
+    /// </summary>
+    public static List<NpcData> Party(IWorldAccessor world, TownData town)
+    {
+        long now = world.ElapsedMilliseconds;
+        if (parties.TryGetValue(town.Id, out var seen) && now - seen.at < 1000 && now >= seen.at) return seen.who;
+        var who = new List<NpcData>();
+        double hour = world.Calendar.HourOfDay;
+        if (hour >= Hunting.FromHour && hour < Hunting.ToHour && Danger(world, town) != null)
+        {
+            who = Hunting.Party(town, n => !n.Away && !Morale.IsOff(n, (int)world.Calendar.TotalDays, town.Rallying)
+               
+                && Person(world, town, n.Id) is { } e && Healthy(e));
+            // A spear for each of them, in hand or in storage
+            int lacking = who.Count(n => Person(world, town, n.Id) is { } e && !TownCrafting.IsTool(e.RightHandItemSlot?.Itemstack, "spear"));
+            int stored = town.Storage.Sum(at => TownStorage.Inventory(world, at)?.Count(s => TownCrafting.IsTool(s.Itemstack, "spear")) ?? 0);
+            if (lacking > stored) who = new List<NpcData>();
+        }
+        parties[town.Id] = (now, who);
+        return who;
+    }
+
+    private static bool Healthy(EntityTownsperson e) =>
+        e.GetBehavior<EntityBehaviorHealth>() is not { } health || health.Health >= health.MaxHealth * 0.6f;
+
     private static bool Harvested(Entity e) => e.WatchedAttributes.GetBool("harvested", false);
 
     /// <summary>A carcass near this spot that nobody has butchered.</summary>
     public static Entity? Carcass(IWorldAccessor world, Vec3d from, System.Func<Entity, bool> allowed) =>
-        world.GetEntitiesAround(from, 48, 12, e => !e.Alive && e.Code?.Path is { } p && Hunting.IsPrey(p) && !Harvested(e))
+        world.GetEntitiesAround(from, 48, 12, e => !e.Alive && e.Code?.Path is { } p && (Hunting.IsPrey(p) || Hunting.PairCanTake(Threats.NameOf(p))) && !Harvested(e))
             .Where(allowed).OrderBy(e => e.Pos.SquareDistanceTo(from.X, from.Y, from.Z)).FirstOrDefault();
 
     /// <summary>The nearest animal the town may take: wild, grown, not on claimed land, and not the last pair of its kind.</summary>

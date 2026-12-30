@@ -60,6 +60,8 @@ public abstract class AiTaskTownBase : AiTaskBase
     {
         if (Mod?.Piles?.HasClaim(npc.Id) == true) return Jobs.Gatherer;       // a load for the pile is put down first
         if (npc.Away) return Jobs.Explores(npc.Job) ? npc.Job : Jobs.Scout;   // a trip is finished, or at least walked home, first
+        // One of a pair going after a marked danger hunts, whatever their own job is (decision 513)
+        if (Membership() is { } h && HunterWork.Party(world, h.town).Any(n => n.Id == npc.Id)) return Jobs.Hunter;
         if (Jobs.Explores(npc.Job))
         {
             // No trip today: just home, or too late to set out. The town's food does not keep them in (decision 453). They work around town instead (decision 439)
