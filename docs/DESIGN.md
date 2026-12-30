@@ -1006,3 +1006,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 540 | Later, not built yet: scouts write the same flat map notes for land past the town's search reach, so a town builds up a crude map of the country round it, which could be shown in a window. |
 | 541 | While a building's floor, or walls it has no planks for, wait on earth and the town hasn't enough stored, the digger keeps digging and isn't pulled to help elsewhere unless the need is an emergency. |
 | 542 | Townspeople walk round chests, baskets, storage vessels, trunks, crates, barrels and ground stacks, never over them. |
+| 543 | A town orders ladders itself when its digging pit can go no deeper without them. |

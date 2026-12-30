@@ -165,6 +165,13 @@ public class AiTaskTownDigger : AiTaskTownBase
         spot = dig?.Pos;
         if (dig == null)
         {
+            // The pit is as deep as it goes without ladders: have some made, if they would open more of it (decision 543)
+            if (!inBag && ladderStore == null && mod.CraftOrders.For(town).All(o => o.RecipeId != "ladder")
+                && mod.Digging.Find(town, npc.Id, from, true, out _) is { } deeper)
+            {
+                mod.Digging.Release(deeper.Pos, npc.Id);
+                mod.CraftOrders.Add(town, "ladder", 1);
+            }
             if (carried != null && TownStorage.FindNearestWithRoomFor(world, town, from, carried) is { } dest)
             {
                 step = Step.Deliver;
