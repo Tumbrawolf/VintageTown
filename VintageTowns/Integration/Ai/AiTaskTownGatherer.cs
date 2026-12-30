@@ -141,9 +141,13 @@ public class AiTaskTownGatherer : AiTaskTownBase
         // One gatherer at a time goes for the reeds a chest wants before other work, or hauling and crafting crowd them out
         bool reeds = ChestMaker.NeedsReeds(world, town, tp) && mod.Gathering.ReedsKnown(town);
         bool reedRun = reeds && mod.Reservations.TryReserve($"reeds:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
-        if (!foodFirst && !reedRun && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
-        if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
-        if (!foodFirst && !full && !reedRun && PlanCraft(town, npc, tp, from) is { } making) return making;
+        // A roof or beds waiting on grass: the idle builder and one gatherer keep at cutting it, food apart (decision 546)
+        bool thatching = !errand && !foodFirst && mod.SiteNeedsGrass(town)
+            && (npc.Job == Jobs.Builder || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000));
+        bool other = !foodFirst && !reedRun && !thatching;
+        if (other && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
+        if (other && PlanChest(town, tp, from) is { } placing) return placing;
+        if (other && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
         bool sticksLacking = false;
         // On an errand, what it still lacks comes first: sticks for a tool, and sticks and grass where there are no reeds for a chest
@@ -160,9 +164,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 wanted1st = t => wantSticks && (t.Kind is GatherKind.Branch or GatherKind.Item || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true)
                                  || wantGrass && t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         }
-        // A roof or beds waiting on grass: the builder, idle, and one gatherer cut it before anything else that isn't food (decision 546)
-        if (!errand && !foodFirst && mod.SiteNeedsGrass(town)
-            && (npc.Job == Jobs.Builder || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000)))
+        if (thatching)
             wanted1st = t => t.Kind == GatherKind.Tule || t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wanted1st);
 
