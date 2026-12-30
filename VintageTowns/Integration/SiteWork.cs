@@ -61,6 +61,7 @@ public partial class SiteWork
         var ba = api.World.BlockAccessor;
         int level = LevelOf(site), margin = Grounds.YardWidth + 1;
         var area = AreaOf(site);
+        if (site.Cut is { } plot) area = new Rect(plot.X, plot.Z, plot.Width, plot.Depth);   // the whole of a mound plot is cleared
         if (level != 0)
             for (int z = area.Z - margin; z <= area.MaxZ + margin; z++)
                 for (int x = area.X - margin; x <= area.MaxX + margin; x++)
@@ -163,6 +164,19 @@ public partial class SiteWork
                 if (cell == null) blocked++;
                 else if (!done) cells.Add(cell);
             }
+        // The rest of a plot with a mound on it is only cut down, no floor laid
+        if (level != 0 && town.Site.Cut is { } mound)
+        {
+            var building = AreaOf(site);
+            foreach (var (x, z) in FloorPlan.Cells(new Rect(mound.X, mound.Z, mound.Width, mound.Depth)))
+            {
+                if (building.Contains(x, z) || GroundAt(x, z, level) is not { } top || top <= level) continue;
+                total++;
+                var cell = Plan(x, z, level, out _);
+                if (cell == null) blocked++;
+                else cells.Add(cell with { Earth = 0 });
+            }
+        }
         cache[town.Id] = (now, cells, blocked, total);
         return (cells, blocked, total);
     }
@@ -572,6 +586,8 @@ public partial class SiteWork
         var ba = api.World.BlockAccessor;
         var cell = Plan(wanted.Pos.X, wanted.Pos.Z, wanted.Pos.Y, out bool done);   // look again: the ground may have changed
         Invalidate(town);
+        bool cutOnly = !AreaOf(site).Contains(wanted.Pos.X, wanted.Pos.Z);
+        if (cutOnly && cell != null) { cell = cell with { Earth = 0 }; done = cell.Ground <= cell.Pos.Y; }
         if (cell == null || done) return false;
         if (earth.Sum(s => s.Empty ? 0 : s.StackSize) < cell.Earth) return false;
         var packed = api.World.GetBlock(new AssetLocation("game:packeddirt"));

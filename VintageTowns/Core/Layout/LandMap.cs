@@ -30,6 +30,8 @@ public struct Column
     public Ground Ground;
     public int WaterDepth;
     public Cover Cover;
+    /// <summary>How many blocks from the top down a shovel can take, as far as was looked.</summary>
+    public int SoilDepth;
 
     public bool Wet => WaterDepth > 0;
 }
@@ -186,6 +188,40 @@ public class LandMap
         fit.Level = heights[heights.Count / 2];
         foreach (var h in heights) fit.LevelCost += Math.Abs(h - fit.Level);
         fit.LevelCost += fit.FillBlocks;
+        return fit;
+    }
+
+    /// <summary>
+    /// A rectangle holding a mound that can be taken off whole (decision 545): the ground two blocks round it lies about level,
+    /// what stands higher inside is no more than the builders can cut and is all soil. The level is the ground round it.
+    /// </summary>
+    public SiteFit? Mound(int x, int z, int width, int depth)
+    {
+        const int Round = 2, Tallest = VintageTowns.Core.Building.Grounds.Foundation;
+        var ring = new List<int>();
+        for (int dz = -Round; dz < depth + Round; dz++)
+            for (int dx = -Round; dx < width + Round; dx++)
+            {
+                if (dx >= 0 && dx < width && dz >= 0 && dz < depth) continue;
+                var c = At(x + dx, z + dz);
+                if (!c.Known) return null;
+                ring.Add(c.Height);
+            }
+        ring.Sort();
+        int level = ring[ring.Count / 2];
+        if (ring[^1] > level + 1 || ring[0] < level - 3) return null;   // the rise runs out past the plot, or it falls away
+        var fit = Fit(x, z, width, depth);
+        if (!fit.AllKnown || fit.Wet > 0 || fit.Filled > 0 || fit.Built > 0 || fit.Ruins > 0) return null;
+        if (fit.MinHeight < level - 2 || fit.MaxHeight <= level || fit.MaxHeight - level > Tallest) return null;
+        fit.Level = level;
+        fit.LevelCost = 0;
+        for (int dz = 0; dz < depth; dz++)
+            for (int dx = 0; dx < width; dx++)
+            {
+                var c = At(x + dx, z + dz);
+                if (c.Height > level && c.SoilDepth < c.Height - level + 1) return null;   // rock in it: a shovel can't level this
+                fit.LevelCost += Math.Abs(c.Height - level);
+            }
         return fit;
     }
 

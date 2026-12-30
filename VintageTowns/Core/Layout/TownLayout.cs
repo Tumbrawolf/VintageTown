@@ -29,6 +29,8 @@ public class Lot
     public LotSize Size;
     public Facing Faces;
     public int Level, LevelCost, Trees, Plants, Rubble;
+    /// <summary>A mound stands on it that is taken off down to <see cref="Level"/> before building.</summary>
+    public bool Cut;
     /// <summary>Which arm of the main road it stands on, counting the first arm as 0.</summary>
     public int Arm;
 }
@@ -81,7 +83,7 @@ public class TownLayout
         foreach (var a in RoadArms) d.Arms.Add(ToData(a));
         d.ArmLow.AddRange(ArmLow); d.ArmHigh.AddRange(ArmHigh);
         foreach (var l in Lots)
-            d.Lots.Add(new LotData { Area = ToData(l.Area), Size = (int)l.Size, Faces = (int)l.Faces, Level = l.Level, LevelCost = l.LevelCost, Arm = l.Arm, Trees = l.Trees, Plants = l.Plants, Rubble = l.Rubble });
+            d.Lots.Add(new LotData { Area = ToData(l.Area), Size = (int)l.Size, Faces = (int)l.Faces, Level = l.Level, LevelCost = l.LevelCost, Arm = l.Arm, Trees = l.Trees, Plants = l.Plants, Rubble = l.Rubble, Cut = l.Cut });
         d.Notes.AddRange(Notes);
         return d;
     }
@@ -96,7 +98,7 @@ public class TownLayout
         foreach (var a in d.Arms) t.RoadArms.Add(FromData(a));
         t.ArmLow.AddRange(d.ArmLow); t.ArmHigh.AddRange(d.ArmHigh);
         foreach (var l in d.Lots)
-            t.Lots.Add(new Lot { Area = FromData(l.Area), Size = (LotSize)l.Size, Faces = (Facing)l.Faces, Level = l.Level, LevelCost = l.LevelCost, Arm = l.Arm, Trees = l.Trees, Plants = l.Plants, Rubble = l.Rubble });
+            t.Lots.Add(new Lot { Area = FromData(l.Area), Size = (LotSize)l.Size, Faces = (Facing)l.Faces, Level = l.Level, LevelCost = l.LevelCost, Arm = l.Arm, Trees = l.Trees, Plants = l.Plants, Rubble = l.Rubble, Cut = l.Cut });
         t.Notes.AddRange(d.Notes);
         return t;
     }

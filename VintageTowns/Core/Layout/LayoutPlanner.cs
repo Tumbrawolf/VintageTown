@@ -272,7 +272,10 @@ public static class LayoutPlanner
                     if (cursor + w - 1 > arm.Length) break;
                     var area = LotRect(arm, side, cursor, w, d);
                     var fit = map.Fit(area.X, area.Z, area.Width, area.Depth);
-                    bool free = fit.Usable(MaxRange) && !area.Overlaps(sq) && !(layout.Civic is { } c && area.Overlaps(c, 1))
+                    // Ground too uneven as it lies will still do if it is a mound of earth that fits inside the plot (decision 545)
+                    bool mound = false;
+                    if (!fit.Usable(MaxRange) && map.Mound(area.X, area.Z, area.Width, area.Depth) is { } cut) { fit = cut; mound = true; }
+                    bool free = (mound || fit.Usable(MaxRange)) && !area.Overlaps(sq) && !(layout.Civic is { } c && area.Overlaps(c, 1))
                                 && !layout.Lots.Any(l => l.Area.Overlaps(area, 1))
                                 && !layout.RoadArms.Any(a => a.Overlaps(area))
                                 && keepOff?.Any(k => k.Overlaps(area, 1)) != true;
@@ -282,7 +285,7 @@ public static class LayoutPlanner
                         {
                             Area = area, Size = LotSizes[pick % LotSizes.Length], Arm = armNo,
                             Faces = arm.AlongX ? (side < 0 ? Facing.South : Facing.North) : (side < 0 ? Facing.East : Facing.West),
-                            Level = fit.Level, LevelCost = fit.LevelCost, Trees = fit.Trees, Plants = fit.Plants, Rubble = fit.Rubble,
+                            Level = fit.Level, LevelCost = fit.LevelCost, Trees = fit.Trees, Plants = fit.Plants, Rubble = fit.Rubble, Cut = mound,
                         });
                         cursor += w + Gap;
                         pick++;

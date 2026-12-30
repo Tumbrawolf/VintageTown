@@ -46,6 +46,12 @@ public class GameLandSource : ILandSource
             col.Ground = GroundOf(block, path);
             if (path.Contains("ruin")) col.Cover |= Cover.Ruin;
             else if (IsBuilt(block, path)) col.Cover |= Cover.Built;
+            // How deep a shovel would get, for plots with a mound to take off
+            for (var under = block; col.SoilDepth < 10 && (RoadWork.Paveable(under) || under.Code?.Path == "packeddirt"); col.SoilDepth++)
+            {
+                pos.Set(x, y - col.SoilDepth - 1, z);
+                under = blocks.GetBlock(pos);
+            }
             return col;
         }
         col.Known = false;   // nothing solid found in range

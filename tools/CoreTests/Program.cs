@@ -1063,12 +1063,23 @@ Check("alternatives: hay is still used first", Recipes.Way(Recipes.Find("roof")!
 Check("alternatives: a cattail torch", Recipes.Way(Recipes.Find("torch")!, new Dictionary<string, int> { ["game:cattailtops"] = 1, ["game:stick"] = 1 }).Inputs[0].Matches("game:cattailtops"));
 Check("alternatives: a stone axe", Recipes.Way(Recipes.Find("axe")!, new Dictionary<string, int> { ["game:stone-chert"] = 1, ["game:stick"] = 1 }).Output.EndsWith("axe-chert"));
 
+var moundLand = new TestLand();
+for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) moundLand.Set(x, z, 100);
+for (int x = 3; x <= 7; x++) for (int z = 3; z <= 7; z++) moundLand.Raise(x, z, 105, 10);
+var moundMap = new LandMap(0, 0, 32); moundMap.Build(moundLand);
+Check("mound: a dirt mound inside the plot is cut to the ground round it", moundMap.Mound(0, 0, 11, 11) is { Level: 100, LevelCost: 125 });
+Check("mound: one running out past the plot is left alone", moundMap.Mound(0, 0, 6, 11) == null);
+for (int x = 3; x <= 7; x++) moundLand.Raise(x, 5, 105, 2);
+moundMap.Build(moundLand);
+Check("mound: rock in the part to be cut rules it out", moundMap.Mound(0, 0, 11, 11) == null);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
 class TestLand : VintageTowns.Core.Layout.ILandSource
 {
     readonly Dictionary<(int, int), VintageTowns.Core.Layout.Column> cols = new();
+    public void Raise(int x, int z, int h, int soil) => cols[(x, z)] = new VintageTowns.Core.Layout.Column { Known = true, Height = h, Ground = VintageTowns.Core.Layout.Ground.Soil, SoilDepth = soil };
     public void Set(int x, int z, int h) => cols[(x, z)] = new VintageTowns.Core.Layout.Column { Known = true, Height = h, Ground = VintageTowns.Core.Layout.Ground.Soil };
     public void SetWater(int x, int z, int h, int depth) { var c = cols[(x, z)]; c.Height = h; c.WaterDepth = depth; cols[(x, z)] = c; }
     public void SetCover(int x, int z, VintageTowns.Core.Layout.Cover cover) { var c = cols[(x, z)]; c.Cover |= cover; cols[(x, z)] = c; }

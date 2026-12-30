@@ -20,4 +20,6 @@ public class BuildSiteData
     [ProtoMember(7)] public string SecondBuilderId { get; set; } = "";
     /// <summary>Its sign has been put up (decision 456).</summary>
     [ProtoMember(8)] public bool Signed { get; set; }
+    /// <summary>The whole plot, when a mound on it is taken off down to the floor's level (decision 545); null otherwise.</summary>
+    [ProtoMember(9)] public RectData? Cut { get; set; }
 }

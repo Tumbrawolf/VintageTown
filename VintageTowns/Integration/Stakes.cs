@@ -89,6 +89,8 @@ public class Stakes
             if (spots.Count < 4) continue;
             foreach (var p in spots) ba.SetBlock(stake.BlockId, p);   // every corner is checked before the first stake goes in
 
+            // A plot with a mound: the floor goes at the ground round it, and the whole plot is cleared down to that
+            var mound = design == Design.Food ? null : layout.Lots.FirstOrDefault(l => l.Cut && l.Area.Contains(area.MidX, area.MidZ));
             if (town.Site != null) town.Built.Add(town.Site);
             town.Site = new BuildSiteData
             {
@@ -96,7 +98,8 @@ public class Stakes
                 Area = new RectData { X = area.X, Z = area.Z, Width = area.Width, Depth = area.Depth },
                 Faces = (int)faces,
                 Stakes = spots.Select(p => new BlockCoord(p.X, p.Y, p.Z)).ToList(),
-                Level = design == Design.Food ? town.Cellar!.Value.Y : 0,   // its floor is the cellar's ceiling
+                Level = design == Design.Food ? town.Cellar!.Value.Y : mound?.Level ?? 0,   // the food building's floor is the cellar's ceiling
+                Cut = mound == null ? null : new RectData { X = mound.Area.X, Z = mound.Area.Z, Width = mound.Area.Width, Depth = mound.Area.Depth },
             };
             siteWork?.Invalidate(town);
             return Describe(town);

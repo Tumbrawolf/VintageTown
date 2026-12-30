@@ -257,8 +257,9 @@ public class VintageTownsModSystem : ModSystem
     private bool SiteNeedsEarth(Core.Data.TownData town)
     {
         if (sapi == null || town.Site == null || SiteWork == null) return false;
-        int cells = SiteWork.Remaining(town).cells.Count;
-        bool walls = cells == 0;
+        var floor = SiteWork.Remaining(town).cells;
+        int cells = floor.Sum(c => c.Earth);
+        bool walls = floor.Count == 0;
         if (walls) cells = SiteWork.Shell(town).walls.Count;
         if (cells == 0) return false;
         int held = 0;

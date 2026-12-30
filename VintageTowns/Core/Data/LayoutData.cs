@@ -26,6 +26,7 @@ public class LotData
     [ProtoMember(7)] public int Trees { get; set; }
     [ProtoMember(8)] public int Plants { get; set; }
     [ProtoMember(9)] public int Rubble { get; set; }
+    [ProtoMember(10)] public bool Cut { get; set; }
 }
 
 /// <summary>A town's planned layout, saved with the town (see Core/Layout/TownLayout.cs).</summary>
