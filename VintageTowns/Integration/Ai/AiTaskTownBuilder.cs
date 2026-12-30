@@ -182,7 +182,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
 
     private bool Deliver(TownData town, Vec3d from, ItemSlot load)
     {
-        if (TownStorage.FindNearestWithRoomFor(world, town, from, load) is not { } shelf) return Doing("carrying soil, but town storage is full", false);
+        if (TownStorage.FindNearestWithRoomFor(world, town, from, load) is not { } shelf) return Doing("carrying goods, but town storage is full", false);
         return Go(Step.Deliver, shelf, $"bringing what it dug to storage at {shelf}");
     }
 
@@ -201,13 +201,14 @@ public class AiTaskTownBuilder : AiTaskTownBase
         var from = entity.Pos.XYZ;
         if (WindingDown)
         {
-            var load = tp.Carry.FirstOrDefault(s => !s.Empty);
+            var load = TownStorage.FirstWithPlace(world, town, from, tp.Carry.Where(s => !s.Empty));
             return load != null ? Deliver(town, from, load) : Doing("done working for the day", false);
         }
         // A full bag: what the work in hand has no use for goes back to storage, and only that (putting back everything looped)
-        var spare = Unneeded(town, tp).FirstOrDefault();
-        if (spare != null && tp.Carry.All(s => !s.Empty)) return Deliver(town, from, spare);
-        if (!site.HasWork(town)) return tp.Carry.FirstOrDefault(s => !s.Empty) is { } left ? Deliver(town, from, left) : Doing($"the {town.Site?.Building} is finished", false);
+        // With nowhere for any of it, building goes on: laying what is held makes room
+        var spare = TownStorage.FirstWithPlace(world, town, from, Unneeded(town, tp));
+        if (spare != null && tp.Carry.All(s => !s.Empty) && TownStorage.FindNearestWithRoomFor(world, town, from, spare) != null) return Deliver(town, from, spare);
+        if (!site.HasWork(town)) return TownStorage.FirstWithPlace(world, town, from, tp.Carry.Where(s => !s.Empty)) is { } left ? Deliver(town, from, left) : Doing($"the {town.Site?.Building} is finished", false);
 
         string waiting;
         cell = null;
@@ -438,6 +439,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 int have = tp.Carry.Where(s => !s.Empty && match(s.Itemstack)).Sum(s => s.StackSize);
                 int got = TownStorage.Take(world, target, tp.Carry, match, Math.Max(0, EarthCarried - have));
                 tp.SaveCarry();
+                if (got == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;   // a full bag: not straight back for more
                 Doing($"took {got} {(earthRun ? "packed earth" : "soil")} for the floor", false);
                 return false;
             }
