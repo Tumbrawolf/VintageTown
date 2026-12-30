@@ -253,17 +253,19 @@ public class VintageTownsModSystem : ModSystem
         }
     }
 
-    /// <summary>Whether a floor is waiting for more soil or packed earth than the town has stored.</summary>
+    /// <summary>Whether a floor, or walls there are no planks for, wait for more earth than the town has stored.</summary>
     private bool SiteNeedsEarth(Core.Data.TownData town)
     {
         if (sapi == null || town.Site == null || SiteWork == null) return false;
         int cells = SiteWork.Remaining(town).cells.Count;
+        bool walls = cells == 0;
+        if (walls) cells = SiteWork.Shell(town).walls.Count;
         if (cells == 0) return false;
         int held = 0;
         foreach (var at in town.Holdings)
             if (Integration.TownStorage.Inventory(sapi.World, at) is { } inv)
                 foreach (var slot in inv)
-                    if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c && (c.Path.StartsWith("soil-") || c.Path == "packeddirt")) held += slot.StackSize;
+                    if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c && (c.Path.StartsWith("soil-") || c.Path == "packeddirt" || walls && (c.Path.StartsWith("rammed-") || c.Path.StartsWith("plank-")))) held += slot.StackSize;
         return held < cells;
     }
 
