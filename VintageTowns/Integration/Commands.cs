@@ -71,7 +71,7 @@ public static class Commands
     /// A new town on the best ground near <paramref name="near"/> (decision 532): its layout planned there and its first people
     /// standing in the square (decision 530).
     /// </summary>
-    private static (TownData town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near)
+    internal static (TownData town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near)
     {
         var centre = new BlockCoord(near.X, near.Y, near.Z);
         Core.Layout.TownLayout? layout = null;

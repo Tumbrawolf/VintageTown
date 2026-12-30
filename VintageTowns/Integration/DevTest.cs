@@ -22,7 +22,7 @@ namespace VintageTowns.Integration;
 /// players, so workers are placed right next to their work. At the end it logs a PASS/FAIL
 /// summary ("[VintageTowns DevTest] RESULT ...") and shuts the server down.
 /// </summary>
-public static class DevTest
+public static partial class DevTest
 {
     private const string Prefix = "[VintageTowns DevTest] ";
     private const int Y = 130, Size = 96, RunSeconds = 200;
@@ -31,7 +31,9 @@ public static class DevTest
 
     public static void StartIfRequested(ICoreServerAPI api, VintageTownsModSystem mod)
     {
-        if (Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST") != "1") return;
+        var mode = Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST");
+        if (mode == "town") { StartSoak(api, mod); return; }
+        if (mode != "1") return;
 
         var spawn = api.World.DefaultSpawnPosition.AsBlockPos;
         int cx = spawn.X / 32, cz = spawn.Z / 32, pending = 9;

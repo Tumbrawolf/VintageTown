@@ -217,3 +217,12 @@ an oak, two touching acacias, a giant kapok), each with its own small town. Work
 next to their work because nothing walks without a player nearby. After about 3 minutes it logs a
 `RESULT PASS/FAIL` line per check and shuts down. Run it against a throwaway data folder
 (`--dataPath`) so it never touches a real world.
+
+`VINTAGETOWNS_DEVTEST=town` instead founds one new town at spawn and leaves it alone with nobody
+near, logging `[VintageTowns Soak]` lines each minute for `VINTAGETOWNS_DEVTEST_MINUTES` (default 90).
+The server needs `PassTimeWhenEmpty` on, or time stands still:
+
+```
+VintagestoryServer.exe --dataPath <empty folder> --addModPath VintageTowns/bin/Release/Mods
+    --addOrigin VintageTowns/assets --withconfig="{ PassTimeWhenEmpty: true, Ip: '127.0.0.1', Port: 42999 }"
+```

@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
+using Vintagestory.GameContent;
+using VintageTowns.Core;
+using VintageTowns.Core.Data;
+using VintageTowns.Integration.Entities;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// VINTAGETOWNS_DEVTEST=town (decision 534): founds one new town at the world spawn the way a player's command does, then leaves it
+/// alone with nobody near and writes down what it is doing, so a stall in a town's first days shows in the log. Nothing is built,
+/// given or moved for it. Runs VINTAGETOWNS_DEVTEST_MINUTES (default 90) real minutes and shuts the server down.
+/// The server needs PassTimeWhenEmpty on, or the calendar stands still.
+/// </summary>
+public static partial class DevTest
+{
+    private const string Soak = "[VintageTowns Soak] ";
+    private const int SnapshotSeconds = 60;
+
+    private static void StartSoak(ICoreServerAPI api, VintageTownsModSystem mod)
+    {
+        var spawn = api.World.DefaultSpawnPosition.AsBlockPos;
+        int reach = Core.Layout.TownSite.Reach + Core.Layout.TownSite.Timber;
+        int x1 = (spawn.X - reach) / 32, x2 = (spawn.X + reach) / 32, z1 = (spawn.Z - reach) / 32, z2 = (spawn.Z + reach) / 32;
+        api.Logger.Notification(Soak + "Loading the land round spawn {0}", spawn);
+        api.WorldManager.LoadChunkColumnPriority(x1, z1, x2, z2, new ChunkLoadOptions
+        {
+            KeepLoaded = true,
+            OnLoaded = () =>
+            {
+                try { RunSoak(api, mod, spawn, x1, z1, x2, z2); }
+                catch (Exception e) { api.Logger.Error(Soak + "Failed: {0}", e); api.Server.ShutDown(); }
+            },
+        });
+    }
+
+    private static void RunSoak(ICoreServerAPI api, VintageTownsModSystem mod, BlockPos spawn, int x1, int z1, int x2, int z2)
+    {
+        int minutes = int.TryParse(Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST_MINUTES"), out var m) && m > 0 ? m : 90;
+        var ba = api.World.BlockAccessor;
+        var near = new BlockPos(spawn.X, ba.GetRainMapHeightAt(spawn.X, spawn.Z) + 1, spawn.Z);
+
+        float hour = api.World.Calendar.HourOfDay;
+        api.World.Calendar.Add(((6 - hour) % 24 + 24) % 24);
+
+        var (town, note) = Commands.Found(api, mod, mod.Towns, "Soak", near);
+        api.Logger.Notification(Soak + "Founded at {0}.{1}", town.Center, note);
+
+        // From here only the town itself keeps its land loaded, as when a player walks away
+        var release = api.World.GetType().GetMethod("RemoveChunkColumnFromForceLoadedList");
+        for (int x = x1; x <= x2; x++)
+            for (int z = z1; z <= z2; z++)
+                release?.Invoke(api.World, new object[] { api.WorldManager.MapChunkIndex2D(x, z) });
+
+        var started = DateTime.UtcNow;
+        var was = new Dictionary<string, (double x, double z, int still)>();
+        int logged = 0;
+        long listener = 0;
+        listener = api.Event.RegisterGameTickListener(_ =>
+        {
+            double ran = (DateTime.UtcNow - started).TotalMinutes;
+            try { logged = Snapshot(api, mod, town, ran, was, logged); }
+            catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
+            if (ran < minutes) return;
+            api.Event.UnregisterGameTickListener(listener);
+            api.Logger.Notification(Soak + "Done after {0} minutes; shutting down.", minutes);
+            api.Server.ShutDown();
+        }, SnapshotSeconds * 1000);
+    }
+
+    private static int Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,
+        Dictionary<string, (double x, double z, int still)> was, int logged)
+    {
+        var cal = api.World.Calendar;
+        api.Logger.Notification(Soak + "---- {0:0} min, day {1:0.00}, hour {2:0.0}: {3} people, {4:0.#} days of food, {5} buildings done, {6} storage, {7} stacks",
+            ran, cal.TotalDays - town.FoundedTotalDays, cal.HourOfDay, town.Npcs.Count,
+            town.FoodDaysNow > 999 ? -1 : town.FoodDaysNow, town.Built.Count, town.Storage.Count, town.Stacks.Count);
+
+        foreach (var npc in town.Npcs)
+        {
+            var who = api.World.GetEntityById(npc.EntityId) as EntityTownsperson;
+            if (who == null) { api.Logger.Notification(Soak + "who {0} [{1}] NOT LOADED", npc.Name, npc.Job); continue; }
+            var pos = who.Pos;
+            was.TryGetValue(npc.Id, out var last);
+            int still = was.ContainsKey(npc.Id) && Math.Abs(pos.X - last.x) < 1.5 && Math.Abs(pos.Z - last.z) < 1.5 ? last.still + 1 : 0;
+            was[npc.Id] = (pos.X, pos.Z, still);
+            string carry = string.Join(", ", (who.Carry?.Where(s => !s.Empty) ?? Enumerable.Empty<ItemSlot>())
+                .Select(s => $"{s.StackSize} {s.Itemstack!.Collectible.Code.Path}"));
+            api.Logger.Notification(Soak + "who {0} [{1}] at {2:0},{3:0},{4:0} still {5} hunger {6:0.00}{7}: {8}{9}",
+                npc.Name, npc.Job, pos.X - town.Center.X, pos.Y - town.Center.Y, pos.Z - town.Center.Z, still,
+                Needs.Hunger(npc, cal.TotalHours), who.Alive ? "" : " DEAD", who.Status, carry == "" ? "" : " | carrying " + carry);
+        }
+
+        var held = new SortedDictionary<string, int>();
+        foreach (var at in town.Holdings)
+        {
+            if (api.World.BlockAccessor.GetBlockEntity(new BlockPos(at.X, at.Y, at.Z)) is not IBlockEntityContainer box) continue;
+            foreach (var slot in box.Inventory.Where(s => !s.Empty))
+            {
+                var code = slot.Itemstack!.Collectible.Code.Path;
+                held[code] = held.GetValueOrDefault(code) + slot.StackSize;
+            }
+        }
+        api.Logger.Notification(Soak + "held: {0}", held.Count == 0 ? "nothing" : string.Join(", ", held.Select(h => $"{h.Value} {h.Key}")));
+        if (mod.Piles != null && town.Pile != null) api.Logger.Notification(Soak + "pile: {0}", mod.Piles.Describe(town).Replace("\n", " / "));
+        if (mod.SiteWork != null && town.Site != null) api.Logger.Notification(Soak + "site: {0}", mod.SiteWork.Describe(town).Replace("\n", " / "));
+        foreach (var entry in town.History.Skip(logged)) api.Logger.Notification(Soak + "history: {0}", entry.Text);
+        return town.History.Count;
+    }
+}
