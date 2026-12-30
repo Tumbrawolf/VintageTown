@@ -106,7 +106,9 @@ public class AiTaskTownPotter : AiTaskTownBase
         }
 
         string waiting = "no clay to shape";
-        if (Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug, pots, rawPots, canShapePot) is { } load)
+        // A crucible or mould the smith waits on is fired before any more pots (decision 578)
+        var smithware = town.Npcs.Any(n => n.Job == Jobs.Smith) ? RawSmithware(town, bag) : null;
+        if ((smithware != null ? Pottery.SmithLoad(smithware) : Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug, pots, rawPots, canShapePot)) is { } load)
         {
             var free = states.Where(s => s.state == KilnWork.State.Ready).Select(s => (BlockCoord?)s.at).FirstOrDefault();
             // Looking for a spot reads a lot of ground: not again for a while when there was none
@@ -142,12 +144,21 @@ public class AiTaskTownPotter : AiTaskTownBase
             }
         }
 
-        foreach (var id in Pottery.Wanted(jugs + rawJugs, vessels + rawVessels, pots + rawPots))
+        foreach (var id in SmithWork.PotterWants(world, town).Concat(Pottery.Wanted(jugs + rawJugs, vessels + rawVessels, pots + rawPots)))
             if (Recipes.Find(id) is { } shape && Craft(town, tp, bag, shape) is { } shaping) return shaping;
 
         if (Deliver(town, bag, s => !s.Empty) is { } put) return put;
         bool stocked = jugs >= Pottery.Jugs && vessels >= Pottery.Vessels && pots >= Cooking.PotsWanted;
         return Doing(NoWork(stocked ? "the town has the pots it needs" : states.Any(s => s.state == KilnWork.State.Burning) ? "waiting on the kiln" : waiting, Jobs.Potter), false);
+    }
+
+    /// <summary>The code of a raw crucible or mould waiting to be fired, in the bag or in storage; null when there is none.</summary>
+    private string? RawSmithware(TownData town, IInventory bag)
+    {
+        static bool Raw(string p) => (p.StartsWith("crucible-") || p.StartsWith("toolmold-")) && p.Contains("-raw");
+        var found = bag.Select(s => s.Itemstack).FirstOrDefault(s => Raw(SmithWork.Path(s)))
+            ?? town.Holdings.Select(at => TownStorage.Inventory(world, at)?.FirstOrDefault(s => Raw(SmithWork.Path(s.Itemstack)))?.Itemstack).FirstOrDefault(s => s != null);
+        return found == null ? null : SmithWork.Path(found);
     }
 
     private bool Fetch(Recipe recipe, BlockCoord from, string what)

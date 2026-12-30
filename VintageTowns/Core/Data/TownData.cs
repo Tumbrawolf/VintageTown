@@ -168,6 +168,19 @@ public class TownData
     [ProtoMember(53)]
     public List<BlockCoord> PickedOver { get; set; } = new();
 
+    /// <summary>The smith's firepit, the mould set down by it, and the charcoal pit with the day it was lit (decision 578).</summary>
+    [ProtoMember(54)]
+    public BlockCoord? Forge { get; set; }
+
+    [ProtoMember(55)]
+    public BlockCoord? Mould { get; set; }
+
+    [ProtoMember(56)]
+    public BlockCoord? CharPit { get; set; }
+
+    [ProtoMember(57)]
+    public double CharLitDay { get; set; }
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();

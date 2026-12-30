@@ -119,6 +119,31 @@ public static partial class DevTest
                 if (ChestMaker.Spot(api.World, town) is { } spot && BakeWork.Place(api.World, town, spot)) api.Logger.Notification(Soak + "Built an oven at {0} to try things out", spot);
                 continue;
             }
+            // chest=2 sets down that many more chests to put things in
+            if (line[0].Trim() == "chest" && int.TryParse(line[1], out int chests))
+            {
+                for (int i = 0; i < chests; i++)
+                    if (api.World.GetBlock(new AssetLocation("game:chest-east")) is { } box && ChestMaker.Spot(api.World, town) is { } put)
+                    {
+                        api.World.BlockAccessor.SetBlock(box.BlockId, new BlockPos(put.X, put.Y, put.Z));
+                        town.Storage.Add(put);
+                    }
+                api.Logger.Notification(Soak + "Set down chests to try things out; the town has {0}", town.Storage.Count);
+                continue;
+            }
+            // job:smith=1 brings in that many more people, fixed in that job
+            if (line[0].Trim().StartsWith("job:") && int.TryParse(line[1], out int more) && Jobs.Parse(line[0].Trim()[4..]) is { Length: > 0 } job)
+            {
+                var system = api.ModLoader.GetModSystem<VintageTownsModSystem>();
+                for (int i = 0; i < more; i++)
+                {
+                    var (npc, _) = system.Spawner!.CreateAndSpawn(town, new Vec3d(town.Center.X + 0.5 + i, town.Center.Y + 1, town.Center.Z + 2.5));
+                    npc.Job = job;
+                    npc.JobPinned = true;
+                    api.Logger.Notification(Soak + "{0} joins as a {1} to try things out", npc.Name, job);
+                }
+                continue;
+            }
             if (line[0].Trim() == "hunters" && int.TryParse(line[1], out int extra))
             {
                 var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();

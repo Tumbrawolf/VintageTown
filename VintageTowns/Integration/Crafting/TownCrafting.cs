@@ -114,6 +114,7 @@ public static class TownCrafting
         "hoe" => s?.Collectible?.Tool == EnumTool.Hoe,
         "saw" => s?.Collectible?.Tool == EnumTool.Saw,
         "pickaxe" => s?.Collectible?.Tool == EnumTool.Pickaxe,
+        "hammer" => s?.Collectible?.Tool == EnumTool.Hammer,
         "spear" => s?.Collectible?.Tool == EnumTool.Spear,
         "bow" => s?.Collectible?.Tool == EnumTool.Bow,
         "weapon" => s?.Collectible?.Tool is EnumTool.Spear or EnumTool.Bow,

@@ -39,6 +39,7 @@ public class NpcBeacons
             Jobs.Cook => ("cyan", 90, 220, 240),
             Jobs.Crafter => ("grey", 140, 140, 150),
             Jobs.Miner => ("maroon", 150, 40, 70),
+            Jobs.Smith => ("black", 40, 40, 40),
             _ => ("white", 230, 230, 230),
         };
         return (name, ColorUtil.ColorFromRgba(r, g, b, 200));

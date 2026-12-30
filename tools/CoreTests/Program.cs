@@ -516,7 +516,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var logs = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 1, ["game:log-placed-pine-ud"] = 1, ["game:stick"] = 3 };
     Check("logs of different woods add up for a door", Recipes.Missing(Recipes.Find("door")!, logs).Count == 0 && Recipes.Find("door")!.Tool == "axe");
     Check("a roof is made from hay, and hay from dry grass", Recipes.MadeFrom(Recipes.Find("roof")!).Any(r => r.Id == "hay") && Recipes.MadeFrom(Recipes.Find("hay")!).All(r => r.Id != "roof"));
-    Check("everything is basic except sawing, which needs a metal saw, and wooden chests, which need nails", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id == "chest"));
+    Check("everything is basic except sawing, which needs a metal saw, wooden chests, which need nails, and copper tools", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id == "chest" || r.Id.StartsWith("copper-")));
 }
 
 // ---- food targets (decision 388) ----
@@ -1112,6 +1112,12 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     var side = Mining.Side(new BlockCoord(0, 90, 0), new BlockCoord(3, 90, 2));
     Check("a side tunnel stops beside its ore", side.Count == 4 && side[^1].Equals(new BlockCoord(3, 90, 1)));
     Check("three high on the steps and two on the level", Mining.Cells(ore, true).Count() == 3 && Mining.Cells(ore, false).Count() == 2);
+}
+{
+    Check("a town casts its pick first", Smithing.NextTool(_ => false) == "pickaxe");
+    Check("then the hammer, counting a head already cast", Smithing.NextTool(p => p == "pickaxehead-copper") == "hammer");
+    Check("with one of each nothing more is cast", Smithing.NextTool(p => p.EndsWith("-copper")) == null);
+    Check("the potter fires a smith's mould on its own", Pottery.SmithLoad("toolmold-blue-raw-pickaxe").Inputs[0].Matches("game:toolmold-blue-raw-pickaxe"));
 }
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);

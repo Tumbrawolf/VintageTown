@@ -19,6 +19,13 @@ public static class Pottery
         Crafting.Ingredient.Of(vessel ? VesselFirewood : JugFirewood, "game:firewood"),
     });
 
+    /// <summary>A kiln for one raw crucible or mould, given by its code path.</summary>
+    public static Crafting.Recipe SmithLoad(string path) => new("kiln", "kiln of the smith's ware", "item:game:firewood", 1, new[]
+    {
+        Crafting.Ingredient.Of(1, "game:" + path), Crafting.Ingredient.Of(KilnGrass, "game:drygrass"),
+        Crafting.Ingredient.Of(KilnSticks, "game:stick"), Crafting.Ingredient.Of(JugFirewood, "game:firewood"),
+    });
+
     /// <summary>A kiln of jugs waits until it is full, unless no more can be shaped.</summary>
     public static Crafting.Recipe? NextLoad(int jugs, int rawJugs, int vessels, int rawVessels, bool canShapeJug,
         int pots = Cooking.PotsWanted, int rawPots = 0, bool canShapePot = false) =>
