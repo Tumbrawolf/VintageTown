@@ -1012,6 +1012,10 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var every = yards[WorkAreas.Farm].Concat(yards[WorkAreas.Digging]).Append(kilnYard).ToList();
     Check("no two yards overlap", !every.Where((a, i) => every.Skip(i + 1).Any(b => a.Overlaps(b))).Any());
     Check("no field lies on the longhouse site", !yards[WorkAreas.Farm].Any(r => r.Overlaps(planned.Civic!.Value)));
+    var flintAxe = VintageTowns.Core.Crafting.Recipes.Find("axe")!;
+    var stoneAxes = Bootstrap.InStone(flintAxe).ToList();
+    Check("with no flint a tool is made in stone", stoneAxes.Any(r => r.Id == "axe" && r.Output == "item:game:axe-granite" && r.Inputs.Any(i => i.Matches("game:stone-granite")) && !r.Inputs.Any(i => i.Matches("game:flint"))));
+    Check("only tools are made in stone", !Bootstrap.InStone(VintageTowns.Core.Crafting.Recipes.Find("arrows")!).Any());
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

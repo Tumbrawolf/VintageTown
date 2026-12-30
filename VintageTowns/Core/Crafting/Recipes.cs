@@ -82,6 +82,9 @@ public static class Recipes
 
         // Reed chests (decision 432): 24 tops of one kind of reed, no tools or metal
         new("basket", "Reed chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:cattailtops") }, Type: "reed"),
+        // For a town with no cattails or papyrus: the same chest, woven of sticks and dry grass (decision 528)
+        new("basket-sticks", "Stick and grass chest", "block:game:stationarybasket-east", 1,
+            new[] { Ingredient.Of(16, "game:stick"), Ingredient.Of(32, "game:drygrass") }, Type: "reed"),
         new("basket-papyrus", "Papyrus chest", "block:game:stationarybasket-east", 1, new[] { Ingredient.Of(24, "game:papyrustops") }, Type: "papyrus"),
 
         // A wooden chest, the game's own recipe: the nails are metal, so the town needs to have been given some (decision 485)

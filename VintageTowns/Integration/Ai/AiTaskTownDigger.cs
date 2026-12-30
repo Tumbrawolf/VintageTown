@@ -357,6 +357,10 @@ public class AiTaskTownDigger : AiTaskTownBase
             count += drop.StackSize;
             TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
         }
+        // Flint turns up in the digging, so tools can always be replaced (decision 527)
+        if (world.Rand.NextDouble() < Bootstrap.FlintChance && Membership()?.town is { } miner && HunterWork.Stored(world, miner, s => s?.Collectible?.Code?.Path == "flint") < Bootstrap.FlintWanted
+            && world.GetItem(new AssetLocation("game:flint")) is { } flint)
+            TownStorage.GiveOrDrop(world, tp.Carry!, new ItemStack(flint), entity.Pos.XYZ);
         return $"dug {count} soil at {new BlockCoord(pos.X, pos.Y, pos.Z)}{laddered}";
     }
 }

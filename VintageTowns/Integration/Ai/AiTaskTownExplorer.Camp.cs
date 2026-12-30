@@ -35,6 +35,10 @@ public partial class AiTaskTownExplorer
     private TownFind? CampFor(TownData town, NpcData npc)
     {
         if (Jobs.Explores(npc.Job) || Camps.SiteFor(JobToday(npc)) is not { } kind) return null;
+        // Short of seed, a gatherer goes to wild crops the scouts have seen instead (decision 526)
+        if (kind == Exploration.ForageSite && HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("seeds-") == true) < Bootstrap.SeedTripUnder
+            && Camps.Pick(town.Finds, town.Camps, town.Center, Bootstrap.SeedSite, world.Calendar.TotalDays) != null)
+            kind = Bootstrap.SeedSite;
         if (world.Calendar.GetSeason(entity.Pos.AsBlockPos) == EnumSeason.Winter || world.Calendar.HourOfDay >= 12) return null;
         if (npc.BackOnDayPlusOne == (int)world.Calendar.TotalDays + 1) return null;
         if (town.Npcs.Any(n => n.Id != npc.Id && n.Away && n.Trip?.CampKind == kind)) return null;   // one to a camp
@@ -214,6 +218,11 @@ public partial class AiTaskTownExplorer
             {
                 if (block.Code?.Path.StartsWith("rawclay-") == true && ba.GetBlock(new BlockPos(x, y + 1, z)) is var over && (over.Id == 0 || over.Replaceable >= 6000))
                     found.Add(new BlockPos(x, y, z));
+            });
+        else if (campKind == Bootstrap.SeedSite)
+            ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>
+            {
+                if (block is Vintagestory.GameContent.BlockCrop && ba.GetBlock(new BlockPos(x, y - 1, z)) is not Vintagestory.GameContent.BlockFarmland) found.Add(new BlockPos(x, y, z));
             });
         else
             ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>

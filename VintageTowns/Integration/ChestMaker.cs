@@ -184,7 +184,7 @@ public static class ChestMaker
         (StoreShort(world, town) || BedChests.Wanted(world, town) || CellarShort(world, town) || ShedWantsChest(world, town) && MoveDue(world, town) == null)
         && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), s => TierOf(s) > 0) == null;
 
-    public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders)
+    public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders, bool noReeds = false)
     {
         bool wanted = Wanted(world, town) && !tp.Carry!.Any(s => IsBasket(s.Itemstack));
         var held = TownCrafting.Held(world, town, tp);
@@ -194,7 +194,10 @@ public static class ChestMaker
         if (!wood) orders.Remove(town, "chest");
         else if (orders.For(town).All(o => o.RecipeId != "chest")) orders.Add(town, "chest", 1);
         string id = held.GetValueOrDefault("game:papyrustops") > held.GetValueOrDefault("game:cattailtops") ? "basket-papyrus" : "basket";
-        orders.Remove(town, id == "basket" ? "basket-papyrus" : "basket");
+        // With none to be had near and none in hand, sticks and grass do (decision 528)
+        if (noReeds && held.GetValueOrDefault("game:cattailtops") < 24 && held.GetValueOrDefault("game:papyrustops") < 24) id = "basket-sticks";
+        foreach (var other in new[] { "basket", "basket-papyrus", "basket-sticks" })
+            if (other != id) orders.Remove(town, other);
         if (!wanted) orders.Remove(town, id);
         else if (orders.For(town).All(o => o.RecipeId != id)) orders.Add(town, id, 1);
     }
@@ -211,6 +214,42 @@ public static class ChestMaker
             .Sum(e => e.Carry!.Where(s => s.Itemstack?.Collectible.Code.ToString() == code).Sum(s => s.StackSize)) ?? 0;
         return held.GetValueOrDefault("game:cattailtops") + Carried("game:cattailtops") < need
             && held.GetValueOrDefault("game:papyrustops") + Carried("game:papyrustops") < need;
+    }
+
+    /// <summary>
+    /// What a town with nothing gets (decisions 526 and 528): places in the square to lay sticks, stones and firewood until it has
+    /// a chest, and once it has one, the seeds it was founded with.
+    /// </summary>
+    public static void Founding(ICoreServerAPI api, TownData town)
+    {
+        var world = api.World;
+        if (town.Storage.Count == 0 && town.Layout is { Valid: true } data)
+        {
+            var square = TownLayout.FromData(data).Square;
+            foreach (var (goods, dx) in new[] { ("sticks", 2), ("stones", 6), ("firewood", 10) })
+            {
+                var at = new BlockPos(square.X + dx, 0, square.Z + 2);
+                if (world.BlockAccessor.GetChunkAtBlockPos(at) == null) return;
+                at.Y = world.BlockAccessor.GetTerrainMapheightAt(at) + 1;
+                var first = new BlockCoord(at.X, at.Y, at.Z);
+                if (!town.Markers.Any(m => m.Job == WorkAreas.Storage && m.Goods == goods))
+                    ShedWork.MarkStore(town, first, new BlockCoord(at.X + 1, at.Y, at.Z), goods);
+            }
+        }
+        if (!town.SeedsOwed) return;
+        foreach (var at in town.Storage)
+        {
+            if (TownStorage.Inventory(world, at) is not { } inv || inv.Count(s => s.Empty) < Bootstrap.StarterCrops.Length) continue;
+            foreach (var crop in Bootstrap.StarterCrops)
+            {
+                if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;
+                slot.Itemstack = new ItemStack(seed, Bootstrap.StarterSeeds);
+                slot.MarkDirty();
+            }
+            town.SeedsOwed = false;
+            TownRegistry.Record(town, world.Calendar.TotalDays, "The seeds the town was founded with are in store.");
+            return;
+        }
     }
 
     /// <summary>A free place for a new chest: beside one the town has, else near the centre.</summary>

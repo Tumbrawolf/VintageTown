@@ -158,6 +158,10 @@ public class TownData
     [ProtoMember(42)]
     public List<BlockCoord> Kilns { get; set; } = new();
 
+    /// <summary>A new town is still to be given its first seeds (decision 526).</summary>
+    [ProtoMember(43)]
+    public bool SeedsOwed { get; set; }
+
     public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>

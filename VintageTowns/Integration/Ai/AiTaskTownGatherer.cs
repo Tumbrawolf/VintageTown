@@ -131,7 +131,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (food == null) foodFirst = false;
         }
         // One gatherer at a time goes for the reeds a chest wants before other work, or hauling and crafting crowd them out
-        bool reeds = ChestMaker.NeedsReeds(world, town, tp);
+        bool reeds = ChestMaker.NeedsReeds(world, town, tp) && mod.Gathering.ReedsNear(town).Count > 0;
         bool reedRun = reeds && mod.Reservations.TryReserve($"reeds:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
         if (!foodFirst && !reedRun && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (!foodFirst && !reedRun && PlanChest(town, tp, from) is { } placing) return placing;
@@ -139,8 +139,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds);
 
-        var carried = tp.Carry.FirstOrDefault(s => !s.Empty);
-        if (carried != null && goal == null)
+        var carried = tp.Carry.FirstOrDefault(s => !s.Empty && TownStorage.FindNearestWithRoomFor(world, town, from, s) != null)
+            ?? tp.Carry.FirstOrDefault(s => !s.Empty);
+        // A town with nowhere to store much keeps its makings in the bag until it has a chest
+        if (carried != null && goal == null && !(town.Storage.Count == 0 && TownStorage.FindNearestWithRoomFor(world, town, from, carried) == null))
         {
             var dest = TownStorage.FindNearestWithRoomFor(world, town, from, carried);
             if (dest == null) return Doing("carrying what it gathered, but town storage is full", false);
@@ -154,6 +156,16 @@ public class AiTaskTownGatherer : AiTaskTownBase
 
         if (goal.Kind == GatherKind.Grass && !GatherFinder.IsCutter(HandOrDummy.Itemstack))
         {
+            if (tp.Carry.FirstOrDefault(s => GatherFinder.IsCutter(s.Itemstack)) is { } own && tp.RightHandItemSlot is { } hand)
+            {
+                Mod!.Gathering!.Release(goal, npc.Id);
+                if (!hand.Empty) TownStorage.GiveOrDrop(world, tp.Carry, hand.TakeOutWhole(), entity.Pos.XYZ);
+                hand.Itemstack = own.TakeOutWhole();
+                hand.MarkDirty();
+                own.MarkDirty();
+                tp.SaveCarry();
+                return Doing("took the knife out of its bag", false);
+            }
             var cutter = TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s));
             Mod!.Gathering!.Release(goal, npc.Id);
             goal = null;
@@ -227,7 +239,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var orders = Mod?.CraftOrders;
         if (orders == null) return null;
         Mod?.Roads?.EnsureEarthOrder(town, orders);
-        ChestMaker.EnsureOrder(world, town, tp, orders);
+        ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsNear(town).Count == 0);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
         Recipe? wanted = null;
@@ -666,6 +678,16 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 hand.MarkDirty();
                 break;
             }
+
+            case GatherKind.WildCrop:
+                try { ba.BreakBlock(g.Pos, null, 1f); }
+                catch (Exception e)
+                {
+                    entity.Api.Logger.Warning("[VintageTowns] Picking the wild crop at {0} failed: {1}", g.Pos, e.Message);
+                    Mod.Gathering.Shun(g, 30 * 60_000);
+                    return "couldn't pick the crop";
+                }
+                break;
 
             case GatherKind.Mushroom:
             case GatherKind.Loose:

@@ -1,0 +1,35 @@
+using System.Collections.Generic;
+using System.Linq;
+using VintageTowns.Core.Crafting;
+
+namespace VintageTowns.Core;
+
+/// <summary>What keeps a town going with nobody to give it anything (decisions 525 to 528). Pure rules.</summary>
+public static class Bootstrap
+{
+    /// <summary>Gathering with no area marked: how far from the middle of town.</summary>
+    public const int Ring = 80;
+    /// <summary>The most loose goods of one kind the ring is gathered for.</summary>
+    public const int LooseWanted = 64;
+    /// <summary>Wild crops are picked while the town holds fewer seeds of them than this, and trips made under the total.</summary>
+    public const int SeedsWanted = 8, SeedTripUnder = 4;
+    public const int StarterSeeds = 8;
+    public static readonly string[] StarterCrops = { "spelt", "flax", "turnip" };
+    /// <summary>The chance digging a block of soil turns up a flint, and how much flint is enough.</summary>
+    public const double FlintChance = 0.05;
+    public const int FlintWanted = 32;
+    public const string SeedSite = "wild crops";
+
+    /// <summary>The rocks the game lets a tool head be knapped from, besides flint.</summary>
+    public static readonly string[] ToolRocks = { "granite", "andesite", "basalt", "chert", "obsidian", "peridotite" };
+    private static readonly string[] StoneTools = { "axe", "knife", "shovel", "hoe", "spear" };
+
+    /// <summary>The same tool made of stone, one for each rock; nothing for recipes that are not flint tools.</summary>
+    public static IEnumerable<Recipe> InStone(Recipe r) => !StoneTools.Contains(r.Id) ? Enumerable.Empty<Recipe>()
+        : ToolRocks.Select(rock => r with
+        {
+            Name = r.Name.Replace("Flint", "Stone"),
+            Output = r.Output.Replace("flint", rock),
+            Inputs = r.Inputs.Select(i => i.Matches("game:flint") ? Ingredient.Of(i.Quantity, "game:stone-" + rock) : i).ToArray(),
+        });
+}

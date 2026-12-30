@@ -11,7 +11,7 @@ using VintageTowns.Core.Data;
 
 namespace VintageTowns.Integration;
 
-public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass }
+public enum GatherKind { Berries, Reeds, Mushroom, Loose, Item, Grass, WildCrop }
 
 /// <summary>Something to gather: a block at <see cref="Pos"/>, or (Item) an item entity lying there.</summary>
 public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
@@ -23,6 +23,7 @@ public record GatherTarget(GatherKind Kind, BlockPos Pos, long EntityId = 0)
         GatherKind.Mushroom => $"a mushroom at {Pos}",
         GatherKind.Loose => $"loose sticks/stones at {Pos}",
         GatherKind.Grass => $"tall grass at {Pos}",
+        GatherKind.WildCrop => $"a wild crop at {Pos}",
         _ => $"an item lying at {Pos}",
     };
 }
@@ -132,6 +133,7 @@ public class GatherFinder
 
     private GatherKind? Kind(Block b)
     {
+        if (b is BlockCrop) return GatherKind.WildCrop;
         if (ids.IsBlockIn("fruitingBushes", b)) return GatherKind.Berries;
         if (ids.IsBlockIn("gatherReeds", b)) return GatherKind.Reeds;
         if (ids.IsBlockIn("gatherMushrooms", b)) return GatherKind.Mushroom;
@@ -199,17 +201,12 @@ public class GatherFinder
     public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
-        if (areas.Count == 0 && !wantReeds)
-        {
-            reason = "no gathering area: mark one with two gathering markers";
-            return null;
-        }
-
         long now = api.World.ElapsedMilliseconds;
         var from = gatherer.Pos.XYZ;
         var candidates = new List<GatherTarget>();
 
-        foreach (var (kind, pos) in Spots(town, areas))
+        // With no area marked the town gathers in a ring round itself (decision 525)
+        foreach (var (kind, pos) in areas.Count > 0 ? Spots(town, areas) : RingSpots(town))
         {
             candidates.Add(new GatherTarget(kind, pos));
         }
@@ -245,9 +242,24 @@ public class GatherFinder
         }
         int skippedFull = 0;
         bool? grassOk = null;   // asked once, and only if grass is the next best thing to do
+        var held = new Dictionary<string, int>();
+        foreach (var at in town.Holdings)
+            if (TownStorage.Inventory(api.World, at) is { } inv)
+                foreach (var s in inv)
+                    if (s.Itemstack?.Collectible?.Code?.Path is { } path) held[path] = held.GetValueOrDefault(path) + s.StackSize;
+        bool Enough(GatherTarget t)
+        {
+            var block = api.World.BlockAccessor.GetBlock(t.Pos);
+            if (t.Kind == GatherKind.WildCrop) return held.GetValueOrDefault("seeds-" + block.Variant?["type"]) >= Bootstrap.SeedsWanted;
+            if (t.Kind != GatherKind.Loose || areas.Count > 0) return false;
+            var parts = (block.Code?.Path ?? "").Split('-');
+            string item = parts[0] == "loosestick" ? "stick" : parts[0] == "looseflints" ? "flint" : parts.Length > 1 ? "stone-" + parts[1] : "";
+            return held.GetValueOrDefault(item) >= Bootstrap.LooseWanted;
+        }
         foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds ? -1 : t.Kind == GatherKind.Grass ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
+            if (Enough(t)) continue;
             if (t.Kind == GatherKind.Grass)
             {
                 grassOk ??= allowGrass?.Invoke() ?? false;
@@ -262,9 +274,44 @@ public class GatherFinder
             reason = "";
             return t;
         }
-        reason = foodOnly ? "no ripe berries or mushrooms in the gathering area (food comes first)" : "nothing ripe or lying around in the gathering area";
+        string where = areas.Count > 0 ? "in the gathering area" : "round the town";
+        reason = foodOnly ? $"no ripe berries or mushrooms {where} (food comes first)" : $"nothing ripe or lying around {where}";
         if (skippedFull > 0) reason += $" ({skippedFull} food spot(s) left alone: the town already holds enough of that food)";
         return null;
+    }
+
+    private const long RingRescanMs = 2 * 60_000;
+    private readonly Dictionary<string, (long atMs, List<(GatherKind, BlockPos)> spots)> ring = new();
+
+    /// <summary>What there is to gather round a town, off everything it has planned or built.</summary>
+    private List<(GatherKind, BlockPos)> RingSpots(TownData town)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        if (ring.TryGetValue(town.Id, out var c) && now - c.atMs < RingRescanMs) return c.spots;
+        var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => new Core.Layout.Rect(b!.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth)).ToList();
+        foreach (var job in new[] { WorkAreas.Farm, WorkAreas.Digging, WorkAreas.Storage })
+            keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Core.Layout.Rect(a.MinX, a.MinZ, a.Width, a.Depth)));
+        keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Core.Layout.Rect(p.MinX, p.MinZ, p.MaxX - p.MinX + 1, p.MaxZ - p.MinZ + 1)));
+        if (town.Layout is { Valid: true } data)
+        {
+            var layout = Core.Layout.TownLayout.FromData(data);
+            keepOff.Add(layout.Square);
+            keepOff.AddRange(layout.RoadArms);
+        }
+        var at = town.Center;
+        var found = new List<(GatherKind, BlockPos)>();
+        var kinds = new Dictionary<int, GatherKind?>();   // asked once a block type: the ring is large
+        api.World.BlockAccessor.WalkBlocks(new BlockPos(at.X - Bootstrap.Ring, Math.Max(1, at.Y - 12), at.Z - Bootstrap.Ring), new BlockPos(at.X + Bootstrap.Ring, at.Y + 20, at.Z + Bootstrap.Ring),
+            (block, x, y, z) =>
+            {
+                if (block.Id == 0) return;
+                if (!kinds.TryGetValue(block.Id, out var kind)) kinds[block.Id] = kind = Kind(block);
+                if (kind != null && !keepOff.Any(r => r.Contains(x, z))) found.Add((kind.Value, new BlockPos(x, y, z)));
+            });
+        // Crops growing on farmland are somebody's field, not wild
+        found.RemoveAll(s => s.Item1 == GatherKind.WildCrop && api.World.BlockAccessor.GetBlock(s.Item2.DownCopy()) is BlockFarmland);
+        ring[town.Id] = (now, found);
+        return found;
     }
 
     private const int ReedRadius = 64;
@@ -272,7 +319,7 @@ public class GatherFinder
     private readonly Dictionary<string, (long atMs, List<BlockPos> spots)> reeds = new();
 
     /// <summary>Cattails and papyrus still standing near the town.</summary>
-    private List<BlockPos> ReedsNear(TownData town)
+    public List<BlockPos> ReedsNear(TownData town)
     {
         long now = api.World.ElapsedMilliseconds;
         if (reeds.TryGetValue(town.Id, out var c) && now - c.atMs < ReedRescanMs) return c.spots;
@@ -302,6 +349,7 @@ public class GatherFinder
                 (block, x, y, z) =>
                 {
                     var kind = Kind(block);
+                    if (kind == GatherKind.WildCrop && ba.GetBlock(new BlockPos(x, y - 1, z)) is BlockFarmland) return;
                     if (kind != null) found.Add((kind.Value, new BlockPos(x, y, z)));
                 });
         }

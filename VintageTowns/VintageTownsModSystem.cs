@@ -155,7 +155,7 @@ public class VintageTownsModSystem : ModSystem
             SelfCheck.Add("crafting", "Crafting recipes: every product and ingredient exists", () =>
             {
                 var problems = new System.Collections.Generic.List<string>();
-                foreach (var r in VintageTowns.Core.Crafting.Recipes.All)
+                foreach (var r in VintageTowns.Core.Crafting.Recipes.All.Concat(VintageTowns.Core.Crafting.Recipes.All.SelectMany(VintageTowns.Core.Bootstrap.InStone)))
                 {
                     var loc = new AssetLocation(r.Code);
                     if (r.IsItem ? api.World.GetItem(loc) == null : api.World.GetBlock(loc) == null) problems.Add($"{r.Id}: no {r.Code}");
@@ -222,7 +222,7 @@ public class VintageTownsModSystem : ModSystem
         var builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.NewcomerWork.Run(api, this, town); }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); } }, 30_000);
 
         Commands.Register(api, this);
     }
