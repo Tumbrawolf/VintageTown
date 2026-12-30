@@ -11,14 +11,15 @@ using VintageTowns.Integration.Entities;
 namespace VintageTowns.Integration.Ai;
 
 /// <summary>
-/// The cook's work (decision 556): fetch a clay pot, grain and firewood, fill the pot over the town's fire, and take the porridge to
-/// storage when it is done. Cooking goes on by itself, so they are free to do other things meanwhile.
+/// The cook's work (decisions 556 and 558). Porridge: fetch a clay pot, grain and firewood, fill the pot over the town's fire, and
+/// take it to storage when it is done. Once there is an oven, water and a jug, bread instead: grind at the quern, knead with water,
+/// heat the oven and bake. Fire and oven go on by themselves, so the cook is free to do other things meanwhile.
 /// </summary>
 public class AiTaskTownCook : AiTaskTownBase
 {
     public const string Code = "vintagetowns-cook";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -28,7 +29,8 @@ public class AiTaskTownCook : AiTaskTownBase
     private bool working;
     private List<string> workAnims = new();
     private long lookAfterMs;
-    private int relights;
+    private int relights, ovenRelights, loaves;
+    private string? kind;
 
     public AiTaskTownCook(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
@@ -72,10 +74,12 @@ public class AiTaskTownCook : AiTaskTownBase
             }
         }
 
-        switch (KitchenWork.Of(world, town.Firepit))
+        if (bag.Any(s => IsBread(s.Itemstack)) && Deliver(town, bag, s => IsBread(s.Itemstack), "taking the bread to storage") is { } loavesHome) return loavesHome;
+
+        var onFire = KitchenWork.Of(world, town.Firepit);
+        switch (onFire)
         {
             case KitchenWork.State.Unloaded: return Why("the fire is not loaded");
-            case KitchenWork.State.Cooking: return Idle(npc, "the porridge is on the fire");
             case KitchenWork.State.Done:
                 if (bag.Any(s => s.Empty)) return GoToFire(town, Step.Collect, "going to take the porridge off the fire");
                 return Deliver(town, bag, s => !s.Empty, "making room in their bag") ?? Idle(npc, "no room to take the porridge off");
@@ -89,6 +93,8 @@ public class AiTaskTownCook : AiTaskTownBase
 
         // Looking over every store is not for every moment
         if (world.ElapsedMilliseconds < lookAfterMs) return false;
+        if (CanBake(town, bag)) return Bake(town, npc, tp, bag) ?? Idle(npc, "nothing to do for the bread just now");
+        if (onFire == KitchenWork.State.Cooking) return Idle(npc, "the porridge is on the fire");
         relights = 0;
         KitchenWork.Rinse(world, town);
 
@@ -141,6 +147,99 @@ public class AiTaskTownCook : AiTaskTownBase
     private bool Spare(ItemStack? s) => s?.Collectible is { Tool: null } c && c.Code.Path is var path && !path.StartsWith("claypot-") && !path.StartsWith("seeds-")
         && !path.StartsWith("grain-") && TownFood.Satiety(world, s, null) <= 0;
 
+    private static bool IsBread(ItemStack? s) => s?.Collectible?.Code.Path.StartsWith("bread-") == true;
+
+    /// <summary>Bread takes an oven, a quern, a jug and water to fill it from; without all of them the grain goes into porridge.</summary>
+    private bool CanBake(TownData town, IInventory bag) =>
+        town.Quern != null && BakeWork.Of(world, town.Oven) is not (BakeWork.State.None or BakeWork.State.Unloaded)
+        && Held(town, bag).Any(WaterWork.IsJug) && WaterWork.Source(world, town) != null;
+
+    private static Recipe Want(params Ingredient[] inputs) => new("bake", "what the bread takes", "item:game:firewood", 1, inputs);
+
+    /// <summary>The next move towards bread, or null when there is nothing to do until the oven has done its part.</summary>
+    private bool? Bake(TownData town, NpcData npc, EntityTownsperson tp, IInventory bag)
+    {
+        var at = town.Oven!.Value;
+        var oven = BakeWork.Of(world, at);
+        if (oven == BakeWork.State.Ready)
+            return bag.Any(s => s.Empty) ? GoBeside(at, Step.TakeBread, "going to take the bread out") : Deliver(town, bag, s => !s.Empty, "making room in their bag");
+
+        var grain = new Dictionary<string, int>();
+        var flour = new Dictionary<string, int>();
+        var dough = new Dictionary<string, int>();
+        int stored = oven == BakeWork.State.Baking ? Cooking.Loaves : 0;
+        foreach (var stack in Held(town, bag))
+        {
+            string path = stack.Collectible.Code.Path, code = stack.Collectible.Code.ToString();
+            if (path.StartsWith("grain-")) Add(grain, code, stack.StackSize);
+            else if (path.StartsWith("flour-")) Add(flour, code, stack.StackSize);
+            else if (path.StartsWith("dough-")) Add(dough, code, stack.StackSize);
+            else if (path.StartsWith("bread-")) stored += stack.StackSize;
+        }
+        var (next, many) = Cooking.Bread(grain.Values.DefaultIfEmpty(0).Max(), flour.Values.Sum(), dough.Values.Sum(), stored, town.Npcs.Count);
+        bool doughInBag = bag.Any(s => s.Itemstack?.Collectible.Code.Path.StartsWith("dough-") == true);
+        if (oven == BakeWork.State.Hot && doughInBag) return GoBeside(at, Step.Fill, "going to put the dough in the oven");
+
+        static string Most(Dictionary<string, int> of) => of.OrderByDescending(x => x.Value).ThenBy(x => x.Key, System.StringComparer.Ordinal).First().Key;
+        switch (next)
+        {
+            case Cooking.BreadStep.Bake:
+                if (oven == BakeWork.State.Hot)
+                {
+                    string paste = Most(dough);
+                    return Fetch(town, tp, bag, Want(Ingredient.Of(System.Math.Min(many, dough[paste]), paste)));
+                }
+                if (oven != BakeWork.State.Cool) return null;
+                var wood = Want(Ingredient.Of(Cooking.OvenFirewood, "game:firewood"));
+                if (ovenRelights >= 3) return GoBeside(at, Step.TakeBread, "taking the dough out of an oven that will not heat");
+                if (TownCrafting.Ready(tp, wood)) return GoBeside(at, Step.Heat, "going to heat the oven");
+                return Fetch(town, tp, bag, wood) ?? Split(town, npc, tp, bag);
+            case Cooking.BreadStep.Knead:
+                string meal = Most(flour);
+                var mix = Want(Ingredient.Of(System.Math.Min(many, flour[meal]), meal), Ingredient.Of(1, "game:jug-*-fired"));
+                if (!TownCrafting.Ready(tp, mix)) return Fetch(town, tp, bag, mix);
+                if (WaterWork.Source(world, town) is not { } water) return null;
+                kind = meal;
+                loaves = mix.Inputs[0].Quantity;
+                return GoBeside(new BlockCoord(water.X, water.Y, water.Z), Step.Knead, "going to the water to knead dough");
+            case Cooking.BreadStep.Grind:
+                string corn = Most(grain);
+                var sack = Want(Ingredient.Of(System.Math.Min(many, grain[corn]), corn));
+                if (!TownCrafting.Ready(tp, sack)) return Fetch(town, tp, bag, sack);
+                kind = corn;
+                loaves = sack.Inputs[0].Quantity;
+                return GoBeside(town.Quern!.Value, Step.Grind, "going to grind grain at the quern");
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>Firewood split from logs, when there is none to fetch.</summary>
+    private bool? Split(TownData town, NpcData npc, EntityTownsperson tp, IInventory bag)
+    {
+        if (Recipes.Find("firewood") is not { } split || TownCrafting.Doable(world, town, tp, split) is not { } doable || doable.Id != split.Id) return null;
+        if (!TownCrafting.Ready(tp, doable)) return Fetch(town, tp, bag, doable);
+        making = doable;
+        step = Step.Make;
+        target = Here();
+        return Doing("splitting firewood", true);
+    }
+
+    /// <summary>Turns so many of one thing in the bag into as many of another, as grinding and kneading do.</summary>
+    private int Turn(IInventory bag, string from, string to, int many)
+    {
+        if (world.GetItem(new AssetLocation(to)) is not { } product) return 0;
+        int done = 0;
+        foreach (var slot in bag)
+        {
+            if (done >= many || slot.Empty || slot.Itemstack!.Collectible.Code.ToString() != from) continue;
+            done += slot.TakeOut(System.Math.Min(many - done, slot.StackSize)).StackSize;
+            slot.MarkDirty();
+        }
+        if (done > 0) TownStorage.GiveOrDrop(world, bag, new ItemStack(product, done), entity.Pos.XYZ);
+        return done;
+    }
+
     private static void Add(Dictionary<string, int> into, string code, int n) => into[code] = into.GetValueOrDefault(code) + n;
 
     private IEnumerable<ItemStack> Held(TownData town, IInventory bag)
@@ -174,9 +273,12 @@ public class AiTaskTownCook : AiTaskTownBase
     }
 
     /// <summary>The fire is tended from beside it.</summary>
-    private bool GoToFire(TownData town, Step what, string doing)
+    private bool GoToFire(TownData town, Step what, string doing) =>
+        town.Firepit is { } at ? GoBeside(at, what, doing) : Why("no fire");
+
+    /// <summary>Fire, quern, oven and water are all worked from beside them.</summary>
+    private bool GoBeside(BlockCoord at, Step what, string doing)
     {
-        if (town.Firepit is not { } at) return Why("no fire");
         step = what;
         for (int up = 0; up <= 1; up++)
             foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
@@ -186,7 +288,7 @@ public class AiTaskTownCook : AiTaskTownBase
                     return Doing($"{doing} at {at}", true);
                 }
         retryAfterMs = world.ElapsedMilliseconds + 60_000;
-        return Doing($"cannot get beside the fire at {at}", false);
+        return Doing($"cannot get beside {at}", false);
     }
 
     public override void StartExecute()
@@ -194,7 +296,7 @@ public class AiTaskTownCook : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        workNeeded = step is Step.Make ? 8 : step is Step.Load ? 8 : 3;
+        workNeeded = step is Step.Make or Step.Load or Step.Knead ? 8 : step is Step.Grind ? 4 * System.Math.Max(1, loaves) : 3;
         WalkTo(target, 1.6f);
     }
 
@@ -202,7 +304,7 @@ public class AiTaskTownCook : AiTaskTownBase
     {
         if (failed || entity is not EntityTownsperson { Carry: { } bag } tp || Membership()?.town is not { } town) return false;
         if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 6.25) return true;
-        if (step is Step.Make or Step.Load or Step.Light or Step.Collect)
+        if (step is Step.Make or Step.Load or Step.Light or Step.Collect or Step.Grind or Step.Knead or Step.Heat or Step.Fill or Step.TakeBread)
         {
             if (!working)
             {
@@ -238,6 +340,32 @@ public class AiTaskTownCook : AiTaskTownBase
                 break;
             case Step.Fetch:
                 if (making == null || TownCrafting.FetchInto(world, target, tp, making) == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                break;
+            case Step.Grind when kind != null:
+                int ground = Turn(bag, kind, kind.Replace("grain-", "flour-"), loaves);
+                if (ground == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else log.Notification("[VintageTowns] {0} ground {1} flour at the quern", entity.GetName(), ground);
+                break;
+            case Step.Knead when kind != null:
+                int kneaded = Turn(bag, kind, kind.Replace("flour-", "dough-"), loaves);
+                if (kneaded == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else log.Notification("[VintageTowns] {0} kneaded {1} dough", entity.GetName(), kneaded);
+                break;
+            case Step.Heat when town.Oven is { } stove:
+                ovenRelights++;
+                if (!BakeWork.Fire(world, stove, bag, Cooking.OvenFirewood)) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else log.Notification("[VintageTowns] {0} lit the oven at {1}", entity.GetName(), stove);
+                break;
+            case Step.Fill when town.Oven is { } stove:
+                int in_ = BakeWork.Fill(world, stove, bag);
+                if (in_ == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else log.Notification("[VintageTowns] {0} put {1} dough in the oven", entity.GetName(), in_);
+                break;
+            case Step.TakeBread when town.Oven is { } stove:
+                ovenRelights = 0;
+                int baked = BakeWork.Empty(world, stove, bag, entity.Pos.XYZ);
+                if (baked == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else log.Notification("[VintageTowns] {0} took {1} thing(s) out of the oven", entity.GetName(), baked);
                 break;
             case Step.Swap:
                 var pot = bag.FirstOrDefault(s => KitchenWork.IsMeal(s.Itemstack));

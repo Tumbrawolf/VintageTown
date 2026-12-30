@@ -1139,6 +1139,10 @@ Check("cooking: no more than a serving a head is kept", VintageTowns.Core.Cookin
 Check("cooking: two grains are not cooked for one serving", VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["game:grain-rye"] = 3 }, none9, none9, 0, 8) == null);
 Check("pottery: a cooking pot is fired before jugs", VintageTowns.Core.Pottery.Wanted(0, 0, 0).First() == "pot-blue" && VintageTowns.Core.Pottery.NextLoad(0, 4, 0, 0, true, 0, 3, true)!.Inputs[0].Patterns[0] == "game:claypot-*-raw");
 
+Check("bread: dough is baked before anything more is ground", VintageTowns.Core.Cooking.Bread(40, 8, 3, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Bake, 3) && VintageTowns.Core.Cooking.Bread(40, 8, 0, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Knead, 4));
+Check("bread: grain is ground for what is short, up to four loaves", VintageTowns.Core.Cooking.Bread(40, 0, 0, 6, 9) == (VintageTowns.Core.Cooking.BreadStep.Grind, 3) && VintageTowns.Core.Cooking.Bread(40, 0, 0, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Grind, 4));
+Check("bread: nothing is ground with a loaf a head in store", VintageTowns.Core.Cooking.Bread(40, 0, 0, 9, 9).step == VintageTowns.Core.Cooking.BreadStep.None && VintageTowns.Core.Cooking.Bread(1, 0, 0, 0, 9).step == VintageTowns.Core.Cooking.BreadStep.None);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

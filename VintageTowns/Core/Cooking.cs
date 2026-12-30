@@ -33,6 +33,23 @@ public static class Cooking
         return new Recipe("porridge", $"pot of porridge ({servings} servings)", "item:game:firewood", 1, inputs.ToArray());
     }
 
+    public const int Loaves = 4, OvenFirewood = 6, OvenClay = 70;
+
+    public enum BreadStep { None, Grind, Knead, Bake }
+
+    /// <summary>
+    /// The next thing to do towards bread (decision 558), and for how many loaves: bake what dough there is, knead what flour
+    /// there is, or grind grain. Nothing is ground or kneaded once there is a loaf a head in store.
+    /// </summary>
+    public static (BreadStep step, int loaves) Bread(int grain, int flour, int dough, int stored, int people)
+    {
+        if (dough > 0) return (BreadStep.Bake, Math.Min(Loaves, dough));   // dough does not keep
+        int want = Math.Min(Loaves, people - stored);
+        if (want < 1) return (BreadStep.None, 0);
+        if (flour > 0) return (BreadStep.Knead, Math.Min(want, flour));
+        return grain >= want && want >= FewestServings ? (BreadStep.Grind, want) : (BreadStep.None, 0);
+    }
+
     /// <summary>Servings a porridge from <see cref="Porridge"/> is for: what each of its grain lots comes in.</summary>
     public static int ServingsOf(Recipe porridge)
     {

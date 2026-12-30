@@ -18,7 +18,7 @@ public class AiTaskTownPotter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-potter";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Empty, Level }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Empty, Level, Build }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -92,6 +92,18 @@ public class AiTaskTownPotter : AiTaskTownBase
                     else if (RawJug(s) || WaterWork.IsJug(s)) jugs += s!.StackSize;
                     else if (RawVessel(s) || Fired(s)) vessels += s!.StackSize;
                 }
+
+        // The oven comes before more pots, once there is a quern to grind for it (decision 558)
+        if (town.Quern != null && town.Oven == null && pots >= 1)
+        {
+            var clay = new Recipe("oven", "clay oven", "item:game:firewood", 1, new[] { Ingredient.Of(Cooking.OvenClay, "game:clay-*") });
+            if (TownCrafting.Ready(tp, clay))
+            {
+                if (ChestMaker.Spot(world, town) is { } spot) return GoToKiln(Step.Build, spot, "going to build an oven");
+            }
+            else if (Recipes.Missing(clay, TownCrafting.Held(world, town, tp)).Count == 0 && bag.Any(s => s.Empty)
+                && TownCrafting.NextFetch(world, town, tp, clay) is { } more) return Fetch(clay, more, "fetching clay for an oven");
+        }
 
         string waiting = "no clay to shape";
         if (Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug, pots, rawPots, canShapePot) is { } load)
@@ -191,7 +203,7 @@ public class AiTaskTownPotter : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        workNeeded = step is Step.Make ? 10 : step is Step.Load ? 8 : 3;
+        workNeeded = step is Step.Build ? 30 : step is Step.Make ? 10 : step is Step.Load ? 8 : 3;
         WalkTo(target, 1.6f);
     }
 
@@ -199,7 +211,7 @@ public class AiTaskTownPotter : AiTaskTownBase
     {
         if (failed || entity is not EntityTownsperson { Carry: { } bag } tp || Membership()?.town is not { } town) return false;
         if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 6.25) return true;
-        if (step is Step.Make or Step.Load or Step.Light or Step.Empty or Step.Level)
+        if (step is Step.Make or Step.Load or Step.Light or Step.Empty or Step.Level or Step.Build)
         {
             if (!working)
             {
@@ -239,6 +251,14 @@ public class AiTaskTownPotter : AiTaskTownBase
                 int out_ = KilnWork.Empty(world, kiln, bag);
                 if (out_ == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 Doing($"took {out_} thing(s) from the kiln", false);
+                break;
+            case Step.Build:
+                int left = Cooking.OvenClay;
+                if (bag.Where(s => s.Itemstack?.Collectible.Code.Path.StartsWith("clay-") == true).Sum(s => s.StackSize) < left
+                    || !BakeWork.Place(world, town, kiln)) { retryAfterMs = world.ElapsedMilliseconds + 60_000; break; }
+                foreach (var slot in bag)
+                    if (left > 0 && slot.Itemstack?.Collectible.Code.Path.StartsWith("clay-") == true) { left -= slot.TakeOut(System.Math.Min(left, slot.StackSize)).StackSize; slot.MarkDirty(); }
+                entity.Api.Logger.Notification("[VintageTowns] {0} built a clay oven at {1}", entity.GetName(), kiln);
                 break;
             case Step.Level:
                 if (!KilnWork.Level(world, kiln, bag, entity.Pos.XYZ)) retryAfterMs = world.ElapsedMilliseconds + 30_000;

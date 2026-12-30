@@ -275,7 +275,10 @@ public partial class GatherFinder
             if (t.Kind == GatherKind.Branch) return !sticksShort || StandUnder(api.World.BlockAccessor, t.Pos) == null;
             var block = api.World.BlockAccessor.GetBlock(t.Pos);
             if (t.Kind == GatherKind.Tule) return held.GetValueOrDefault("thatch") >= ThatchCap;
-            if (t.Kind == GatherKind.WildCrop) return held.GetValueOrDefault("seeds-" + block.Variant?["type"]) >= Bootstrap.SeedsWanted;
+            // A ripe one is food and always worth picking; a young one only gives seeds (decision 559)
+            if (t.Kind == GatherKind.WildCrop)
+                return !(block is BlockCrop { CropProps: { } grown } && int.TryParse(block.Code.Path.Split('-').Last(), out int stage) && stage >= grown.GrowthStages)
+                    && held.GetValueOrDefault("seeds-" + block.Variant?["type"]) >= Bootstrap.SeedsWanted;
             if (t.Kind != GatherKind.Loose || areas.Count > 0) return false;
             var parts = (block.Code?.Path ?? "").Split('-');
             string item = parts[0] == "loosestick" ? "stick" : parts[0] == "looseflints" ? "flint" : parts.Length > 1 ? "stone-" + parts[1] : "";

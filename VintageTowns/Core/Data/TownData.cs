@@ -177,6 +177,10 @@ public class TownData
     [ProtoMember(48)]
     public BlockCoord? Firepit { get; set; }
 
+    /// <summary>The town's clay oven, once a potter has built it.</summary>
+    [ProtoMember(49)]
+    public BlockCoord? Oven { get; set; }
+
     /// <summary>What is known to lie round the town (decision 539).</summary>
     [ProtoMember(44)]
     public List<SupplyNote> Supplies { get; set; } = new();

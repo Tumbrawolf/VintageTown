@@ -114,6 +114,11 @@ public static partial class DevTest
         if (!File.Exists(file) || town.Storage.Count == 0 || TownStorage.Inventory(api.World, town.Storage[0]) == null) return;
         foreach (var line in File.ReadAllLines(file).Select(l => l.Split('=')).Where(l => l.Length == 2))
         {
+            if (line[0].Trim() == "oven")
+            {
+                if (ChestMaker.Spot(api.World, town) is { } spot && BakeWork.Place(api.World, town, spot)) api.Logger.Notification(Soak + "Built an oven at {0} to try things out", spot);
+                continue;
+            }
             var code = new AssetLocation("game", line[0].Trim());
             var item = (CollectibleObject?)api.World.GetItem(code) ?? api.World.GetBlock(code);
             var slot = town.Storage.Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!).FirstOrDefault(s => s.Empty);

@@ -1,0 +1,98 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
+using VintageTowns.Core.Data;
+
+namespace VintageTowns.Integration;
+
+/// <summary>
+/// The town's clay oven (decision 558): the game's own, fired, filled and emptied through the block's own methods. It is heated
+/// first; the dough goes in once the fire has burned down, and bakes in what heat is left.
+/// </summary>
+public static class BakeWork
+{
+    public enum State { None, Unloaded, Cool, Heating, Hot, Baking, Ready }
+
+    /// <summary>Heat that is still enough to start a batch in.</summary>
+    private const float HotEnough = 180;
+
+    private static readonly FieldInfo? temperature = typeof(BlockEntityOven).GetField("ovenTemperature", BindingFlags.NonPublic | BindingFlags.Instance);
+
+    // The block keeps these to itself, as it expects a player's hand to be doing it
+    private static readonly MethodInfo? addFuel = typeof(BlockEntityOven).GetMethod("TryAddFuel", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+    private static readonly MethodInfo? putIn = typeof(BlockEntityOven).GetMethod("TryPut", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance);
+
+    private static bool Call(MethodInfo? method, BlockEntityOven oven, ItemSlot slot) => method?.Invoke(oven, new object[] { slot }) is true;
+
+    private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
+    private static BlockEntityOven? Oven(IWorldAccessor world, BlockCoord c) => world.BlockAccessor.GetBlockEntity(At(c)) as BlockEntityOven;
+
+    public static float Heat(IWorldAccessor world, BlockCoord c) => Oven(world, c) is { } oven && temperature?.GetValue(oven) is float t ? t : 0;
+
+    /// <summary>What is on the oven's floor: everything but the fuel.</summary>
+    private static IEnumerable<ItemSlot> Floor(BlockEntityOven oven) => oven.Inventory.Where(s => s != oven.FuelSlot && !s.Empty);
+
+    private static bool Done(ItemStack s) => s.Collectible.Code.Path is var p && !p.StartsWith("dough-") && !p.EndsWith("-partbaked");
+
+    public static State Of(IWorldAccessor world, BlockCoord? at)
+    {
+        if (at is not { } c) return State.None;
+        if (world.BlockAccessor.GetChunkAtBlockPos(At(c)) == null) return State.Unloaded;
+        if (Oven(world, c) is not { } oven) return State.None;
+        var floor = Floor(oven).ToList();
+        if (oven.IsBurning || !oven.FuelSlot.Empty && floor.Count == 0) return State.Heating;
+        if (floor.Count == 0) return Heat(world, c) >= HotEnough ? State.Hot : State.Cool;
+        if (floor.All(s => Done(s.Itemstack!))) return State.Ready;
+        return Heat(world, c) >= 100 ? State.Baking : State.Cool;
+    }
+
+    public static bool Place(IWorldAccessor world, TownData town, BlockCoord at)
+    {
+        if (world.GetBlock(new AssetLocation("game:clayoven-north")) is not { } block) return false;
+        world.BlockAccessor.SetBlock(block.BlockId, At(at));
+        town.Oven = at;
+        return true;
+    }
+
+    /// <summary>Feeds the oven firewood from the bag and lights it.</summary>
+    public static bool Fire(IWorldAccessor world, BlockCoord c, IInventory bag, int logs)
+    {
+        if (Oven(world, c) is not { } oven) return false;
+        int put = 0;
+        foreach (var slot in bag)
+            while (put < logs && slot.Itemstack?.Collectible.Code.Path == "firewood" && Call(addFuel, oven, slot)) put++;
+        bool lit = oven.TryIgnite();
+        oven.MarkDirty(true);
+        return put > 0 || lit;
+    }
+
+    /// <summary>Puts the dough in the bag on the oven floor. Returns how many went in.</summary>
+    public static int Fill(IWorldAccessor world, BlockCoord c, IInventory bag)
+    {
+        if (Oven(world, c) is not { } oven) return 0;
+        int put = 0;
+        foreach (var slot in bag)
+            while (put < Core.Cooking.Loaves && slot.Itemstack?.Collectible.Code.Path.StartsWith("dough-") == true && Call(putIn, oven, slot)) put++;
+        oven.MarkDirty(true);
+        return put;
+    }
+
+    /// <summary>Takes everything off the oven floor into the bag.</summary>
+    public static int Empty(IWorldAccessor world, BlockCoord c, IInventory bag, Vec3d feet)
+    {
+        if (Oven(world, c) is not { } oven) return 0;
+        int taken = 0;
+        foreach (var slot in Floor(oven).ToList())
+        {
+            var stack = slot.TakeOutWhole();
+            slot.MarkDirty();
+            taken += stack.StackSize;
+            TownStorage.GiveOrDrop(world, bag, stack, feet);
+        }
+        oven.MarkDirty(true);
+        return taken;
+    }
+}
