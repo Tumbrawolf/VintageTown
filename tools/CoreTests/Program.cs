@@ -1081,8 +1081,10 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
 }
 {
     var hungry = new NpcData();
-    int given = Enumerable.Range(0, 10).Count(_ => Hunting.TakeEmptyGroundMeat(hungry, 4));
-    Check("empty grounds give only so much meat in a day, and again the next", given == Hunting.EmptyGroundMeat && Hunting.TakeEmptyGroundMeat(hungry, 5));
+    int least = Hunting.EmptyGroundMeat(hungry, 4, 0, 0), again = Hunting.EmptyGroundMeat(hungry, 4, 0, 0.5);
+    Check("an empty ground gives one stack a day at most", least == Hunting.EmptyGroundLeast && again == 0);
+    Check("some days give nothing", Hunting.EmptyGroundMeat(hungry, 5, 0.9, 0.5) == 0 && Hunting.EmptyGroundMeat(hungry, 5, 0, 0.5) == 0);
+    Check("the stack is never more than the most", Hunting.EmptyGroundMeat(hungry, 6, 0, 1) == Hunting.EmptyGroundMost);
 }
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);

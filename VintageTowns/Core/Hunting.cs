@@ -28,16 +28,20 @@ public static class Hunting
     /// </summary>
     public const int GroundNear = 128, GroundFar = 224, Roam = 320, FarFromHome = 80, HomeHour = 15;
 
-    /// <summary>The most raw meat a hunter comes by in a day from grounds with nothing to take (decision 573).</summary>
-    public const int EmptyGroundMeat = 3;
+    /// <summary>
+    /// What a ground with nothing to take may still give (decision 573): one try a day, which comes off more often than not,
+    /// and a stack of meat of about what an animal or two would give.
+    /// </summary>
+    public const double EmptyGroundChance = 0.6;
+    public const int EmptyGroundLeast = 2, EmptyGroundMost = 8;
 
-    /// <summary>Whether this hunter is still due meat today, counting it when they are.</summary>
-    public static bool TakeEmptyGroundMeat(NpcData npc, int day)
+    /// <summary>Raw meat found on an empty ground: none when today's try is used up or does not come off. Rolls are 0 to 1.</summary>
+    public static int EmptyGroundMeat(NpcData npc, int day, double luck, double size)
     {
-        if (npc.ForagedOnDayPlusOne != day + 1) (npc.ForagedOnDayPlusOne, npc.ForagedThatDay) = (day + 1, 0);
-        if (npc.ForagedThatDay >= EmptyGroundMeat) return false;
-        npc.ForagedThatDay++;
-        return true;
+        if (npc.ForagedOnDayPlusOne == day + 1) return 0;
+        npc.ForagedOnDayPlusOne = day + 1;
+        if (luck >= EmptyGroundChance) return 0;
+        return Math.Min(EmptyGroundMost, EmptyGroundLeast + (int)(size * (EmptyGroundMost - EmptyGroundLeast + 1)));
     }
 
     /// <summary>Where a hunter makes for: hunters start on different sides, and each empty ground turns them an eighth further round.</summary>
