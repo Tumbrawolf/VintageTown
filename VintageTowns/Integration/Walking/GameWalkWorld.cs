@@ -79,8 +79,10 @@ public class GameWalkWorld : IWalkWorld
         if (top > 1.05f) return Cell.Blocked;                      // fences and walls: not stood on, not walked through
         if (top > 0.1f && path == "groundstorage") return Cell.Blocked;   // stacks too: they lie in rows with a way between
         // Something lying low on the ground (a loose boulder, a skin of snow) is walked over. Counted as a step it looked a block
-        // high, and the climb planned from it was nearly two (decision 565)
-        if (top <= 0.35f && blocks.GetBlock(pos.DownCopy()) is { } under && under.SideSolid[BlockFacing.UP.Index]) return Cell.Air;
+        // high, and the climb planned from it was nearly two (decision 565). Not with rock close overhead: getting up onto it
+        // lifts the head into that, so it is left as a step, which the route then goes round.
+        if (top <= 0.35f && blocks.GetBlock(pos.DownCopy()) is { } under && under.SideSolid[BlockFacing.UP.Index]
+            && blocks.GetBlock(pos.UpCopy(2)).GetCollisionBoxes(blocks, pos.UpCopy(2)) is not { Length: > 0 }) return Cell.Air;
         Cell cell = top >= 0.95f ? Cell.Solid : top >= 0.9f ? Cell.Solid | Cell.Low : top > 0.1f ? Cell.Step : Cell.Air;
         if (cell != Cell.Air && ids.IsBlockIn("roadBlocks", block)) cell |= Cell.Road;
         return cell;
