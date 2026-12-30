@@ -753,12 +753,26 @@ public class TownWalkers
 
     // ---- Stuck: retry, reroute, rescue (decision 315)
 
-    /// <summary>A step up from tilled soil (a little under full height) onto a full block: just over a block, which people cannot jump.</summary>
+    /// <summary>How far something lying on the ground there (a loose boulder) stands above it; 0 when nothing low does.</summary>
+    private float Clutter(BlockCoord at)
+    {
+        var p = new BlockPos(at.X, at.Y, at.Z);
+        var ba = api.World.BlockAccessor;
+        float top = 0;
+        foreach (var box in ba.GetBlock(p).GetCollisionBoxes(ba, p) ?? System.Array.Empty<Cuboidf>()) top = System.Math.Max(top, box.Y2);
+        return top <= 0.35f ? top : 0;
+    }
+
+    /// <summary>
+    /// A step up that is just over a block, which people cannot jump: from tilled soil (a little under full height) onto a full
+    /// block, or onto a block with something lying on it.
+    /// </summary>
     private bool IsLowStep(Walk w, int index)
     {
         if (index < 1 || index >= w.Path.Steps.Count) return false;
         var step = w.Path.Steps[index];
         if (step.Move != Move.StepUp) return false;
+        if (Clutter(step.Pos) > 0) return true;
         var prev = w.Path.Steps[index - 1].Pos;
         world.Clear();
         return (world.At(prev.X, prev.Y - 1, prev.Z) & Cell.Low) != 0;
@@ -768,8 +782,8 @@ public class TownWalkers
     private void Hop(Walk w, WalkStep step, long now)
     {
         var e = w.Entity;
-        Log($"#{e.EntityId} helped up onto {step.Pos} (a step up from tilled soil is just over a block)");
-        e.TeleportToDouble(step.Pos.X + 0.5, step.Pos.Y + 0.02, step.Pos.Z + 0.5);
+        Log($"#{e.EntityId} helped up onto {step.Pos} (the climb is just over a block)");
+        e.TeleportToDouble(step.Pos.X + 0.5, step.Pos.Y + Clutter(step.Pos) + 0.02, step.Pos.Z + 0.5);
         w.LastPos = e.Pos.XYZ.Clone();
         w.LastMoveMs = now;
         w.IssuedFor = -1;
