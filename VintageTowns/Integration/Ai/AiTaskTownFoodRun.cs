@@ -23,11 +23,12 @@ public class AiTaskTownFoodRun : AiTaskTownBase
     {
     }
 
-    private bool IsSpareFood(ItemStack stack, string job)
+    private bool IsSpareFood(ItemStack stack, string job, bool cooks)
     {
         string path = stack.Collectible.Code.Path;
         // The cook's grain, flour and dough are for the pot and the oven; raw meat is for the hunter's fire first
-        if (job == Jobs.Cook && (path.StartsWith("grain-") || path.StartsWith("flour-") || path.StartsWith("dough-"))) return false;
+        // (the cook is often a farmer by job, so the job alone does not say who cooks)
+        if (cooks && (path.StartsWith("grain-") || path.StartsWith("flour-") || path.StartsWith("dough-"))) return false;
         if (job == Jobs.Hunter && path.EndsWith("-raw")) return false;
         return TownFood.Satiety(world, stack, entity) > 0;
     }
@@ -40,7 +41,8 @@ public class AiTaskTownFoodRun : AiTaskTownBase
         var (town, npc) = m.Value;
         if (npc.Away || Mod.AwaitingCatchUp(town)) return false;
         string job = JobToday(npc);
-        var food = bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job)).ToList();
+        bool cooks = Cooking.Cook(town)?.Id == npc.Id;
+        var food = bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks)).ToList();
         if (food.Sum(s => TownFood.Satiety(world, s.Itemstack, entity) * s.StackSize) < config.SatietyPerDay) return false;
         if (TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, food[0]) is not { } shelf) return false;
         target = shelf;
@@ -61,8 +63,9 @@ public class AiTaskTownFoodRun : AiTaskTownBase
         var m = Membership();
         if (m == null || entity is not EntityTownsperson { Carry: { } bag } tp) return false;
         string job = JobToday(m.Value.npc);
+        bool cooks = Cooking.Cook(m.Value.town)?.Id == m.Value.npc.Id;
         int moved = TownStorage.DepositWhereItBelongs(world, m.Value.town, target,
-            bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job)).ToList(), entity.Pos.XYZ);
+            bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks)).ToList(), entity.Pos.XYZ);
         tp.SaveCarry();
         if (moved == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
         return false;

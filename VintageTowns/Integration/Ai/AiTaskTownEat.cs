@@ -87,8 +87,9 @@ public class AiTaskTownEat : AiTaskTownBase
     {
         if (entity is not EntityTownsperson { Carry: { } bag } tp || Mod?.Config is not { } config) return false;
         string job = JobToday(npc);
+        bool cooks = Cooking.Cook(town)?.Id == npc.Id;
         bool mine(ItemStack stack) => TownFood.Satiety(world, stack, entity) > 0
-            && !(job == Jobs.Cook && stack.Collectible.Code.Path.StartsWith("grain-"))
+            && !(cooks && stack.Collectible.Code.Path.StartsWith("grain-"))
             && !(job == Jobs.Hunter && stack.Collectible.Code.Path.EndsWith("-raw"));
         if (!TownFood.EatMeal(world, bag, npc, entity, config.SatietyPerDay, mine)) return false;
         tp.SaveCarry();
