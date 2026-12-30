@@ -47,6 +47,9 @@ public class WalkProfile
     public bool CanClimb = true;
     public bool OpensDoors = true;
     public bool CanWade = true;
+    /// <summary>Set for somebody already out of their depth, so they can walk along the bottom to get out.</summary>
+    public bool OutOfDepth;
+    public WalkProfile Copy() => (WalkProfile)MemberwiseClone();
     /// <summary>Cost of a step on a road, against 1 for open ground: roads are strongly preferred (decision 318).</summary>
     public double RoadFactor = 0.4;
     public int MaxNodes = 20000;

@@ -330,6 +330,9 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a small pond is walked around, not waded", aroundPond.Found && !Has(aroundPond, Move.Wade));
     var deep = Flat(); deep.Fill(4, -1, 0, 7, -1, 11, Cell.Water); deep.Fill(4, 0, 0, 7, 0, 11, Cell.Water);
     Check("deep water is never entered", !Go(deep, C(2, 0, 4), C(10, 0, 4)).Found);
+    var bed = Flat(); bed.Fill(4, -2, 0, 7, -2, 11, Cell.Solid); bed.Fill(4, -1, 0, 7, -1, 11, Cell.Water); bed.Fill(4, 0, 0, 7, 0, 11, Cell.Water);
+    Check("a bed two blocks under water is not walked along", !Go(bed, C(2, 0, 4), C(10, 0, 4)).Found);
+    Check("somebody already out of their depth can walk out", Go(bed, C(5, -1, 4), C(2, 0, 4)).Found);
     var lava = Flat(); lava.Fill(4, 0, 0, 7, 0, 11, Cell.Hazard);
     Check("lava and fire are never walked through", !Go(lava, C(2, 0, 4), C(10, 0, 4)).Found);
     var lavaBelow = Flat(); lavaBelow.Fill(4, -1, 0, 7, -1, 11, Cell.Hazard);

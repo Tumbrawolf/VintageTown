@@ -23,6 +23,11 @@ public static class Pathfinder
     {
         profile ??= new WalkProfile();
         var result = new WalkPath();
+        if ((w.At(start.X, start.Y, start.Z) & Cell.Water) != 0 && (w.At(start.X, start.Y + 1, start.Z) & Cell.Water) != 0)
+        {
+            profile = profile.Copy();
+            profile.OutOfDepth = true;
+        }
         if (!Standable(w, start.X, start.Y, start.Z, profile)) { result.Why = "start is not somewhere a person can stand"; return result; }
 
         double minCost = Math.Min(WalkCost, WalkCost * profile.RoadFactor);
@@ -88,7 +93,8 @@ public static class Pathfinder
         if (!Free(feet, p) || !Free(head, p)) return false;
         if ((feet & Cell.Ladder) != 0) return p.CanClimb;
         if ((feet & Cell.Water) != 0)
-            return p.CanWade && Support(below) && (below & Cell.Water) == 0;   // shallow only: deep water is never entered
+            // Shallow only, with the head out of the water: deep water is never entered
+            return p.CanWade && Support(below) && (below & Cell.Water) == 0 && ((head & Cell.Water) == 0 || p.OutOfDepth);
         if ((below & Cell.Water) != 0) return false;
         if ((below & Cell.Ladder) != 0) return p.CanClimb;                      // the top of a ladder
         return Support(below);
