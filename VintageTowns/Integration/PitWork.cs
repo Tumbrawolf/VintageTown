@@ -20,7 +20,7 @@ public static class PitWork
     private const int Deepest = 48;
     private static readonly Dictionary<string, long> looked = new();
 
-    public static void Run(IWorldAccessor world, TownData town, DigFinder digging)
+    public static void Run(IWorldAccessor world, TownData town, DigFinder digging, FieldPlanner? fields = null)
     {
         long now = world.ElapsedMilliseconds;
         if (looked.TryGetValue(town.Id, out long last) && now - last < LookMs) return;
@@ -29,7 +29,7 @@ public static class PitWork
         Repair(world, town);
         TakeUpLadders(world, town);
         Remember(world, town);
-        Rest(world, town);
+        Rest(world, town, fields);
         Reeds(world, town);
         Restore(world, town);
         TrimFences(world, town);
@@ -179,7 +179,7 @@ public static class PitWork
     /// Which old pits stand unused and are to be lidded, and which are wanted again (decision 510). A pit about to be lidded loses
     /// its field or store marks, so nobody is sent to work under the dirt.
     /// </summary>
-    private static void Rest(IWorldAccessor world, TownData town)
+    private static void Rest(IWorldAccessor world, TownData town, FieldPlanner? fields)
     {
         var ba = world.BlockAccessor;
         if (town.PitStores.Count + town.PitFields.Count == 0) return;
@@ -204,7 +204,8 @@ public static class PitWork
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas)
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)
-                    if (ba.GetBlockEntity(new BlockPos(x, FieldPlanner.SurfaceY(area), z)) is Vintagestory.GameContent.BlockEntityFarmland f && f.GetCrop() != null) growing++;
+                    if (ba.GetBlockEntity(new BlockPos(x, FieldPlanner.SurfaceY(area), z)) is Vintagestory.GameContent.BlockEntityFarmland f && f.GetCrop() is { } standing
+                        && fields?.IsOther(standing.Variant["type"]) != true) growing++;
         bool winter = world.Calendar.GetSeason(new BlockPos(town.Center.X, town.Center.Y, town.Center.Z)) == EnumSeason.Winter;
         foreach (var pit in town.PitFields)
         {

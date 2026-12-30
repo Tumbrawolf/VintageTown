@@ -768,10 +768,10 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var square = new VintageTowns.Core.Layout.Rect(-12, -12, 25, 25);
     var none = new Dictionary<string, int>();
     var picked = VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, none, 8);
-    Check("a town of 8 plans two fields, a digging area and a forestry area", picked.Count(a => a.Job == "farm") == 2 && picked.Count(a => a.Job == "digging") == 1 && picked.Count(a => a.Job == "forestry") == 1);
+    Check("a town of 8 plans three fields, a digging area and a forestry area", picked.Count(a => a.Job == "farm") == 3 && picked.Count(a => a.Job == "digging") == 1 && picked.Count(a => a.Job == "forestry") == 1);
     Check("planned areas keep off the square and each other", picked.All(a => !a.Area.Overlaps(square) && picked.All(b => ReferenceEquals(a, b) || !a.Area.Overlaps(b.Area))));
     Check("planned areas lie close against the plan", picked.All(a => VintageTowns.Core.Layout.AreaPlanner.Gap(a.Area, new[] { square }) <= VintageTowns.Core.Layout.AreaPlanner.MaxGap));
-    var full = new Dictionary<string, int> { ["farm"] = 2, ["digging"] = 1, ["forestry"] = 1 };
+    var full = new Dictionary<string, int> { ["farm"] = 3, ["digging"] = 1, ["forestry"] = 1 };
     Check("a full quota plans nothing more, and a bigger town wants more", VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, full, 8).Count == 0
         && VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, full, 20).Count > 0);
 }
@@ -910,7 +910,8 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("chests rank reed, then vessel, then wood", StorageTiers.Of("stationarybasket-east") == 1 && StorageTiers.Of("storagevessel-oxblood") == 2 && StorageTiers.Of("chest-east") == 3 && StorageTiers.Of("labeledchest-east") == 3);
     Check("trunks and unfired vessels are not on the ladder", StorageTiers.Of("trunk-east") == 0 && StorageTiers.Of("storagevessel-loam-raw") == 0);
     Check("a town grows sixteen plots a person", AreaPlanner.PlotsWanted(10) == 160);
-    Check("fields a player marked count towards what the town needs", AreaPlanner.Quota(WorkAreas.Farm, 10) == 2 && AreaPlanner.Quota(WorkAreas.Farm, 10, 81) == 1 && AreaPlanner.Quota(WorkAreas.Farm, 10, 160) == 0);
+    Check("fields a player marked count towards what the town needs", AreaPlanner.Quota(WorkAreas.Farm, 10) == 3 && AreaPlanner.Quota(WorkAreas.Farm, 10, 81) == 2 && AreaPlanner.Quota(WorkAreas.Farm, 10, 243) == 0);
+    Check("fields: the food ground alone holds what everyone needs", Enumerable.Range(1, 30).All(n => AreaPlanner.Quota(WorkAreas.Farm, n) * AreaPlanner.FoodPlots(AreaPlanner.FarmSide, AreaPlanner.FarmSide) >= AreaPlanner.PlotsWanted(n)));
     var trunks = Enumerable.Range(0, 25).Select(i => new BlockCoord(200 + i % 5, 100, i / 5)).ToList();
     var few = trunks.Take(7).ToList();
     var sites = Exploration.CampSites(trunks, few, new BlockCoord(0, 100, 0));
@@ -1123,9 +1124,8 @@ Check("roofing: the last few pieces need no more than they take", !VintageTowns.
 
 Check("stall: the pause after a failed walk is no complaint", !StallWatch.Worth("waiting to retry after a failed walk"));
 
-Check("crops: flax is not sown while there is something that feeds", VintageTowns.Core.Farming.ChooseCrop(new float[] { 80, 80, 80 }, null, -1, new[] { new VintageTowns.Core.Farming.CropOption("flax", 0, 50, 51), new VintageTowns.Core.Farming.CropOption("turnip", 1, 3, 875) }) == "turnip");
-Check("crops: with only flax seeds it is sown", VintageTowns.Core.Farming.ChooseCrop(new float[] { 80, 80, 80 }, null, -1, new[] { new VintageTowns.Core.Farming.CropOption("flax", 0, 50, 51) }) == "flax");
-Check("crops: grain stays in the rotation beside vegetables", VintageTowns.Core.Farming.Worthwhile(200, 875) && !VintageTowns.Core.Farming.Worthwhile(51, 875));
+Check("crops: of two that suit the soil as well, the one that feeds more is sown", VintageTowns.Core.Farming.ChooseCrop(new float[] { 80, 80, 80 }, null, -1, new[] { new VintageTowns.Core.Farming.CropOption("rye", 1, 50, 185), new VintageTowns.Core.Farming.CropOption("turnip", 1, 3, 875) }) == "turnip");
+Check("fields: the last two rows of nine are kept for other crops", VintageTowns.Core.Farming.IsOtherPlot(7, 8, 9) && VintageTowns.Core.Farming.IsOtherPlot(8, 8, 9) && !VintageTowns.Core.Farming.IsOtherPlot(6, 8, 9) && VintageTowns.Core.Farming.OtherRows(4) == 0);
 
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

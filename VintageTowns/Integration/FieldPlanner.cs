@@ -102,15 +102,17 @@ public class FieldPlanner
         // Where a watering hole is to go is left unfarmed, once there is a bucket to fill it with (decision 433)
         var holes = WaterWork.HasVessels(api.World, town) ? WaterWork.FarmHoles(town).Select(c => (c.X, c.Z)).ToHashSet() : new HashSet<(int, int)>();
 
-        // No more is sown than the town's people need (decision 489), counting only crops worth a plot (decision 552)
-        double bestFood = supplies.Seeds.Where(s => s.Value > 0 && !excludedCrops.Contains(s.Key)).Select(s => FoodOf(s.Key)).DefaultIfEmpty(0).Max();
-        int growing = 0, wanted = AreaPlanner.PlotsWanted(town.Npcs.Count);
+        // No more is sown than the town's people need (decision 489): food and other crops are counted apart (decision 553)
+        int food = 0, other = 0;
         foreach (var area in areas)
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)
-                    if (api.World.BlockAccessor.GetBlockEntity(new BlockPos(x, SurfaceY(area), z)) is BlockEntityFarmland f && f.GetCrop() is { } standing
-                        && Farming.Worthwhile(FoodOf(standing.Variant["type"]), bestFood)) growing++;
-        bool enough = growing >= wanted;
+                    if (api.World.BlockAccessor.GetBlockEntity(new BlockPos(x, SurfaceY(area), z)) is BlockEntityFarmland f && f.GetCrop() is { } standing)
+                    {
+                        if (IsOther(standing.Variant["type"])) other++; else food++;
+                    }
+        bool enough = food >= AreaPlanner.PlotsWanted(town.Npcs.Count), enoughOther = other >= AreaPlanner.OtherPlotsWanted(town.Npcs.Count);
+        bool bestSpare = false;
 
         foreach (var area in areas)
         {
@@ -122,15 +124,17 @@ public class FieldPlanner
                     if (api.World.BlockAccessor.GetChunkAtBlockPos(pos) == null) { unloaded++; continue; }
                     if (reservations.IsTakenByOther(KeyOf(pos), owner, now)) continue;
                     if (holes.Contains((x, z)) || api.World.BlockAccessor.GetBlock(pos, BlockLayersAccess.Fluid).LiquidCode == "water") continue;
-                    var job = ColumnJob(town, pos, supplies, blocked, ref obstacles);
+                    bool spare = Farming.IsOtherPlot(z, area.MaxZ, area.Depth);
+                    var job = ColumnJob(town, pos, spare, supplies, blocked, ref obstacles);
                     if (job == null) continue;
                     // With enough growing, nothing more is sown; holes are still filled and ground tilled, so the field stays whole (decision 490)
-                    if (enough && job.Task == FieldTask.Plant) continue;
+                    if (job.Task == FieldTask.Plant && (spare ? enoughOther : enough)) continue;
                     double d = from.SquareDistanceTo(job.Pos.X + 0.5, job.Pos.Y, job.Pos.Z + 0.5);
-                    if (best == null || job.Task < best.Task || job.Task == best.Task && d < bestDist)
+                    if (best == null || job.Task < best.Task || job.Task == best.Task && (bestSpare && !spare || bestSpare == spare && d < bestDist))
                     {
                         best = job;
                         bestDist = d;
+                        bestSpare = spare;
                     }
                 }
         }
@@ -148,14 +152,14 @@ public class FieldPlanner
         if (blocked.Contains(FieldTask.Fill)) notes.Add("needs soil in storage to fill dips");
         if (blocked.Contains(FieldTask.Water)) notes.Add("dry plots: needs a watering can in storage");
         if (blocked.Contains(FieldTask.Fertilise)) notes.Add("poor plots: needs compost or other fertiliser in storage");
-        if (enough) notes.Add($"{growing} plots are growing, enough for {town.Npcs.Count} people");
+        if (enough) notes.Add($"{food} plots of food are growing, enough for {town.Npcs.Count} people");
         if (obstacles > 0) notes.Add($"{obstacles} plot(s) blocked by things it can't dig (stone, wood, buildings)");
         if (unloaded > 0) notes.Add($"{unloaded} plot(s) in unloaded land");
         reason = "nothing to do in the farm" + (notes.Count > 0 ? ": " + string.Join("; ", notes) : "");
         return null;
     }
 
-    private FieldJob? ColumnJob(TownData town, BlockPos pos, FarmSupplies supplies, HashSet<FieldTask> blocked, ref int obstacles)
+    private FieldJob? ColumnJob(TownData town, BlockPos pos, bool spare, FarmSupplies supplies, HashSet<FieldTask> blocked, ref int obstacles)
     {
         var ba = api.World.BlockAccessor;
 
@@ -200,9 +204,9 @@ public class FieldPlanner
             if (supplies.BestSoilRank > Farming.FertilityRank(surf.Variant["fertility"]))
                 return new FieldJob(FieldTask.Upgrade, pos);
 
-            string? toPlant = ChooseCrop(town, pos, farmland, supplies);
+            string? toPlant = ChooseCrop(town, pos, spare, farmland, supplies);
             if (toPlant != null) return new FieldJob(FieldTask.Plant, pos, toPlant);
-            blocked.Add(FieldTask.Plant);
+            if (!spare) blocked.Add(FieldTask.Plant);   // no flax seeds is no trouble
             // Nothing to sow: keep the grass off it all the same, when there is nothing better to do (decision 448)
             return up.BlockMaterial == EnumBlockMaterial.Plant && up is not BlockCrop ? new FieldJob(FieldTask.Weed, pos) : null;
         }
@@ -256,28 +260,38 @@ public class FieldPlanner
     public BlockCrop? CropBlock(string type) =>
         api.World.GetBlock(new AssetLocation("game", $"crop-{type}-1")) as BlockCrop;
 
-    private readonly Dictionary<string, double> foodOf = new();
+    private readonly Dictionary<string, (double food, bool other)> cropUses = new();
 
-    /// <summary>Food one plot of a crop gives for each month it grows, from the game's own ripe drops.</summary>
-    private double FoodOf(string? type)
+    /// <summary>
+    /// What one plot of a crop is for, from the game's own ripe drops: the food it gives for each month it grows, and whether it
+    /// also gives something that is not eaten (flax fibres), which puts it on the ground kept for other crops.
+    /// </summary>
+    private (double food, bool other) UseOf(string type)
     {
-        if (type == null) return 0;
-        if (foodOf.TryGetValue(type, out double known)) return known;
+        if (cropUses.TryGetValue(type, out var known)) return known;
         double food = 0;
+        bool other = false;
         if (CropBlock(type)?.CropProps is { } props
             && api.World.GetBlock(new AssetLocation("game", $"crop-{type}-{props.GrowthStages}")) is { } ripe)
         {
             foreach (var drop in ripe.Drops ?? Array.Empty<BlockDropItemStack>())
-                if (drop.ResolvedItemstack is { } stack) food += drop.Quantity.avg * TownFood.Satiety(api.World, stack, null);
+            {
+                if (drop.ResolvedItemstack is not { } stack || stack.Collectible.Code.Path.StartsWith("seeds-")) continue;
+                double satiety = TownFood.Satiety(api.World, stack, null);
+                food += drop.Quantity.avg * satiety;
+                other |= satiety <= 0;
+            }
             double months = props.TotalGrowthDays > 0 ? props.TotalGrowthDays / 12.0 : props.TotalGrowthMonths;
             food /= Math.Max(0.1, months);
         }
-        api.Logger.Notification("[VintageTowns] A plot of {0} gives {1:0} food for each month it grows", type, food);
-        return foodOf[type] = food;
+        api.Logger.Notification("[VintageTowns] A plot of {0} gives {1:0} food for each month it grows{2}", type, food, other ? ", and is grown with the other crops" : "");
+        return cropUses[type] = (food, other);
     }
 
+    public bool IsOther(string? type) => type != null && UseOf(type).other;
+
     /// <summary>Crop rotation for one plot, among crops with seeds that can ripen before frost.</summary>
-    private string? ChooseCrop(TownData town, BlockPos pos, BlockEntityFarmland farmland, FarmSupplies supplies)
+    private string? ChooseCrop(TownData town, BlockPos pos, bool spare, BlockEntityFarmland farmland, FarmSupplies supplies)
     {
         town.PlotCrops.TryGetValue(Farming.PlotKey(pos.X, pos.Y, pos.Z), out string? last);
         int lastNutrient = last != null && CropBlock(last)?.CropProps is { } lp ? (int)lp.RequiredNutrient : -1;
@@ -285,10 +299,10 @@ public class FieldPlanner
         var options = new List<Farming.CropOption>();
         foreach (var (type, seeds) in supplies.Seeds)
         {
-            if (seeds <= 0 || excludedCrops.Contains(type)) continue;
+            if (seeds <= 0 || excludedCrops.Contains(type) || IsOther(type) != spare) continue;
             var props = CropBlock(type)?.CropProps;
             if (props == null || !CanRipen(type, props, pos)) continue;
-            options.Add(new Farming.CropOption(type, (int)props.RequiredNutrient, seeds, FoodOf(type)));
+            options.Add(new Farming.CropOption(type, (int)props.RequiredNutrient, seeds, UseOf(type).food));
         }
         return Farming.ChooseCrop(farmland.Nutrients, last, lastNutrient, options);
     }

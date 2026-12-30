@@ -26,10 +26,17 @@ public static class AreaPlanner
     /// <summary>Crops the town keeps growing at once: what its people need, and no more (decision 489).</summary>
     public static int PlotsWanted(int people) => Math.Max(0, people) * FieldPerPerson;
 
+    /// <summary>Plots of other crops the town keeps growing besides its food (decision 553).</summary>
+    public static int OtherPlotsWanted(int people) => Math.Max(0, people) * 4;
+
+    /// <summary>Plots of food ground a field of this size has, the rest being kept for other crops.</summary>
+    public static int FoodPlots(int width, int depth) => width * (depth - Farming.OtherRows(depth));
+
     /// <param name="marked">Columns of field the player has marked: the town only picks fields for what those don't cover.</param>
     public static int Quota(string job, int people, int marked = 0) => people <= 0 ? 0 : job switch
     {
-        WorkAreas.Farm => Math.Min(6, (Math.Max(0, PlotsWanted(people) - marked) + FarmSide * FarmSide - 1) / (FarmSide * FarmSide)),
+        WorkAreas.Farm => Math.Min(8, (Math.Max(0, PlotsWanted(people) - marked * FoodPlots(FarmSide, FarmSide) / (FarmSide * FarmSide))
+            + FoodPlots(FarmSide, FarmSide) - 1) / FoodPlots(FarmSide, FarmSide)),
         WorkAreas.Digging => Math.Min(3, (people + 11) / 12),
         WorkAreas.Forestry => Math.Min(2, (people + 9) / 10),
         _ => 0,
