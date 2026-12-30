@@ -32,7 +32,11 @@ public partial class AiTaskTownHunter
         int who = Math.Max(0, hunters.IndexOf(npc.Id));
         var (x, z) = Hunting.Ground(town.Center.X, town.Center.Z, who, hunters.Count, groundTried);
         if (Math.Abs(entity.Pos.X - x) + Math.Abs(entity.Pos.Z - z) < 32)
+        {
+            entity.Api.Logger.Notification("[VintageTowns] {0} found nothing to take {1} of town; animals about: {2}", entity.GetName(),
+                Exploration.Heading(x - town.Center.X, z - town.Center.Z), HunterWork.About(world, entity.Pos.XYZ, Hunting.Range));
             (x, z) = Hunting.Ground(town.Center.X, town.Center.Z, who, hunters.Count, ++groundTried);
+        }
         return Leg(town, npc, x, z, $"going out {Exploration.Heading(x - town.Center.X, z - town.Center.Z)} after game");
     }
 

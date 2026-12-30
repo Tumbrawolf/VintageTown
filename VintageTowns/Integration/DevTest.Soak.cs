@@ -199,10 +199,7 @@ public static partial class DevTest
             day, Worth(stores), string.Join(", ", kinds.Take(10).Select(k => $"{k.Key} {k.days:0.0}")), bags, beds, hunger.Average(), hunger.Max(), hunger.Count(h => h >= 0.6), temperature);
 
         // What there is to hunt: without a player the game may put no animals out at all
-        var creatures = api.World.GetEntitiesAround(new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), Core.Hunting.Range, 40,
-                e => e.Alive && e is EntityAgent && e is not EntityTownsperson)
-            .GroupBy(e => e.Code.Path.Split('-')[0]).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}").ToList();
-        api.Logger.Notification(Soak + "animals day {0}: {1}", day, creatures.Count == 0 ? "none" : string.Join(", ", creatures));
+        api.Logger.Notification(Soak + "animals day {0}: {1}", day, HunterWork.About(api.World, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), Core.Hunting.Range));
     }
 
     private static void Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,

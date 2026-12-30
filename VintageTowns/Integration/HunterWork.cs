@@ -177,6 +177,19 @@ public static class HunterWork
         world.GetEntitiesAround(from, 48, 12, e => !e.Alive && e.Code?.Path is { } p && (Hunting.IsPrey(p) || Hunting.PairCanTake(Threats.NameOf(p))) && !Harvested(e))
             .Where(allowed).OrderBy(e => e.Pos.SquareDistanceTo(from.X, from.Y, from.Z)).FirstOrDefault();
 
+    /// <summary>The animals loaded around a spot, by kind, with sex and age: what a hunter there has to choose from.</summary>
+    public static string About(IWorldAccessor world, Vec3d at, float radius)
+    {
+        var kinds = world.GetEntitiesAround(at, radius, 40, e => e.Alive && e is EntityAgent && e is not EntityTownsperson)
+            .GroupBy(e => Hunting.Kind(e.Code.Path)).OrderByDescending(g => g.Count())
+            .Select(g =>
+            {
+                var grown = g.Where(e => !Hunting.IsYoung(e.Code.Path)).ToList();
+                return $"{g.Key} {g.Count()} ({grown.Count(e => Hunting.Sex(e.Code.Path) == "male")} male, {grown.Count(e => Hunting.Sex(e.Code.Path) == "female")} female, {g.Count() - grown.Count} young, {g.Count(e => e.WatchedAttributes.GetInt("generation", 0) > 0)} bred)";
+            }).ToList();
+        return kinds.Count == 0 ? "none" : string.Join(", ", kinds);
+    }
+
     /// <summary>The nearest animal the town may take: wild, grown, not on claimed land, and not the last pair of its kind.</summary>
     public static Entity? Prey(IWorldAccessor world, TownData town, Vec3d from, System.Func<Entity, bool> allowed)
     {
