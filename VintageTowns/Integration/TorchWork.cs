@@ -14,7 +14,8 @@ namespace VintageTowns.Integration;
 /// </summary>
 public static class TorchWork
 {
-    private const string Lit = "torch-basic-lit-up";
+    /// <summary>What the town stands: its own torch, which never burns out and breaks into an ordinary one (decision 580).</summary>
+    private const string Lit = "vintagetowns:towntorch-up";
     private static readonly Dictionary<string, (long atMs, List<BlockPos> dark)> cache = new();
 
     public static bool IsTorch(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("torch-basic-extinct");
@@ -69,10 +70,14 @@ public static class TorchWork
         return dark;
     }
 
-    private static bool IsAnyTorch(Block b) => b.Code is { Domain: "game" } c && c.Path.StartsWith("torch-");
+    public static bool IsAnyTorch(Block b) => b.Code is { } c && (c.Domain == "game" && c.Path.StartsWith("torch-") || c.Domain == "vintagetowns" && c.Path.StartsWith("towntorch-"));
 
-    private static bool Burning(IWorldAccessor world, BlockPos p) =>
-        world.BlockAccessor.GetBlock(p).Code is { Domain: "game" } c && c.Path.StartsWith("torch") && (c.Path.Contains("-lit-") || c.Path.Contains("-filled-"));
+    private static bool Burning(IWorldAccessor world, BlockPos p)
+    {
+        var b = world.BlockAccessor.GetBlock(p);
+        return b.Code is { } c && (c.Domain == "vintagetowns" && IsAnyTorch(b)
+            || c.Domain == "game" && c.Path.StartsWith("torch") && (c.Path.Contains("-lit-") || c.Path.Contains("-filled-")));
+    }
 
     private static bool CanStand(IBlockAccessor ba, BlockPos p)
     {
@@ -85,7 +90,7 @@ public static class TorchWork
     public static bool Place(IWorldAccessor world, TownData town, BlockPos p, IInventory bag)
     {
         var slot = bag.FirstOrDefault(s => IsTorch(s.Itemstack));
-        var block = world.GetBlock(new AssetLocation("game", Lit));
+        var block = world.GetBlock(new AssetLocation(Lit));
         if (slot == null || block == null || Burning(world, p) || !CanStand(world.BlockAccessor, p)) return false;
         world.BlockAccessor.SetBlock(block.BlockId, p);
         slot.TakeOut(1);

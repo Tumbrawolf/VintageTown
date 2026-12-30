@@ -121,7 +121,7 @@ public static class PitFence
                 {
                     var there = ba.GetBlock(c.Ground.UpCopy(up));
                     if (there.Code?.Path.StartsWith("roughhewnfence") == true) continue;   // up already
-                    if (!RoadWork.Clearable(there) || there.Code?.Path.StartsWith("torch") == true) break;
+                    if (!RoadWork.Clearable(there) || TorchWork.IsAnyTorch(there)) break;
                     missing++;
                 }
                 if (missing == 0 && c.Fill == 0) continue;
@@ -149,7 +149,7 @@ public static class PitFence
             for (int up = 1; up <= 2; up++)
             {
                 var b = ba.GetBlock(new BlockPos(x, foot + up, z));
-                blocked |= b.Id != 0 && y <= foot && RoadWork.Clearable(b) && b.Code?.Path.StartsWith("torch") != true;
+                blocked |= b.Id != 0 && y <= foot && RoadWork.Clearable(b) && !TorchWork.IsAnyTorch(b);
             }
             if (y == foot && !blocked) continue;
             // Rock or a wall in the way is left: nobody is sent to a job they cannot do

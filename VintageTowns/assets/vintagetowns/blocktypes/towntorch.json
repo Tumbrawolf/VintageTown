@@ -1,0 +1,66 @@
+{
+	"_comment": "The town's own standing torch (decision 580): burns like a torch in a holder, never burning out, and gives back an ordinary torch when broken. The flame is the game's torch's.",
+	code: "towntorch",
+	variantgroups: [ { code: "orientation", states: ["up"] } ],
+	behaviors: [ { name: "Unstable" } ],
+	shape: { base: "game:block/wood/torch/basic-lit-ground" },
+	textures: { "flammable-lit": { base: "game:block/wood/torch/flammable-lit" }, "wood": { base: "game:block/wood/torch/wood" } },
+	drawtype: "json",
+	blockmaterial: "Wood",
+	sidesolid: { all: false },
+	sideopaque: { all: false },
+	replaceable: 5001,
+	resistance: 0,
+	lightAbsorption: 0,
+	lightHsv: [4, 4, 14],
+	doNotRenderAtLod2: true,
+	rainPermeable: true,
+	materialDensity: 600,
+	collisionbox: null,
+	selectionbox: { x1: 0.375, y1: 0, z1: 0.375, x2: 0.625, y2: 0.8875, z2: 0.625 },
+	drops: [ { type: "block", code: "game:torch-basic-lit-up" } ],
+	sounds: { place: "game:block/planks", break: "game:block/planks", hit: "game:block/planks" },
+	particleProperties: [
+		{
+			// Ember cubicles
+			hsvaColor: [{ avg: 20, var: 20 }, { avg: 255, var: 50 }, { avg: 255, var: 50 },  { avg: 255, var: 0 }],
+			gravityEffect: { dist: "invexp", avg: -0.07, var: 0.4 },
+			posOffset: [ { avg: 0, var: 0.1 }, { avg: -0.2, var: 0 }, { avg: 0, var: 0.1 }],
+			velocity: [ { avg: 0, var: 0.15 }, { avg: 0.5, var: 0.1 }, { avg: 0, var: 0.15 }],
+			quantity: { avg: 0.025 },
+			size: { avg: 0.4, var: 0 },
+			sizeEvolve: { transform: "quadratic", factor: -0.7 },
+			lifeLength: { avg: 1.5 },
+			vertexFlags: 128,
+			windAffectednes: 0.2
+		},
+		{
+			// Smoke quads
+			hsvaColor: [{ avg: 0, var: 0 }, { avg: 0, var: 0 }, { avg: 40, var: 30 },  { avg: 190, var: 30 }],
+			opacityEvolve: { transform: "quadratic", factor: -16 },
+			gravityEffect: { avg: 0, var: 0 },
+			posOffset: [ { avg: 0, var: 0.1 }, { avg: -0.2, var: 0 }, { avg: 0, var: 0.1 }],
+			velocity: [ { avg: 0, var: 0.025 }, { avg: 0.15, var: 0.1 }, { avg: 0, var: 0.025 }],
+			quantity: { avg: 0.15 },
+			size: { avg: 0.25, var: 0.05 },
+			sizeEvolve: { transform: "linear", factor: 0.5 },
+			particleModel: "Quad",
+			windAffectednes: 0.7
+		},
+		{
+			// Fire quads
+			hsvaColor: [{ avg: 20, var: 20 }, { avg: 255, var: 50 }, { avg: 255, var: 50 },  { avg: 255, var: 0 }],
+			opacityEvolve: { transform: "quadratic", factor: -20 },
+			gravityEffect: { avg: 0, var: 0 },
+			posOffset: [ { avg: 0, var: 0.1 }, { avg: -0.2, var: 0 }, { avg: 0, var: 0.1 }],
+			velocity: [ { avg: 0, var: 0.025 }, { avg: 0.45, var: 0.07 }, { avg: 0, var: 0.025 }],
+			quantity: { avg: 6 },
+			size: { avg: 0.35, var: 0.05 },
+			lifeLength: { avg: 0.15 },
+			sizeEvolve: { transform: "linear", factor: 0.25 },
+			particleModel: "Quad",
+			vertexFlags: 128,
+			windAffectednes: 0.5
+		}
+		]
+}
