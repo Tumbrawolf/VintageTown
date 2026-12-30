@@ -19,13 +19,13 @@ public class AiTaskTownCook : AiTaskTownBase
 {
     public const string Code = "vintagetowns-cook";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread, Tend, Clear }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
     private BlockCoord target;
     private Recipe? making;
-    private float workTime, workNeeded;
+    private float workTime, workNeeded, tendTime;
     private bool working;
     private List<string> workAnims = new();
     private long lookAfterMs;
@@ -191,7 +191,7 @@ public class AiTaskTownCook : AiTaskTownBase
                 }
                 if (oven != BakeWork.State.Cool) return null;
                 var wood = Want(Ingredient.Of(Cooking.OvenFirewood, "game:firewood"));
-                if (ovenRelights >= 3) return GoBeside(at, Step.TakeBread, "taking the dough out of an oven that will not heat");
+                if (ovenRelights >= 3) return GoBeside(at, Step.Clear, "taking the dough out of an oven that will not heat");
                 if (TownCrafting.Ready(tp, wood)) return GoBeside(at, Step.Heat, "going to heat the oven");
                 return Fetch(town, tp, bag, wood) ?? Split(town, npc, tp, bag);
             case Cooking.BreadStep.Knead:
@@ -318,6 +318,14 @@ public class AiTaskTownCook : AiTaskTownBase
         }
 
         var log = entity.Api.Logger;
+        // The cook stands by the oven and draws each loaf as it is done (decision 558)
+        if (step == Step.Tend)
+        {
+            if (town.Oven is not { } baking) return false;
+            tendTime += dt;
+            if (BakeWork.Empty(world, baking, bag, entity.Pos.XYZ) > 0) tp.SaveCarry();
+            return BakeWork.Holding(world, baking) && BakeWork.Heat(world, baking) >= 100 && tendTime < 300 && bag.Any(s => s.Empty);
+        }
         switch (step)
         {
             case Step.Make when making != null:
@@ -358,14 +366,21 @@ public class AiTaskTownCook : AiTaskTownBase
                 break;
             case Step.Fill when town.Oven is { } stove:
                 int in_ = BakeWork.Fill(world, stove, bag);
-                if (in_ == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
-                else log.Notification("[VintageTowns] {0} put {1} dough in the oven at {2:0} degrees", entity.GetName(), in_, BakeWork.Heat(world, stove));
-                break;
+                if (in_ == 0) { retryAfterMs = world.ElapsedMilliseconds + 60_000; break; }
+                log.Notification("[VintageTowns] {0} put {1} dough in the oven at {2:0} degrees", entity.GetName(), in_, BakeWork.Heat(world, stove));
+                tp.SaveCarry();
+                StartTending(tp);
+                return true;
             case Step.TakeBread when town.Oven is { } stove:
                 ovenRelights = 0;
-                int baked = BakeWork.Empty(world, stove, bag, entity.Pos.XYZ);
-                if (baked == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
-                else log.Notification("[VintageTowns] {0} took {1} thing(s) out of the oven", entity.GetName(), baked);
+                if (BakeWork.Empty(world, stove, bag, entity.Pos.XYZ) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                if (!BakeWork.Holding(world, stove)) break;
+                tp.SaveCarry();
+                StartTending(tp);
+                return true;
+            case Step.Clear when town.Oven is { } stove:
+                ovenRelights = 0;
+                if (BakeWork.Empty(world, stove, bag, entity.Pos.XYZ, all: true) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 break;
             case Step.Swap:
                 var pot = bag.FirstOrDefault(s => KitchenWork.IsMeal(s.Itemstack));
@@ -384,6 +399,15 @@ public class AiTaskTownCook : AiTaskTownBase
         }
         tp.SaveCarry();
         return false;
+    }
+
+    private void StartTending(EntityTownsperson tp)
+    {
+        AnimationUtil.Stop(entity, workAnims);
+        workAnims.Clear();
+        step = Step.Tend;
+        tendTime = 0;
+        tp.Activity = "tending the oven";
     }
 
     public override void FinishExecute(bool cancelled)

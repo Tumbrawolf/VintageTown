@@ -43,7 +43,7 @@ public static class BakeWork
         var floor = Floor(oven).ToList();
         if (oven.IsBurning || !oven.FuelSlot.Empty && floor.Count == 0) return State.Heating;
         if (floor.Count == 0) return Heat(world, c) >= HotEnough ? State.Hot : State.Cool;
-        if (floor.All(s => Done(s.Itemstack!))) return State.Ready;
+        if (floor.Any(s => Done(s.Itemstack!))) return State.Ready;   // taken the moment it is done, or it chars
         return Heat(world, c) >= 100 ? State.Baking : State.Cool;
     }
 
@@ -78,19 +78,23 @@ public static class BakeWork
         return put;
     }
 
-    /// <summary>Takes everything off the oven floor into the bag.</summary>
-    public static int Empty(IWorldAccessor world, BlockCoord c, IInventory bag, Vec3d feet)
+    /// <summary>Whether anything is still on the oven floor.</summary>
+    public static bool Holding(IWorldAccessor world, BlockCoord c) => Oven(world, c) is { } oven && Floor(oven).Any();
+
+    /// <summary>Takes what is on the oven floor into the bag: only what is baked, unless everything is to come out.</summary>
+    public static int Empty(IWorldAccessor world, BlockCoord c, IInventory bag, Vec3d feet, bool all = false)
     {
         if (Oven(world, c) is not { } oven) return 0;
         int taken = 0;
-        foreach (var slot in Floor(oven).ToList())
+        foreach (var slot in Floor(oven).Where(s => all || Done(s.Itemstack!)).ToList())
         {
             var stack = slot.TakeOutWhole();
             slot.MarkDirty();
             taken += stack.StackSize;
+            world.Logger.Notification("[VintageTowns] Out of the oven: {0} at {1:0} degrees", stack.Collectible.Code.Path, oven.ovenTemperature);
             TownStorage.GiveOrDrop(world, bag, stack, feet);
         }
-        oven.MarkDirty(true);
+        if (taken > 0) oven.MarkDirty(true);
         return taken;
     }
 }
