@@ -55,6 +55,19 @@ public static class TownFood
     private static double In(IWorldAccessor world, IInventory inventory) =>
         inventory.Sum(slot => Satiety(world, slot.Itemstack, null) * (slot.Itemstack?.StackSize ?? 0));
 
+    /// <summary>
+    /// The order food is eaten in (decision 564): a cooked meal, then whatever is ready to eat, then what the town can still cook
+    /// with (grain and raw meat); and in each, what will spoil soonest.
+    /// </summary>
+    public static (int group, double hoursLeft) Urgency(IWorldAccessor world, ItemSlot slot)
+    {
+        if (slot.Itemstack is not { } stack) return (3, double.MaxValue);
+        var rots = stack.Collectible.UpdateAndGetTransitionStates(world, slot)?.FirstOrDefault(s => s.Props.Type == EnumTransitionType.Perish);
+        double left = rots == null ? double.MaxValue : rots.FreshHoursLeft + (1 - rots.TransitionLevel) * rots.TransitionHours;
+        int group = KitchenWork.IsMeal(stack) ? 0 : Cooking.KeptForCooking(stack.Collectible.Code.Path) && left >= Cooking.EatAnywayHours ? 2 : 1;
+        return (group, left);
+    }
+
     /// <summary>One person's meal from one storage: items until they're full or the food runs out. False if there was none.</summary>
     public static bool EatMeal(IWorldAccessor world, BlockCoord storage, NpcData npc, Entity eater, double satietyPerDay)
     {
@@ -67,7 +80,7 @@ public static class TownFood
     {
         double now = world.Calendar.TotalHours;
         bool ate = false;
-        foreach (var slot in inventory.OrderByDescending(s => KitchenWork.IsMeal(s.Itemstack)).ToList())   // cooked food first, as it goes off
+        foreach (var slot in inventory.Where(s => !s.Empty).Select(s => (slot: s, order: Urgency(world, s))).OrderBy(x => x.order).Select(x => x.slot).ToList())
         {
             if (only != null && (slot.Itemstack == null || !only(slot.Itemstack))) continue;
             while (!slot.Empty && Portion(world, slot.Itemstack, eater) > 0 && Needs.Hunger(npc, now) > Needs.FullEnough)
@@ -100,7 +113,7 @@ public static class TownFood
         if (people == 0) return true;
         double due = Needs.FoodEatenWhileAway(people, daysAway, stores.Sum(s => In(world, s)), config.SatietyPerDay, config.DaysOfFoodKeptWhileAway);
         double eaten = 0;
-        foreach (var slot in stores.SelectMany(s => s))
+        foreach (var slot in stores.SelectMany(s => s).Where(s => !s.Empty).Select(s => (slot: s, order: Urgency(world, s))).OrderBy(x => x.order).Select(x => x.slot).ToList())
             while (!slot.Empty && Portion(world, slot.Itemstack, null) is > 0 and var each && due - eaten >= each)
                 eaten += Consume(world, slot, null);
 

@@ -9,6 +9,16 @@ namespace VintageTowns.Core;
 /// <summary>The town's cooking (decision 556): porridge in a clay pot over a fire. Pure rules.</summary>
 public static class Cooking
 {
+    /// <summary>
+    /// Food held back from eating because it can still be cooked into something better. It grows with what the cook knows: the game
+    /// has stews, soups, pies and jams too, and as the town learns them their makings belong here.
+    /// </summary>
+    public static bool KeptForCooking(string path) =>
+        path.StartsWith("grain-") || path.StartsWith("flour-") || path.StartsWith("dough-") || path.EndsWith("-raw");
+
+    /// <summary>With less than this left before it spoils, nothing is held back: it is eaten.</summary>
+    public const double EatAnywayHours = 24;
+
     public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 3, StarterPots = 2;
 
     /// <summary>

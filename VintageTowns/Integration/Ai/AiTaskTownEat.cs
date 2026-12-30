@@ -39,17 +39,17 @@ public class AiTaskTownEat : AiTaskTownBase
         if (EatFromBag(town, npc)) return Why("ate from their bag");
 
         var pos = entity.Pos;
-        double best = double.MaxValue;
+        // Where the food that most wants eating is (decision 564); among stores much alike in that, the nearest
+        (int group, double days, double dist) best = (int.MaxValue, 0, 0);
         bool found = false;
         foreach (var storage in town.Storage)
         {
-            double d = storage.DistanceSq(pos.X, pos.Y, pos.Z);
-            if (d < best && HasFood(storage))
-            {
-                best = d;
-                target = storage;
-                found = true;
-            }
+            if (Soonest(storage) is not { } food) continue;
+            var key = (food.group, System.Math.Floor(System.Math.Min(food.hoursLeft, 24 * 1000) / 48), storage.DistanceSq(pos.X, pos.Y, pos.Z));
+            if (key.CompareTo(best) >= 0) continue;
+            best = key;
+            target = storage;
+            found = true;
         }
         return found ? Why("hungry, food at " + target, true) : Why($"hungry but no food in {town.Storage.Count} storage(s)");
     }
@@ -95,6 +95,8 @@ public class AiTaskTownEat : AiTaskTownBase
         return true;
     }
 
-    private bool HasFood(BlockCoord storage) =>
-        TownStorage.Inventory(world, storage)?.Any(slot => TownFood.Satiety(world, slot.Itemstack, entity) > 0) == true;
+    /// <summary>The food in a store that should be eaten first; null when it holds none.</summary>
+    private (int group, double hoursLeft)? Soonest(BlockCoord storage) =>
+        TownStorage.Inventory(world, storage)?.Where(slot => TownFood.Satiety(world, slot.Itemstack, entity) > 0)
+            .Select(slot => ((int group, double hoursLeft)?)TownFood.Urgency(world, slot)).OrderBy(u => u).FirstOrDefault();
 }
