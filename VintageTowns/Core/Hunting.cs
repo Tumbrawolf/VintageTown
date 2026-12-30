@@ -15,12 +15,26 @@ public static class Hunting
     public const double FromHour = 6, ToHour = 17;
     public const double ThrowRange = 12, BowRange = 20;
     /// <summary>Wounded game is followed this far from the town, and given up only after this long without a hit.</summary>
-    public const int ChaseRange = 200;
+    public const int ChaseRange = 340;
     public const long WoundedMs = 240_000;
     /// <summary>Traps the town keeps out, and how far from its centre they go.</summary>
     public const int Traps = 3, TrapNear = 24, TrapFar = 72;
     /// <summary>The odds, each game day, that a baited town trap is found holding a hare (decision 571).</summary>
     public const double TrapCatchChance = 0.5;
+
+    /// <summary>
+    /// With no game in sight they leave town for it (decision 572): the grounds they make for are this far out, they take
+    /// nothing further than <see cref="Roam"/> from the centre, and they start back by <see cref="HomeHour"/>.
+    /// </summary>
+    public const int GroundNear = 128, GroundFar = 224, Roam = 320, FarFromHome = 80, HomeHour = 15;
+
+    /// <summary>Where a hunter makes for: hunters start on different sides, and each empty ground turns them an eighth further round.</summary>
+    public static (int x, int z) Ground(int centreX, int centreZ, int who, int hunters, int tried)
+    {
+        double angle = who * Math.PI * 2 / Math.Max(1, hunters) + tried * Math.PI / 4;
+        int away = GroundNear + tried % 3 * (GroundFar - GroundNear) / 2;
+        return (centreX + (int)Math.Round(Math.Sin(angle) * away), centreZ - (int)Math.Round(Math.Cos(angle) * away));
+    }
 
     // Everything a hunter can bring down (decision 568). Not wolves, hyenas, boar, bears or moose: those are dangers, and one
     // person is no match for them

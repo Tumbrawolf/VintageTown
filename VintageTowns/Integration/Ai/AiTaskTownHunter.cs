@@ -18,11 +18,11 @@ namespace VintageTowns.Integration.Ai;
 /// The hunter's day (decisions 512, 514): cook what meat is waiting, see to the traps, then hunt with a bow or a spear, follow what
 /// is wounded, butcher what falls and carry it home. Nothing is seen in flight: each shot is rolled at the range it is made from.
 /// </summary>
-public class AiTaskTownHunter : AiTaskTownBase
+public partial class AiTaskTownHunter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-hunter";
 
-    private enum Step { Deliver, FetchWeapon, Stalk, Butcher, FetchInputs, Cook, Join, Track, FetchTrapKit, SetTrap, SeeTrap }
+    private enum Step { Deliver, FetchWeapon, Stalk, Butcher, FetchInputs, Cook, Join, Track, FetchTrapKit, SetTrap, SeeTrap, Travel }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -73,6 +73,7 @@ public class AiTaskTownHunter : AiTaskTownBase
         if (!PreconditionsSatisfied()) return Why("preconditions not met");
         if (Membership() is not { } m) return Why("not linked to a town");
         var (town, npc) = m;
+        if (npc.OutX != 0 || npc.OutZ != 0) Whereabouts(town, npc);   // cleared once home, whatever they do now
         if (JobToday(npc) != Jobs.Hunter) return Why("not a hunter");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
         if (Person is not { Carry: { } bag } tp) return Why("not ready");
@@ -84,6 +85,7 @@ public class AiTaskTownHunter : AiTaskTownBase
         hurry = 1f;
         mateId = "";
         danger = null;
+        bool far = Whereabouts(town, npc) > Hunting.FarFromHome, late = hour >= Hunting.HomeHour;
         if (carryingKit)
         {
             trapsLookedMs = 0;
@@ -92,21 +94,25 @@ public class AiTaskTownHunter : AiTaskTownBase
         }
         // Meat does not keep, so it is cooked before anything else; this comes before emptying the bag, or what was fetched for
         // cooking would be taken straight back
-        if (bag.Any(s => s.Empty) && PlanCooking(town, tp) is { } cook) return cook;
-        // Then the catch and the cooked food go home; arrows stay with them
-        if (TownStorage.FirstWithPlace(world, town, from, Load(tp)) is { } load && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
+        if (!far && bag.Any(s => s.Empty) && PlanCooking(town, tp) is { } cook) return cook;
+        // Then the catch and the cooked food go home; arrows stay with them. Out of town they hunt on until the bag is full or
+        // the day is getting on, not a long walk back for each hare
+        if ((!far || late || !bag.Any(s => s.Empty))
+            && TownStorage.FirstWithPlace(world, town, from, Load(tp)) is { } load && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
         {
+            if (far) return HeadHome(town, npc, "with the catch");
             step = Step.Deliver;
             target = shelf;
             return Doing($"bringing the catch to storage at {target}", true);
         }
-        if (hour < Hunting.FromHour || hour >= Hunting.ToHour) return Doing("home for the evening", false);
-        if (entity.GetBehavior<EntityBehaviorHealth>() is { } health && health.Health < health.MaxHealth * 0.6f) return Doing("hurt: not hunting today", false);
+        if (hour < Hunting.FromHour || hour >= Hunting.ToHour) return far ? HeadHome(town, npc, "for the evening") : Doing("home for the evening", false);
+        if (entity.GetBehavior<EntityBehaviorHealth>() is { } health && health.Health < health.MaxHealth * 0.6f) return far ? HeadHome(town, npc, "hurt") : Doing("hurt: not hunting today", false);
         if (woundedId != 0 && (world.GetEntityById(woundedId) is not { Alive: true } || world.ElapsedMilliseconds - hitAtMs > Hunting.WoundedMs)) woundedId = 0;
         var party = HunterWork.Party(world, town);
         bool paired = party.Any(n => n.Id == npc.Id);
-        if (!paired && woundedId == 0 && PlanTraps(town, npc, tp) is { } trapping) return trapping;
-        if (!paired && woundedId == 0 && town.FoodDaysNow >= Hunting.PlentyDays) return Doing(NoWork("plenty of food in store, so no hunting", Jobs.Hunter), false);
+        if (!far && !paired && woundedId == 0 && PlanTraps(town, npc, tp) is { } trapping) return trapping;
+        if (!paired && woundedId == 0 && town.FoodDaysNow >= Hunting.PlentyDays)
+            return far ? HeadHome(town, npc, "with food enough in store") : Doing(NoWork("plenty of food in store, so no hunting", Jobs.Hunter), false);
 
         // A bow when there is one and arrows for it, a spear otherwise
         var held = tp.RightHandItemSlot?.Itemstack;
@@ -120,12 +126,13 @@ public class AiTaskTownHunter : AiTaskTownBase
             rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear"))?.storage;
         if (rack is { } weapons)
         {
+            if (far) return HeadHome(town, npc, "for what they hunt with");
             step = Step.FetchWeapon;
             target = weapons;
             return Doing($"fetching what they hunt with from storage at {target}", true);
         }
         if (!TownCrafting.IsTool(held, "weapon") || bow && !arrows)
-            return Doing(NoWork("needs a spear, or a bow and arrows, from storage", Jobs.Hunter), false);
+            return far ? HeadHome(town, npc, "for what they hunt with") : Doing(NoWork("needs a spear, or a bow and arrows, from storage", Jobs.Hunter), false);
 
         if (paired) return PlanDanger(town, npc, tp, party);
 
@@ -145,7 +152,11 @@ public class AiTaskTownHunter : AiTaskTownBase
                 game = null;
             }
             game ??= HunterWork.Prey(world, town, from, e => Allowed(e, npc.Id));
-            if (game == null) return Doing(NoWork("no game to be had near the town", Jobs.Hunter), false);
+            if (game == null)
+            {
+                if (!late) return GoOut(town, npc);
+                return far ? HeadHome(town, npc, "as the day is getting on") : Doing(NoWork("too late in the day to go out after game", Jobs.Hunter), false);
+            }
             if (!chasing.TryGetValue(game.EntityId, out long since) || now - since > ChaseMs * 2) chasing[game.EntityId] = since = now;
             if (game.EntityId != woundedId && now - since > ChaseMs)
             {
@@ -415,6 +426,7 @@ public class AiTaskTownHunter : AiTaskTownBase
             if (mate != null && danger != null && step is Step.Stalk or Step.Track && Membership()?.town is { } town) HunterWork.GiveUp(world, town, danger, LeftMs);
             // A trap that cannot be got to is forgotten; a wounded animal is tried for again
             if (step == Step.SeeTrap && Membership()?.town is { } t) t.Traps.RemoveAll(x => x.Equals(target));
+            if (step == Step.Travel) LegMissed();
             if (step == Step.SetTrap) noSpotUntilMs = world.ElapsedMilliseconds + LeftMs;
             if (step is Step.Stalk or Step.Butcher && quarry != null && quarry.EntityId != woundedId) leftAlone[quarry.EntityId] = world.ElapsedMilliseconds + LeftMs;
             return false;
@@ -501,6 +513,7 @@ public class AiTaskTownHunter : AiTaskTownBase
         }
 
         if (!Arrived(2.5)) return true;
+        if (step == Step.Travel) { legMisses = 0; return false; }
         if (step == Step.FetchTrapKit)
         {
             if (!bag.Any(s => HunterWork.IsTrap(s.Itemstack))) TownStorage.Take(world, target, bag, HunterWork.IsTrap, 1);

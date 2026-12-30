@@ -237,24 +237,6 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
         if (++misses % 3 == 0) leg++;
     }
 
-    /// <summary>Somewhere to stand at or near this column; null when it is not loaded or there is nowhere.</summary>
-    private BlockCoord? Ground(int x, int z)
-    {
-        if (Mod?.Walkers is not { } walkers) return null;
-        var ba = world.BlockAccessor;
-        for (int r = 0; r <= 3; r++)
-            for (int dx = -r; dx <= r; dx++)
-                for (int dz = -r; dz <= r; dz++)
-                {
-                    var p = new BlockPos(x + dx, 1, z + dz);
-                    if (ba.GetChunkAtBlockPos(p) == null) return null;
-                    int top = ba.GetTerrainMapheightAt(p);
-                    for (int y = top + 2; y >= top - 2; y--)
-                        if (walkers.Standable(x + dx, y, z + dz)) return new BlockCoord(x + dx, y, z + dz);
-                }
-        return null;
-    }
-
     public override void StartExecute()
     {
         base.StartExecute();

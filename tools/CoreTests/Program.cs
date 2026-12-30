@@ -1073,6 +1073,12 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     var two = new TownData { Npcs = { fed, trial } };
     Check("somebody on trial needs no food and is not a mouth to feed", Needs.Hunger(trial, 240) == 0 && Needs.Hunger(fed, 240) > 1 && two.Mouths == 1);
 }
+{
+    double Out((int x, int z) g) => Math.Sqrt(g.x * (double)g.x + g.z * (double)g.z);
+    var oneSide = Hunting.Ground(0, 0, 0, 2, 0); var otherSide = Hunting.Ground(0, 0, 1, 2, 0);
+    Check("hunting grounds are out of town and within reach", Enumerable.Range(0, 24).All(t => Out(Hunting.Ground(0, 0, 0, 2, t)) is >= 127 and <= 225));
+    Check("two hunters make for opposite sides", Math.Abs(oneSide.x + otherSide.x) <= 1 && Math.Abs(oneSide.z + otherSide.z) <= 1);
+}
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
 Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);

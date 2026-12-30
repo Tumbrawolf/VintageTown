@@ -181,10 +181,11 @@ public static class HunterWork
     public static Entity? Prey(IWorldAccessor world, TownData town, Vec3d from, System.Func<Entity, bool> allowed)
     {
         var centre = new Vec3d(town.Center.X + 0.5, town.Center.Y, town.Center.Z + 0.5);
-        var about = world.GetEntitiesAround(centre, Hunting.Range + Hunting.PairRange, 40,
+        var about = world.GetEntitiesAround(from, Hunting.Range + Hunting.PairRange, 40,
             e => e.Alive && e.Code?.Path is { } p && Hunting.IsPrey(p) && !Hunting.IsYoung(p));
         return about
-            .Where(e => e.WatchedAttributes.GetInt("generation", 0) == 0 && e.Pos.HorDistanceTo(centre) <= Hunting.Range && allowed(e))
+            .Where(e => e.WatchedAttributes.GetInt("generation", 0) == 0 && e.Pos.HorDistanceTo(from) <= Hunting.Range
+                && e.Pos.HorDistanceTo(centre) <= Hunting.Roam && allowed(e))
             .Where(e => world.Claims.Get(e.Pos.AsBlockPos)?.Length is not > 0)
             .Where(e => Hunting.LeavesAPair(about.Where(o => o != e && Hunting.Kind(o.Code.Path) == Hunting.Kind(e.Code.Path)
                 && o.Pos.HorDistanceTo(e.Pos.XYZ) <= Hunting.PairRange).Select(o => o.Code.Path)))
