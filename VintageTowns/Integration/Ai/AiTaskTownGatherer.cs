@@ -160,6 +160,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 wanted1st = t => wantSticks && (t.Kind is GatherKind.Branch or GatherKind.Item || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true)
                                  || wantGrass && t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         }
+        // A roof or beds waiting on grass: the builder, idle, and one gatherer cut it before anything else that isn't food (decision 546)
+        if (!errand && !foodFirst && mod.SiteNeedsGrass(town)
+            && (npc.Job == Jobs.Builder || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000)))
+            wanted1st = t => t.Kind == GatherKind.Tule || t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wanted1st);
 
         var carried = tp.Carry.FirstOrDefault(s => !s.Empty && TownStorage.FindNearestWithRoomFor(world, town, from, s) != null)

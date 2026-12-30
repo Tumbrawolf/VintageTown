@@ -253,6 +253,24 @@ public class VintageTownsModSystem : ModSystem
         }
     }
 
+    /// <summary>Whether a standing shell waits for more thatch or dry grass than the town has, for its roof or beds.</summary>
+    public bool SiteNeedsGrass(Core.Data.TownData town)
+    {
+        if (sapi == null || town.Site == null || SiteWork == null) return false;
+        if (SiteWork.Remaining(town).cells.Count > 0) return false;
+        var (walls, doors, _, _) = SiteWork.Shell(town);
+        if (walls.Count > 0 || doors.Count > 0) return false;
+        var (roof, beds) = SiteWork.Top(town);
+        int wanted = roof.Count * 4 + beds.Count * 24, held = 0;   // in dry grass or thatch: 4 a roof piece, 24 a hay bed
+        if (wanted == 0) return false;
+        foreach (var at in town.Holdings)
+            if (Integration.TownStorage.Inventory(sapi.World, at) is { } inv)
+                foreach (var slot in inv)
+                    if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c)
+                        held += slot.StackSize * (c.Path is "drygrass" or "thatch" ? 1 : c.Path.StartsWith("hay-") ? 8 : c.Path.StartsWith("slantedroofing") ? 4 : 0);
+        return held < wanted;
+    }
+
     /// <summary>Whether a floor, or walls there are no planks for, wait for more earth than the town has stored.</summary>
     private bool SiteNeedsEarth(Core.Data.TownData town)
     {
