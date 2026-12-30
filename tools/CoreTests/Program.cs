@@ -1121,6 +1121,8 @@ Check("roofing: food comes first when it is short", !VintageTowns.Core.Planning.
 Check("roofing: out of makings the builder goes to cut, and cuts a load before coming back", VintageTowns.Core.Planning.Helping.CutForRoof(false, 10, 196, 16) && VintageTowns.Core.Planning.Helping.CutForRoof(true, 40, 196, 16) && !VintageTowns.Core.Planning.Helping.CutForRoof(true, 64, 196, 16) && !VintageTowns.Core.Planning.Helping.CutForRoof(false, 20, 196, 16));
 Check("roofing: the last few pieces need no more than they take", !VintageTowns.Core.Planning.Helping.CutForRoof(true, 8, 8, 16));
 
+Check("stall: the pause after a failed walk is no complaint", !StallWatch.Worth("waiting to retry after a failed walk"));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -26,7 +26,7 @@ public class StallWatch
     private static readonly string[] Complaints = { "waiting", "no digging area", "no clay", "no field", "no lot", "town storage is full", "could not", "can't", "cannot", "nowhere", "Nothing was staked" };
 
     public static bool Worth(string reason) =>
-        Complaints.Any(c => reason.StartsWith(c, StringComparison.OrdinalIgnoreCase)) && !reason.StartsWith("waiting for the town to settle") && reason != "not ready";
+        Complaints.Any(c => reason.StartsWith(c, StringComparison.OrdinalIgnoreCase)) && !reason.StartsWith("waiting for the town to settle") && !reason.StartsWith("waiting to retry") && reason != "not ready";   // a failed walk is tried again: no stall
 
     /// <summary>The complaint without the places, counts and what they do meanwhile, so the same one is told apart from a new one.</summary>
     public static string Plain(string reason)
