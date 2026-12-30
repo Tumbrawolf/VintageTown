@@ -94,7 +94,7 @@ public static partial class DevTest
         listener = api.Event.RegisterGameTickListener(_ =>
         {
             double ran = (DateTime.UtcNow - started).TotalMinutes;
-            try { Snapshot(api, mod, town, ran, was, logged); }
+            try { Give(api, town); Snapshot(api, mod, town, ran, was, logged); }
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
             if (ran < minutes && !File.Exists(stop)) return;
             api.Event.UnregisterGameTickListener(listener);
@@ -102,6 +102,27 @@ public static partial class DevTest
             api.Logger.Notification(Soak + "Done after {0:0} minutes; shutting down.", ran);
             api.Server.ShutDown();
         }, SnapshotSeconds * 1000);
+    }
+
+    /// <summary>
+    /// For trying out what the town would take weeks to get to: a file <c>give.txt</c> in the run's data folder, a line of
+    /// <c>code=count</c> for each, is put into the town's storage and then removed.
+    /// </summary>
+    private static void Give(ICoreServerAPI api, TownData town)
+    {
+        string file = Path.Combine(GamePaths.DataPath, "give.txt");
+        if (!File.Exists(file) || town.Storage.Count == 0 || TownStorage.Inventory(api.World, town.Storage[0]) == null) return;
+        foreach (var line in File.ReadAllLines(file).Select(l => l.Split('=')).Where(l => l.Length == 2))
+        {
+            var code = new AssetLocation("game", line[0].Trim());
+            var item = (CollectibleObject?)api.World.GetItem(code) ?? api.World.GetBlock(code);
+            var slot = town.Storage.Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!).FirstOrDefault(s => s.Empty);
+            if (item == null || item.Id == 0 || slot == null || !int.TryParse(line[1], out int count)) continue;
+            slot.Itemstack = new ItemStack(item, Math.Min(count, item.MaxStackSize));
+            slot.MarkDirty();
+            api.Logger.Notification(Soak + "Gave the town {0} {1} to try things out", slot.StackSize, code.Path);
+        }
+        File.Delete(file);
     }
 
     private static void Snapshot(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, double ran,
