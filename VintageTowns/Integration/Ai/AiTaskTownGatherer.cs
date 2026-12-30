@@ -151,7 +151,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (other && PlanChest(town, tp, from) is { } placing) return placing;
         if (other && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
-        bool sticksLacking = false;
+        bool sticksLacking = false, flintLacking = false;
         // On an errand, what it still lacks comes first: sticks for a tool, and sticks and grass where there are no reeds for a chest
         System.Func<GatherTarget, bool>? wanted1st = null;
         if (errand)
@@ -162,8 +162,14 @@ public class AiTaskTownGatherer : AiTaskTownBase
             bool wantSticks = noTool && sticks < 4 || woven && sticks < 16;
             sticksLacking = wantSticks;
             bool wantGrass = woven && have.GetValueOrDefault("game:drygrass") < 32;
-            if (wantSticks || wantGrass)
+            // A missing tool wants its flint, or a stone that can be knapped, as much as its stick (decision 562)
+            bool wantStone = noTool && have.GetValueOrDefault("game:flint") + Bootstrap.ToolRocks.Sum(r => have.GetValueOrDefault("game:stone-" + r)) < 4;
+            flintLacking = wantStone;
+            bool Knappable(GatherTarget t) => t.Kind == GatherKind.Loose && world.BlockAccessor.GetBlock(t.Pos).Code?.Path is { } path
+                && (path.StartsWith("looseflints") || path.StartsWith("loosestones-") && Bootstrap.ToolRocks.Contains(path.Split('-')[1]));
+            if (wantSticks || wantGrass || wantStone)
                 wanted1st = t => wantSticks && (t.Kind is GatherKind.Branch or GatherKind.Item || world.BlockAccessor.GetBlock(t.Pos).Code?.Path.StartsWith("loosestick") == true)
+                                 || wantStone && Knappable(t)
                                  || wantGrass && t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         }
         if (thatching)
@@ -193,6 +199,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool foodDay = !errand && !roofer && mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;
         SupplyKind[]? lacking =
             sticksLacking && !(goal?.Kind is GatherKind.Branch or GatherKind.Item) ? new[] { SupplyKind.Branches, SupplyKind.Sticks }
+            : flintLacking && goal?.Kind != GatherKind.Loose ? new[] { SupplyKind.Flint }
             : reedRun && goal?.Kind != GatherKind.Reeds ? new[] { SupplyKind.Reeds }
             : foodDay && !(goal?.Kind is GatherKind.Berries or GatherKind.Mushroom) ? new[] { SupplyKind.Berries, SupplyKind.Mushroom }
             : null;

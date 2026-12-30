@@ -251,6 +251,13 @@ public static class ChestMaker
                 shelf.Itemstack = new ItemStack(pot);
                 shelf.MarkDirty();
             }
+        // A tool for each kind of work, so none of it waits on finding flint (decision 562)
+        foreach (var code in Bootstrap.StarterTools)
+            if (world.GetItem(new AssetLocation("game", code)) is { } tool && inv.FirstOrDefault(s => s.Empty) is { } rack)
+            {
+                rack.Itemstack = new ItemStack(tool);
+                rack.MarkDirty();
+            }
         foreach (var crop in Bootstrap.StarterCrops)
         {
             if (world.GetItem(new AssetLocation("game", "seeds-" + crop)) is not { } seed || inv.FirstOrDefault(s => s.Empty) is not { } slot) continue;

@@ -97,6 +97,7 @@ public class FieldPlanner
         FieldJob? best = null;
         double bestDist = double.MaxValue;
         int obstacles = 0, unloaded = 0;
+        inTheWay.Clear();
         var blocked = new HashSet<FieldTask>();
 
         // Where a watering hole is to go is left unfarmed, once there is a bucket to fill it with (decision 433)
@@ -153,7 +154,7 @@ public class FieldPlanner
         if (blocked.Contains(FieldTask.Water)) notes.Add("dry plots: needs a watering can in storage");
         if (blocked.Contains(FieldTask.Fertilise)) notes.Add("poor plots: needs compost or other fertiliser in storage");
         if (enough) notes.Add($"{food} plots of food are growing, enough for {town.Npcs.Count} people");
-        if (obstacles > 0) notes.Add($"{obstacles} plot(s) blocked by things it can't dig (stone, wood, buildings)");
+        if (obstacles > 0) notes.Add($"{obstacles} plot(s) blocked by things it can't dig ({string.Join(", ", inTheWay.Take(4))})");
         if (unloaded > 0) notes.Add($"{unloaded} plot(s) in unloaded land");
         reason = "nothing to do in the farm" + (notes.Count > 0 ? ": " + string.Join("; ", notes) : "");
         return null;
@@ -169,7 +170,8 @@ public class FieldPlanner
             var p = pos.UpCopy(h);
             var b = ba.GetBlock(p);
             if (IsClear(b)) continue;
-            if (IsDiggable(b)) return new FieldJob(FieldTask.Dig, p);
+            if (IsDiggable(b) || b.Code?.Path.StartsWith("loose") == true) return new FieldJob(FieldTask.Dig, p);
+            inTheWay.Add(b.Code?.Path ?? "?");
             obstacles++;
             return null;
         }
@@ -235,6 +237,7 @@ public class FieldPlanner
             return null;
         }
 
+        inTheWay.Add(surf.Code?.Path ?? "?");
         obstacles++;
         return null;
     }
@@ -261,6 +264,7 @@ public class FieldPlanner
         api.World.GetBlock(new AssetLocation("game", $"crop-{type}-1")) as BlockCrop;
 
     private readonly Dictionary<string, (double food, bool other)> cropUses = new();
+    private readonly HashSet<string> inTheWay = new();
 
     /// <summary>
     /// What one plot of a crop is for, from the game's own ripe drops: the food it gives for each month it grows, and whether it

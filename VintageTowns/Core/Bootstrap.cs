@@ -15,6 +15,9 @@ public static class Bootstrap
     /// <summary>Empty chest slots only food may take (decision 560).</summary>
     public const int SlotsForFood = 2;
 
+    /// <summary>A new town's first chest holds one flint tool for each kind of work (decision 562).</summary>
+    public static readonly string[] StarterTools = { "axe-flint", "hoe-flint", "shovel-flint", "knife-generic-flint", "spear-generic-flint" };
+
     /// <summary>Turnip seed a new town starts with: the quick crop that fills its first food plots.</summary>
     public const int StarterTurnipSeeds = 32;
 
