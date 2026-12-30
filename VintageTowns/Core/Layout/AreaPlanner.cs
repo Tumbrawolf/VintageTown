@@ -60,8 +60,9 @@ public static class AreaPlanner
             for (int n = have.GetValueOrDefault(job); n < Quota(job, people, marked); n++)
             {
                 var found = slots == null ? Best(map, job, centre, near, used, refused) : InYards(map, job, slots[job], used, refused);
-                // Fields are what the town eats: with no yard fit for one, any dry, clear ground by the plan will do, level first (decision 561)
-                if (found == null && slots != null && job == WorkAreas.Farm)
+                // Fields are what the town eats, and pits are where its floors come from: with no yard fit for one, any dry, clear ground
+                // by the plan will do, level first (decisions 561 and 567)
+                if (found == null && slots != null && job is WorkAreas.Farm or WorkAreas.Digging)
                     found = Best(map, job, centre, near, used, refused) ?? Best(map, job, centre, near, used, refused, rough: 3);
                 if (found == null) break;
                 result.Add(found);

@@ -1158,7 +1158,8 @@ Check("bread: nothing is ground with a loaf a head in store", VintageTowns.Core.
         ["farm"] = Array.Empty<VintageTowns.Core.Layout.Rect>(), ["digging"] = Array.Empty<VintageTowns.Core.Layout.Rect>(), ["forestry"] = Array.Empty<VintageTowns.Core.Layout.Rect>(),
     };
     var areas = VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, new Dictionary<string, int>(), 8, slots: noYards);
-    Check("with no yard fit for a field, fields still go on good ground by the plan", areas.Count(a => a.Job == "farm") == 3 && areas.All(a => a.Job == "farm"));
+    Check("with no yard fit for a field, fields still go on good ground by the plan", areas.Count(a => a.Job == "farm") == 3);
+    Check("so does a digging area, or the town has no soil to build with", areas.Count(a => a.Job == "digging") == 1 && areas.All(a => a.Job != "forestry"));
 }
 Check("everything a new town is given fits in its first chest, with room left for food",
     Cooking.StarterPots + Bootstrap.StarterTools.Length + Bootstrap.StarterCrops.Length + Bootstrap.SlotsForFood <= Bootstrap.FoundingSlots);

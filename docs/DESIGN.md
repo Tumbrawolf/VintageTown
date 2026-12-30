@@ -1039,3 +1039,4 @@ Noted, not yet designed in detail or built.
 | 564 | People eat what will spoil soonest: a cooked meal first, then ready food by how long it has left, and grain or raw meat only when nothing else is there or it has under a day left, as those can still be cooked. What is held back grows with the recipes the cook learns (stews, soups, pies and the rest). |
 | 565 | A thing lying low on solid ground (a loose boulder, a skin of snow) is walked over by the pathfinder, not counted as a step a block high. |
 | 566 | A new town's first container is a storage vessel (12 slots, and grain and vegetables keep better in it) rather than a reed chest: the reed chest's 8 slots could not hold the pots, tools and seeds, and what did not fit was lost. |
+| 567 | A digging area falls back like a field does (decision 561): with no planned yard fit for it, it goes on dry, clear ground by the plan. Without one a town has no soil, so no floor is ever laid and nothing gets built. |
