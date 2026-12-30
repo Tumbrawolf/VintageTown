@@ -996,3 +996,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 530 | A town made with the create command starts with five people, spawned where it was made (user choice); matches the planned world-generated camp. |
 | 531 | Roads run down steep ground (user choice): the paving is cut and filled to a slope of a block a step, up to 8 blocks either way, through soil, sand, gravel and rock, and woodcutters fell the trees standing on it. Only a drop or rise past that stops a road. |
 | 532 | A new town is put on the best ground within about 96 blocks of the person making it (user choice): flat, dry, soil, clear of other blocks. Its centre, square and first five people are there. |
+| 533 | Woodcutters fell wild trees outside the planned town, out to 96 blocks; inside it only what stands on a building site, road, square or field (user choice). A new town favours open ground with trees within that reach. |

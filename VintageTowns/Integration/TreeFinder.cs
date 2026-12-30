@@ -412,16 +412,22 @@ public class TreeFinder
         }).ToList();
     }
 
+    /// <summary>A farm or digging area: a tree there is in the way, and none is planted back.</summary>
+    public bool InField(TownData town, BlockPos pos) => Fields(town).Any(a => a.Contains(pos.X, pos.Z));
+
+    private static List<WorkArea> Fields(TownData town) =>
+        WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Concat(WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas).ToList();
+
     /// <summary>
-    /// Where the town's woodcutters may cut: its forestry areas if it has any, otherwise the ring
-    /// between the edge of the town and <paramref name="radius"/>.
+    /// Where the town's woodcutters may cut: its forestry areas if it has any, otherwise its fields and the land
+    /// between the planned town and <paramref name="radius"/>.
     /// </summary>
     public string DescribeWorkArea(TownData town, int radius)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Forestry).areas;
         return areas.Count > 0
             ? $"{areas.Count} forestry area(s)"
-            : $"outside the town, up to {radius} blocks from its center (no forestry area marked)";
+            : $"outside the planned town, up to {radius} blocks from its center (no forestry area marked)";
     }
 
     /// <summary>Bottom logs of grown trees standing on the ground where the town may cut (cached for a minute).</summary>
@@ -445,15 +451,20 @@ public class TreeFinder
         // The town's own grove is added to the wild trees; an area a player marked takes their place
         if (areas.All(a => a.Planned))
         {
-            int r2 = radius * radius, inside2 = town.Radius * town.Radius;
+            // Not inside the planned town, where only what is in the way comes down (decision 533)
+            int r2 = radius * radius;
+            var inside = town.Layout is { Valid: true } data ? Core.Layout.TownLayout.FromData(data).Extent(2)
+                : new Core.Layout.Rect(center.X - town.Radius, center.Z - town.Radius, town.Radius * 2 + 1, town.Radius * 2 + 1);
+            var fields = Fields(town);
             CollectBases(new BlockPos(center.X - radius, Math.Max(1, center.Y - Below), center.Z - radius),
                 new BlockPos(center.X + radius, center.Y + Above, center.Z + radius),
                 (x, z) =>
                 {
                     int dx = x - center.X, dz = z - center.Z, d2 = dx * dx + dz * dz;
-                    return d2 <= r2 && d2 > inside2;
+                    return fields.Any(f => f.Contains(x, z)) || d2 <= r2 && !inside.Contains(x, z);
                 }, found);
         }
+        found = found.Distinct().ToList();   // the grove can lie in the ring too
 
         cache[town.Id] = (now, radius, found);
         return found;

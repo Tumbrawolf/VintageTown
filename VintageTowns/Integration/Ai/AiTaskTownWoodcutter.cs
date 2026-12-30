@@ -78,7 +78,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     public AiTaskTownWoodcutter(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig)
     {
-        workRadius = taskConfig["workRadius"].AsInt(40);
+        workRadius = taskConfig["workRadius"].AsInt(96);
         spareResinTrees = taskConfig["spareResinTrees"].AsBool(true);
         bedtimeHour = taskConfig["bedtimeHour"].AsDouble(20);
         wakeHour = taskConfig["wakeHour"].AsDouble(6);
@@ -487,7 +487,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             axe.MarkDirty();
         }
 
-        bool replanted = !forBuilding && wood != null && Replant(tp, treeBase, wood);
+        bool replanted = !forBuilding && !mod.Trees.InField(town, treeBase) && wood != null && Replant(tp, treeBase, wood);
         tp.SaveCarry();
         mod.Trees.Invalidate(town);
         if (forBuilding) mod.SiteWork?.Invalidate(town);

@@ -78,7 +78,7 @@ public static class Commands
         Core.Layout.LandMap? map = null;
         try
         {
-            var wide = new Core.Layout.LandMap(near.X, near.Z, Core.Layout.TownSite.Reach + Core.Layout.TownSite.Around);
+            var wide = new Core.Layout.LandMap(near.X, near.Z, Core.Layout.TownSite.Reach + Core.Layout.TownSite.Timber);
             wide.Build(new GameLandSource(api.World.BlockAccessor));
             var spot = Core.Layout.TownSite.Best(wide, near.X, near.Z) ?? (near.X, near.Z);
             var planned = PlanAt(api, spot.x, spot.z);

@@ -99,7 +99,11 @@ public class RoadWork
         {
             var ba = api.World.BlockAccessor;
             var found = new List<BlockPos>();
-            foreach (var (x, z) in RoadPlan.Cells(TownLayout.FromData(data)))
+            var plan = TownLayout.FromData(data);
+            var square = from x in Enumerable.Range(plan.Square.X, plan.Square.Width)
+                         from z in Enumerable.Range(plan.Square.Z, plan.Square.Depth)
+                         select (x, z);
+            foreach (var (x, z) in RoadPlan.Cells(plan).Concat(square))
             {
                 var p = new BlockPos(x, 1, z);
                 if (ba.GetChunkAtBlockPos(p) == null) continue;

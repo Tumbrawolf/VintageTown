@@ -46,6 +46,16 @@ public class TownLayout
     public bool SquareClean;
     public bool RoadAlongX;
     public List<Rect> RoadArms { get; } = new();
+
+    /// <summary>One rectangle round everything planned, with a margin: inside it is town, and only what is in the way is felled (decision 533).</summary>
+    public Rect Extent(int margin)
+    {
+        var all = new List<Rect>(RoadArms) { Square };
+        all.AddRange(Lots.Select(l => l.Area));
+        if (Civic is { } c) all.Add(c);
+        int x = all.Min(r => r.X) - margin, z = all.Min(r => r.Z) - margin;
+        return new Rect(x, z, all.Max(r => r.MaxX) + margin - x + 1, all.Max(r => r.MaxZ) + margin - z + 1);
+    }
     /// <summary>The lowest and highest ground along each arm's centre line, for drawing.</summary>
     public List<int> ArmLow { get; } = new();
     public List<int> ArmHigh { get; } = new();

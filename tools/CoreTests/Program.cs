@@ -1026,6 +1026,11 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("a new town goes to the flat ground nearby", chosenSite is { } cs && cs.x >= 40);
     var nothing = new LandMap(0, 0, 128); nothing.Build(new TestLand());
     Check("with no land loaded no site is picked", VintageTowns.Core.Layout.TownSite.Best(nothing, 0, 0) == null);
+    var groves = new TestLand();
+    for (int x = -200; x <= 200; x++) for (int z = -200; z <= 200; z++) { groves.Set(x, z, 100); if (x > 110 && x < 160) groves.SetCover(x, z, Cover.Tree); }
+    var groveMap = new LandMap(0, 0, 192); groveMap.Build(groves);
+    var woodSite = VintageTowns.Core.Layout.TownSite.Best(groveMap, 0, 0);
+    Check("on open ground a new town sits where trees are in reach", woodSite is { } ws && ws.x >= 16 && ws.x <= 80);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
