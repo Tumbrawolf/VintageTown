@@ -167,9 +167,10 @@ public static class TownStorage
     public static int DepositSlot(IWorldAccessor world, BlockCoord storage, ItemSlot source)
     {
         double each = source.Itemstack is { } goods ? TownFood.Satiety(world, goods, null) : 0;
-        int had = source.StackSize;
+        string code = source.Itemstack?.Collectible?.Code?.Path ?? "";
         int moved = Put(world, storage, source);
-        Tally.Add("stored", each * moved);
+        Tally.Stored(code, each, moved);
+        if (each > 1000) world.Logger.Notification("[VintageTowns] Odd food value: one {0} counts {1:0}", code, each);
         return moved;
     }
 

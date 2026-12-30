@@ -20,6 +20,14 @@ public static class Tally
         if (satiety > 0) food[source] = food.GetValueOrDefault(source) + satiety;
     }
 
+    /// <summary>Food put into storage, by name too, so an odd figure can be traced to what made it.</summary>
+    public static void Stored(string code, double each, int moved)
+    {
+        if (each <= 0 || moved <= 0) return;
+        items["stored." + code] = items.GetValueOrDefault("stored." + code) + moved;
+        Add("stored", each * moved);
+    }
+
     private static Dictionary<string, (int count, double satiety)> Food(IWorldAccessor world, IInventory inventory) =>
         inventory.Where(s => !s.Empty && TownFood.Satiety(world, s.Itemstack, null) > 0)
             .GroupBy(s => s.Itemstack!.Collectible.Code.Path)
