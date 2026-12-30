@@ -36,6 +36,10 @@ public static class Recipes
     public static readonly IReadOnlyList<Recipe> All = new List<Recipe>
     {
         // Stone tools: a flint knapped to a head, then bound to a stick
+        new("spear", "Flint spear", "item:game:spear-generic-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
+        // Roasted on a stick; the town has no fire pit yet (decision 512)
+        new("cook-redmeat", "Cooked meat", "item:game:redmeat-cooked", 2, new[] { Ingredient.Of(2, "game:redmeat-raw"), Ingredient.Of(1, "game:stick") }),
+        new("cook-poultry", "Cooked poultry", "item:game:poultry-cooked", 2, new[] { Ingredient.Of(2, "game:poultry-raw"), Ingredient.Of(1, "game:stick") }),
         new("axe", "Flint axe", "item:game:axe-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
         new("knife", "Flint knife", "item:game:knife-generic-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
         new("shovel", "Flint shovel", "item:game:shovel-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),

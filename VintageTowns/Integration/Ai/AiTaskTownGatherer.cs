@@ -264,7 +264,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     /// <summary>Spare tools of each kind the town tries to keep lying in storage, on top of the ones people are holding.</summary>
     private const int SpareTools = 2;
 
-    private static readonly string[] SpareKinds = { "axe", "shovel", "hoe", "knife" };
+    private static readonly string[] SpareKinds = { "axe", "shovel", "hoe", "knife", "spear" };
 
     /// <summary>The first kind of tool storage is short of that can be made now; one person at a time makes each kind, so they don't all make the same one.</summary>
     private (Recipe? wanted, Recipe? doable) SpareTool(TownData town, NpcData npc, EntityTownsperson tp)

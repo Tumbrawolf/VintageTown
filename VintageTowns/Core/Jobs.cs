@@ -10,6 +10,8 @@ public static class Jobs
     public const string Woodcutter = "woodcutter";
     public const string Farmer = "farmer";
     public const string Gatherer = "gatherer";
+    /// <summary>Takes wild game near the town and cooks it (decision 512); one in towns of six or more.</summary>
+    public const string Hunter = "hunter";
     public const string Digger = "digger";
     /// <summary>
     /// A job a player can give. With nobody given it, the town borrows someone while a site has work (decisions 409, 438).
@@ -23,7 +25,7 @@ public static class Jobs
     public static bool Explores(string job) => job == Scout || job == Prospector;
 
     /// <summary>Jobs that can be assigned right now.</summary>
-    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Digger, Builder, Scout, Prospector };
+    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Hunter, Digger, Builder, Scout, Prospector };
 
     public static string? Parse(string text)
     {

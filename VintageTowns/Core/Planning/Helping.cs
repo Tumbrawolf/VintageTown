@@ -44,7 +44,7 @@ public static class Helping
     /// <summary>Jobs whose own work answers a need.</summary>
     public static string[] RoleJobs(string need) => need switch
     {
-        "food" => new[] { Jobs.Farmer, Jobs.Gatherer },
+        "food" => new[] { Jobs.Farmer, Jobs.Gatherer, Jobs.Hunter },
         "seeds" => new[] { Jobs.Gatherer },
         "shelter" => new[] { Jobs.Woodcutter },
         "storage" => new[] { Jobs.Woodcutter },

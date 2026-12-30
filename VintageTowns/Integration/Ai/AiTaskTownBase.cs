@@ -89,7 +89,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     /// <summary>Idle people are only sent to a job that needs a tool when one is free for them: in storage, or already on them.</summary>
     private bool HasToolFor(TownData town, string job)
     {
-        string? tool = job == Jobs.Woodcutter ? "axe" : job == Jobs.Digger ? "shovel" : null;
+        string? tool = job == Jobs.Woodcutter ? "axe" : job == Jobs.Digger ? "shovel" : job == Jobs.Hunter ? "spear" : null;
         if (tool == null || entity is not EntityTownsperson tp) return true;
         if (TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, tool) || tp.Carry?.Any(s => TownCrafting.IsTool(s.Itemstack, tool)) == true) return true;
         return TownStorage.FindNearest(entity.World, town, entity.Pos.XYZ, s => TownCrafting.IsTool(s, tool)) != null;

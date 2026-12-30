@@ -57,6 +57,7 @@ public static class Adviser
         (Jobs.Woodcutter, "tool:axe", "axe"),
         (Jobs.Farmer, "tool:hoe", "hoe"),
         (Jobs.Digger, "tool:shovel", "shovel"),
+        (Jobs.Hunter, "tool:spear", "spear"),
     };
 
     public static List<Need> Needs(TownView v)
@@ -149,7 +150,10 @@ public static class Adviser
     /// Every role has someone, filled in this order when there are too few people (decision 439). Whoever's role has nothing to do
     /// drops to other work on the day, so the job itself stays filled.
     /// </summary>
-    private static readonly string[] EveryRole = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Builder, Jobs.Digger, Jobs.Prospector, Jobs.Scout };
+    private static readonly string[] EveryRole = { Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter, Jobs.Builder, Jobs.Digger, Jobs.Hunter, Jobs.Prospector, Jobs.Scout };
+
+    /// <summary>A town smaller than this keeps no hunter.</summary>
+    public const int HunterTown = 6;
 
     /// <summary>Once every role is filled, further people go round these.</summary>
     private static readonly string[] Extra = { Jobs.Farmer, Jobs.Gatherer, Jobs.Farmer, Jobs.Gatherer, Jobs.Woodcutter };
@@ -157,8 +161,9 @@ public static class Adviser
     /// <summary>Main jobs the town would change, moving as few people as possible.</summary>
     public static List<JobChange> JobChanges(TownView v)
     {
+        var every = EveryRole.Where(j => j != Jobs.Hunter || v.People.Count >= HunterTown).ToArray();
         var want = Enumerable.Range(0, v.People.Count)
-            .Select(i => i < EveryRole.Length ? EveryRole[i] : Extra[(i - EveryRole.Length) % Extra.Length]).ToList();
+            .Select(i => i < every.Length ? every[i] : Extra[(i - every.Length) % Extra.Length]).ToList();
         var roles = want.Distinct().ToList();
         // People who can't change (pinned, or changed lately) hold their jobs first, so the rest fill what's left
         foreach (var p in v.People.Where(p => !CanChangeJob(p, v))) want.Remove(p.Job);

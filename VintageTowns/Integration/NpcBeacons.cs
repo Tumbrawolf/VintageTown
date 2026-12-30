@@ -34,6 +34,7 @@ public class NpcBeacons
             Jobs.Digger => ("brown", 130, 80, 40),
             Jobs.Prospector => ("red", 230, 50, 50),
             Jobs.Scout => ("blue", 60, 130, 220),
+            Jobs.Hunter => ("pink", 240, 110, 170),
             _ => ("white", 230, 230, 230),
         };
         return (name, ColorUtil.ColorFromRgba(r, g, b, 200));

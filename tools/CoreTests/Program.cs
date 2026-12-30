@@ -80,7 +80,7 @@ TownView Town(double foodDays, string[] jobs, int beds = 5, Season? season = nul
     return new TownView { People = jobs.Select((j, i) => Person("P" + i, j)).ToList(), Stores = l, Season = season ?? spring, UsableBeds = beds, StorageCount = 2, FieldPlots = plots, HasGatheringArea = true };
 }
 string[] five = { "farmer", "gatherer", "woodcutter", "farmer", "gatherer" };
-string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "prospector", "scout" };
+string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "hunter", "prospector", "scout" };
 string Top(TownView v) => Adviser.Needs(v).First().Code;
 Check("a healthy town thinks about growing", Top(Town(30, five)) == "growth");
 Check("2 days of food is an emergency", Adviser.Needs(Town(2, five)).First() is { Code: "food", Urgency: 1 });
@@ -102,7 +102,7 @@ Check("and when the old need is met", Adviser.Choose(new[] { N("food", 0.3) }, "
 
 Check("a town with every role filled keeps its jobs", Adviser.JobChanges(Town(30, roles)).Count == 0);
 Check("doubled jobs give up people to empty roles at once", Adviser.JobChanges(Town(30, five)).Select(c => c.Job).ToHashSet().SetEquals(new[] { "builder", "digger" }));
-Check("seven idle people take seven roles", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "" })).Select(c => c.Job).ToHashSet().SetEquals(roles));
+Check("eight idle people take eight roles", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "", "" })).Select(c => c.Job).ToHashSet().SetEquals(roles));
 var idle = Adviser.JobChanges(Town(30, new[] { "", "", "" }));
 Check("three idle people cover three jobs", idle.Select(c => c.Job).ToHashSet().SetEquals(new[] { "farmer", "gatherer", "woodcutter" }));
 var doubled = Adviser.JobChanges(Town(30, new[] { "farmer", "farmer", "farmer", "farmer" }));
@@ -970,6 +970,13 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     bool heldBack = !VintageTowns.Core.Building.BuildOrder.Wanted(roomy, false).Contains("hut");
     roomy.Npcs[0].HasBed = true; roomy.Npcs[0].Bed = new BlockCoord(42, 100, 42);
     Check("no new house while one stands empty, and one again once it is lived in", heldBack && VintageTowns.Core.Building.BuildOrder.Wanted(roomy, false).Contains("hut"));
+    Check("the hunter takes game, not young, dangers or livestock", Hunting.IsPrey("hare-european-adult-male") && Hunting.IsPrey("deer-chital-adult-female")
+        && !Hunting.IsPrey("deer-moose-adult-male") && !Hunting.IsPrey("wolf-eurasian-adult-male") && !Hunting.IsPrey("pig-wild-adult-male")
+        && !Hunting.IsPrey("elk-tamed-male") && Hunting.IsYoung("hare-european-baby-male") && !Hunting.IsYoung("hare-european-adult-male"));
+    Check("a pair of each kind is left", Hunting.LeavesAPair(new[] { "hare-a-adult-male", "hare-a-adult-female" })
+        && !Hunting.LeavesAPair(new[] { "hare-a-adult-male", "hare-a-adult-male" }) && !Hunting.LeavesAPair(System.Array.Empty<string>())
+        && Hunting.Sex("chicken-jungle-hen") == "female");
+    Check("a closer throw is likelier to hit", Hunting.HitChance(2) > Hunting.HitChance(6) && Hunting.HitChance(6) > Hunting.HitChance(10));
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
