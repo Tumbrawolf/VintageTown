@@ -83,7 +83,10 @@ public abstract class AiTaskTownBase : AiTaskBase
     private string? Building(NpcData npc)
     {
         // The builder of a staked site, unless the town is short of food (decision 409)
-        if (Membership() is not { } m || m.town.Rallying || Mod?.SiteWork?.IsBuilder(m.town, npc) != true) return null;
+        if (Membership() is not { } m || Mod?.SiteWork?.IsBuilder(m.town, npc) != true) return null;
+        // Short food holds building up, but a roof still goes on while there are two days in store (decisions 409 and 551)
+        if (m.town.Rallying && !Mod.Roofer(m.town, npc)) return null;
+        if (Mod.BuilderCuts(m.town, npc)) return Jobs.Gatherer;   // out of thatch: cut some
         // Trees on the site come down first, by whoever is building it, if there is an axe to do it with
         return Mod.SiteWork.TreesInTheWay(m.town).Count > 0 && HasToolFor(m.town, Jobs.Woodcutter) ? Jobs.Woodcutter : Jobs.Builder;
     }

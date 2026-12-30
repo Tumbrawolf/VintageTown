@@ -38,7 +38,17 @@ public static class Helping
     /// <summary>With this many days of food in store, the builder cuts grass for a waiting roof rather than gathering food (decision 551).</summary>
     public const double ThatchFoodDays = 2;
 
-    public static bool KeepThatching(double foodDays, bool roofWaitsOnGrass) => roofWaitsOnGrass && foodDays >= ThatchFoodDays;
+    public static bool KeepThatching(double foodDays, bool atRoof) => atRoof && foodDays >= ThatchFoodDays;
+
+    /// <summary>The most dry grass a builder goes on cutting for before getting back up to build.</summary>
+    public const int ThatchLoad = 64;
+
+    /// <summary>
+    /// Whether a builder is to go and cut grass rather than build: once there is not enough for the next pieces, and then until
+    /// there is a good load (or all the roof wants), so nobody walks to and fro for a handful.
+    /// </summary>
+    public static bool CutForRoof(bool cutting, int held, int wanted, int batch) =>
+        held < Math.Min(wanted, cutting ? ThatchLoad : batch);
 
     /// <summary>From this urgency the planner pulls extra people onto a project, up to half the town.</summary>
     public const double DragUrgency = 0.8;

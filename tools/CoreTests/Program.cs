@@ -1118,6 +1118,9 @@ Check("bridge: the way to a lot on this side does not", !RoadPlan.Way(bridged, n
 Check("roofing: the builder thatches while there is food enough", VintageTowns.Core.Planning.Helping.KeepThatching(2.3, true));
 Check("roofing: food comes first when it is short", !VintageTowns.Core.Planning.Helping.KeepThatching(1.9, true) && !VintageTowns.Core.Planning.Helping.KeepThatching(9, false));
 
+Check("roofing: out of makings the builder goes to cut, and cuts a load before coming back", VintageTowns.Core.Planning.Helping.CutForRoof(false, 10, 196, 16) && VintageTowns.Core.Planning.Helping.CutForRoof(true, 40, 196, 16) && !VintageTowns.Core.Planning.Helping.CutForRoof(true, 64, 196, 16) && !VintageTowns.Core.Planning.Helping.CutForRoof(false, 20, 196, 16));
+Check("roofing: the last few pieces need no more than they take", !VintageTowns.Core.Planning.Helping.CutForRoof(true, 8, 8, 16));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -283,26 +283,56 @@ public class VintageTownsModSystem : ModSystem
             Stalled(town, $"the {site.Building} has not moved for a day (floor {floor.Count}, walls {walls.Count}, doors {doors.Count}, roof {roof.Count}, beds {beds.Count} still to do)");
     }
 
-    /// <summary>Whether this is a builder who is to keep cutting grass for the roof, food day or not (decision 551).</summary>
-    public bool Roofer(Core.Data.TownData town, Core.Data.NpcData npc) =>
-        SiteWork?.IsBuilder(town, npc) == true && Core.Planning.Helping.KeepThatching(town.FoodDaysNow, SiteNeedsGrass(town));
+    /// <summary>Roof pieces and beds still to put up, once the floor, walls and doors are done; none before then.</summary>
+    public (int roof, int beds) SiteTop(Core.Data.TownData town)
+    {
+        if (sapi == null || town.Site == null || SiteWork == null || SiteWork.Remaining(town).cells.Count > 0) return default;
+        var (walls, doors, _, _) = SiteWork.Shell(town);
+        if (walls.Count > 0 || doors.Count > 0) return default;
+        var (roof, beds) = SiteWork.Top(town);
+        return (roof.Count, beds.Count);
+    }
+
+    /// <summary>Makings of roof and beds, counted in dry grass, in the town's stores and in <paramref name="bag"/>.</summary>
+    private int GrassHeld(Core.Data.TownData town, System.Collections.Generic.IEnumerable<Vintagestory.API.Common.ItemSlot>? bag = null)
+    {
+        static int Of(Vintagestory.API.Common.ItemSlot slot) => slot.Itemstack?.Collectible?.Code is { Domain: "game" } c
+            ? slot.StackSize * (c.Path is "drygrass" or "thatch" ? 1 : c.Path.StartsWith("hay-") ? 8 : c.Path.StartsWith("slantedroofing") ? 4 : 0) : 0;
+        int held = bag?.Sum(Of) ?? 0;
+        foreach (var at in town.Holdings)
+            if (Integration.TownStorage.Inventory(sapi!.World, at) is { } inv)
+                held += inv.Sum(Of);
+        return held;
+    }
 
     /// <summary>Whether a standing shell waits for more thatch or dry grass than the town has, for its roof or beds.</summary>
     public bool SiteNeedsGrass(Core.Data.TownData town)
     {
-        if (sapi == null || town.Site == null || SiteWork == null) return false;
-        if (SiteWork.Remaining(town).cells.Count > 0) return false;
-        var (walls, doors, _, _) = SiteWork.Shell(town);
-        if (walls.Count > 0 || doors.Count > 0) return false;
-        var (roof, beds) = SiteWork.Top(town);
-        int wanted = roof.Count * 4 + beds.Count * 24, held = 0;   // in dry grass or thatch: 4 a roof piece, 24 a hay bed
-        if (wanted == 0) return false;
-        foreach (var at in town.Holdings)
-            if (Integration.TownStorage.Inventory(sapi.World, at) is { } inv)
-                foreach (var slot in inv)
-                    if (slot.Itemstack?.Collectible?.Code is { Domain: "game" } c)
-                        held += slot.StackSize * (c.Path is "drygrass" or "thatch" ? 1 : c.Path.StartsWith("hay-") ? 8 : c.Path.StartsWith("slantedroofing") ? 4 : 0);
-        return held < wanted;
+        var (roof, beds) = SiteTop(town);
+        int wanted = roof * 4 + beds * 24;   // in dry grass or thatch: 4 a roof piece, 24 a hay bed
+        return wanted > 0 && GrassHeld(town) < wanted;
+    }
+
+    /// <summary>Whether this is a builder who finishes a roof though food is short of the building rule (decision 551).</summary>
+    public bool Roofer(Core.Data.TownData town, Core.Data.NpcData npc) =>
+        SiteWork?.IsBuilder(town, npc) == true && Core.Planning.Helping.KeepThatching(town.FoodDaysNow, SiteTop(town) != default);
+
+    private readonly System.Collections.Generic.Dictionary<string, long> cutting = new();
+
+    /// <summary>Whether a builder has nothing to make the next roof pieces or bed of, and is to go and cut it.</summary>
+    public bool BuilderCuts(Core.Data.TownData town, Core.Data.NpcData npc)
+    {
+        var (roof, beds) = SiteTop(town);
+        if (roof + beds == 0) { cutting.Remove(npc.Id); return false; }
+        var bag = (sapi!.World.GetEntityById(npc.EntityId) as Integration.Entities.EntityTownsperson)?.Carry;
+        int batch = roof > 0 ? 16 : 24, held = GrassHeld(town, bag);
+        long now = sapi.World.ElapsedMilliseconds;
+        // After ten minutes of it, what there is gets used
+        bool was = cutting.TryGetValue(npc.Id, out long since) && (now - since < 10 * 60_000 || held < batch);
+        bool cut = Core.Planning.Helping.CutForRoof(was, held, roof * 4 + beds * 24, batch);
+        if (!cut) cutting.Remove(npc.Id);
+        else if (!was) cutting[npc.Id] = now;
+        return cut;
     }
 
     /// <summary>Whether a floor, or walls there are no planks for, wait for more earth than the town has stored.</summary>
