@@ -1020,3 +1020,4 @@ Woodcutter, gatherer, farmer, builder, digger, and a hunter in towns of 6 or mor
 | 554 | Flax fibre is kept in storage, though nothing is made from it yet, so the flax rows build up a stock for later. |
 | 555 | A new town is given a granite quern, set down by its first chest, as it cannot make one before it has metal. Flour cannot be eaten, so grain is only ground when it is going to be baked. |
 | 556 | The cook makes porridge: grain, and a vegetable and fruit when there are enough, in a clay pot on the town's own fire (the game's firepit and pot, so what comes out is the game's meal), with at most a serving a head in store as it goes off in days. In towns under eight the first farmer cooks. A new town starts with two fired pots; after that a potter makes them. |
+| 557 | When the stores are full, a pot of porridge still goes in: the cook takes out a small stack of something that keeps and carries it until there is room. |

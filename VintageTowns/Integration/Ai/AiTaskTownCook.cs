@@ -18,7 +18,7 @@ public class AiTaskTownCook : AiTaskTownBase
 {
     public const string Code = "vintagetowns-cook";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Collect }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -59,7 +59,18 @@ public class AiTaskTownCook : AiTaskTownBase
         if (Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour)) return Why("asleep hours");
         pace = PaceOf(npc);
 
-        if (bag.Any(s => KitchenWork.IsMeal(s.Itemstack)) && Deliver(town, bag, s => KitchenWork.IsMeal(s.Itemstack), "taking the porridge to storage") is { } put) return put;
+        if (bag.Any(s => KitchenWork.IsMeal(s.Itemstack)))
+        {
+            if (Deliver(town, bag, s => KitchenWork.IsMeal(s.Itemstack), "taking the porridge to storage") is { } put) return put;
+            // Full stores: food goes in all the same, and something that keeps comes out (decision 557)
+            if (town.Storage.Where(c => TownStorage.Inventory(world, c)?.Any(s => Spare(s.Itemstack)) == true)
+                    .OrderBy(c => entity.Pos.SquareDistanceTo(c.X + 0.5, c.Y, c.Z + 0.5)).Cast<BlockCoord?>().FirstOrDefault() is { } full)
+            {
+                step = Step.Swap;
+                target = full;
+                return Doing($"making room for the porridge at {target}", true);
+            }
+        }
 
         switch (KitchenWork.Of(world, town.Firepit))
         {
@@ -125,6 +136,10 @@ public class AiTaskTownCook : AiTaskTownBase
         lookAfterMs = world.ElapsedMilliseconds + 60_000;
         return Idle(npc, "cannot fetch what the pot takes");
     }
+
+    /// <summary>Something that can wait in a bag while food takes its place.</summary>
+    private bool Spare(ItemStack? s) => s?.Collectible is { Tool: null } c && c.Code.Path is var path && !path.StartsWith("claypot-") && !path.StartsWith("seeds-")
+        && !path.StartsWith("grain-") && TownFood.Satiety(world, s, null) <= 0;
 
     private static void Add(Dictionary<string, int> into, string code, int n) => into[code] = into.GetValueOrDefault(code) + n;
 
@@ -223,6 +238,15 @@ public class AiTaskTownCook : AiTaskTownBase
                 break;
             case Step.Fetch:
                 if (making == null || TownCrafting.FetchInto(world, target, tp, making) == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                break;
+            case Step.Swap:
+                var pot = bag.FirstOrDefault(s => KitchenWork.IsMeal(s.Itemstack));
+                var out_ = TownStorage.Inventory(world, target)?.Where(s => Spare(s.Itemstack)).OrderBy(s => s.StackSize).FirstOrDefault();
+                if (pot == null || out_ == null) { retryAfterMs = world.ElapsedMilliseconds + 30_000; break; }
+                (out_.Itemstack, pot.Itemstack) = (pot.Itemstack, out_.Itemstack);
+                out_.MarkDirty();
+                pot.MarkDirty();
+                log.Notification("[VintageTowns] {0} put the porridge in a full store at {1}, taking out {2}", entity.GetName(), target, pot.Itemstack!.Collectible.Code.Path);
                 break;
             default:
                 int moved = TownStorage.DepositWhereItBelongs(world, town, target, bag, entity.Pos.XYZ);
