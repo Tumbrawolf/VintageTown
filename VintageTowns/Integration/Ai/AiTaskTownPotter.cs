@@ -18,7 +18,7 @@ public class AiTaskTownPotter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-potter";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Empty }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Empty, Level }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -65,6 +65,8 @@ public class AiTaskTownPotter : AiTaskTownBase
 
         foreach (var (at, state) in states)
             if (state == KilnWork.State.Done && bag.Any(s => s.Empty)) return GoToKiln(Step.Empty, at, "going to empty a kiln");
+        foreach (var (at, state) in states)
+            if (state == KilnWork.State.Uneven) return GoToKiln(Step.Level, at, "going to level the ground for a kiln");
         if (bag.Any(s => Fired(s.Itemstack)) && Deliver(town, bag, s => Fired(s.Itemstack)) is { } shelved) return shelved;
         if (world.Calendar.TotalHours >= lightAfterHours)
             foreach (var (at, state) in states)
@@ -90,13 +92,25 @@ public class AiTaskTownPotter : AiTaskTownBase
         {
             var free = states.Where(s => s.state == KilnWork.State.Ready).Select(s => (BlockCoord?)s.at).FirstOrDefault();
             // Looking for a spot reads a lot of ground: not again for a while when there was none
-            bool room = free != null || town.Kilns.Count < Pottery.Kilns && world.ElapsedMilliseconds >= siteAfterMs;
+            if (free == null && town.Kilns.Count < Pottery.Kilns && world.ElapsedMilliseconds >= siteAfterMs)
+            {
+                if (KilnWork.Site(world, town) is { } fresh)
+                {
+                    town.Kilns.Add(fresh);
+                    if (KilnWork.Of(ba, fresh) == KilnWork.State.Uneven) return GoToKiln(Step.Level, fresh, "going to level the ground for a kiln");
+                    free = fresh;
+                }
+                else
+                {
+                    waiting = "nowhere in the kiln yard will do for a pit kiln";
+                    siteAfterMs = world.ElapsedMilliseconds + 5 * 60_000;
+                }
+            }
+            bool room = free != null;
             if (room && TownCrafting.Ready(tp, load))
             {
-                if (free == null && KilnWork.Site(world, town) is { } fresh) { town.Kilns.Add(fresh); free = fresh; }
-                if (free is { } spot) { making = load; return GoToKiln(Step.Load, spot, "going to fill a kiln"); }
-                waiting = "nowhere in the kiln yard is safe for a pit kiln";
-                siteAfterMs = world.ElapsedMilliseconds + 5 * 60_000;
+                making = load;
+                return GoToKiln(Step.Load, free!.Value, "going to fill a kiln");
             }
             else if (room && Recipes.Missing(load, TownCrafting.Held(world, town, tp)).Count == 0)
             {
@@ -154,12 +168,14 @@ public class AiTaskTownPotter : AiTaskTownBase
     {
         kiln = at;
         step = what;
-        foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
-            if (Mod?.Walkers?.Standable(at.X + dx, at.Y + 1, at.Z + dz) == true)
-            {
-                target = new BlockCoord(at.X + dx, at.Y + 1, at.Z + dz);
-                return Doing($"{doing} at {at}", true);
-            }
+        // Ground still to be cut may stand higher than the kiln's rim
+        for (int up = 1; up <= 4; up++)
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1), (2, 0), (-2, 0), (0, 2), (0, -2) })
+                if (Mod?.Walkers?.Standable(at.X + dx, at.Y + up, at.Z + dz) == true)
+                {
+                    target = new BlockCoord(at.X + dx, at.Y + up, at.Z + dz);
+                    return Doing($"{doing} at {at}", true);
+                }
         retryAfterMs = world.ElapsedMilliseconds + 60_000;
         return Doing($"cannot get beside the kiln at {at}", false);
     }
@@ -177,7 +193,7 @@ public class AiTaskTownPotter : AiTaskTownBase
     {
         if (failed || entity is not EntityTownsperson { Carry: { } bag } tp || Membership()?.town is not { } town) return false;
         if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 6.25) return true;
-        if (step is Step.Make or Step.Load or Step.Light or Step.Empty)
+        if (step is Step.Make or Step.Load or Step.Light or Step.Empty or Step.Level)
         {
             if (!working)
             {
@@ -217,6 +233,9 @@ public class AiTaskTownPotter : AiTaskTownBase
                 int out_ = KilnWork.Empty(world, kiln, bag);
                 if (out_ == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 Doing($"took {out_} thing(s) from the kiln", false);
+                break;
+            case Step.Level:
+                if (!KilnWork.Level(world, kiln, bag, entity.Pos.XYZ)) retryAfterMs = world.ElapsedMilliseconds + 30_000;
                 break;
             case Step.Fetch:
                 if (making == null || TownCrafting.FetchInto(world, target, tp, making) == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;

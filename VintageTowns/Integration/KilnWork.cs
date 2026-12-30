@@ -21,7 +21,10 @@ public static class KilnWork
 {
     private const int Clear = 3;
 
-    public enum State { Unloaded, Ready, Unlit, Burning, Done, Lost }
+    public enum State { Unloaded, Uneven, Ready, Unlit, Burning, Done, Lost }
+
+    /// <summary>The most ground is cut down to make a kiln its flat place.</summary>
+    private const int MaxCut = 3;
 
     private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
 
@@ -33,7 +36,37 @@ public static class KilnWork
         if (block.Code?.Path == "pitkiln")
             return ba.GetBlockEntity(p) is BlockEntityPitKiln k ? k.Lit ? State.Burning : State.Unlit : State.Lost;
         if (ba.GetBlockEntity(p) is BlockEntityGroundStorage pots && !pots.Inventory.Empty) return State.Done;
+        if (NextCut(ba, c) != null) return State.Uneven;
         return Holds(ba, p) ? State.Ready : State.Lost;
+    }
+
+    /// <summary>
+    /// The next block to take away to level the ground round a kiln, highest first: soil and plants standing above its rim, in the
+    /// three by three it sits in. Null when it is level.
+    /// </summary>
+    public static BlockPos? NextCut(IBlockAccessor ba, BlockCoord c)
+    {
+        for (int y = c.Y + MaxCut + 1; y > c.Y; y--)
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    var p = new BlockPos(c.X + dx, y, c.Z + dz);
+                    var b = ba.GetBlock(p);
+                    if (b.Id != 0 && (FieldPlanner.IsDiggable(b) || b.Replaceable >= 5500) && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0) return p;
+                }
+        return null;
+    }
+
+    /// <summary>Takes one block off; what comes of it goes in the bag.</summary>
+    public static bool Level(IWorldAccessor world, BlockCoord c, IInventory bag, Vec3d at)
+    {
+        var ba = world.BlockAccessor;
+        if (NextCut(ba, c) is not { } p) return false;
+        var drops = ba.GetBlock(p).GetDrops(world, p, null) ?? Array.Empty<ItemStack>();
+        ba.SetBlock(0, p);
+        ba.TriggerNeighbourBlockUpdate(p);
+        foreach (var d in drops) TownStorage.GiveOrDrop(world, bag, d, at);
+        return true;
     }
 
     private static bool Burns(IWorldAccessor world, BlockPos p)
@@ -78,14 +111,28 @@ public static class KilnWork
                     orderby Math.Min(Math.Abs(x - (yard.X + 3)), Math.Abs(x - (yard.X + 7))) + Math.Abs(z - yard.MidZ)
                     select (x, z);
         var p = new BlockPos(0, 0, 0);
-        foreach (var (x, z) in spots)
+        // Flat ground first, then ground that can be cut level
+        foreach (var (spread, x, z) in from spread in new[] { 0, MaxCut } from s in spots select (spread, s.x, s.z))
         {
             if (town.Kilns.Any(k => Math.Abs(k.X - x) <= 3 && Math.Abs(k.Z - z) <= 3)) continue;
             p.Set(x, 0, z);
             if (ba.GetChunkAtBlockPos(p) == null) continue;
-            p.Y = ba.GetRainMapHeightAt(x, z);
-            var ground = ba.GetBlock(p);
-            if (!FieldPlanner.IsDiggable(ground) || ground is BlockFarmland || !Holds(ba, p)) continue;
+            // The kiln goes as deep as the lowest ground round it, so it has a wall on every side
+            int low = int.MaxValue, high = int.MinValue;
+            bool soil = true;
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                {
+                    int top = ba.GetRainMapHeightAt(x + i, z + j);
+                    low = Math.Min(low, top);
+                    high = Math.Max(high, top);
+                    var b = ba.GetBlock(new BlockPos(x + i, top, z + j));
+                    soil &= FieldPlanner.IsDiggable(b) && b is not BlockFarmland;
+                }
+            if (!soil || high - low > spread) continue;
+            p.Y = low;
+            if (!ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index] || !FieldPlanner.IsDiggable(ba.GetBlock(p))
+                || BlockFacing.HORIZONTALS.Any(f => !ba.GetBlock(p.AddCopy(f)).SideSolid[f.Opposite.Index])) continue;
             bool safe = true;
             for (int i = -Clear; i <= Clear && safe; i++)
                 for (int j = -Clear; j <= Clear && safe; j++)
