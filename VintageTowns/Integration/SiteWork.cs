@@ -41,7 +41,7 @@ public partial class SiteWork
     public void Invalidate(TownData town) { cache.Remove(town.Id); inTheWay.Remove(town.Id); shells.Remove(town.Id); tops.Remove(town.Id); }
 
     /// <summary>A trunk as it grew: never ground, and never built over or cleared away; it is felled first.</summary>
-    private static bool IsTrunk(Block b) => b.Code is { Domain: "game" } c
+    internal static bool IsTrunk(Block b) => b.Code is { Domain: "game" } c
         && (c.Path.StartsWith("log-grown") || c.Path.StartsWith("log-resin") || c.Path.StartsWith("logsection-grown"));
 
     /// <summary>The woodcutting side, for the trees that stand where a building is to go.</summary>

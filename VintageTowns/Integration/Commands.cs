@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Collections.Generic;
 using System.Text;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
@@ -64,6 +65,56 @@ public static class Commands
         var layout = VintageTowns.Core.Layout.LayoutPlanner.Plan(map, cx, cz);
         watch.Stop();
         return (layout, map, watch.ElapsedMilliseconds);
+    }
+
+    /// <summary>
+    /// A new town on the best ground near <paramref name="near"/> (decision 532): its layout planned there and its first people
+    /// standing in the square (decision 530).
+    /// </summary>
+    private static (TownData town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near)
+    {
+        var centre = new BlockCoord(near.X, near.Y, near.Z);
+        Core.Layout.TownLayout? layout = null;
+        Core.Layout.LandMap? map = null;
+        try
+        {
+            var wide = new Core.Layout.LandMap(near.X, near.Z, Core.Layout.TownSite.Reach + Core.Layout.TownSite.Around);
+            wide.Build(new GameLandSource(api.World.BlockAccessor));
+            var spot = Core.Layout.TownSite.Best(wide, near.X, near.Z) ?? (near.X, near.Z);
+            var planned = PlanAt(api, spot.x, spot.z);
+            if (planned.layout.Valid)
+            {
+                (layout, map) = (planned.layout, planned.map);
+                var square = layout.Square;
+                centre = new BlockCoord(square.MidX, layout.SquareLevel + 1, square.MidZ);
+            }
+        }
+        catch (System.Exception e) { api.Logger.Warning("[VintageTowns] Planning the layout of {0} failed: {1}", name, e.Message); }
+
+        var town = towns.CreateTown(name, centre, api.World.Calendar.TotalDays);
+        if (layout != null) town.Layout = layout.ToData(api.World.Calendar.TotalDays);
+        mod.Scanner?.Adopt(town);
+        town.FoundingOwed = true;
+
+        // The first people stand on open, dry ground by the middle of the square
+        var places = new System.Collections.Generic.List<Vec3d>();
+        if (map != null)
+            for (int r = 1; r <= 10 && places.Count < Core.Bootstrap.Founders; r++)
+                for (int dx = -r; dx <= r && places.Count < Core.Bootstrap.Founders; dx += 2)
+                    foreach (int dz in new[] { -r, r })
+                    {
+                        var col = map.At(centre.X + dx, centre.Z + dz);
+                        if (places.Count < Core.Bootstrap.Founders && col.Known && !col.Wet && (col.Cover & (Core.Layout.Cover.Tree | Core.Layout.Cover.Built)) == 0)
+                            places.Add(new Vec3d(centre.X + dx + 0.5, col.Height + 1, centre.Z + dz + 0.5));
+                    }
+        int founders = 0;
+        for (int i = 0; i < Core.Bootstrap.Founders && mod.Spawner != null; i++)
+            if (mod.Spawner.CreateAndSpawn(town, i < places.Count ? places[i] : near.ToVec3d().Add(0.5, 0, 0.5)).Item2 != null) founders++;
+
+        string note = layout == null ? " No ground near was fit to plan on, so it stands where you are."
+            : $" Planned on the best ground near you: square at {new BlockCoord(layout.Square.MidX, centre.Y, layout.Square.MidZ)}, {layout.Lots.Count} lots.";
+        note += founders == Core.Bootstrap.Founders ? $" {founders} people came with it." : $" Only {founders} of {Core.Bootstrap.Founders} people could be spawned; see the server log.";
+        return (town, note);
     }
 
     private static TextCommandResult PlanLayout(ICoreServerAPI api, VintageTownsModSystem mod, TextCommandCallingArgs args, TownData? save)
@@ -211,30 +262,10 @@ public static class Commands
                         {
                             return TextCommandResult.Error($"A town named '{name}' already exists.");
                         }
-                        var pos = args.Caller.Entity.Pos.AsBlockPos;
-                        var town = towns.CreateTown(name, new BlockCoord(pos.X, pos.Y, pos.Z),
-                            api.World.Calendar.TotalDays);
-                        mod.Scanner?.Adopt(town);
-                        town.FoundingOwed = true;
-                        string layoutNote = "";
-                        try
-                        {
-                            var (layout, _, _) = PlanAt(api, pos.X, pos.Z);
-                            if (layout.Valid)
-                            {
-                                town.Layout = layout.ToData(api.World.Calendar.TotalDays);
-                                layoutNote = $" Planned its layout: square at {layout.Square}, {layout.Lots.Count} lots.";
-                            }
-                        }
-                        catch (System.Exception e) { api.Logger.Warning("[VintageTowns] Planning the layout of {0} failed: {1}", town.Name, e.Message); }
-                        int founders = 0;
-                        for (int i = 0; i < Core.Bootstrap.Founders && mod.Spawner != null; i++)
-                            if (mod.Spawner.CreateAndSpawn(town, args.Caller.Entity.Pos.XYZ).Item2 != null) founders++;
-                        string people = founders == Core.Bootstrap.Founders ? $" {founders} people came with it."
-                            : $" Only {founders} of {Core.Bootstrap.Founders} people could be spawned; see the server log.";
+                        var (town, note) = Found(api, mod, towns, name, args.Caller.Entity.Pos.AsBlockPos);
                         return TextCommandResult.Success(
                             $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
-                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + layoutNote + people);
+                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + note);
                     })
                 .EndSubCommand()
 

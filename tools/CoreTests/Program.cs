@@ -1017,6 +1017,15 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     Check("with no flint a tool is made in stone", stoneAxes.Any(r => r.Id == "axe" && r.Output == "item:game:axe-granite" && r.Inputs.Any(i => i.Matches("game:stone-granite")) && !r.Inputs.Any(i => i.Matches("game:flint"))));
     Check("only tools are made in stone", !Bootstrap.InStone(VintageTowns.Core.Crafting.Recipes.Find("arrows")!).Any());
     Check("the square's patch is not a kind a player picks", StorageAreas.Kind(StorageAreas.Laid) == null && StorageAreas.Label(StorageAreas.Laid) != null);
+    var steep = VintageTowns.Core.Layout.RoadPlan.Profile(new double[] { 92, 90, 88, 86, 84 }, new bool[5], 100);
+    Check("a road leaving the square starts at its height and falls a block a step", steep[0] == 99 && steep[1] == 98 && steep[4] == 95);
+    var rough = new TestLand();
+    for (int x = -130; x <= 130; x++) for (int z = -130; z <= 130; z++) rough.Set(x, z, x < 20 ? 100 + Math.Abs(x * 7 + z * 3) % 9 : 100);
+    var roughMap = new LandMap(0, 0, VintageTowns.Core.Layout.TownSite.Reach + VintageTowns.Core.Layout.TownSite.Around); roughMap.Build(rough);
+    var chosenSite = VintageTowns.Core.Layout.TownSite.Best(roughMap, 0, 0);
+    Check("a new town goes to the flat ground nearby", chosenSite is { } cs && cs.x >= 40);
+    var nothing = new LandMap(0, 0, 128); nothing.Build(new TestLand());
+    Check("with no land loaded no site is picked", VintageTowns.Core.Layout.TownSite.Best(nothing, 0, 0) == null);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

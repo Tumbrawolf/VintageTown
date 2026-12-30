@@ -143,7 +143,12 @@ public class VintageTownsModSystem : ModSystem
             Stakes = new Stakes(api);
             SiteWork = new SiteWork(api, Reservations);
             SiteWork.Trees = Trees;
-            if (Trees != null) Trees.InTheWay = SiteWork.TreesInTheWay;
+            if (Trees != null)
+            {
+                if (Roads != null) Roads.Trees = Trees;
+                // What stands where a building goes comes first, then what stands on the roads
+                Trees.InTheWay = t => SiteWork.TreesInTheWay(t) is { Count: > 0 } site ? site : Roads?.TreesInTheWay(t) ?? new();
+            }
             api.Event.RegisterGameTickListener(_ => Highlighter.Tick(), 1000);
             api.Event.RegisterGameTickListener(_ => Beacons.Tick(), 500);
 

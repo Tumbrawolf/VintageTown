@@ -86,17 +86,58 @@ public class RoadWork
 
     public static string KeyOf(BlockPos p) => $"road:{p.X},{p.Y},{p.Z}";
 
+    /// <summary>The woodcutting side, for the trees that stand where a road is to go.</summary>
+    public TreeFinder? Trees { get; set; }
+    private readonly Dictionary<string, (long atMs, List<BlockPos> bases)> roadTrees = new();
+
+    /// <summary>Grown trees standing on the planned paving, by the foot of the trunk: the woodcutters fell these first (decision 531).</summary>
+    public List<BlockPos> TreesInTheWay(TownData town)
+    {
+        if (town.Layout is not { Valid: true } data || Trees == null) return new();
+        long now = api.World.ElapsedMilliseconds;
+        if (!roadTrees.TryGetValue(town.Id, out var c) || now - c.atMs > 60_000)
+        {
+            var ba = api.World.BlockAccessor;
+            var found = new List<BlockPos>();
+            foreach (var (x, z) in RoadPlan.Cells(TownLayout.FromData(data)))
+            {
+                var p = new BlockPos(x, 1, z);
+                if (ba.GetChunkAtBlockPos(p) == null) continue;
+                int top = ba.GetTerrainMapheightAt(p) + 1;
+                for (p.Y = top; p.Y > 1 && p.Y > top - 30; p.Y--)
+                {
+                    var b = ba.GetBlock(p);
+                    if (SiteWork.IsTrunk(b) && RoadGround(ba.GetBlock(p.DownCopy())))
+                    {
+                        if (Trees.GetTree(town, p, false, out _) != null) found.Add(p.Copy());
+                        break;
+                    }
+                    if (RoadGround(b)) break;   // bare ground: no tree here
+                }
+            }
+            roadTrees[town.Id] = c = (now, found);
+        }
+        var ground = api.World.BlockAccessor;
+        return c.bases.Where(b => SiteWork.IsTrunk(ground.GetBlock(b)) && !Trees.Shunned(b) && !Trees.OutOfReach(b)).ToList();
+    }
+
     public void Invalidate(TownData town) => cache.Remove(town.Id);
 
     internal static bool Paveable(Block b) =>
         b.Code?.Domain == "game" && (b.Code.Path.StartsWith("soil-") || b.Code.Path.StartsWith("forestfloor-") || b.Code.Path.StartsWith("sand-") || b.Code.Path.StartsWith("peat"));
+
+    /// <summary>Ground a road is cut through and laid on: what a shovel takes, and on a slope gravel and bare rock too (decision 531).</summary>
+    private static bool RoadGround(Block b) => Paveable(b) || b.Code?.Domain == "game" && (b.Code.Path.StartsWith("rock-") || b.Code.Path.StartsWith("gravel-"));
+
+    /// <summary>Paving the town has laid itself, as against gravel and stone that was always there.</summary>
+    private static bool TownLaid(Block b) => b.Code is { Domain: "game" } c && (c.Path.StartsWith("packeddirt") || c.Path.StartsWith("stonepath-"));
 
     /// <summary>Whether the cell can be paved now: ground that takes a road, with nothing but plants over it and no water.</summary>
     public bool CanPave(BlockPos surface)
     {
         var ba = api.World.BlockAccessor;
         if (ba.GetChunkAtBlockPos(surface) == null) return false;
-        if (!Paveable(ba.GetBlock(surface))) return false;
+        if (!RoadGround(ba.GetBlock(surface))) return false;
         if (ba.GetBlock(surface, BlockLayersAccess.Fluid).Id != 0 || ba.GetBlock(surface.UpCopy(), BlockLayersAccess.Fluid).Id != 0) return false;
         var p = surface.UpCopy();
         for (int i = 0; i < ClearHeight; i++, p.Y++)
@@ -126,7 +167,9 @@ public class RoadWork
             var toStone = new List<BlockPos>();
             var walls = new List<(BlockPos cell, int height)>();
             var rungs = new List<(BlockPos foot, int top, int side)>();
-            foreach (var arm in RoadPlan.Rows(TownLayout.FromData(data)).GroupBy(r => r.Arm))
+            var planned = TownLayout.FromData(data);
+            var given = new Dictionary<(int, int), int>();   // the height each road cell so far is to have
+            foreach (var arm in RoadPlan.Rows(planned).GroupBy(r => r.Arm))
             {
                 var rows = arm.ToList();
                 // Each row's ground, and whether it is all paved already; then the height the road runs at along the arm
@@ -142,18 +185,28 @@ public class RoadWork
                         line.Add(ba.GetChunkAtBlockPos(probe) == null ? null : new BlockPos(x, PitWork.Top(ba, new BlockPos(x, ba.GetTerrainMapheightAt(probe), z)), z));
                     }
                     var known = line.Where(p => p != null).ToList();
-                    grounds.Add(known.Count == 0 ? (grounds.Count > 0 ? grounds[^1] : 0) : known.Average(p => p!.Y));
-                    paved.Add(known.Count > 0 && known.All(p => ids.IsBlockIn("roadBlocks", ba.GetBlock(p!))));
+                    var laid = known.Where(p => TownLaid(ba.GetBlock(p!))).ToList();
+                    grounds.Add(laid.Count > 0 ? laid.Average(p => p!.Y) : known.Count == 0 ? (grounds.Count > 0 ? grounds[^1] : 0) : known.Average(p => p!.Y));
+                    paved.Add(laid.Count > 0);
                     surfaces.Add(line);
                 }
-                var height = RoadPlan.Profile(grounds, paved);
+                // Where the arm leaves from: the square, or a road already worked out
+                int? start = null;
+                foreach (var (x, z) in rows[0].Cells)
+                    foreach (var (nx, nz) in new[] { (x + 1, z), (x - 1, z), (x, z + 1), (x, z - 1) })
+                        if (given.TryGetValue((nx, nz), out int beside)) start = beside;
+                        else if (start == null && planned.Square.Contains(nx, nz)) start = planned.SquareLevel;
+                var height = RoadPlan.Profile(grounds, paved, start);
+                for (int r = 0; r < rows.Count; r++)
+                    foreach (var cell in rows[r].Cells) given[cell] = height[r];
                 for (int r = 0; r < rows.Count; r++)
                     for (int ci = 0; ci < rows[r].Cells.Count; ci++)
                     {
                         var surface = surfaces[r][ci];
                         if (surface == null || !seen.Add((surface.X, surface.Z))) continue;   // not loaded: not counted either way
                         total++;
-                        if (ids.IsBlockIn("roadBlocks", ba.GetBlock(surface)))
+                        var there = ba.GetBlock(surface);
+                        if (ids.IsBlockIn("roadBlocks", there) && (TownLaid(there) || surface.Y == height[r] || !RoadGround(there)))
                         {
                             if (!Cluttered(surface)) { tidy.Remove(KeyOf(surface)); continue; }
                             cells.Add(surface); targets[KeyOf(surface)] = surface.Y; tidy.Add(KeyOf(surface));
@@ -400,13 +453,18 @@ public class RoadWork
         var ba = api.World.BlockAccessor;
         int delta = target - surface.Y;
         if (System.Math.Abs(delta) > most) return null;
-        if (delta >= 0) return CanPave(surface) ? System.Math.Max(1, delta) : null;
+        if (delta >= 0)
+        {
+            var above = surface.Copy();
+            for (above.Y++; above.Y <= target; above.Y++) if (!Clearable(ba.GetBlock(above))) return null;   // nothing is filled over
+            return CanPave(surface) ? System.Math.Max(1, delta) : null;
+        }
         // A cut: every block from the surface down to the road's height must be soil that a shovel takes
         var p = surface.Copy();
         for (int y = surface.Y; y >= target; y--)
         {
             p.Y = y;
-            if (!Paveable(ba.GetBlock(p)) || ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0) return null;
+            if (!RoadGround(ba.GetBlock(p)) || ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0) return null;
         }
         return CanPave(surface) ? 1 : null;
     }
@@ -568,6 +626,7 @@ public class RoadWork
         if (!PaveColumn(town, surface, earth, dug, dropsOf)) return false;
         if (stake != null) Restake(town, stake, wall ? System.Math.Max(top, surface.Y) : top);
         Lift(surface, System.Math.Max(top, surface.Y));
+        if (top < surface.Y - 2) Lower(surface, top);
         return true;
     }
 
@@ -577,6 +636,14 @@ public class RoadWork
         foreach (var e in api.World.GetEntitiesAround(surface.ToVec3d().Add(0.5, 1, 0.5), 1.5f, 3, x => x is Entities.EntityTownsperson { Alive: true }))
             if ((int)System.Math.Floor(e.Pos.X) == surface.X && (int)System.Math.Floor(e.Pos.Z) == surface.Z && e.Pos.Y < top + 0.9 && e.Pos.Y > surface.Y - 0.5
                 && api.World.BlockAccessor.GetBlock(new BlockPos(surface.X, top, surface.Z)).SideSolid[BlockFacing.UP.Index])
+                e.TeleportToDouble(e.Pos.X, top + 1, e.Pos.Z);
+    }
+
+    /// <summary>Stands anyone who was on a column that has been cut deep on its new top, so nobody is hurt falling.</summary>
+    private void Lower(BlockPos surface, int top)
+    {
+        foreach (var e in api.World.GetEntitiesAround(surface.ToVec3d().Add(0.5, 1, 0.5), 1.5f, 3, x => x is Entities.EntityTownsperson { Alive: true }))
+            if ((int)System.Math.Floor(e.Pos.X) == surface.X && (int)System.Math.Floor(e.Pos.Z) == surface.Z && e.Pos.Y > top + 1.5)
                 e.TeleportToDouble(e.Pos.X, top + 1, e.Pos.Z);
     }
 

@@ -82,11 +82,11 @@ public static class LayoutPlanner
     private static List<Arm> PlaceRoad(LandMap map, TownLayout layout)
     {
         var sq = layout.Square;
-        var armsX = ArmsFor(map, sq, true);
-        var armsZ = ArmsFor(map, sq, false);
+        var armsX = ArmsFor(map, sq, true, layout.SquareLevel);
+        var armsZ = ArmsFor(map, sq, false, layout.SquareLevel);
         int lenX = armsX.Sum(a => a.Length), lenZ = armsZ.Sum(a => a.Length);
-        // Straight east to west unless the land stops it (decision 296)
-        bool alongX = lenX >= lenZ;
+        // Straight east to west unless the land stops it, or the other way takes less earth (decision 296)
+        bool alongX = lenX > lenZ || lenX == lenZ && armsX.Sum(a => a.Work) <= armsZ.Sum(a => a.Work);
         layout.RoadAlongX = alongX;
         foreach (var arm in alongX ? armsX : armsZ) { layout.RoadArms.Add(arm.Rect); layout.ArmLow.Add(arm.Low); layout.ArmHigh.Add(arm.High); }
         var chosen = alongX ? armsX : armsZ;
@@ -97,17 +97,17 @@ public static class LayoutPlanner
         return chosen;
     }
 
-    private record Arm(Rect Rect, bool AlongX, int Sign, int Length, int Across, int Start, int Low, int High);
+    private record Arm(Rect Rect, bool AlongX, int Sign, int Length, int Across, int Start, int Low, int High, int Work);
 
     /// <summary>The two arms (before and after the square) along an axis, each as far as a straight 7-wide road goes.</summary>
-    private static List<Arm> ArmsFor(LandMap map, Rect sq, bool alongX)
+    private static List<Arm> ArmsFor(LandMap map, Rect sq, bool alongX, int level)
     {
         int across = alongX ? sq.MidZ : sq.MidX;
         var arms = new List<Arm>();
         foreach (int sign in new[] { 1, -1 })
         {
             int edge = alongX ? (sign > 0 ? sq.MaxX : sq.X) : (sign > 0 ? sq.MaxZ : sq.Z);
-            if (Walk(map, alongX, across, edge, sign, MaxArm, MinArm, null) is { } arm) arms.Add(arm);
+            if (Walk(map, alongX, across, edge, sign, MaxArm, MinArm, null, level) is { } arm) arms.Add(arm);
         }
         return arms;
     }
@@ -143,7 +143,7 @@ public static class LayoutPlanner
         {
             bool x = !alongX;
             int across = x ? sq.MidZ : sq.MidX, edge = x ? (sign > 0 ? sq.MaxX : sq.X) : (sign > 0 ? sq.MaxZ : sq.Z);
-            Add(Walk(map, x, across, edge, sign, MaxArm, MinStreet, blocked));
+            Add(Walk(map, x, across, edge, sign, MaxArm, MinStreet, blocked, layout.SquareLevel));
         }
         // And the forks: from just past the paving, the furthest out that has room
         foreach (var main in mains)
@@ -154,21 +154,37 @@ public static class LayoutPlanner
             int near = outward ? lo : hi, far = outward ? hi : lo, step = outward ? 1 : -1;
             foreach (int side in new[] { -1, 1 })
                 for (int at = far - step * (RoadWidth / 2); Math.Abs(at - near) >= RoadWidth; at -= step * 2)
-                    if (Add(Walk(map, !alongX, at, road + side, side, MaxStreet, MinStreet, blocked))) break;
+                    {
+                    // The street leaves at the height the main road has there, so the two meet
+                    int level = layout.SquareLevel;
+                    for (int a = near; a != at + step; a += step) level = Grade(map, alongX, road, a, level);
+                    if (Add(Walk(map, !alongX, at, road + side, side, MaxStreet, MinStreet, blocked, level))) break;
+                }
         }
         PlaceLots(map, layout, streets, mains.Count, MaxStreetLots, keepOff);
         return streets.Count;
     }
 
-    /// <summary>A straight 7-wide strip from an edge, as far as the ground and what is in the way allow; null when too short.</summary>
-    private static Arm? Walk(LandMap map, bool alongX, int across, int edge, int sign, int max, int min, IReadOnlyList<Rect>? keepOff)
+    /// <summary>The road's height at one row: that of the paved strip's ground, but no more than a block from the row before.</summary>
+    private static int Grade(LandMap map, bool alongX, int across, int along, int before)
+    {
+        int sum = 0, n = 0;
+        for (int a = across - RoadPlan.PavedWidth / 2; a <= across + RoadPlan.PavedWidth / 2; a++, n++)
+            sum += alongX ? map.SurfaceHeight(along, a) : map.SurfaceHeight(a, along);
+        return Math.Clamp((int)Math.Round(sum / (double)n), before - 1, before + 1);
+    }
+
+    /// <summary>
+    /// A straight 7-wide strip from an edge, as far as what is in the way allows; null when too short. Steep ground does not stop
+    /// it: the paving is cut and filled to a slope of a block a step, up to what can be levelled (decision 531).
+    /// </summary>
+    private static Arm? Walk(LandMap map, bool alongX, int across, int edge, int sign, int max, int min, IReadOnlyList<Rect>? keepOff, int start)
     {
         int half = RoadWidth / 2;
-        int len = 0, lastHeight = int.MinValue, cLo = int.MaxValue, cHi = int.MinValue;
+        int len = 0, grade = start, work = 0, cLo = int.MaxValue, cHi = int.MinValue;
         for (int i = 1; i <= max; i++)
         {
             int along = edge + sign * i;
-            int lo = int.MaxValue, hi = int.MinValue;
             bool blocked = false;
             for (int a = across - half; a <= across + half && !blocked; a++)
             {
@@ -177,21 +193,27 @@ public static class LayoutPlanner
                 var col = map.At(ax, az);
                 if (!col.Known || (col.Wet && !map.Fillable(ax, az)) || (col.Cover & (Cover.Built | Cover.Ruin)) != 0
                     || keepOff?.Any(k => k.Contains(ax, az)) == true) { blocked = true; break; }
-                int surface = map.SurfaceHeight(ax, az);
-                lo = Math.Min(lo, surface); hi = Math.Max(hi, surface);
             }
-            if (blocked || hi - lo > 2) break;
-            int centre = alongX ? map.SurfaceHeight(along, across) : map.SurfaceHeight(across, along);
-            if (lastHeight != int.MinValue && Math.Abs(centre - lastHeight) > 1) break;
-            lastHeight = centre;
-            cLo = Math.Min(cLo, centre); cHi = Math.Max(cHi, centre);
+            if (blocked) break;
+            int next = Grade(map, alongX, across, along, grade), move = 0;
+            bool cliff = false;
+            for (int a = across - RoadPlan.PavedWidth / 2; a <= across + RoadPlan.PavedWidth / 2; a++)
+            {
+                int off = Math.Abs((alongX ? map.SurfaceHeight(along, a) : map.SurfaceHeight(a, along)) - next);
+                cliff |= off > RoadPlan.MaxLevelling;
+                move += off;
+            }
+            if (cliff) break;
+            grade = next;
+            work += move;
+            cLo = Math.Min(cLo, grade); cHi = Math.Max(cHi, grade);
             len = i;
         }
         if (len < min) return null;
         int near = edge + sign, far = edge + sign * len;
         int lowAlong = Math.Min(near, far);
         var rect = alongX ? new Rect(lowAlong, across - half, len, RoadWidth) : new Rect(across - half, lowAlong, RoadWidth, len);
-        return new Arm(rect, alongX, sign, len, across, edge, cLo, cHi);
+        return new Arm(rect, alongX, sign, len, across, edge, cLo, cHi, work);
     }
 
     // ---- the civic site ----
