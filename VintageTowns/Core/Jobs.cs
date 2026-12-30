@@ -15,6 +15,8 @@ public static class Jobs
     /// <summary>Makes jugs and storage vessels from clay (decision 515); one in towns of nine or more.</summary>
     public const string Potter = "potter";
     public const string Digger = "digger";
+    /// <summary>Makes the town's tools, baskets, chests and building parts (decision 576); one in towns of seven or more.</summary>
+    public const string Crafter = "crafter";
     /// <summary>Cooks the town's grain (decision 556); one in towns of eight or more, and before that the farmer does it.</summary>
     public const string Cook = "cook";
     /// <summary>
@@ -29,7 +31,7 @@ public static class Jobs
     public static bool Explores(string job) => job == Scout || job == Prospector;
 
     /// <summary>Jobs that can be assigned right now.</summary>
-    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Cook, Hunter, Potter, Digger, Builder, Scout, Prospector };
+    public static readonly string[] Available = { Woodcutter, Farmer, Gatherer, Cook, Hunter, Crafter, Potter, Digger, Builder, Scout, Prospector };
 
     public static string? Parse(string text)
     {

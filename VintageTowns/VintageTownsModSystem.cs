@@ -299,7 +299,7 @@ public class VintageTownsModSystem : ModSystem
     private int GrassHeld(Core.Data.TownData town, System.Collections.Generic.IEnumerable<Vintagestory.API.Common.ItemSlot>? bag = null)
     {
         static int Of(Vintagestory.API.Common.ItemSlot slot) => slot.Itemstack?.Collectible?.Code is { Domain: "game" } c
-            ? slot.StackSize * (c.Path is "drygrass" or "thatch" ? 1 : c.Path.StartsWith("hay-") ? 8 : c.Path.StartsWith("slantedroofing") ? 4 : 0) : 0;
+            ? slot.StackSize * (c.Path is "drygrass" or "thatch" ? 1 : c.Path.StartsWith("hay-") ? 8 : c.Path.StartsWith("slantedroofing") ? 4 : c.Path.StartsWith("bed-hay-") ? 24 : 0) : 0;
         int held = bag?.Sum(Of) ?? 0;
         foreach (var at in town.Holdings)
             if (Integration.TownStorage.Inventory(sapi!.World, at) is { } inv)

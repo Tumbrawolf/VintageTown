@@ -80,7 +80,7 @@ TownView Town(double foodDays, string[] jobs, int beds = 5, Season? season = nul
     return new TownView { People = jobs.Select((j, i) => Person("P" + i, j)).ToList(), Stores = l, Season = season ?? spring, UsableBeds = beds, StorageCount = 2, FieldPlots = plots, HasGatheringArea = true };
 }
 string[] five = { "farmer", "gatherer", "woodcutter", "farmer", "gatherer" };
-string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "cook", "hunter", "prospector" };
+string[] roles = { "farmer", "gatherer", "woodcutter", "builder", "digger", "cook", "hunter", "crafter" };
 string Top(TownView v) => Adviser.Needs(v).First().Code;
 Check("a healthy town thinks about growing", Top(Town(30, five)) == "growth");
 Check("2 days of food is an emergency", Adviser.Needs(Town(2, five)).First() is { Code: "food", Urgency: 1 });
@@ -1091,6 +1091,13 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     Check("all rocks count together as stone", Stockpile.Over(store, "stone-chert") == 16 && Stockpile.Full(store, "stone-granite"));
     Check("there is still room for logs", !Stockpile.Full(store, "log-placed-pine-ud"));
     Check("seed and food have no limit", !Stockpile.Full(store, "seeds-rye") && !Stockpile.Full(store, "grain-rye"));
+}
+{
+    var made = new Dictionary<string, int> { ["door-crude"] = 1, ["slantedroofing-thatch-east-free"] = 9, ["plank-oak"] = 8, ["rammed-light-plain"] = 1 };
+    var parts = PartOrders.For(2, 30, 6, 4, 20, made);
+    Check("a crafter makes what the building still lacks, in batches", parts["door"] == 1 && parts["roof"] == 6 && parts["ridge"] == 2 && parts["bed"] == 4 && parts["rammed"] == 3);
+    Check("nothing is ordered for a finished building", PartOrders.For(0, 0, 0, 0, 0, made).Values.All(n => n == 0));
+    Check("crafter is a job a player can give", Jobs.Parse("Crafter") == Jobs.Crafter);
 }
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);

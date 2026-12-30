@@ -7,6 +7,7 @@ using Vintagestory.API.MathTools;
 using VintageTowns.Core;
 using VintageTowns.Core.Crafting;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Planning;
 using VintageTowns.Integration.Crafting;
 using VintageTowns.Integration.Entities;
 
@@ -71,7 +72,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var m = Membership();
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
-        if (JobToday(npc) != Jobs.Gatherer) return Why("not a gatherer");
+        string today = JobToday(npc);
+        if (today != Jobs.Gatherer && today != Jobs.Crafter) return Why("not a gatherer or crafter");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
         pace = PaceOf(npc);
 
@@ -109,14 +111,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 return Doing($"carrying goods to the storage area at {target}", true);
             }
         }
+        // A crafter does the making and the chests; with one at work, gatherers leave that to them (decision 576)
+        bool crafter = today == Jobs.Crafter;
+        bool leaveCrafting = !crafter && CrafterAbout(town);
         bool full = tp.Carry.All(s => !s.Empty);
         string reason = "bag is full";
-        bool foodFirst = mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
+        bool foodFirst = !crafter && mod.Cover?.Override(npc.Id) == null && npc.DutyNeed == "food" && npc.DutyDay == (int)world.Calendar.TotalDays;   // food is today's need: gather food, nothing else
         // What a town can't do without, a first tool of a kind or room for its food, is one gatherer's errand whatever the day's work
         // (decisions 535 and 538). Keeping at it gathers all a thing is made of into one bag.
         bool noTool = Essential.Any(k => ToolsOf(town, k) == 0);
         bool chestDue = ChestMaker.StoreShort(world, town) && (town.FoodDaysNow >= 1 || ChestMaker.NoRoom(world, town));
-        bool errand = (noTool || chestDue) && !tp.Carry.All(s => !s.Empty)
+        bool errand = !leaveCrafting && (noTool || chestDue) && !tp.Carry.All(s => !s.Empty)
             && mod.Reservations.TryReserve($"errand:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000);
         // A builder with a roof waiting keeps thatching while there is food enough in store (decision 551)
         bool builds = mod.SiteWork?.IsBuilder(town, npc) == true, roofer = mod.Roofer(town, npc);
@@ -141,15 +146,27 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (food == null) foodFirst = false;
         }
         // One gatherer at a time goes for the reeds a chest wants before other work, or hauling and crafting crowd them out
-        bool reeds = ChestMaker.NeedsReeds(world, town, tp) && mod.Gathering.ReedsKnown(town);
+        bool reeds = !leaveCrafting && ChestMaker.NeedsReeds(world, town, tp) && mod.Gathering.ReedsKnown(town);
         bool reedRun = reeds && mod.Reservations.TryReserve($"reeds:{town.Id}", npc.Id, world.ElapsedMilliseconds, 90_000);
         // A roof or beds waiting on grass: the idle builder and one gatherer keep at cutting it, food apart (decision 546)
-        bool thatching = !errand && !foodFirst && mod.SiteNeedsGrass(town)
+        bool thatching = !crafter && !errand && !foodFirst && mod.SiteNeedsGrass(town)
             && (builds || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000));
         bool other = !foodFirst && !reedRun && !thatching;
-        if (other && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
-        if (other && PlanChest(town, tp, from) is { } placing) return placing;
-        if (other && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
+        if (other && !crafter && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
+        if (other && !leaveCrafting && PlanChest(town, tp, from) is { } placing) return placing;
+        if (other && !leaveCrafting && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
+        // With nothing to make, a crafter puts away what it has and lends a hand elsewhere; only an errand sends it gathering
+        if (crafter && !errand && !reedRun)
+        {
+            var made = tp.Carry.FirstOrDefault(s => !s.Empty);
+            if (made != null && TownStorage.FindNearestWithRoomFor(world, town, from, made) is { } shelf)
+            {
+                step = Step.Deliver;
+                target = shelf;
+                return Doing($"bringing what it made to storage at {target}", true);
+            }
+            return Doing(NoWork("nothing to make", Jobs.Crafter), false);
+        }
         if (!foodFirst && PlanPlanting(town, npc, tp, from) is { } planting) return planting;
         bool sticksLacking = false, flintLacking = false;
         // On an errand, what it still lacks comes first: sticks for a tool, and sticks and grass where there are no reeds for a chest
@@ -304,6 +321,9 @@ public class AiTaskTownGatherer : AiTaskTownBase
         ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsKnown(town) == false);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
+        // The building's parts are made ahead only while there is a crafter; without one the builder makes them as before
+        if (npc.Job == Jobs.Crafter || CrafterAbout(town)) SiteParts.EnsureOrders(world, town, Mod?.SiteWork, orders);
+        else SiteParts.Clear(town, orders);
         Recipe? wanted = onErrand ? MissingTool(town, tp) : null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
@@ -338,6 +358,15 @@ public class AiTaskTownGatherer : AiTaskTownBase
         step = Step.FetchInputs;
         target = fetch.Value;
         return Doing($"fetching what it needs for {doable.Name} from storage at {target}", true);
+    }
+
+    /// <summary>Whether someone is at the crafting today.</summary>
+    private bool CrafterAbout(TownData town)
+    {
+        int day = (int)world.Calendar.TotalDays;
+        return town.Npcs.Any(n => !n.Away && Helping.JobToday(n, day) == Jobs.Crafter && Mod?.Cover?.Override(n.Id) == null
+            && Mod?.SiteWork?.IsBuilder(town, n) != true && !(Mod?.Config.PlannerAssignsJobs == true && Morale.IsOff(n, day, town.Rallying))
+            && ((Vintagestory.API.Server.IServerWorldAccessor)world).LoadedEntities.TryGetValue(n.EntityId, out var e) && e.Alive);
     }
 
     private bool onErrand;

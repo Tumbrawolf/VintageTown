@@ -64,7 +64,7 @@ public static class Helping
         "shelter" => new[] { Jobs.Woodcutter },
         "storage" => new[] { Jobs.Woodcutter },
         "growth" => new[] { Jobs.Farmer },
-        _ when need.StartsWith("tool:") => new[] { Jobs.Gatherer },
+        _ when need.StartsWith("tool:") => new[] { Jobs.Crafter, Jobs.Gatherer },
         _ => Array.Empty<string>(),
     };
 

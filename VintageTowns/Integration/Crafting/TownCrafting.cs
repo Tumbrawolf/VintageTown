@@ -12,6 +12,8 @@ public class CraftOrder
 {
     public string RecipeId = "";
     public int Remaining;
+    /// <summary>Made for the building site, and kept to what it still lacks.</summary>
+    public bool Site;
 }
 
 /// <summary>What the town has been told to make, kept in memory (after a restart, orders are given again).</summary>
@@ -26,6 +28,21 @@ public class CraftOrders
         if (!byTown.TryGetValue(town.Id, out var list)) byTown[town.Id] = list = new List<CraftOrder>();
         var existing = list.FirstOrDefault(o => o.RecipeId == recipeId);
         if (existing != null) existing.Remaining += count; else list.Add(new CraftOrder { RecipeId = recipeId, Remaining = count });
+    }
+
+    /// <summary>Sets how much the building site still wants of something; an order given some other way is left as it is.</summary>
+    public void Want(TownData town, string recipeId, int count)
+    {
+        var order = For(town).FirstOrDefault(o => o.RecipeId == recipeId);
+        if (order is { Site: false }) return;
+        if (order == null)
+        {
+            if (count <= 0) return;
+            Add(town, recipeId, count);
+            For(town).First(o => o.RecipeId == recipeId).Site = true;
+        }
+        else if (count <= 0) Remove(town, recipeId);
+        else order.Remaining = count;
     }
 
     // Who is on each order, and until when: an order for one thing is made by one person (decision 476)
