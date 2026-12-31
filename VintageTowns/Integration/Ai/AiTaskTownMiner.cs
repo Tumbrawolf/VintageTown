@@ -370,7 +370,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         vein?.Taken.Add(at.Block);
         foreach (var drop in drops)
         {
-            if (!at.Ore && !keepAll && Stockpile.Full(held, drop.Collectible.Code.Path)) continue;
+            if (!at.Ore && !keepAll && (Stockpile.Full(held, drop.Collectible.Code.Path) || Discards.NoUse(world, town, drop))) continue;
             Tally.Gained(world, "mined", tp.Carry!, () => TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ));
         }
         var hand = tp.RightHandItemSlot;
@@ -396,7 +396,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         foreach (var drop in drops)
         {
             // Stone and earth the town has enough of are left lying in the spoil
-            if (!at.Ore && !Discards.StorehouseRoom(world, town) && Stockpile.Full(held, drop.Collectible.Code.Path)) continue;
+            if (!at.Ore && !Discards.StorehouseRoom(world, town) && (Stockpile.Full(held, drop.Collectible.Code.Path) || Discards.NoUse(world, town, drop))) continue;
             if (at.Ore) ore += drop.StackSize;
             if (at.Ore) Tally.Gained(world, "mined", tp.Carry!, () => TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ));
             else TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
