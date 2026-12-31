@@ -118,8 +118,9 @@ public static class TanningWork
             if (solid.Itemstack is not { } made) return "found the barrel empty";
             solid.Itemstack = null;
             solid.MarkDirty();
+            string what = $"{made.StackSize} {Path(made)}";   // handing it over empties the stack
             TownStorage.GiveOrDrop(world, bag, made, feet);
-            return $"took {made.StackSize} {Path(made)} from the barrel";
+            return $"took {what} from the barrel";
         }
         if (job.ReagentCount > 0 && Held(bag, job.Reagent) < job.ReagentCount || job.SolidCount > 0 && Held(bag, job.Solid) < job.SolidCount)
             return "had not all the barrel needed";
