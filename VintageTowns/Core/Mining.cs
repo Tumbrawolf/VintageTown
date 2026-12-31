@@ -17,6 +17,23 @@ public static class Mining
     /// <summary>How far from the middle of town the miner works.</summary>
     public const int Nearby = 200;
 
+    /// <summary>A town takes one ore block in this many and leaves the rest in the ground (decision 582).</summary>
+    public const int OneIn = 4;
+
+    /// <summary>What a taken block gives, as a multiple of what it would give anyone else: from this to one more.</summary>
+    public const int ReturnLeast = 3;
+
+    /// <summary>Whether this is one of the ore blocks the town takes. Settled by where it is, so it never changes its mind.</summary>
+    public static bool Takes(BlockCoord at)
+    {
+        unchecked
+        {
+            uint h = (uint)at.X * 73856093u ^ (uint)at.Y * 19349663u ^ (uint)at.Z * 83492791u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return (h >> 16) % OneIn == 0;
+        }
+    }
+
     private static readonly string[] Copper = { "nativecopper", "malachite" };
 
     /// <summary>Whether a block or find is copper: ore in rock, loose pieces on the ground, or what a scout or prospector noted.</summary>

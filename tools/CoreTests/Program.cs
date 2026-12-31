@@ -1126,6 +1126,15 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
         && Recipes.MadeFrom(Recipes.Find("linen")!).Any(r => r.Id == "twine"));
     Check("hides are kept for the tailor", GoodsInUse.HasUse("hide-raw-medium", false) && GoodsInUse.HasUse("leather-normal-plain", false));
 }
+{
+    int taken = 0;
+    for (int x = 0; x < 20; x++)
+        for (int y = 0; y < 20; y++)
+            for (int z = 0; z < 20; z++)
+                if (Mining.Takes(new BlockCoord(512000 + x, 90 + y, 511000 + z))) taken++;
+    Check("a town takes about one ore block in four", taken > 1800 && taken < 2200);
+    Check("and the same ones every time", Mining.Takes(new BlockCoord(1, 2, 3)) == Mining.Takes(new BlockCoord(1, 2, 3)));
+}
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);
 Check("alternatives: tule thatch makes roofing when there is no hay", roofWay.Inputs[0].Matches("game:thatch") && Recipes.Missing(roofWay, thatched).Count == 0);

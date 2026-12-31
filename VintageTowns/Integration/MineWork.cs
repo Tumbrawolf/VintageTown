@@ -47,7 +47,7 @@ public static class MineWork
                     p.Set(x, top - down, z);
                     if (p.Y < 2 || !IsOre(ba.GetBlock(p))) continue;
                     var found = Of(p);
-                    if (skip(found)) continue;
+                    if (!Mining.Takes(found) || skip(found)) continue;
                     int score = down * 4 + Math.Abs(x - cx) + Math.Abs(z - cz);
                     if (score < bestScore) (best, bestScore) = (found, score);
                 }
@@ -167,7 +167,7 @@ public static class MineWork
                 {
                     if (face == BlockFacing.DOWN) continue;
                     var at = At(cell).AddCopy(face);
-                    if (!IsOre(ba.GetBlock(at)) || floors.Contains(Of(at))) continue;
+                    if (!IsOre(ba.GetBlock(at)) || floors.Contains(Of(at)) || !Mining.Takes(Of(at))) continue;
                     if (Unsafe(ba, at, planned, false, false) is { } why && why != "something built or growing is in the way") continue;
                     return new MineTarget(Of(at), feet, true, column);
                 }
@@ -189,7 +189,7 @@ public static class MineWork
                 for (int y = level; y <= level + 1; y++)
                 {
                     p.Set(x, y, z);
-                    if (IsOre(ba.GetBlock(p)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
+                    if (IsOre(ba.GetBlock(p)) && Mining.Takes(new BlockCoord(x, y, z)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
                 }
         foreach (var ore in ores.OrderBy(o => columns.Min(c => Math.Abs(c.X - o.X) + Math.Abs(c.Z - o.Z))))
         {
@@ -209,13 +209,17 @@ public static class MineWork
         return false;
     }
 
-    /// <summary>What taking a block gives: ore as the game's own chunk, rock as a few stones, the rest as itself.</summary>
-    public static List<ItemStack> Drops(IWorldAccessor world, Block block)
+    /// <summary>
+    /// What taking a block gives: ore as the game's own chunk, rock as a few stones, the rest as itself. A block of the town's
+    /// share of the ore gives several times over (decision 582).
+    /// </summary>
+    public static List<ItemStack> Drops(IWorldAccessor world, Block block, BlockPos at)
     {
         var drops = new List<ItemStack>();
         string path = Path(block);
         var code = block.Code;
-        if (path.StartsWith("ore-") && world.GetItem(code) is { } chunk) drops.Add(new ItemStack(chunk, world.Rand.NextDouble() < 0.25 ? 2 : 1));
+        if (path.StartsWith("ore-") && world.GetItem(code) is { } chunk) drops.Add(new ItemStack(chunk, (world.Rand.NextDouble() < 0.25 ? 2 : 1)
+            * (Mining.Takes(Of(at)) ? Mining.ReturnLeast + world.Rand.Next(2) : 1)));
         else if (path.StartsWith("rock-") && world.GetItem(new AssetLocation("game:stone-" + block.Variant["rock"])) is { } stone)
             drops.Add(new ItemStack(stone, 2 + world.Rand.Next(2)));
         else drops.Add(new ItemStack(block));

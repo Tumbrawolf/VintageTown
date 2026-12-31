@@ -306,7 +306,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         var pos = new BlockPos(at.Block.X, at.Block.Y, at.Block.Z);
         var block = ba.GetBlock(pos);
         if (block.Id == 0) return "it was already dug";
-        var drops = MineWork.Drops(world, block);
+        var drops = MineWork.Drops(world, block, pos);
         ba.SetBlock(0, pos);
         if (at.Ore) mine.Taken.Add(at.Block);
         var held = Discards.Held(world, town);
