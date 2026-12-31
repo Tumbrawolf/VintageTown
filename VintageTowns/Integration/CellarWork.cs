@@ -52,6 +52,22 @@ public static class CellarWork
         BlockPos At((int x, int y, int z) c) => new(c.x, c.y, c.z);
         bool InTheWay(Block b) => b.Id != 0 && !DigFinder.IsLadderBlock(b) && b.EntityClass == null;
 
+        // Before anything is dug the ground is made ready: trees felled, then the higher ground taken off from the top down (decision 618).
+        // Never once the ladder is in or the food building is staked, so nothing built later is touched
+        if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - Cellar.Depth, k.Z))) && FoodBuilding(town) == null)
+        {
+            var patch = new Rect(k.X - 1, k.Z - 1, Cellar.Outline, Cellar.Outline);
+            foreach (bool trunks in new[] { true, false })
+                for (int y = k.Y + PrepSpread + 2; y > k.Y; y--)
+                    for (int z = patch.Z; z <= patch.MaxZ; z++)
+                        for (int x = patch.X; x <= patch.MaxX; x++)
+                        {
+                            var p = new BlockPos(x, y, z);
+                            var b = ba.GetBlock(p);
+                            // A tree is felled from its foot; boughs reaching over from outside the patch are left
+                            if (trunks ? SiteWork.IsTrunk(b) && Natural(ba.GetBlock(p.DownCopy())) : Natural(b)) return (Stage.Dig, p);
+                        }
+        }
         foreach (var c in Cellar.Hatch(k.X, k.Y, k.Z))
             if (InTheWay(ba.GetBlock(At(c))) && !(c.y == k.Y && IsCover(ba.GetBlock(At(c))))) return (Stage.Dig, At(c));
         for (int y = k.Y - Cellar.Depth; y < k.Y; y++)
@@ -111,6 +127,13 @@ public static class CellarWork
         var ba = api.World.BlockAccessor;
         if (stage == Stage.Dig)
         {
+            var finder = api.ModLoader.GetModSystem<VintageTownsModSystem>().Trees;
+            if (SiteWork.IsTrunk(ba.GetBlock(pos)) && finder?.GetTree(null, pos, false, out _) is { } tree)
+            {
+                foreach (var part in tree) { dug.AddRange(dropsOf(part)); ba.SetBlock(0, part); }
+                api.Logger.Notification("[VintageTowns] a tree at {0} was felled to make ground for the cellar", pos);
+                return true;
+            }
             dug.AddRange(dropsOf(pos));
             ba.SetBlock(0, pos);
             var above = pos.UpCopy();
@@ -223,59 +246,140 @@ public static class CellarWork
         be.MarkDirty(true);
     }
 
+    /// <summary>How uneven a patch may be and still be levelled for the cellar, and how long before ground is looked over again.</summary>
+    private const int PrepSpread = 5;
+    private const long LookAgainMs = 5 * 60_000;
+    private static readonly Dictionary<string, long> foundNone = new();
+    private const string NoGround = "No ground near town can be made ready for a cellar (water, rock or sand under it, or somebody's work on it).";
+
+    /// <summary>The top block of the ground here, under any tree, plant or snow.</summary>
+    private static int Ground(IBlockAccessor ba, int x, int z)
+    {
+        var p = new BlockPos(x, 1, z);
+        int top = ba.GetTerrainMapheightAt(p);
+        for (p.Y = top + 8; p.Y > top - 12; p.Y--)
+        {
+            var b = ba.GetBlock(p);
+            if (!RoadWork.Clearable(b) && !SiteWork.IsTrunk(b)) return p.Y;
+        }
+        return top;
+    }
+
+    /// <summary>Ground as the land made it, which may be taken off.</summary>
+    private static bool Natural(Block b) => RoadWork.Paveable(b) || b.Code?.Domain == "game" && (b.Code.Path.StartsWith("rock-") || b.Code.Path.StartsWith("gravel-"));
+
     /// <summary>
-    /// Chooses the ground for the cellar: the free lot nearest the square with soil all the way down, nothing wet and a whole block
-    /// of ground over the room.
+    /// Where the floor would go if the cellar were dug under this patch, and what has to come off first; null when it can't. As the land
+    /// lies it must be nearly flat with no trees on it; prepared, it may be uneven and wooded (decision 618).
+    /// </summary>
+    private static (int level, int blocks, int trees)? Survey(ICoreServerAPI api, TownData town, Rect area, bool prepare)
+    {
+        var ba = api.World.BlockAccessor;
+        var finder = api.ModLoader.GetModSystem<VintageTownsModSystem>().Trees;
+        var tops = new Dictionary<(int x, int z), int>();
+        int trees = 0;
+        for (int z = area.Z; z <= area.MaxZ; z++)
+            for (int x = area.X; x <= area.MaxX; x++)
+            {
+                if (ba.GetChunkAtBlockPos(new BlockPos(x, 1, z)) == null) return null;
+                int top = Ground(ba, x, z);
+                tops[(x, z)] = top;
+                var foot = new BlockPos(x, top + 1, z);
+                if (ba.GetBlock(foot, BlockLayersAccess.Fluid).Id != 0) return null;
+                if (!SiteWork.IsTrunk(ba.GetBlock(foot))) continue;
+                if (!prepare || finder?.GetTree(town, foot, false, out _) == null) return null;
+                trees++;
+            }
+        int level = tops.Values.Min(), blocks = tops.Values.Sum(t => t - level);
+        if (tops.Values.Max() - level > (prepare ? PrepSpread : 2)) return null;
+        for (int z = area.Z; z <= area.MaxZ; z++)
+            for (int x = area.X; x <= area.MaxX; x++)
+            {
+                for (int y = level + 1; y <= tops[(x, z)]; y++)
+                {
+                    var above = ba.GetBlock(new BlockPos(x, y, z));
+                    if (!Natural(above) && !RoadWork.Clearable(above)) return null;
+                }
+                bool wall = x == area.X || x == area.MaxX || z == area.Z || z == area.MaxZ;
+                for (int y = level - Cellar.Depth - 1; y <= level; y++)
+                {
+                    var p = new BlockPos(x, y, z);
+                    var b = ba.GetBlock(p);
+                    if (ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0 || b.Id == 0) return null;
+                    bool dug = !wall && y >= level - Cellar.Depth;   // the room, and the ground left over it
+                    if (dug && !(RoadWork.Paveable(b) && !b.Code.Path.StartsWith("sand-"))) return null;
+                }
+            }
+        // As it lies, the hatch must be at the room's own ground level, or there is nowhere flush for the trapdoor
+        if (!prepare && tops[(area.X + 1, area.Z + 1)] != level) return null;
+        return (level, blocks, trees);
+    }
+
+    /// <summary>Whether the food building, which goes over the cellar and on past it, would have room one way or another.</summary>
+    private static bool RoomBeside(IBlockAccessor ba, Rect under, int level, List<Rect> taken)
+    {
+        int more = Design.Food.Along - Design.Food.Across, w = Design.Food.Along, d = Design.Food.Across;
+        foreach (var o in new[] { new Rect(under.X, under.Z, w, d), new Rect(under.X - more, under.Z, w, d),
+                                  new Rect(under.X, under.Z, d, w), new Rect(under.X, under.Z - more, d, w) })
+        {
+            if (taken.Any(t => t.Overlaps(o, 1))) continue;
+            bool flat = true;
+            for (int z = o.Z; flat && z <= o.MaxZ; z++)
+                for (int x = o.X; flat && x <= o.MaxX; x++)
+                {
+                    if (under.Contains(x, z)) continue;   // made ready with the cellar
+                    int top = Ground(ba, x, z);
+                    flat = System.Math.Abs(top - level) <= 2 && ba.GetBlock(new BlockPos(x, top + 1, z), BlockLayersAccess.Fluid).Id == 0;
+                }
+            if (flat) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Chooses the ground for the cellar: a free lot, nearest the square first, with soil where the room goes and space for the food
+    /// building over it. Where none will do as it lies, one is picked to be levelled and cleared, and failing that free ground outside
+    /// the planned lots (decision 618).
     /// </summary>
     public static string Stake(ICoreServerAPI api, TownData town)
     {
         if (town.Cellar is { } had) return $"{town.Name} already has a cellar at {had}. {Describe(api, town)}";
         if (town.Layout is not { Valid: true } data) return $"{town.Name} has no planned layout. Plan the town layout first.";
+        if (foundNone.TryGetValue(town.Id, out var last) && api.World.ElapsedMilliseconds - last < LookAgainMs) return NoGround;
         var layout = TownLayout.FromData(data);
         var ba = api.World.BlockAccessor;
         var taken = town.Built.Append(town.Site).Where(b => b != null)
             .Select(b => new Rect(b!.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth)).ToList();
-        foreach (var lot in layout.Lots.OrderBy(l => Math.Abs(l.Area.MidX - layout.Square.MidX) + Math.Abs(l.Area.MidZ - layout.Square.MidZ)))
-        {
-            if (lot.Area.Width < Cellar.Outline || lot.Area.Depth < Cellar.Outline) continue;
-            var area = new Rect(lot.Area.MidX - Cellar.Outline / 2, lot.Area.MidZ - Cellar.Outline / 2, Cellar.Outline, Cellar.Outline);
-            if (taken.Any(t => t.Overlaps(area, 1))) continue;
-            if (Fits(ba, area) is not { } level) continue;
-            town.Cellar = new BlockCoord(area.X + 1, level, area.Z + 1);
-            return $"{town.Name} will dig its cellar under {area}, hatch at {town.Cellar}. Diggers do the work: they need 2 ladders and a hay block in storage (or sticks and dry grass to make them).";
-        }
-        return "No free lot has the ground for a cellar (dry soil, fairly level, no trees).";
-    }
+        taken.AddRange(layout.RoadArms);
+        taken.Add(layout.Square);
 
-    private static int? Fits(IBlockAccessor ba, Rect area)
-    {
-        var tops = new List<int>();
-        for (int z = area.Z; z <= area.MaxZ; z++)
-            for (int x = area.X; x <= area.MaxX; x++)
-            {
-                var p = new BlockPos(x, 1, z);
-                if (ba.GetChunkAtBlockPos(p) == null) return null;
-                p.Y = ba.GetTerrainMapheightAt(p);
-                if (ba.GetBlock(p).Code?.Path.StartsWith("log") == true) return null;
-                tops.Add(p.Y);
-            }
-        int level = tops.Min();
-        if (tops.Max() - level > 2) return null;
-        bool Soil(Block b) => RoadWork.Paveable(b) && !b.Code.Path.StartsWith("sand-");
-        for (int z = area.Z; z <= area.MaxZ; z++)
-            for (int x = area.X; x <= area.MaxX; x++)
-                for (int y = level - Cellar.Depth - 1; y <= level; y++)
-                {
-                    var p = new BlockPos(x, y, z);
-                    var b = ba.GetBlock(p);
-                    bool wall = x == area.X || x == area.MaxX || z == area.Z || z == area.MaxZ;
-                    if (ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0 || b.Id == 0) return null;
-                    bool dug = !wall && y >= level - Cellar.Depth;   // the room, and the ground left over it
-                    if (dug && !Soil(b)) return null;
-                }
-        // The hatch must be at the room's own ground level, or there is nowhere flush for the trapdoor
-        var hatch = new BlockPos(area.X + 1, 1, area.Z + 1);
-        return ba.GetTerrainMapheightAt(hatch) == level ? level : null;
+        string? Take(Rect area, bool prepare, List<Rect> keepOff)
+        {
+            if (Survey(api, town, area, prepare) is not { } found || !RoomBeside(ba, area, found.level, keepOff)) return null;
+            town.Cellar = new BlockCoord(area.X + 1, found.level, area.Z + 1);
+            foundNone.Remove(town.Id);
+            api.Logger.Notification("[VintageTowns] {0}: cellar chosen with its hatch at {1}", town.Name, town.Cellar);
+            string first = found.blocks + found.trees == 0 ? "" : $" First they clear {found.trees} tree trunk(s) and take off {found.blocks} block(s) of ground.";
+            if (first != "") api.Logger.Notification("[VintageTowns] {0}: making ground ready for the cellar at {1}: {2} tree trunk(s), {3} block(s) of ground", town.Name, town.Cellar, found.trees, found.blocks);
+            return $"{town.Name} will dig its cellar under {area}, hatch at {town.Cellar}.{first} Diggers do the work: they need 2 ladders and a hay block in storage (or sticks and dry grass to make them).";
+        }
+
+        var lots = layout.Lots.OrderBy(l => Math.Abs(l.Area.MidX - layout.Square.MidX) + Math.Abs(l.Area.MidZ - layout.Square.MidZ))
+            .Where(l => l.Area.Width >= Cellar.Outline && l.Area.Depth >= Cellar.Outline)
+            .Select(l => new Rect(l.Area.MidX - Cellar.Outline / 2, l.Area.MidZ - Cellar.Outline / 2, Cellar.Outline, Cellar.Outline))
+            .Where(a => !taken.Any(t => t.Overlaps(a, 1))).ToList();
+        foreach (bool prepare in new[] { false, true })
+            foreach (var area in lots)
+                if (Take(area, prepare, taken) is { } said) return said;
+
+        if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Areas is { } areas)
+        {
+            string? said = null;
+            areas.CellarPatch(town, (area, keepOff) => (said = Take(area, true, keepOff)) != null);
+            if (said != null) return said;
+        }
+        foundNone[town.Id] = api.World.ElapsedMilliseconds;
+        return NoGround;
     }
 
     public static string Describe(ICoreServerAPI api, TownData town)

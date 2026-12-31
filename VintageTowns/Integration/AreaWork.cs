@@ -106,6 +106,38 @@ public class AreaWork
         return plot;
     }
 
+    /// <summary>
+    /// Free ground near the square, outside the planned plots, offered nearest first until one is taken for the cellar (decision 618).
+    /// It must be possible to walk from it to a road without crossing water.
+    /// </summary>
+    public void CellarPatch(TownData town, System.Func<Rect, System.Collections.Generic.List<Rect>, bool> take)
+    {
+        if (town.Layout is not { Valid: true } data) return;
+        var layout = TownLayout.FromData(data);
+        var keepOff = KeepOff(town);
+        keepOff.Add(layout.Square);
+        keepOff.AddRange(layout.RoadArms);
+        keepOff.AddRange(layout.Lots.Select(l => l.Area));
+        if (layout.Civic is { } civic) keepOff.Add(civic);
+        keepOff.Add(Districts.KilnYard(layout));
+        int size = Core.Building.Cellar.Outline, midX = layout.Square.MidX, midZ = layout.Square.MidZ;
+        var map = new LandMap(midX, midZ, PlotReach);
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        var roads = new System.Collections.Generic.List<Rect>(layout.RoadArms) { layout.Square };
+        var patches = new System.Collections.Generic.List<Rect>();
+        for (int z = map.MinZ + 1; z + size < map.MaxZ; z += 2)
+            for (int x = map.MinX + 1; x + size < map.MaxX; x += 2)
+                patches.Add(new Rect(x, z, size, size));
+        foreach (var patch in patches.OrderBy(p => (p.MidX - midX) * (p.MidX - midX) + (p.MidZ - midZ) * (p.MidZ - midZ)))
+        {
+            if (keepOff.Any(k => k.Overlaps(patch, 1))) continue;
+            var fit = map.Fit(patch.X, patch.Z, patch.Width, patch.Depth);
+            if (!fit.AllKnown || fit.Built > 0 || fit.Ruins > 0 || fit.Wet > 0) continue;
+            if (Core.Building.Grounds.Path((patch.MidX, patch.MidZ), (x, z) => roads.Any(r => r.Contains(x, z)), (x, z) => !map.Contains(x, z) || !map.At(x, z).Wet) == null) continue;
+            if (take(patch, keepOff)) return;
+        }
+    }
+
     /// <summary>The spot a work building wants to stand beside.</summary>
     private static (int x, int z) AnchorOf(TownData town, TownLayout layout, Core.Building.Design design)
     {

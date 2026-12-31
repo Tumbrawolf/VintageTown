@@ -744,7 +744,9 @@ public class RoadWork
         {
             var (stage, at) = CellarWork.Next(ba, town);   // look again: it may have moved on
             cache.Remove(town.Id);
-            return stage == k.stage && CellarWork.Work(api, stage, at, earth, dug, dropsOf);
+            bool worked = stage == k.stage && CellarWork.Work(api, stage, at, earth, dug, dropsOf);
+            if (worked) api.Logger.Notification("[VintageTowns] {0}: cellar {1} at {2}", town.Name, stage, at);
+            return worked;
         }
         if (bridges.TryGetValue(KeyOf(surface), out bool alongX)) return Deck(town, surface, alongX, earth);
         if (ladders.TryGetValue(KeyOf(surface), out var rung)) return Hang(town, surface, rung.top, rung.side, earth);

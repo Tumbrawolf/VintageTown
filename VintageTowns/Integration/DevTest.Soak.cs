@@ -116,7 +116,7 @@ public static partial class DevTest
         builds.Run(town);
         Block Of(string code) => api.World.GetBlock(new AssetLocation(code))!;
         // A cellar just chosen is dug out whole
-        for (int i = 0; i < 200 && town.Cellar != null; i++)
+        for (int i = 0; i < 900 && town.Cellar != null; i++)
         {
             var (stage, pos) = CellarWork.Next(ba, town);
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
@@ -418,6 +418,9 @@ public static partial class DevTest
         api.Logger.Notification(Soak + "held: {0}", held.Count == 0 ? "nothing" : string.Join(", ", held.Select(h => $"{h.Value} {h.Key}")));
         if (mod.Piles != null && town.Pile != null) api.Logger.Notification(Soak + "pile: {0}", mod.Piles.Describe(town).Replace("\n", " / "));
         if (mod.SiteWork != null && town.Site != null) api.Logger.Notification(Soak + "site: {0}", mod.SiteWork.Describe(town).Replace("\n", " / "));
+        if (town.Cellar is { } hatch && mod.Roads != null && CellarWork.Next(api.World.BlockAccessor, town) is var step && step.stage != CellarWork.Stage.Done)
+            api.Logger.Notification(Soak + "cellar: {0} at {1} (hatch {2}), supplied {3}; road cells {4}, tidy {5}", step.stage, step.pos, hatch,
+                CellarWork.Supplied(api, town, step.stage), mod.Roads.Remaining(town).cells.Count, mod.Roads.HasTidy(town));
         foreach (var entry in town.History)
             if (logged.Add((entry.TotalDays, entry.Text))) api.Logger.Notification(Soak + "history: {0}", entry.Text);
     }
