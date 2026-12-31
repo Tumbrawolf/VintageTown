@@ -31,6 +31,7 @@ public class AiTaskTownCook : AiTaskTownBase
     private long lookAfterMs;
     private int relights, ovenRelights, loaves;
     private bool forCrocks;
+    private int putUpDay = -1;
     private string? kind;
 
     public AiTaskTownCook(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -125,13 +126,16 @@ public class AiTaskTownCook : AiTaskTownBase
             else if (path.StartsWith("fruit-") && TownFood.Satiety(world, stack, null) > 0) Add(fruit, code, stack.StackSize);
         }
         // Porridge for today first; then fat to render; then porridge to put up while there is grain to spare
-        var porridge = Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths) ?? Cooking.Render(fat, rendered);
+        // With none rendered and food in store, the fat comes first, or porridge would always be in its way
+        var porridge = rendered < Cooking.RenderedShort && town.FoodDaysNow >= Cooking.FedEnoughToRender ? Cooking.Render(fat, rendered) : null;
         bool putUp = false;
-        if (porridge == null && emptyCrocks > 0 && rendered > 0 && grain.Values.Sum() >= Cooking.GrainToPreserve)
+        // One pot a day is put up, once there is something hot to eat now
+        if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && grain.Values.Sum() >= Cooking.GrainToPreserve && putUpDay != (int)world.Calendar.TotalDays)
         {
             porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings);
             putUp = porridge != null;
         }
+        porridge ??= Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths) ?? Cooking.Render(fat, rendered);
         if (porridge == null)
         {
             lookAfterMs = world.ElapsedMilliseconds + 60_000;
@@ -160,6 +164,7 @@ public class AiTaskTownCook : AiTaskTownBase
         }
         making = porridge;
         forCrocks = putUp;
+        if (putUp) putUpDay = (int)world.Calendar.TotalDays;
         tp.HoldForKitchen(porridge);
         if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, Step.Load, "going to put porridge on");
         if (Fetch(town, tp, bag, porridge) is { } fetch) return fetch;

@@ -249,7 +249,9 @@ public class AiTaskTownSmith : AiTaskTownBase
         }
         if (town.Anvil == null)
         {
-            if (town.Forge == null) return null;
+            // A forge first, to heat what is worked on it
+            if (town.Forge == null)
+                return Can(town, bag, SmithWork.IsAnvil, 1) && ChestMaker.Spot(world, town) is { } hearth ? Go(Step.BuildForge, hearth, "going to set up a forge") : null;
             var (have, going) = Get(town, bag, SmithWork.IsAnvil, 1, "the anvil");
             if (going) return true;
             return have ? Go(Step.PlaceAnvil, town.Forge.Value, "going to set down the anvil") : null;

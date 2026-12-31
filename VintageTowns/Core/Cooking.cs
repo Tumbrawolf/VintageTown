@@ -18,6 +18,9 @@ public static class Cooking
 
     /// <summary>Rendered fat kept for lamps and for sealing crocks, and the grain in store before porridge is put up in them (decision 595).</summary>
     public const int RenderedKept = 8, CrockServings = 4, GrainToPreserve = 40;
+    /// <summary>With less rendered than this, and food in store, fat is seen to before the day's porridge.</summary>
+    public const int RenderedShort = 2;
+    public const double FedEnoughToRender = 3;
 
     /// <summary>A pot of fat to render, up to four pieces; null when there is none or enough is rendered.</summary>
     public static Recipe? Render(int fat, int rendered)
