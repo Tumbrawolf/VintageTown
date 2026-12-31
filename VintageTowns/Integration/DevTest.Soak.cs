@@ -173,6 +173,13 @@ public static partial class DevTest
             }
             // pen=N claims an animal yard at once, if there is no pen, and puts N young animals in it
             if (line[0].Trim() == "pen" && int.TryParse(line[1], out int young)) { PenWork.TryOut(api, mod, town, young); continue; }
+            // camp=N puts the town's outcast camp N blocks east, to see it set up
+            if (line[0].Trim() == "camp" && int.TryParse(line[1], out int off))
+            {
+                town.OutcastsRolled = true;
+                town.Outcasts = new OutcastCampData { X = town.Center.X + off, Z = town.Center.Z };
+                continue;
+            }
             // spawn:wolf-eurasian-adult-male=1 lets that creature loose 24 blocks east of the town's middle
             if (line[0].Trim().StartsWith("spawn:") && int.TryParse(line[1], out int wild) && api.World.GetEntityType(new AssetLocation("game", line[0].Trim()[6..])) is { } type)
             {

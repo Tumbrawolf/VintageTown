@@ -14,7 +14,8 @@ param(
     [int]$SegmentMinutes = 120,
     [switch]$Rebuild,
     [int]$Port = 42999,
-    [string]$Seed = ""      # a new town on this world seed, to replay one that failed (docs\FAILED-SEEDS.md)
+    [string]$Seed = "",     # a new town on this world seed, to replay one that failed (docs\FAILED-SEEDS.md)
+    [string]$Climate = ""   # a new world starting in: hot, warm, temperate, cool or icy
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,7 +50,10 @@ $stop = Join-Path $data "stop"
 if (Test-Path $stop) { Remove-Item $stop }
 
 $env:VINTAGETOWNS_DEVTEST = "town"
-$world = if ($Seed) { ", WorldConfig: { Seed: '$Seed' }" } else { "" }
+$parts = @()
+if ($Seed) { $parts += "Seed: '$Seed'" }
+if ($Climate) { $parts += "WorldConfiguration: { startingClimate: '$Climate' }" }
+$world = if ($parts) { ", WorldConfig: { " + ($parts -join ", ") + " }" } else { "" }
 $end = (Get-Date).AddHours($Hours)
 while ((Get-Date) -lt $end -and -not (Test-Path $stop)) {
     $segment = "segment-{0:000}" -f (@(Get-ChildItem $logs -Filter "segment-*.log").Count + 1)
