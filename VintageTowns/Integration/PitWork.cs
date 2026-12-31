@@ -53,19 +53,25 @@ public static class PitWork
                     columns++;
                     if (p.Y < surface) dug++;
                 }
-            if (!loaded || dug * 2 < columns) continue;   // barely started: nothing to reuse yet
+            if (!loaded) continue;
             left ??= digging.Columns(town, true);
             if (left.Any(c => area.Contains(c.col.X, c.col.Z))) continue;
+            if (dug * 2 < columns)
+            {
+                // Barely started, so there is nothing to reuse. The planner's own pit is given up, so that it looks for other ground;
+                // one a player marked is theirs to move.
+                if (!area.Planned || area.Posts) continue;
+                world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} cannot be dug ({2}); looking for other ground", town.Name, area, digging.WhyNot(area));
+                town.Refused.Add(area.CornerA);
+                RemovePit(ba, town, area);
+                TownRegistry.Record(town, world.Calendar.TotalDays, "The dig pit cannot be dug any further; the town is looking for other ground.");
+                continue;
+            }
 
             int floor = floors.GroupBy(p => p.Y).OrderByDescending(g => g.Count()).First().Key;
             double soil = floors.Count(p => ba.GetBlock(p).Code?.Path.StartsWith("soil-") == true) / (double)columns;
             var use = PitPlan.Choose(area.Width, area.Depth, soil, StorageShort(world, town) && town.PitStores.Count == 0);
-            foreach (var corner in new[] { area.CornerA, area.CornerB })
-            {
-                var at = new BlockPos(corner.X, corner.Y, corner.Z);
-                if (ba.GetBlock(at).Code?.Path == "workmarker-digging") ba.SetBlock(0, at);
-            }
-            town.Markers.RemoveAll(m => m.Job == WorkAreas.Digging && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB)));
+            RemovePit(ba, town, area);
 
             // A deep enough pit pens the town's animals, before anything else (decision 623)
             if (town.Pen == null && area.Width >= Husbandry.PenSide && area.Depth >= Husbandry.PenSide && floors.Max(p => p.Y) <= surface - Husbandry.PitDeep
@@ -90,6 +96,17 @@ public static class PitWork
             TownRegistry.Record(town, world.Calendar.TotalDays, $"The dig pit is worked out and is now {what}.");
             world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} is used up; made into {2}", town.Name, area, what);
         }
+    }
+
+    /// <summary>Takes a digging area off the town, with any marker posts it has.</summary>
+    private static void RemovePit(IBlockAccessor ba, TownData town, WorkArea area)
+    {
+        foreach (var corner in new[] { area.CornerA, area.CornerB })
+        {
+            var at = new BlockPos(corner.X, corner.Y, corner.Z);
+            if (ba.GetBlock(at).Code?.Path == "workmarker-digging") ba.SetBlock(0, at);
+        }
+        town.Markers.RemoveAll(m => m.Job == WorkAreas.Digging && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB)));
     }
 
     /// <summary>The store's four areas, a quarter each, a block in from the sides so the ladders stay clear.</summary>

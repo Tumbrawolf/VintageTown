@@ -24,7 +24,8 @@ public class DigFinder
 
     public static string KeyOf(BlockPos p) => $"dig:{p.X},{p.Y},{p.Z}";
 
-    public static bool IsSoil(Block b) => b.Code?.Domain == "game" && b.Code.Path.StartsWith("soil-");
+    // Forest floor too: it gives soil, and the planner counts it as soil when it picks a pit
+    public static bool IsSoil(Block b) => b.Code?.Domain == "game" && (b.Code.Path.StartsWith("soil-") || b.Code.Path.StartsWith("forestfloor-"));
 
     private bool IsOpenAbove(IBlockAccessor ba, BlockPos pos)
     {
@@ -42,6 +43,25 @@ public class DigFinder
         foreach (var f in new[] { BlockFacing.NORTH, BlockFacing.EAST, BlockFacing.SOUTH, BlockFacing.WEST, BlockFacing.UP, BlockFacing.DOWN })
             if (ba.GetBlock(pos.AddCopy(f), BlockLayersAccess.Fluid).Id != 0) return false;
         return true;
+    }
+
+    /// <summary>Why the columns of an area cannot be dug, counted by reason, for the log.</summary>
+    public string WhyNot(WorkArea area)
+    {
+        var ba = world.BlockAccessor;
+        int notSoil = 0, covered = 0, hollow = 0, wet = 0;
+        string? other = null;
+        for (int x = area.MinX; x <= area.MaxX; x++)
+            for (int z = area.MinZ; z <= area.MaxZ; z++)
+            {
+                var pos = new BlockPos(x, Surface(ba, x, z).y, z);
+                if (CanDig(pos)) continue;
+                if (!IsSoil(ba.GetBlock(pos))) { notSoil++; other ??= ba.GetBlock(pos).Code?.Path; }
+                else if (!IsOpenAbove(ba, pos)) covered++;
+                else if (!ba.GetBlock(pos.DownCopy()).SideSolid[BlockFacing.UP.Index]) hollow++;
+                else wet++;
+            }
+        return $"{notSoil} not soil{(other == null ? "" : " such as " + other)}, {covered} covered, {hollow} over a hollow, {wet} by water";
     }
 
     /// <summary>Every column of the town's digging areas that has diggable soil on top, with the height of that soil.</summary>
