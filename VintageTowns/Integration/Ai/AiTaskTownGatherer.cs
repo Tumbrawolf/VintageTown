@@ -40,6 +40,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private string craftingOrder = "";  // the standing order it counts towards, if any
     private int toolMadeDay = -1;       // the day this gatherer made a tool for the planner: one tool per day
     private bool craftingForDuty;
+    private bool atBench;   // the making is walked to the workshop for
     private bool deliverNext;           // something was just made: take it to storage before anything else
     private string haulCode = "";       // goods being fetched from a chest for the building pile
     private int haulCount;
@@ -387,8 +388,11 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (TownCrafting.Ready(tp, doable))
         {
             step = Step.Craft;
-            target = new BlockCoord((int)System.Math.Floor(entity.Pos.X), (int)System.Math.Floor(entity.Pos.Y), (int)System.Math.Floor(entity.Pos.Z));
-            return Doing($"making {doable.Name}", true);
+            // A crafter makes it in the workshop, once there is one (decision 615)
+            var bench = JobToday(npc) == Jobs.Crafter ? CraftHouse.Stand(world, town, npc.Id) : null;
+            atBench = bench != null;
+            target = bench ?? new BlockCoord((int)System.Math.Floor(entity.Pos.X), (int)System.Math.Floor(entity.Pos.Y), (int)System.Math.Floor(entity.Pos.Z));
+            return Doing($"making {doable.Name}" + (atBench ? " in the workshop" : ""), true);
         }
         var fetch = TownCrafting.NextFetch(world, town, tp, doable);
         if (fetch == null) return null;
@@ -589,7 +593,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        if (step == Step.Craft) { reached = true; failed = false; return; }   // made where it stands
+        if (step == Step.Craft && !atBench) { reached = true; failed = false; return; }   // made where it stands
         WalkTo(target, 1.6f);
     }
 
@@ -600,6 +604,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     {
         var tp = Person;
         var npcId = Membership()?.npc.Id;
+        if (failed && step == Step.Craft && atBench && Membership()?.town is { } away) CraftHouse.CannotReach(world, away);
         if (failed || tp?.Carry == null)
         {
             if (goal != null && npcId != null) Mod?.Gathering?.Release(goal, npcId);
@@ -780,6 +785,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         {
             if (!working)
             {
+                if (atBench && !Arrived(2.2)) return true;
                 pathTraverser.Stop();
                 if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
                 workAnims = AnimationUtil.Start(entity, workAnimation);

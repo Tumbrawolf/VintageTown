@@ -239,7 +239,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.CraftHouse.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
         Wounds = new Integration.WoundWork(api, this);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Wounds.Tick(town); }, 1_000);
         api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);

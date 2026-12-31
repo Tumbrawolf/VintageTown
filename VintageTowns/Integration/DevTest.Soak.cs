@@ -149,6 +149,9 @@ public static partial class DevTest
         if (left)
             api.Logger.Notification(Soak + "left undone: {0} trees, {1} floor ({2} blocked), {3} walls, {4} doors, {5} roof, {6} beds", work.TreesInTheWay(town).Count,
                 work.Remaining(town).cells.Count, work.Remaining(town).blocked, work.Shell(town).walls.Count, work.Shell(town).doors.Count, work.Top(town).roof.Count, work.Top(town).beds.Count);
+        foreach (var p in work.Shell(town).walls.Take(4))
+            api.Logger.Notification(Soak + "wall not up at {0}, {1}, {2}: there is {3}, level {4}, occupied by {5}", p.X - 512000, p.Y, p.Z - 512000, ba.GetBlock(p).Code, site.Level,
+                string.Join(" ", api.World.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 1f, 1f).Select(e => e.Code.Path)));
         // Whatever could not be done is left, so that the next building can be tried
         if (left) { town.Built.Add(site); town.Site = null; work.Invalidate(town); }
     }

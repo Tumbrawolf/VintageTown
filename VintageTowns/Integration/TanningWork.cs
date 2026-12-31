@@ -71,7 +71,7 @@ public static class TanningWork
     {
         var slot = bag.FirstOrDefault(s => Path(s.Itemstack) == "barrel");
         int use = Enumerable.Range(0, Tanning.Barrels).FirstOrDefault(u => !town.Barrels.ContainsKey(u), -1);
-        if (use < 0 || slot?.Itemstack?.Block is not { } block || ChestMaker.Spot(world, town, indoors: false) is not { } spot
+        if (use < 0 || slot?.Itemstack?.Block is not { } block || (CraftHouse.BarrelSpot(world, town) ?? ChestMaker.Spot(world, town, indoors: false)) is not { } spot
             || spot.X == standing.X && spot.Z == standing.Z) return false;   // never round someone's own legs
         world.BlockAccessor.SetBlock(block.BlockId, At(spot));
         if (Entity(world, spot) == null) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }

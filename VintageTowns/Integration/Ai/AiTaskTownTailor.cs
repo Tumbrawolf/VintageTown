@@ -57,8 +57,18 @@ public class AiTaskTownTailor : AiTaskTownBase
         return Why(activity, result);
     }
 
+    private bool atBench;
+
+    private bool AtBench(BlockCoord bench, Step next, string activity)
+    {
+        bool go = Go(next, bench, activity);
+        atBench = true;
+        return go;
+    }
+
     private bool Go(Step next, BlockCoord to, string activity)
     {
+        atBench = false;
         step = next;
         target = to;
         return Doing(activity, true);
@@ -78,7 +88,12 @@ public class AiTaskTownTailor : AiTaskTownBase
     private bool? Work(TownData town, EntityTownsperson tp, Recipe recipe)
     {
         if (TownCrafting.Doable(world, town, tp, recipe) is not { } doable) return null;
-        if (TownCrafting.Ready(tp, doable)) { making = doable; return Go(Step.Make, Here(), "making " + doable.Name.ToLowerInvariant()); }
+        if (TownCrafting.Ready(tp, doable))
+        {
+            making = doable;
+            var name = "making " + doable.Name.ToLowerInvariant();
+            return CraftHouse.Stand(world, town, tp.NpcId) is { } bench ? AtBench(bench, Step.Make, name + " in the workshop") : Go(Step.Make, Here(), name);
+        }
         if (!tp.Carry!.Any(s => s.Empty) || TownCrafting.NextFetch(world, town, tp, doable) is not { } from) return null;
         making = doable;
         return Go(Step.Fetch, from, $"fetching what {doable.Name.ToLowerInvariant()} takes");
@@ -101,6 +116,9 @@ public class AiTaskTownTailor : AiTaskTownBase
         TanningWork.Sync(world, town);
         if (town.Barrels.Count < Tanning.Barrels)
         {
+            // In the workshop it is set down from the middle of the room
+            if (InBag(bag, "barrel") > 0 && CraftHouse.BarrelSpot(world, town) != null && CraftHouse.Stand(world, town, tp.NpcId) is { } floor)
+                return AtBench(floor, Step.Place, "setting up a tanning barrel in the workshop");
             if (InBag(bag, "barrel") > 0 && ChestMaker.Spot(world, town, indoors: false) is { } spot && spot.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 2)
                 return Go(Step.Place, Here(), "setting up a tanning barrel");
             if (InBag(bag, "barrel") == 0 && Get(town, bag, s => SmithWork.Path(s) == "barrel", 1, "a barrel") is { } fetch) return fetch;
@@ -179,6 +197,8 @@ public class AiTaskTownTailor : AiTaskTownBase
     public override bool ContinueExecute(float dt)
     {
         var tp = Person;
+        // A workshop that cannot be walked to is left a while, and the work done where they stand
+        if (failed && atBench && Membership()?.town is { } away) CraftHouse.CannotReach(world, away);
         if (failed || tp?.Carry == null || Membership()?.town is not { } town) return false;
         var bag = tp.Carry;
         if (!working)
