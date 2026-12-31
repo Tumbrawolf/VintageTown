@@ -304,15 +304,23 @@ public partial class SiteWork
         var site = town.Site!;
         var area = RoofedAt(site, at.X, at.Z);
         var (x, z) = RoofPlan.StandOutside(area, (Facing)site.Faces, at.X, at.Z);
-        int ground = GroundAt(x, z, site.Level) ?? site.Level;
-        // Not up on the scaffolding, which may be what could not be climbed: a step further out, on the ground
-        if (IsScaffold(api.World.BlockAccessor.GetBlock(new BlockPos(x, ground, z))))
-        {
-            x += x < area.X ? -1 : x > area.MaxX ? 1 : 0;
-            z += z < area.Z ? -1 : z > area.MaxZ ? 1 : 0;
-            ground = GroundAt(x, z, site.Level) ?? site.Level;
-        }
-        return new BlockPos(x, ground + 1, z);
+        var walkers = api.ModLoader.GetModSystem<VintageTownsModSystem>().Walkers;
+        int dx = x < area.X ? -1 : x > area.MaxX ? 1 : 0, dz = z < area.Z ? -1 : z > area.MaxZ ? 1 : 0;
+        BlockPos? first = null;
+        // On the ground, never up on the scaffolding (which may be what could not be climbed), and somewhere there is room to stand:
+        // further out, or a step along, where branches or the like are in the way
+        for (int outward = 0; outward <= 2; outward++)
+            foreach (int along in new[] { 0, -1, 1, -2, 2 })
+            {
+                int px = x + dx * outward + (dz != 0 ? along : 0), pz = z + dz * outward + (dx != 0 ? along : 0);
+                if ((px - at.X) * (px - at.X) + (pz - at.Z) * (pz - at.Z) > 30) continue;   // out of reach of the roof from there
+                int ground = GroundAt(px, pz, site.Level) ?? site.Level;
+                if (IsScaffold(api.World.BlockAccessor.GetBlock(new BlockPos(px, ground, pz)))) continue;
+                var stand = new BlockPos(px, ground + 1, pz);
+                first ??= stand;
+                if (walkers?.Standable(stand.X, stand.Y, stand.Z) != false) return stand;
+            }
+        return first ?? new BlockPos(x, (GroundAt(x, z, site.Level) ?? site.Level) + 1, z);
     }
 
     public bool PlaceRoof(TownData town, BlockPos p, RoofCell cell)
