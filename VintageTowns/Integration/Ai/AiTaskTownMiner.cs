@@ -103,12 +103,13 @@ public class AiTaskTownMiner : AiTaskTownBase
             if (town.Mine == null) LookForOre(town);
             if (town.Mine is { } mine)
             {
-                var next = MineWork.Next(ba, mine, out var danger);
-                if (next == null && danger == null && !MineWork.Branch(ba, mine, town.SpentOre.Contains)) GiveUp(town, mine, "worked out");
+                bool Wanted(BlockCoord ore) => MineWork.VeinOf(ba, town, ore).Left > 0;
+                var next = MineWork.Next(ba, mine, Wanted, out var danger);
+                if (next == null && danger == null && !MineWork.Branch(ba, mine, o => Spent(town, o))) GiveUp(town, mine, "worked out");
                 else if (danger != null) GiveUp(town, mine, danger);
                 else
                 {
-                    next ??= MineWork.Next(ba, mine, out _);
+                    next ??= MineWork.Next(ba, mine, Wanted, out _);
                     if (next != null)
                     {
                         if (!bag.Any(s => TorchWork.IsTorch(s.Itemstack)) && bag.Any(s => s.Empty)
@@ -144,17 +145,22 @@ public class AiTaskTownMiner : AiTaskTownBase
         var ba = world.BlockAccessor;
         foreach (var place in Hints(town).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12))
         {
-            if (MineWork.FindOre(ba, place.X, place.Z, 6, town.SpentOre.Contains) is not { } ore) continue;
+            if (MineWork.FindOre(ba, place.X, place.Z, 6, o => Spent(town, o)) is not { } ore) continue;
             if (MineWork.Lay(ba, town, ore) is { } mine)
             {
                 town.Mine = mine;
-                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to copper at {3}", town.Name, mine.Entry, mine.Depth, ore);
+                var vein = MineWork.VeinOf(ba, town, ore);
+                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to copper at {3}, a vein of {4} with {5} to take",
+                    town.Name, mine.Entry, mine.Depth, ore, vein.Cells.Count, vein.Left);
                 return;
             }
             town.SpentOre.Add(ore);
             entity.Api.Logger.Notification("[VintageTowns] {0}: no safe way down to the copper at {1}", town.Name, ore);
         }
     }
+
+    /// <summary>Ore not to go after: it could not be reached, or the town has had its share of that vein.</summary>
+    private bool Spent(TownData town, BlockCoord ore) => town.SpentOre.Contains(ore) || MineWork.VeinOf(world.BlockAccessor, town, ore).Left == 0;
 
     private void GiveUp(TownData town, MineData mine, string why)
     {
@@ -306,9 +312,11 @@ public class AiTaskTownMiner : AiTaskTownBase
         var pos = new BlockPos(at.Block.X, at.Block.Y, at.Block.Z);
         var block = ba.GetBlock(pos);
         if (block.Id == 0) return "it was already dug";
-        var drops = MineWork.Drops(world, block, pos);
+        // Ore in the way has to come out even past the town's share; it then gives only what it would anyone
+        var vein = at.Ore ? MineWork.VeinOf(ba, town, at.Block) : null;
+        var drops = MineWork.Drops(world, block, vein is { Left: > 0 });
         ba.SetBlock(0, pos);
-        if (at.Ore) mine.Taken.Add(at.Block);
+        if (vein != null) { mine.Taken.Add(at.Block); vein.Taken.Add(at.Block); }
         var held = Discards.Held(world, town);
         int ore = 0;
         foreach (var drop in drops)

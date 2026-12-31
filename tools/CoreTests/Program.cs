@@ -1127,13 +1127,18 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     Check("hides are kept for the tailor", GoodsInUse.HasUse("hide-raw-medium", false) && GoodsInUse.HasUse("leather-normal-plain", false));
 }
 {
-    int taken = 0;
-    for (int x = 0; x < 20; x++)
-        for (int y = 0; y < 20; y++)
-            for (int z = 0; z < 20; z++)
-                if (Mining.Takes(new BlockCoord(512000 + x, 90 + y, 511000 + z))) taken++;
-    Check("a town takes about one ore block in four", taken > 1800 && taken < 2200);
-    Check("and the same ones every time", Mining.Takes(new BlockCoord(1, 2, 3)) == Mining.Takes(new BlockCoord(1, 2, 3)));
+    var lode = new HashSet<BlockCoord>();
+    for (int i = 0; i < 9; i++) lode.Add(new BlockCoord(i, 50 + i % 2, i));
+    lode.Add(new BlockCoord(20, 50, 20));
+    var traced = Mining.Vein(new BlockCoord(0, 50, 0), lode.Contains);
+    Check("a vein is every ore block joined to it, corners included", traced.Count == 9);
+    var vein = new VeinData { Cells = traced };
+    Check("a town takes a quarter of a vein", vein.Left == 2);
+    vein.Taken.Add(traced[0]);
+    vein.Taken.Add(traced[1]);
+    vein.Taken.Add(traced[2]);
+    Check("and nothing more once it has had it", vein.Left == 0);
+    Check("a vein too small to give a quarter is left whole", new VeinData { Cells = traced.Take(3).ToList() }.Left == 0);
 }
 var thatched = new Dictionary<string, int> { ["game:thatch"] = 20 };
 var roofWay = Recipes.Way(Recipes.Find("roof")!, thatched);

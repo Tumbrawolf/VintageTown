@@ -17,21 +17,29 @@ public static class Mining
     /// <summary>How far from the middle of town the miner works.</summary>
     public const int Nearby = 200;
 
-    /// <summary>A town takes one ore block in this many and leaves the rest in the ground (decision 582).</summary>
+    /// <summary>A town takes one block in this many of each vein and leaves the rest in the ground (decision 583).</summary>
     public const int OneIn = 4;
 
-    /// <summary>What a taken block gives, as a multiple of what it would give anyone else: from this to one more.</summary>
+    /// <summary>What a block of the town's share gives, as a multiple of what it would give anyone else: from this to one more.</summary>
     public const int ReturnLeast = 3;
 
-    /// <summary>Whether this is one of the ore blocks the town takes. Settled by where it is, so it never changes its mind.</summary>
-    public static bool Takes(BlockCoord at)
+    /// <summary>The most blocks traced as one vein.</summary>
+    public const int MostVein = 2048;
+
+    /// <summary>Every ore block joined to one, corners included.</summary>
+    public static List<BlockCoord> Vein(BlockCoord seed, Func<BlockCoord, bool> isOre)
     {
-        unchecked
-        {
-            uint h = (uint)at.X * 73856093u ^ (uint)at.Y * 19349663u ^ (uint)at.Z * 83492791u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return (h >> 16) % OneIn == 0;
-        }
+        var found = new List<BlockCoord> { seed };
+        var seen = new HashSet<BlockCoord> { seed };
+        for (int i = 0; i < found.Count && found.Count < MostVein; i++)
+            for (int x = -1; x <= 1; x++)
+                for (int y = -1; y <= 1; y++)
+                    for (int z = -1; z <= 1; z++)
+                    {
+                        var at = new BlockCoord(found[i].X + x, found[i].Y + y, found[i].Z + z);
+                        if (found.Count < MostVein && seen.Add(at) && isOre(at)) found.Add(at);
+                    }
+        return found;
     }
 
     private static readonly string[] Copper = { "nativecopper", "malachite" };

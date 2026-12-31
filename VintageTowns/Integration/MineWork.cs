@@ -32,6 +32,22 @@ public static class MineWork
     private static int? SurfaceY(IBlockAccessor ba, int x, int z) =>
         ba.GetChunkAtBlockPos(new BlockPos(x, 1, z)) == null ? null : ba.GetTerrainMapheightAt(new BlockPos(x, 1, z));
 
+    /// <summary>
+    /// The vein an ore block belongs to, tracing it the first time any of it is met. More of a known vein, met as more land is
+    /// loaded, is added to it.
+    /// </summary>
+    public static VeinData VeinOf(IBlockAccessor ba, TownData town, BlockCoord ore)
+    {
+        foreach (var vein in town.Veins)
+            if (vein.Cells.Contains(ore)) return vein;
+        var cells = Mining.Vein(ore, c => c.Y >= 2 && IsOre(ba.GetBlock(At(c))));
+        var all = cells.ToHashSet();
+        var known = town.Veins.FirstOrDefault(v => v.Cells.Any(all.Contains));
+        if (known == null) town.Veins.Add(known = new VeinData());
+        known.Cells.AddRange(cells.Except(known.Cells).ToList());
+        return known;
+    }
+
     /// <summary>The shallowest copper ore under the land around a place; null when there is none, or the land is not loaded.</summary>
     public static BlockCoord? FindOre(IBlockAccessor ba, int cx, int cz, int radius, System.Func<BlockCoord, bool> skip)
     {
@@ -47,7 +63,7 @@ public static class MineWork
                     p.Set(x, top - down, z);
                     if (p.Y < 2 || !IsOre(ba.GetBlock(p))) continue;
                     var found = Of(p);
-                    if (!Mining.Takes(found) || skip(found)) continue;
+                    if (skip(found)) continue;
                     int score = down * 4 + Math.Abs(x - cx) + Math.Abs(z - cz);
                     if (score < bestScore) (best, bestScore) = (found, score);
                 }
@@ -146,7 +162,7 @@ public static class MineWork
     /// What to dig next: ore showing beside the tunnel first, then the next block of the plan. Null when the plan is dug out, with
     /// <paramref name="danger"/> set when it is instead no longer safe to go on.
     /// </summary>
-    public static MineTarget? Next(IBlockAccessor ba, MineData mine, out string? danger)
+    public static MineTarget? Next(IBlockAccessor ba, MineData mine, System.Func<BlockCoord, bool> wanted, out string? danger)
     {
         danger = null;
         var planned = Planned(mine);
@@ -167,7 +183,7 @@ public static class MineWork
                 {
                     if (face == BlockFacing.DOWN) continue;
                     var at = At(cell).AddCopy(face);
-                    if (!IsOre(ba.GetBlock(at)) || floors.Contains(Of(at)) || !Mining.Takes(Of(at))) continue;
+                    if (!IsOre(ba.GetBlock(at)) || floors.Contains(Of(at)) || !wanted(Of(at))) continue;
                     if (Unsafe(ba, at, planned, false, false) is { } why && why != "something built or growing is in the way") continue;
                     return new MineTarget(Of(at), feet, true, column);
                 }
@@ -189,7 +205,7 @@ public static class MineWork
                 for (int y = level; y <= level + 1; y++)
                 {
                     p.Set(x, y, z);
-                    if (IsOre(ba.GetBlock(p)) && Mining.Takes(new BlockCoord(x, y, z)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
+                    if (IsOre(ba.GetBlock(p)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
                 }
         foreach (var ore in ores.OrderBy(o => columns.Min(c => Math.Abs(c.X - o.X) + Math.Abs(c.Z - o.Z))))
         {
@@ -211,15 +227,15 @@ public static class MineWork
 
     /// <summary>
     /// What taking a block gives: ore as the game's own chunk, rock as a few stones, the rest as itself. A block of the town's
-    /// share of the ore gives several times over (decision 582).
+    /// share of a vein gives several times over (decision 583).
     /// </summary>
-    public static List<ItemStack> Drops(IWorldAccessor world, Block block, BlockPos at)
+    public static List<ItemStack> Drops(IWorldAccessor world, Block block, bool share)
     {
         var drops = new List<ItemStack>();
         string path = Path(block);
         var code = block.Code;
         if (path.StartsWith("ore-") && world.GetItem(code) is { } chunk) drops.Add(new ItemStack(chunk, (world.Rand.NextDouble() < 0.25 ? 2 : 1)
-            * (Mining.Takes(Of(at)) ? Mining.ReturnLeast + world.Rand.Next(2) : 1)));
+            * (share ? Mining.ReturnLeast + world.Rand.Next(2) : 1)));
         else if (path.StartsWith("rock-") && world.GetItem(new AssetLocation("game:stone-" + block.Variant["rock"])) is { } stone)
             drops.Add(new ItemStack(stone, 2 + world.Rand.Next(2)));
         else drops.Add(new ItemStack(block));

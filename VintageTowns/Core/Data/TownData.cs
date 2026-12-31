@@ -185,6 +185,10 @@ public class TownData
     [ProtoMember(58)]
     public bool SquareLevelled { get; set; }
 
+    /// <summary>The copper veins the town has traced, and how much of each it has taken.</summary>
+    [ProtoMember(59)]
+    public List<VeinData> Veins { get; set; } = new();
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
@@ -258,6 +262,18 @@ public class TownData
 }
 
 /// <summary>What was in a town's stores on one day.</summary>
+[ProtoContract]
+public class VeinData
+{
+    /// <summary>The ore blocks as they stood when the vein was traced.</summary>
+    [ProtoMember(1)] public List<BlockCoord> Cells { get; set; } = new();
+    /// <summary>The ones the town has dug out.</summary>
+    [ProtoMember(2)] public List<BlockCoord> Taken { get; set; } = new();
+
+    /// <summary>How many more blocks of this vein are the town's to take. A vein too small for one is left whole.</summary>
+    public int Left => System.Math.Max(0, Cells.Count / Mining.OneIn - Taken.Count);
+}
+
 [ProtoContract]
 public class MineData
 {
