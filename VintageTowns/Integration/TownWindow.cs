@@ -30,7 +30,7 @@ public static class TownWindow
 
     /// <summary>Both sides register the packet type.</summary>
     public static void Register(ICoreAPI api) =>
-        api.Network.RegisterChannel(Channel).RegisterMessageType<TownWindowPacket>().RegisterMessageType<StorageWindowPacket>();
+        api.Network.RegisterChannel(Channel).RegisterMessageType<TownWindowPacket>().RegisterMessageType<StorageWindowPacket>().RegisterMessageType<MapWindowPacket>();
 
     public static void StartClient(ICoreClientAPI capi)
     {
@@ -39,6 +39,8 @@ public static class TownWindow
         capi.Network.GetChannel(Channel).SetMessageHandler<TownWindowPacket>(p => dialog.Show(p));
         var storage = new GuiDialogStorage(capi);
         capi.Network.GetChannel(Channel).SetMessageHandler<StorageWindowPacket>(p => storage.Show(p));
+        var map = new GuiDialogMap(capi);
+        capi.Network.GetChannel(Channel).SetMessageHandler<MapWindowPacket>(p => map.Show(p));
     }
 
     /// <summary>Shows the text in the player's window. Returns false when the caller has no window (the console).</summary>

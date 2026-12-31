@@ -40,6 +40,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Adopt beds/chests", "/vt town adopt {town}"),
             ("Give looked-at", "/vt town give {town}"),
             ("Storage window", "/vt storage {town}"),
+            ("Scouts map", "/vt town map {town}"),
             ("What the town knows of the land", "/vt stake {town} finds"),
             ("List towns", "/vt town list"),
             ("Remove town", "/vt town remove {town}"),

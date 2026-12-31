@@ -17,4 +17,8 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 | 1036035789 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 1772898349 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 1699404680 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
-| 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+
+## Long test towns
+
+Running side by side since 2027-01-01 to compare: `longterm` (founded earlier, seed not logged then), `long2` seed 424242, `long3` seed 90210777.

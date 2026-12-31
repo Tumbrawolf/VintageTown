@@ -1602,6 +1602,10 @@ Check("shed sort: a label's word gives a chest its kind", VintageTowns.Core.Good
 Check("tastes: a person likes the same three things every time", VintageTowns.Core.Tastes.Of("a1").Distinct().Count() == 3 && VintageTowns.Core.Tastes.Of("a1").SequenceEqual(VintageTowns.Core.Tastes.Of("a1")));
 Check("tastes: each favourite in a dish adds to it", VintageTowns.Core.Tastes.Bonus(new[] { "spelt", "turnip", "honey" }, new[] { "grain-spelt", "grain-spelt", "vegetable-turnip" }) is > 1.29 and < 1.31
     && VintageTowns.Core.Tastes.Bonus(new[] { "rye" }, new[] { "bread-spelt-perfect" }) == 1);
+// ---- the scouts' map (decision 626) ----
+Check("scout map: finds are told apart by colour", VintageTowns.Core.ScoutMap.GroupOf("copper trace") == VintageTowns.Core.ScoutMap.Ore && VintageTowns.Core.ScoutMap.GroupOf("limestone") == VintageTowns.Core.ScoutMap.Stone
+    && VintageTowns.Core.ScoutMap.GroupOf("timber site") == VintageTowns.Core.ScoutMap.Wood && VintageTowns.Core.ScoutMap.GroupOf("forage site") == VintageTowns.Core.ScoutMap.Food);
+Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.ScoutMap.Reach(new[] { new VintageTowns.Core.ScoutMap.Spot(10, -300, 0) }) == 512);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

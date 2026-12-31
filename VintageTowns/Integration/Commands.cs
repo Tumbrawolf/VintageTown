@@ -356,6 +356,14 @@ public static class Commands
                     .HandleWith(args => WithTown(args, town => ShowLedger(api, args, mod, town)))
                 .EndSubCommand()
 
+                .BeginSubCommand("map")
+                    .WithDescription("The scouts' map: what the town knows of the land round it, drawn")
+                    .WithArgs(parsers.Word("name"))
+                    .HandleWith(args => WithTown(args, town => MapWindow.Show(api, args.Caller.Player, town)
+                        ? TextCommandResult.Success($"{town.Name}: the map is shown in a window.")
+                        : TextCommandResult.Success(Exploration.Describe(town, api.World.Calendar.TotalDays))))
+                .EndSubCommand()
+
                 .BeginSubCommand("plan")
                     .WithDescription("Show what a town would do next, and why (advice only)")
                     .WithArgs(parsers.Word("name"))
