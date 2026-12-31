@@ -139,7 +139,7 @@ public static class Pathfinder
         return c;
     }
 
-    static IEnumerable<(BlockCoord, Move, double)> Neighbours(IWalkWorld w, BlockCoord c, WalkProfile p)
+    internal static IEnumerable<(BlockCoord, Move, double)> Neighbours(IWalkWorld w, BlockCoord c, WalkProfile p)
     {
         int x = c.X, y = c.Y, z = c.Z;
         var here = w.At(x, y, z);

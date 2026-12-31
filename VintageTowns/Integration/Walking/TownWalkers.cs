@@ -50,6 +50,9 @@ public class TownWalkers
     public bool Debug = true;
     public int Active => active.Count;
 
+    /// <summary>Told of anyone a walk found no way for.</summary>
+    public Action<Entities.EntityTownsperson>? NoWay;
+
     private class Walk
     {
         public EntityAgent Entity = null!;
@@ -166,6 +169,8 @@ public class TownWalkers
                 if (!shut.Trapped) api.Logger.Notification("[VintageTowns] {0} is stuck: only {1} spot(s) can be reached from {2}", shut.GetName(), path.Expanded, start.Value);
                 shut.TrappedUntilMs = api.World.ElapsedMilliseconds + 90_000;
             }
+            // Whether they can still get home at all is looked into (decision 592)
+            if (path.Why == "no way there" && entity is Entities.EntityTownsperson lost) NoWay?.Invoke(lost);
             return false;
         }
         if (entity is Entities.EntityTownsperson free) free.TrappedUntilMs = 0;

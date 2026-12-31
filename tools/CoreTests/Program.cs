@@ -1313,6 +1313,32 @@ Check("everything a new town is given fits in its first chest, with room left fo
     for (int i = 0; i < 20; i++) slow |= again.Repeating("b", "cannot walk to 1, 2, 3", i * 200);
     Check("failures far apart are not one loop", !slow);
 }
+{
+    // Solid ground with a pit in it: one wide, six deep
+    DigGrid Pit(bool soft)
+    {
+        var g = new DigGrid { Soft = soft };
+        g.Fill(-12, -8, -12, 12, -1, 12, VintageTowns.Core.Walking.Cell.Solid);
+        for (int y = -6; y <= -1; y++) g.Set(0, y, 0, VintageTowns.Core.Walking.Cell.Air);
+        return g;
+    }
+    var bottom = new BlockCoord(0, -6, 0);
+    var home = new BlockCoord(8, 0, 8);
+    bool Home(VintageTowns.Core.Walking.IWalkWorld w, BlockCoord c) => VintageTowns.Core.Walking.Pathfinder.Find(w, c, home).Found;
+    var soft = Pit(true);
+    var dug = VintageTowns.Core.Walking.WayOut.Plan(soft, bottom, 0, c => Home(soft, c), 0);
+    Check("someone in a pit in soft ground digs a stair out", dug != null && dug.Count > 0 && dug.Sum(s => s.Dig.Count) > 0 && dug.All(s => s.Place == null) && dug[^1].Pos.Y == 0);
+    var hard = Pit(false);
+    Check("where nothing can be dug and there is nothing to build with, there is no way out", VintageTowns.Core.Walking.WayOut.Plan(hard, bottom, 0, c => Home(hard, c), 0) == null);
+    var built = VintageTowns.Core.Walking.WayOut.Plan(hard, bottom, 20, c => Home(hard, c), 0);
+    Check("with blocks they build their way out", built != null && built.Any(s => s.Place != null) && built.All(s => s.Dig.Count == 0) && built[^1].Pos.Y == 0);
+    var deep = new DigGrid { Soft = true };
+    deep.Fill(-20, -30, -20, 20, -1, 20, VintageTowns.Core.Walking.Cell.Solid);
+    for (int y = -26; y <= -1; y++) deep.Set(0, y, 0, VintageTowns.Core.Walking.Cell.Air);
+    var long_ = VintageTowns.Core.Walking.WayOut.Plan(deep, new BlockCoord(0, -26, 0), 0, c => Home(deep, c), 0);
+    Check("a way out is found from twenty six down", long_ != null && long_[^1].Pos.Y == 0);
+    Check("two blocks are not enough for a pit that deep", VintageTowns.Core.Walking.WayOut.Plan(hard, bottom, 2, c => Home(hard, c), 0) == null);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
@@ -1335,6 +1361,13 @@ class ShaftLand : VintageTowns.Core.Walking.IWalkWorld
     public VintageTowns.Core.Walking.Cell At(int x, int y, int z) =>
         y >= 0 ? VintageTowns.Core.Walking.Cell.Air
         : x == sx && z == sz && y >= -depth ? VintageTowns.Core.Walking.Cell.Ladder : VintageTowns.Core.Walking.Cell.Solid;
+}
+
+class DigGrid : Grid, VintageTowns.Core.Walking.IDigWorld
+{
+    public bool Soft;
+    public bool CanDig(int x, int y, int z) => Soft && At(x, y, z) == VintageTowns.Core.Walking.Cell.Solid;
+    public bool CanPlace(int x, int y, int z) => At(x, y, z) == VintageTowns.Core.Walking.Cell.Air;
 }
 
 class Grid : VintageTowns.Core.Walking.IWalkWorld

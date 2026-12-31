@@ -137,6 +137,8 @@ public class VintageTownsModSystem : ModSystem
                 if (Fields.FreeFill == null) api.Logger.Warning("[VintageTowns] FreeFillBlock {0} not found; free filling is off", Config.FreeFillBlock);
             }
             Walkers = new Integration.Walking.TownWalkers(api, GameIds) { };
+            var rescue = new Integration.RescueWork(api, this);
+            Walkers.NoWay = rescue.Suspect;
             Highlighter = new AreaHighlighter(api, Towns);
             Beacons = new NpcBeacons(api);
             Overlay = new LayoutOverlay(api);
