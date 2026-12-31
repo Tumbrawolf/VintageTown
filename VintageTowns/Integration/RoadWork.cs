@@ -433,7 +433,8 @@ public class RoadWork
         var (stage, spot, door) = CellarWork.Job(api, town);
         if (door is { } hatch)
         {
-            var cell = new BlockPos(hatch.X, hatch.Y, hatch.Z);
+            // While ground above the hatch is still being cleared, the hatch itself is buried: the digger goes to the block being dug
+            var cell = stage == CellarWork.Stage.Dig && spot.Y > hatch.Y ? spot.Copy() : new BlockPos(hatch.X, hatch.Y, hatch.Z);
             cellars[town.Id] = (stage, spot, KeyOf(cell));
             if (stage == CellarWork.Stage.Dig) tidy.Add(KeyOf(cell)); else tidy.Remove(KeyOf(cell));
             cells = new List<BlockPos> { cell };

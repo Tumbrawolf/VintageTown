@@ -117,7 +117,7 @@ public static partial class DevTest
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
             else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(api.World.SearchBlocks(new AssetLocation("game:ladder-*-north"))[0].BlockId, pos);
             else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
-            else if (stage == CellarWork.Stage.Container && !Equals(hatch, town.Cellar)) ba.SetBlock(Of("game:stationarybasket-east").BlockId, pos);
+            else if (stage == CellarWork.Stage.Container) ba.SetBlock(Of("game:stationarybasket-east").BlockId, pos);
             else if (stage == CellarWork.Stage.Door)
                 CellarWork.Work(api, stage, pos, new ItemSlot[] { new DummySlot(new ItemStack(Of("game:door-crude"))) }, new List<ItemStack>(), _ => System.Array.Empty<ItemStack>());
             else if (hatch != null) break;

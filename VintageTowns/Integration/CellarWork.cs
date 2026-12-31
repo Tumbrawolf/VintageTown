@@ -233,9 +233,10 @@ public static class CellarWork
         if (town.Cellar is not { } k || FoodBuilding(town) != null) return;
         long now = api.World.ElapsedMilliseconds;
         if (reachTried.TryGetValue(town.Id, out long at) && now - at < 600_000) return;
-        reachTried[town.Id] = now;
         var ba = api.World.BlockAccessor;
-        if (ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null || DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - 1, k.Z)))
+        if (ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null) return;   // looked at once the land is there
+        reachTried[town.Id] = now;
+        if (DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - 1, k.Z)))
             || DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - Cellar.Depth, k.Z)))) return;
         if (CanWalkTo(api, town, new Rect(k.X - 1, k.Z - 1, Cellar.Outline, Cellar.Outline))) return;
         api.Logger.Notification("[VintageTowns] {0}: gave up the cellar at {1}, which nobody can walk to", town.Name, k);
