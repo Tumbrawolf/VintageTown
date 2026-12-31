@@ -1346,6 +1346,10 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("what is dug is kept", Heaps.Dug("soil-low-none") && Heaps.Dug("stone-granite") && Heaps.Dug("gravel-chalk") && !Heaps.Dug("flower-daisy"));
     Check("and only whole blocks are heaped", Heaps.Heapable("rock-granite") && !Heaps.Heapable("stone-granite"));
 }
+{
+    var oak = Recipes.Find("crate-oak")!;
+    Check("a crate takes sixteen planks and a saw", oak.Inputs[0].Quantity == 16 && oak.Tool == "saw" && oak.Type == "wood-oak" && Recipes.Find("crate-aged") == null);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

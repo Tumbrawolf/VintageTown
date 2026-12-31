@@ -196,6 +196,7 @@ public static class TownCrafting
         if (block == null) return null;
         var stack = new ItemStack(block, r.Quantity);
         if (r.Type != null) stack.Attributes.SetString("type", r.Type);   // the game's containers keep their material here
+        if (r.Code == "game:crate") stack.Attributes.SetString("lidState", "closed");
         return stack;
     }
 

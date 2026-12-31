@@ -5,6 +5,7 @@ using Vintagestory.API.MathTools;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Layout;
+using VintageTowns.Integration.Crafting;
 
 namespace VintageTowns.Integration;
 
@@ -17,11 +18,92 @@ public static class HeapWork
     /// <summary>Every cell of every yard, heaped or not, with whose it is: a delivery may be addressed to an empty one.</summary>
     private static readonly Dictionary<BlockCoord, TownData> noted = new();
 
+    private static readonly HashSet<BlockCoord> crates = new();
+    /// <summary>How many of a kind are heaped before a crate is made for it.</summary>
+    private const int CrateFrom = 32;
+
     private static BlockPos Pos(BlockCoord c) => new(c.X, c.Y, c.Z);
 
     public static bool Is(BlockCoord c) => noted.ContainsKey(c);
 
-    public static bool InYard(TownData town, BlockCoord c) => town.Yards.Any(y => Heaps.Cells(y).Contains(c));
+    public static bool IsCrate(BlockCoord c) => crates.Contains(c);
+
+    private static bool Crated(IBlockAccessor ba, BlockCoord c) => ba.GetBlock(Pos(c)).Code?.Path == "crate";
+
+    /// <summary>What a crate holds, or null while it holds nothing.</summary>
+    private static string? KindIn(IWorldAccessor world, BlockCoord c) =>
+        TownStorage.Inventory(world, c)?.FirstOrDefault(s => !s.Empty)?.Itemstack!.Collectible.Code.Path;
+
+    private static bool RoomFor(IWorldAccessor world, BlockCoord c, ItemStack stack) =>
+        TownStorage.Inventory(world, c) is { } inv && (KindIn(world, c) is not { } held || held == stack.Collectible.Code.Path)
+        && inv.Any(s => s.Empty || s.StackSize < s.Itemstack!.Collectible.MaxStackSize);
+
+    /// <summary>A crate takes one kind of heaped block and nothing else.</summary>
+    public static bool CrateTakes(IWorldAccessor world, BlockCoord c, ItemSlot source) =>
+        source.Itemstack is { Class: EnumItemClass.Block } stack && Heaps.Heapable(stack.Collectible.Code.Path) && RoomFor(world, c, stack);
+
+    /// <summary>The crate for these: one that holds the same already, else an empty one; nearest of each.</summary>
+    public static BlockCoord? CrateFor(IWorldAccessor world, TownData town, Vec3d from, ItemStack stack) =>
+        // One that lately took none is left out, or goods go from heap to crate and back without end
+        town.Crates.Where(c => RoomFor(world, c, stack) && !TownStorage.LatelyRefused(world, c, stack))
+            .OrderBy(c => KindIn(world, c) == null ? 1 : 0).ThenBy(c => c.DistanceSq(from.X, from.Y, from.Z)).Cast<BlockCoord?>().FirstOrDefault();
+
+    /// <summary>Whether a kind is heaped up that no crate has room for.</summary>
+    public static bool CrateDue(IWorldAccessor world, TownData town) =>
+        town.Heaps.Where(c => Heaped(world.BlockAccessor, c)).Select(c => Goods(world, c))
+            .GroupBy(s => s.Collectible.Code.Path).Any(g => g.Count() >= CrateFrom && CrateFor(world, town, Vec3d.Zero, g.First()) == null);
+
+    /// <summary>An open place on the floor of a yard for a crate, with nothing on it.</summary>
+    public static BlockCoord? CrateSpot(IWorldAccessor world, TownData town)
+    {
+        foreach (var yard in town.Yards)
+            foreach (var cell in Heaps.Cells(yard).Where(c => c.Y == yard.Y + 1))
+                if (Open(world.BlockAccessor, cell) && world.BlockAccessor.GetBlock(Pos(cell).UpCopy()).Id == 0) return cell;
+        return null;
+    }
+
+    /// <summary>Sets a crate down from the bag. False when it could not go there.</summary>
+    public static bool PlaceCrate(IWorldAccessor world, TownData town, ItemSlot slot, BlockCoord at)
+    {
+        var ba = world.BlockAccessor;
+        if (slot.Itemstack?.Block?.Code?.Path != "crate" || !Open(ba, at)) return false;
+        ba.SetBlock(slot.Itemstack.Block.BlockId, Pos(at), slot.Itemstack);
+        if (ba.GetBlockEntity(Pos(at)) is not IBlockEntityContainer) return false;
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        if (!town.Crates.Contains(at)) town.Crates.Add(at);
+        if (!town.Owned.Contains(at)) town.Owned.Add(at);
+        crates.Add(at);
+        noted.Remove(at);
+        TownRegistry.Record(town, world.Calendar.TotalDays, "A crate was set down in the spoil yard.");
+        return true;
+    }
+
+    /// <summary>A heaped block that a crate has room for: where to take it from, and what it is.</summary>
+    public static (BlockCoord from, string code)? NextToCrate(IWorldAccessor world, TownData town, Vec3d from)
+    {
+        if (town.Crates.Count == 0) return null;
+        foreach (var cell in town.Heaps.Where(c => Heaped(world.BlockAccessor, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
+        {
+            var goods = Goods(world, cell);
+            if (CrateFor(world, town, from, goods) != null) return (cell, goods.Collectible.Code.ToString());
+        }
+        return null;
+    }
+
+    /// <summary>Orders a crate, and the planks for it, when a kind is piling up and the town has a saw.</summary>
+    public static void EnsureCrateOrder(IWorldAccessor world, TownData town, Entities.EntityTownsperson tp, CraftOrders orders)
+    {
+        var woods = Core.Crafting.Recipes.Woods.Where(w => w != "aged").ToList();
+        var held = TownCrafting.Held(world, town, tp);
+        bool wanted = held.Keys.Any(k => k.StartsWith("game:saw-")) && !held.ContainsKey("game:crate") && CrateDue(world, town);
+        string wood = woods.OrderByDescending(w => held.GetValueOrDefault("game:plank-" + w))
+            .ThenByDescending(w => held.GetValueOrDefault("game:log-placed-" + w + "-ud")).First();
+        foreach (var w in woods) if (!wanted || w != wood) orders.Remove(town, "crate-" + w);
+        if (!wanted) return;
+        if (orders.For(town).All(o => o.RecipeId != "crate-" + wood)) orders.Add(town, "crate-" + wood, 1);
+        if (held.GetValueOrDefault("game:plank-" + wood) < 16 && orders.For(town).All(o => o.RecipeId != "planks-" + wood)) orders.Add(town, "planks-" + wood, 2);
+    }
 
     private static bool Heaped(IBlockAccessor ba, BlockCoord c) => ba.GetBlock(Pos(c)).Code?.Path is { } path && Heaps.Heapable(path);
 
@@ -45,8 +127,11 @@ public static class HeapWork
     {
         var ba = world.BlockAccessor;
         var now = new List<BlockCoord>();
+        town.Crates.RemoveAll(c => ba.GetChunkAtBlockPos(Pos(c)) != null && !Crated(ba, c));
+        foreach (var crate in town.Crates) crates.Add(crate);
         foreach (var cell in town.Yards.SelectMany(Heaps.Cells))
         {
+            if (town.Crates.Contains(cell)) { noted.Remove(cell); continue; }
             noted[cell] = town;
             // Land not loaded is taken to be as it was
             if (ba.GetChunkAtBlockPos(Pos(cell)) == null ? town.Heaps.Contains(cell) : Heaped(ba, cell)) now.Add(cell);
@@ -60,7 +145,8 @@ public static class HeapWork
         var p = Pos(c);
         if (ba.GetChunkAtBlockPos(p) == null) return false;
         var b = ba.GetBlock(p);
-        return (b.Id == 0 || b.Replaceable >= 6000) && !ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid()
+        // Nothing is stacked on a crate: it has to open
+        return (b.Id == 0 || b.Replaceable >= 6000) && !ba.GetBlock(p, BlockLayersAccess.Fluid).IsLiquid() && ba.GetBlock(p.DownCopy()).Code?.Path != "crate"
             && ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index];
     }
 

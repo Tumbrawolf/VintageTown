@@ -22,7 +22,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-gatherer";
 
-    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, MoveChest, UpgradeChest, FetchRoot, PlantRoot }
+    private enum Step { Deliver, Gather, FetchCutter, FetchInputs, Craft, FetchHaul, ToPile, FetchTidy, SortChests, FetchChest, PlaceChest, FetchCrate, PlaceCrate, MoveChest, UpgradeChest, FetchRoot, PlantRoot }
 
     private readonly double bedtimeHour, wakeHour;
     /// <summary>The last hour before bed, and the night itself: time to put the bag away (decision 387).</summary>
@@ -153,6 +153,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             && (builds || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000));
         bool other = !foodFirst && !reedRun && !thatching;
         if (other && !crafter && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
+        if (other && !leaveCrafting && PlanCrate(town, tp, from) is { } crating) return crating;
         if (other && !leaveCrafting && PlanChest(town, tp, from) is { } placing) return placing;
         if (other && !leaveCrafting && !full && PlanCraft(town, npc, tp, from) is { } making) return making;
         // With nothing to make, a crafter puts away what it has and lends a hand elsewhere; only an errand sends it gathering
@@ -266,6 +267,23 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private int wantTier;   // which tier to take from storage; 0 for any
 
     /// <summary>A reed chest to set down among the town's chests (decision 432): from the bag, or fetched from storage first.</summary>
+    private bool? PlanCrate(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        static bool Crate(ItemStack? s) => s?.Block?.Code?.Path == "crate";
+        if (tp.Carry!.FirstOrDefault(s => Crate(s.Itemstack)) != null)
+        {
+            if (HeapWork.CrateSpot(world, town) is not { } spot) return null;   // otherwise it goes to storage
+            deliverNext = false;
+            step = Step.PlaceCrate;
+            target = spot;
+            return Doing($"going to set down a crate at {target}", true);
+        }
+        if (!tp.Carry!.Any(s => s.Empty) || !HeapWork.CrateDue(world, town) || TownStorage.FindNearest(world, town, from, Crate) is not { } stored) return null;
+        step = Step.FetchCrate;
+        target = stored.storage;
+        return Doing($"fetching a crate from storage at {target}", true);
+    }
+
     private bool? PlanChest(TownData town, EntityTownsperson tp, Vec3d from)
     {
         // The shed is up: chests left outside are carried in (decision 484)
@@ -322,6 +340,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (orders == null) return null;
         Mod?.Roads?.EnsureEarthOrder(town, orders);
         ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsKnown(town) == false);
+        HeapWork.EnsureCrateOrder(world, town, tp, orders);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
         // The building's parts are made ahead only while there is a crafter; without one the builder makes them as before
@@ -637,6 +656,30 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 bool placed = ChestMaker.Place(sapi, home, basket, target);
                 Person.SaveCarry();
                 Doing(placed ? $"set down a chest at {target}" : $"could not set the chest down at {target}", false);
+            }
+            return false;
+        }
+
+        if (step == Step.FetchCrate)
+        {
+            if (!Arrived(2.5)) return true;
+            if (Person?.Carry is { } taking)
+            {
+                TownStorage.Take(world, target, taking, s => s.Block?.Code?.Path == "crate", 1);
+                Person.SaveCarry();
+                Doing("took a crate from storage", false);
+            }
+            return false;
+        }
+
+        if (step == Step.PlaceCrate)
+        {
+            if (!Arrived(2.5)) return true;
+            if (Person?.Carry?.FirstOrDefault(s => s.Itemstack?.Block?.Code?.Path == "crate") is { } crate && Membership()?.town is { } own)
+            {
+                bool placed = HeapWork.PlaceCrate(world, own, crate, target);
+                Person.SaveCarry();
+                Doing(placed ? $"set down a crate at {target}" : $"could not set the crate down at {target}", false);
             }
             return false;
         }

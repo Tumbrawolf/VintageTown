@@ -140,6 +140,9 @@ public static class Recipes
         // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
     }.Concat(Woods.Select(w =>
         new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal)))
+        // Crates, the game's own recipe, for what is dug: sixteen planks of one wood and a saw (decision 594)
+        .Concat(Woods.Where(w => w != "aged").Select(w =>
+            new Recipe("crate-" + w, "Crate (" + w + ")", "block:game:crate", 1, new[] { Ingredient.Of(16, "game:plank-" + w) }, Tool: "saw", Tier: Tier.Metal, Type: "wood-" + w)))
         // Rough-hewn fences and gates need only logs, sticks and an axe (decision 463)
         .Concat(Woods.SelectMany(w => new[]
         {

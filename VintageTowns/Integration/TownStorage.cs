@@ -56,6 +56,10 @@ public static class TownStorage
     private const long RefusedMs = 10 * 60_000;
     private static readonly System.Collections.Generic.Dictionary<(BlockCoord, string), long> refused = new();
 
+    /// <summary>Whether this store lately took none of these.</summary>
+    public static bool LatelyRefused(IWorldAccessor world, BlockCoord at, ItemStack stack) =>
+        refused.TryGetValue((at, stack.Collectible.Code.ToString()), out long until) && world.ElapsedMilliseconds < until;
+
     private static bool Refused(IWorldAccessor world, BlockCoord at, ItemSlot source) =>
         source.Itemstack?.Collectible?.Code is { } code && refused.TryGetValue((at, code.ToString()), out long until) && world.ElapsedMilliseconds < until;
 
@@ -103,8 +107,11 @@ public static class TownStorage
             foreach (var c in town.Storage.Where(c => CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
                 if (Inventory(world, c) is { } below && !Refused(world, c, source) && Takes(below, source)) return c;
         // Whole blocks out of the ground go on a heap (decision 593)
-        if (source.Itemstack is { Class: EnumItemClass.Block } spoil && Core.Heaps.Heapable(spoil.Collectible.Code.Path)
-            && HeapWork.Room(world, town, from) is { } heap && !Refused(world, heap, source)) return heap;
+        if (source.Itemstack is { Class: EnumItemClass.Block } spoil && Core.Heaps.Heapable(spoil.Collectible.Code.Path))
+        {
+            if (HeapWork.CrateFor(world, town, from, spoil) is { } crate && !Refused(world, crate, source)) return crate;
+            if (HeapWork.Room(world, town, from) is { } heap && !Refused(world, heap, source)) return heap;
+        }
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack && !Refused(world, stack, source)) return stack;
         var code = source.Itemstack?.Collectible?.Code;
@@ -133,7 +140,7 @@ public static class TownStorage
     {
         var list = slots.Where(s => !s.Empty).ToList();
         int moved = 0;
-        if (HeapWork.InYard(town, here))
+        if (HeapWork.Is(here))
         {
             foreach (var slot in list) moved += HeapWork.Put(world, town, here, slot);
             if (moved == 0 && list.Count > 0) Refuse(world, here, list);
@@ -170,6 +177,7 @@ public static class TownStorage
         }
         foreach (var source in from)
         {
+            if (HeapWork.IsCrate(storage) && !HeapWork.CrateTakes(world, storage, source)) continue;
             while (!source.Empty)
             {
                 var target = inv.GetBestSuitedSlot(source, null, null)?.slot;
@@ -199,7 +207,7 @@ public static class TownStorage
     {
         if (HeapWork.Is(storage)) return HeapWork.Put(world, storage, source);
         var inv = Inventory(world, storage);
-        if (inv == null) return 0;
+        if (inv == null || HeapWork.IsCrate(storage) && !HeapWork.CrateTakes(world, storage, source)) return 0;
         int moved = 0;
         while (!source.Empty)
         {
