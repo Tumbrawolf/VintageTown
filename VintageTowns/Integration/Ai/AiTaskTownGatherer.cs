@@ -152,6 +152,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
         bool thatching = !crafter && !errand && !foodFirst && mod.SiteNeedsGrass(town)
             && (builds || mod.Reservations.TryReserve($"thatch:{town.Id}", npc.Id, world.ElapsedMilliseconds, 10 * 60_000));
         bool other = !foodFirst && !reedRun && !thatching;
+        // A roof waiting on grass, and no knife this person can get at (the others have theirs in hand): one is made first
+        needKnife = thatching && !full && !HasCutter(tp, from);
+        if (needKnife && PlanCraft(town, npc, tp, from) is { } knifing) return knifing;
+        needKnife = false;
         if (other && !crafter && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
         if (other && !leaveCrafting && PlanCrate(town, tp, from) is { } crating) return crating;
         if (other && !leaveCrafting && PlanChest(town, tp, from) is { } placing) return placing;
@@ -348,7 +352,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         // The building's parts are made ahead only while there is a crafter; without one the builder makes them as before
         if (npc.Job == Jobs.Crafter || CrafterAbout(town)) SiteParts.EnsureOrders(world, town, Mod?.SiteWork, orders);
         else SiteParts.Clear(town, orders);
-        Recipe? wanted = onErrand ? MissingTool(town, tp) : null;
+        Recipe? wanted = needKnife ? Recipes.Find("knife") : onErrand ? MissingTool(town, tp) : null;
         string orderId = "";
         // The first order that can be worked on now: one still waiting for its goods does not hold up the rest
         // Whoever is after a chest makes nothing else meanwhile: a torch or a spare tool would take its sticks and fill the bag
@@ -358,6 +362,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (order != null) { wanted = Recipes.Find(order.RecipeId); orderId = order.RecipeId; }
         if (wanted == null && !onErrand && npc.DutyNeed.StartsWith("tool:") && npc.DutyDay == (int)world.Calendar.TotalDays && toolMadeDay != npc.DutyDay) wanted = Recipes.ForTool(npc.DutyNeed);
         var doable = wanted == null ? null : TownCrafting.Doable(world, town, tp, wanted);
+        if (needKnife && doable == null) return null;   // no flint or stick for it: gather on
         if (doable == null)
         {
             // Nothing asked for that can be made now: top up the town's spare tools (decision 412)
@@ -539,11 +544,15 @@ public class AiTaskTownGatherer : AiTaskTownBase
     }
 
     /// <summary>Cut grass only with a knife or scythe at hand, and only while the town's store of dry grass is under its cap.</summary>
+    private bool needKnife;
+
+    private bool HasCutter(EntityTownsperson tp, Vec3d from) =>
+        GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
+        || Membership()?.town is { } town && TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s)) != null;
+
     private bool GrassAllowed(TownData town, EntityTownsperson tp, Vec3d from)
     {
-        bool cutter = GatherFinder.IsCutter(HandOrDummy.Itemstack) || tp.Carry!.Any(s => GatherFinder.IsCutter(s.Itemstack))
-                      || TownStorage.FindNearest(world, town, from, s => GatherFinder.IsCutter(s)) != null;
-        if (!cutter) return false;
+        if (!HasCutter(tp, from)) return false;
         int dry = 0;
         foreach (var storage in town.Storage)
             if (TownStorage.Inventory(world, storage) is { } inv)
@@ -845,6 +854,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             {
                 var hand = HandOrDummy;
                 if (!GatherFinder.IsCutter(hand.Itemstack)) return "had no knife in hand; skipped the grass";
+                int cut = 1;   // the knife wears with each plant cut
                 var plant = ba.GetBlock(g.Pos);
                 if (plant.Code?.Path.StartsWith("tallplant-") == true)
                 {
@@ -853,8 +863,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
                     ba.BreakBlock(g.Pos, null, 1f);
                     if (stubble != null && ba.GetBlock(g.Pos, BlockLayersAccess.Solid).Id == 0) ba.SetBlock(stubble.BlockId, g.Pos);
                 }
-                else GatherFinder.CutGrass(world, ba, g.Pos);
-                hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
+                else cut = GatherFinder.CutPatch(world, ba, g.Pos);
+                hand.Itemstack?.Collectible.DamageItem(world, entity, hand, System.Math.Max(1, cut), true);
                 hand.MarkDirty();
                 break;
             }

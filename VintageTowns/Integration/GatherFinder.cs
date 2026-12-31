@@ -190,6 +190,26 @@ public partial class GatherFinder
         return true;
     }
 
+    /// <summary>
+    /// Cuts the whole patch round a tuft in one stop, not the one plant: roofs and beds take hundreds of dry grass, and a walk for
+    /// each tuft took days. How many plants were cut.
+    /// </summary>
+    public static int CutPatch(IWorldAccessor world, IBlockAccessor ba, BlockPos centre)
+    {
+        int cut = 0;
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    if (Math.Abs(dx) + Math.Abs(dz) > 3) continue;
+                    var at = centre.AddCopy(dx, dy, dz);
+                    if (!IsCuttableGrass(ba.GetBlock(at))) continue;
+                    CutGrass(world, ba, at);
+                    cut++;
+                }
+        return cut;
+    }
+
     private long lastDiagnosed;
 
     /// <summary>Why a berry bush was passed over (logged at most every 10 seconds, so the log stays readable).</summary>

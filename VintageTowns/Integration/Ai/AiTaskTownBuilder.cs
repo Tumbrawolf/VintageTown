@@ -73,12 +73,59 @@ public class AiTaskTownBuilder : AiTaskTownBase
         return Doing(activity, true);
     }
 
-    /// <summary>The pile chest first, then the nearest town chest, holding something that matches.</summary>
+    /// <summary>Who is carrying what the building lacks, by where they stood when it was planned (decision 605).</summary>
+    private readonly Dictionary<BlockCoord, EntityTownsperson> lenders = new();
+
+    /// <summary>So few are not worth walking to someone for.</summary>
+    private const int WorthFetching = 4, LenderReach = 150;
+
+    /// <summary>The pile chest first, then the nearest town chest, holding something that matches; with none, whoever carries it.</summary>
     private BlockCoord? Source(TownData town, Vec3d from, System.Func<ItemStack, bool> match)
     {
         if (town.Pile is { } pile && TownStorage.Inventory(world, pile.Chest) is { } inv && inv.Any(s => s.Itemstack != null && match(s.Itemstack)))
             return pile.Chest;
-        return TownStorage.FindNearest(world, town, from, match)?.storage;
+        return TownStorage.FindNearest(world, town, from, match)?.storage ?? Carrier(town, from, match);
+    }
+
+    /// <summary>
+    /// A townsperson with this in their bag: goods that could not be stored, or were never taken back, would otherwise hold up
+    /// the building for days. Tools stay with their owners.
+    /// </summary>
+    private BlockCoord? Carrier(TownData town, Vec3d from, System.Func<ItemStack, bool> match)
+    {
+        System.Func<ItemStack, bool> spare = s => s.Collectible.Tool == null && match(s);
+        var who = ((Vintagestory.API.Server.IServerWorldAccessor)world).LoadedEntities.Values.OfType<EntityTownsperson>()
+            .Where(e => e.TownId == town.Id && e.Alive && e != Person && e.Carry != null && e.Pos.SquareDistanceTo(from) <= LenderReach * LenderReach
+                && e.Carry.Where(s => !s.Empty && spare(s.Itemstack)).Sum(s => s.StackSize) >= WorthFetching)
+            .OrderBy(e => e.Pos.SquareDistanceTo(from)).FirstOrDefault();
+        if (who == null) return null;
+        var at = who.Pos.AsBlockPos;
+        var cell = new BlockCoord(at.X, at.Y, at.Z);
+        lenders[cell] = who;
+        return cell;
+    }
+
+    /// <summary>Takes from the chest at the target, or from the person who was there; how many came.</summary>
+    private int Collect(EntityTownsperson tp, System.Func<ItemStack, bool> match, int many)
+    {
+        if (!lenders.TryGetValue(target, out var who)) return TownStorage.Take(world, target, tp.Carry!, match, many);
+        lenders.Remove(target);
+        if (!who.Alive || who.Carry == null || who.Pos.SquareDistanceTo(entity.Pos.XYZ) > 36) return 0;   // moved on: looked for again
+        int got = 0;
+        foreach (var slot in who.Carry.Where(s => !s.Empty && s.Itemstack!.Collectible.Tool == null && match(s.Itemstack)).ToList())
+        {
+            int before = slot.StackSize;
+            var taken = slot.TakeOut(Math.Min(many - got, before));
+            if (taken == null || taken.StackSize == 0) continue;
+            int moving = taken.StackSize;
+            TownStorage.GiveOrDrop(world, tp.Carry!, taken, entity.Pos.XYZ);
+            got += moving;
+            slot.MarkDirty();
+            if (got >= many) break;
+        }
+        who.SaveCarry();
+        if (got > 0) entity.Api.Logger.Notification("[VintageTowns] {0} took {1} item(s) for the building from {2}", entity.GetName(), got, who.GetName());
+        return got;
     }
 
     private static bool IsRammed(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
@@ -196,6 +243,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
         pace = PaceOf(npc);
         var tp = Person;
+        lenders.Clear();
         if (Mod?.SiteWork is not { } site || tp?.Carry == null) return Why("not ready");
 
         var from = entity.Pos.XYZ;
@@ -437,7 +485,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 bool earthRun = step == Step.FetchEarth;
                 System.Func<ItemStack, bool> match = earthRun ? RoadWork.IsEarth : IsPackable;
                 int have = tp.Carry.Where(s => !s.Empty && match(s.Itemstack)).Sum(s => s.StackSize);
-                int got = TownStorage.Take(world, target, tp.Carry, match, Math.Max(0, EarthCarried - have));
+                int got = Collect(tp, match, Math.Max(0, EarthCarried - have));
                 tp.SaveCarry();
                 if (got == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;   // a full bag: not straight back for more
                 Doing($"took {got} {(earthRun ? "packed earth" : "soil")} for the floor", false);
@@ -456,7 +504,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
             case Step.Fetch:
             {
                 if (!Arrived(2.5)) return true;
-                int got = TownStorage.Take(world, target, tp.Carry, wanted, System.Math.Max(0, wantedCount - Held(tp, wanted)));
+                int got = Collect(tp, wanted, System.Math.Max(0, wantedCount - Held(tp, wanted)));
                 tp.SaveCarry();
                 if (got == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;   // nothing to take, or no room: not again at once
                 Doing(got == 0 ? $"could not take anything from storage at {target}; trying again shortly" : $"took {got} item(s) for the building", false);
