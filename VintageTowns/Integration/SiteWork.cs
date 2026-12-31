@@ -302,8 +302,17 @@ public partial class SiteWork
     public BlockPos RoofStandBy(TownData town, BlockPos at)
     {
         var site = town.Site!;
-        var (x, z) = RoofPlan.StandOutside(RoofedAt(site, at.X, at.Z), (Facing)site.Faces, at.X, at.Z);
-        return new BlockPos(x, (GroundAt(x, z, site.Level) ?? site.Level) + 1, z);
+        var area = RoofedAt(site, at.X, at.Z);
+        var (x, z) = RoofPlan.StandOutside(area, (Facing)site.Faces, at.X, at.Z);
+        int ground = GroundAt(x, z, site.Level) ?? site.Level;
+        // Not up on the scaffolding, which may be what could not be climbed: a step further out, on the ground
+        if (IsScaffold(api.World.BlockAccessor.GetBlock(new BlockPos(x, ground, z))))
+        {
+            x += x < area.X ? -1 : x > area.MaxX ? 1 : 0;
+            z += z < area.Z ? -1 : z > area.MaxZ ? 1 : 0;
+            ground = GroundAt(x, z, site.Level) ?? site.Level;
+        }
+        return new BlockPos(x, ground + 1, z);
     }
 
     public bool PlaceRoof(TownData town, BlockPos p, RoofCell cell)

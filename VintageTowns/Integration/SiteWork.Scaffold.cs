@@ -33,6 +33,22 @@ public partial class SiteWork
                 yield return (new BlockPos(c.X, y, c.Z), c.Along);
             }
         }
+        // Where the ground drops away at the stair end the first step is too high to climb: more steps lead up to it
+        bool alongX = (Facing)site.Faces is Facing.North or Facing.South;
+        foreach (var foot in ScaffoldPlan.Columns(area, (Facing)site.Faces).Where(c => c.Along == 0))
+        {
+            int top = level + foot.Height;
+            for (int k = 1; k <= 3; k++)
+            {
+                int x = foot.X - (alongX ? k : 0), z = foot.Z - (alongX ? 0 : k);
+                if (ba.GetChunkAtBlockPos(new BlockPos(x, level, z)) == null) break;
+                int ground = GroundAt(x, z, site.Level) ?? site.Level;
+                while (IsScaffold(ba.GetBlock(new BlockPos(x, ground, z)))) ground--;
+                if (top - ground < 2) break;
+                top--;
+                for (int y = ground + 1; y <= top; y++) yield return (new BlockPos(x, y, z), -k);
+            }
+        }
     }
 
     /// <summary>Scaffolding still to go up, while there is roof to lay.</summary>
