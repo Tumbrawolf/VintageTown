@@ -41,6 +41,50 @@ public static class ClayDig
         return clay;
     }
 
+    private static BlockCoord Cell(BlockPos p) => new(p.X, p.Y, p.Z);
+
+    /// <summary>The deposit a block of clay belongs to, traced the first time any of it is met, as a vein of ore is.</summary>
+    private static VeinData BedOf(IWorldAccessor world, TownData town, BlockCoord cell)
+    {
+        foreach (var bed in town.ClayBeds)
+            if (bed.Cells.Contains(cell)) return bed;
+        var ba = world.BlockAccessor;
+        var cells = Mining.Vein(cell, c => c.Y >= 2 && IsRawClay(ba.GetBlock(new BlockPos(c.X, c.Y, c.Z))));
+        var all = cells.ToHashSet();
+        var known = town.ClayBeds.FirstOrDefault(b => b.Cells.Any(all.Contains));
+        if (known == null) town.ClayBeds.Add(known = new VeinData());
+        known.Cells.AddRange(cells.Except(known.Cells).ToList());
+        world.Logger.Notification("[VintageTowns] {0}: a clay deposit of {1} at {2}, {3} of it for the town", town.Name, known.Cells.Count, cell, known.Left);
+        return known;
+    }
+
+    /// <summary>The clay of deposits the town has had its share of.</summary>
+    public static HashSet<BlockCoord> Spent(TownData town) => town.ClayBeds.Where(b => b.Left <= 0).SelectMany(b => b.Cells).ToHashSet();
+
+    /// <summary>Whether this block of clay may still be the town's: the rest of a deposit is left in the ground.</summary>
+    public static bool ForTown(IWorldAccessor world, TownData town, BlockPos p, HashSet<BlockCoord> spent)
+    {
+        if (spent.Contains(Cell(p))) return false;
+        var bed = BedOf(world, town, Cell(p));
+        if (bed.Left > 0) return true;
+        spent.UnionWith(bed.Cells);
+        return false;
+    }
+
+    /// <summary>Counts a block, still in the ground, as taken, and has what it drops come several times over, as ore does.</summary>
+    public static void Share(IWorldAccessor world, TownData town, BlockPos p, IEnumerable<ItemStack> drops)
+    {
+        BedOf(world, town, Cell(p)).Taken.Add(Cell(p));
+        foreach (var drop in drops) drop.StackSize *= Mining.ReturnLeast + world.Rand.Next(2);
+    }
+
+    /// <summary>Whether there is clay near home that the town may yet take.</summary>
+    public static bool AnyForTown(IWorldAccessor world, AreaWork areas, TownData town)
+    {
+        var spent = Spent(town);
+        return Known(world, areas, town).Any(p => !spent.Contains(Cell(p)));
+    }
+
     /// <summary>Whether this block is still clay that can be taken without leaving a pit or letting water in.</summary>
     public static bool StillGood(IBlockAccessor ba, BlockPos p)
     {
@@ -56,9 +100,10 @@ public static class ClayDig
         if (mod.Areas is not { } areas || mod.Walkers is not { } walkers) return null;
         var ba = world.BlockAccessor;
         long now = world.ElapsedMilliseconds;
+        var spent = Spent(town);
         foreach (var p in Known(world, areas, town).OrderBy(p => p.DistanceSqTo(from.X, from.Y, from.Z)))
         {
-            if (shunned.TryGetValue(p, out long until) && now < until || mod.Reservations.IsTakenByOther(Key(p), who, now) || !StillGood(ba, p)) continue;
+            if (shunned.TryGetValue(p, out long until) && now < until || mod.Reservations.IsTakenByOther(Key(p), who, now) || !StillGood(ba, p) || !ForTown(world, town, p, spent)) continue;
             foreach (var side in BlockFacing.HORIZONTALS)
                 for (int up = 1; up >= 0; up--)
                 {

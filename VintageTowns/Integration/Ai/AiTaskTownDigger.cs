@@ -393,6 +393,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         var ba = world.BlockAccessor;
         if (Mod?.Digging is not { } digging || !ClayDig.StillGood(ba, pos)) return "that clay could not be dug any more; moving on";
         var drops = digging.DropsOf(pos);
+        if (Membership()?.town is { } town) ClayDig.Share(world, town, pos, drops);
         ba.SetBlock(0, pos);
         ba.TriggerNeighbourBlockUpdate(pos);
         var hand = Hand;

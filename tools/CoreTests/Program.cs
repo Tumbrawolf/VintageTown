@@ -1393,6 +1393,12 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("hunters and explorers wear it", Armour.Wears(Jobs.Hunter) && Armour.Wears(Jobs.Scout) && !Armour.Wears(Jobs.Farmer));
     Check("there are recipes for the anvil's work", new[] { "copper-saw", "copper-spear", "copper-arrow", "lamellar-body", "plate-head", "pelt-small" }.All(id => Recipes.Find(id) != null));
 }
+{
+    var bed = new VeinData { Cells = Enumerable.Range(0, 20).Select(i => new BlockCoord(i, 60, 0)).ToList() };
+    Check("of a clay deposit the town has a quarter", bed.Left == 5);
+    bed.Taken.AddRange(bed.Cells.Take(5));
+    Check("and no more once it has had it", bed.Left == 0);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

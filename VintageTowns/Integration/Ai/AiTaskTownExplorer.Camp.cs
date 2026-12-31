@@ -52,7 +52,7 @@ public partial class AiTaskTownExplorer
             if (!town.Npcs.Any(n => n.Job == Jobs.Potter) || Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Shovel) return null;
             if (town.FoodDaysNow < FoodDaysToPack || !spare && Mod?.Roads?.HasWork(town) == true) return null;
             if (HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("clay-") == true) >= Pottery.ClayWanted) return null;
-            if (Mod?.Areas is { } areas && ClayDig.Known(world, areas, town).Count > 0) return null;   // there is clay near home (decision 596)
+            if (Mod?.Areas is { } areas && ClayDig.AnyForTown(world, areas, town)) return null;   // there is clay near home (decision 596)
         }
         if (Camps.Pick(town.Finds, town.Camps, town.Center, kind, world.Calendar.TotalDays) is not { } site) return null;
         // Claimed while packing too, so a second person does not fetch hay for the same camp
@@ -233,6 +233,12 @@ public partial class AiTaskTownExplorer
                     || path.StartsWith("mushroom-") && TownFood.Satiety(world, new ItemStack(block), entity) > 0)
                     found.Add(new BlockPos(x, y, z));
             });
+        // Of a clay deposit the town takes its share and leaves the rest, at home or away
+        if (campKind == Exploration.ClaySite && Membership()?.town is { } home)
+        {
+            var spent = ClayDig.Spent(home);
+            found = found.Where(p => ClayDig.ForTown(world, home, p, spent)).ToList();
+        }
         var me = entity.Pos.AsBlockPos;
         foreach (var p in found.OrderBy(p => p.DistanceSqTo(me.X, me.Y, me.Z)))
         {
@@ -398,6 +404,7 @@ public partial class AiTaskTownExplorer
                 else
                 {
                     drops = block.Code.Path.StartsWith("mushroom-") ? new[] { new ItemStack(block) } : block.GetDrops(world, p, null) ?? Array.Empty<ItemStack>();
+                    if (block.Code.Path.StartsWith("rawclay-") && Membership()?.town is { } own) ClayDig.Share(world, own, p, drops);
                     ba.SetBlock(0, p);
                 }
                 Tally.Gained(world, "camp", bag, () => { foreach (var stack in drops) TownStorage.GiveOrDrop(world, bag, stack, entity.Pos.XYZ); });

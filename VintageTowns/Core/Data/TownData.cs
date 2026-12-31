@@ -203,6 +203,10 @@ public class TownData
     [ProtoMember(64)]
     public BlockCoord? Anvil { get; set; }
 
+    /// <summary>The clay deposits the town has traced, and how much of each it has taken: the same share as of ore (decision 602).</summary>
+    [ProtoMember(65)]
+    public List<VeinData> ClayBeds { get; set; } = new();
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
