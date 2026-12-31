@@ -165,6 +165,12 @@ public static class Recipes
         new("chest", "Wooden chest", "block:game:chest-east", 1,
             new[] { Ingredient.Of(8, "game:plank-*"), Ingredient.Of(1, "game:metalnailsandstrips-*") }, Tier: Tier.Metal, Type: "normal-generic"),
 
+        // Light for the homes (decision 614): beeswax round a flax wick, and a copper lantern glazed with clear quartz
+        new("candle", "Candle", "item:game:candle", 1, new[] { Ingredient.Of(3, "game:beeswax"), Ingredient.Of(1, "game:flaxfibers") }),
+        new("lantern-copper", "Copper lantern", "block:game:lantern-large-up", 1,
+            new[] { Ingredient.Of(4, "game:clearquartz"), Ingredient.Of(1, "game:candle"), Ingredient.Of(1, "game:metalplate-copper"),
+                Ingredient.Of(8, "game:metalnailsandstrips-copper") }, Type: "copper"),
+
         // A crude door: two logs and three sticks, worked with an axe
         new("door", "Crude door", "block:game:door-crude", 1,
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),

@@ -345,7 +345,12 @@ public static class MineWork
         var drops = new List<ItemStack>();
         string path = Path(block);
         var code = block.Code;
-        if (path.StartsWith("ore-") && world.GetItem(code) is { } chunk) drops.Add(new ItemStack(chunk, (world.Rand.NextDouble() < 0.25 ? 2 : 1)
+        // Quartz is dug for its clear crystals, which the game gives only now and then; the town's share of a vein gives one a block
+        if (path.StartsWith("ore-quartz-") && world.GetItem(new AssetLocation("game:clearquartz")) is { } crystal)
+        {
+            if (share || world.Rand.NextDouble() < 0.2) drops.Add(new ItemStack(crystal));
+        }
+        else if (path.StartsWith("ore-") && world.GetItem(code) is { } chunk) drops.Add(new ItemStack(chunk, (world.Rand.NextDouble() < 0.25 ? 2 : 1)
             * (share ? Mining.ReturnLeast + world.Rand.Next(2) : 1)));
         else if (path.StartsWith("rock-") && world.GetItem(new AssetLocation("game:stone-" + block.Variant["rock"])) is { } stone)
             drops.Add(new ItemStack(stone, 2 + world.Rand.Next(2)));

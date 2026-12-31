@@ -77,6 +77,18 @@ public static class SmithWork
         : Metals.Sought(metal => town.Finds.Any(f => !f.Kind.EndsWith(Prospecting.Reading) && Metals.Of(f.Kind) == metal),
             metal => MetalHeld(world, town, metal));
 
+    private static bool LanternWanted(IWorldAccessor world, TownData town, System.Func<string, int> count) =>
+        Lanterns.Wanted(TorchWork.LanternSpots(world, town).Count, count);
+
+    /// <summary>What the miners dig for: the metals sought, and clear quartz while a lantern wants its glass (decision 614).</summary>
+    public static List<string> Digging(IWorldAccessor world, TownData town)
+    {
+        var sought = Sought(world, town);
+        var held = Discards.Held(world, town);
+        if (held.GetValueOrDefault("clearquartz") < Lanterns.Quartz && LanternWanted(world, town, path => held.GetValueOrDefault(path))) sought.Add(Metals.Quartz);
+        return sought;
+    }
+
     /// <summary>The metals the town is short of: those sought, less copper once there is plenty of it.</summary>
     public static List<string> Short(IWorldAccessor world, TownData town)
     {
@@ -121,7 +133,7 @@ public static class SmithWork
         // Bronze ingots are worked first, into whatever the town has no bronze one of
         foreach (var bronze in Metals.Bronzes)
             if (count("ingot-" + bronze) > 0 && Smithing.NextWork(count, Hunters(town), Bows(have), bronze) is { } better) return better;
-        return Smithing.NextWork(count, Hunters(town), Bows(have));
+        return Smithing.NextWork(count, Hunters(town), Bows(have), lantern: LanternWanted(world, town, count));
     }
 
     public static bool IsTongs(ItemStack? s) => Path(s) is var p && (p == "tongs" || p.StartsWith("tongsmetal-"));

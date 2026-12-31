@@ -49,7 +49,7 @@ public static class Smithing
     /// The next thing to work at the anvil in a metal, by how many of each the town has; null when nothing is wanted. A bronze one
     /// stands for a copper one, never the other way round.
     /// </summary>
-    public static Forged? NextWork(Func<string, int> count, int hunters, bool bows, string metal = "copper")
+    public static Forged? NextWork(Func<string, int> count, int hunters, bool bows, string metal = "copper", bool lantern = false)
     {
         var counted = metal == "copper" ? AnyMetal : Metals.Bronzes;
         int Of(params string[] codes) => codes.Sum(c => counted.Sum(m => count(string.Format(c, m))));
@@ -62,7 +62,8 @@ public static class Smithing
             if (Of(held) == 0) return Make(made);
         // Nails and armour stay copper
         if (metal != "copper") return null;
-        if (count("metalnailsandstrips-copper") < NailsKept) return Make("metalnailsandstrips-{0}", 4);
+        if (count("metalnailsandstrips-copper") < NailsKept + (lantern ? Lanterns.Nails : 0)) return Make("metalnailsandstrips-{0}", 4);
+        if (lantern && count("metalplate-copper") < Lanterns.Plates) return Make("metalplate-{0}", 1, 2);
         // Metal for helmets, only out of a full stock of ingots
         if (count("ingot-copper") < IngotsKept) return null;
         if (count("metalchain-copper") < 3) return Make("metalchain-{0}", 1, 2);

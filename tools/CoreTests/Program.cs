@@ -1217,6 +1217,20 @@ Check("cooking: a full pot takes two lots of grain and a fruit", VintageTowns.Co
 var pot2 = VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["game:grain-rye"] = 9 }, none9, none9, 0, 8)!;
 Check("cooking: one kind of grain fills both lots", VintageTowns.Core.Cooking.ServingsOf(pot2) == 4 && pot2.Inputs.Length == 3 && pot2.Inputs[2].Quantity == 8);
 Check("cooking: no more than a serving a head is kept", VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 7, 8) == null && VintageTowns.Core.Cooking.ServingsOf(VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 2.5, 8)!) == 5);
+{
+    var honeyed = VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 0, 8, 12)!;
+    var thin = VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 0, 8, 2)!;
+    Check("honey: comb goes in the pot when there is one a serving", honeyed.Inputs.Any(i => i.Patterns[0] == "game:honeycomb")
+        && thin.Inputs.All(i => i.Patterns[0] != "game:honeycomb") && VintageTowns.Core.Cooking.ServingsOf(honeyed) == 6);
+    var had = new Dictionary<string, int> { ["beeswax"] = 3, ["flaxfibers"] = 1 };
+    int Has(string p) => had.GetValueOrDefault(p);
+    Check("lanterns: a candle first", VintageTowns.Core.Lanterns.Next(1, Has) == "candle");
+    had["candle"] = 1;
+    Check("lanterns: waits for plate, nails and quartz", VintageTowns.Core.Lanterns.Next(1, Has) == null);
+    had["clearquartz"] = 4; had["metalplate-copper"] = 1; had["metalnailsandstrips-copper"] = 8;
+    Check("lanterns: then the lantern", VintageTowns.Core.Lanterns.Next(1, Has) == "lantern-copper");
+    Check("lanterns: none when every home has one", VintageTowns.Core.Lanterns.Next(0, Has) == null);
+}
 Check("cooking: two grains are not cooked for one serving", VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["game:grain-rye"] = 3 }, none9, none9, 0, 8) == null);
 Check("pottery: a cooking pot is fired before jugs", VintageTowns.Core.Pottery.Wanted(0, 0, 0).First() == "pot-blue" && VintageTowns.Core.Pottery.NextLoad(0, 4, 0, 0, true, 0, VintageTowns.Core.Cooking.PotsWanted, true)!.Inputs[0].Patterns[0] == "game:claypot-*-raw");
 

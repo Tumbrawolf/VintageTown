@@ -39,8 +39,10 @@ public static class Cooking
     /// The pot of porridge worth cooking now, as what has to be fetched for it, or null. Porridge takes two lots of grain, and a
     /// vegetable and a fruit when there are enough of one kind. No more than a serving a head is kept, as it goes off in days.
     /// </summary>
+    public const string Comb = "game:honeycomb";
+
     public static Recipe? Porridge(IReadOnlyDictionary<string, int> grain, IReadOnlyDictionary<string, int> vegetables,
-        IReadOnlyDictionary<string, int> fruit, double mealsStored, int people)
+        IReadOnlyDictionary<string, int> fruit, double mealsStored, int people, int comb = 0)
     {
         var kinds = grain.OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(2).ToList();
         if (kinds.Count == 0) return null;
@@ -51,6 +53,9 @@ public static class Cooking
         var inputs = new List<Ingredient> { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood") };
         if (twoKinds >= servings) { inputs.Add(Ingredient.Of(servings, kinds[0].Key)); inputs.Add(Ingredient.Of(servings, kinds[1].Key)); }
         else inputs.Add(Ingredient.Of(servings * GrainPerServing, kinds[0].Key));
+        // With comb enough, honey goes over every serving: squeezed into the pot, leaving its wax (decision 614). The pot has
+        // four places, so it takes one of the vegetable's or fruit's
+        if (comb >= servings) inputs.Add(Ingredient.Of(servings, Comb));
         foreach (var extra in new[] { vegetables, fruit })
             if (extra.Where(e => e.Value >= servings).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).FirstOrDefault() is { Key: { } code })
                 inputs.Add(Ingredient.Of(servings, code));

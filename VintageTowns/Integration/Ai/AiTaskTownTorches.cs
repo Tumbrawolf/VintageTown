@@ -41,10 +41,18 @@ public class AiTaskTownTorches : AiTaskTownBase
         {
             // With the torches all burning, the homes get their lamps
             dark = TorchWork.LampSpots(world, town).OrderBy(p => entity.Pos.SquareDistanceTo(p.X, p.Y, p.Z)).ToList();
-            if (dark.Count == 0 || !bag.Any(s => TorchWork.IsLamp(s.Itemstack)) && TownStorage.FindNearest(world, town, entity.Pos.XYZ, TorchWork.IsLamp) == null) return false;
+            lantern = false;
+            if (dark.Count == 0 || !bag.Any(s => TorchWork.IsLamp(s.Itemstack)) && TownStorage.FindNearest(world, town, entity.Pos.XYZ, TorchWork.IsLamp) == null)
+            {
+                // Then a lantern for each, where one has been made
+                if (!bag.Any(s => TorchWork.IsLantern(s.Itemstack)) && TownStorage.FindNearest(world, town, entity.Pos.XYZ, TorchWork.IsLantern) == null) return false;
+                dark = TorchWork.LanternSpots(world, town).OrderBy(p => entity.Pos.SquareDistanceTo(p.X, p.Y, p.Z)).ToList();
+                if (dark.Count == 0) return false;
+                lantern = true;
+            }
             lamp = true;
         }
-        System.Func<ItemStack, bool> wanted = lamp ? TorchWork.IsLamp : TorchWork.IsTorch;
+        System.Func<ItemStack, bool> wanted = Wanted;
         fetching = !bag.Any(s => wanted(s.Itemstack!));
         if (fetching)
         {
@@ -57,6 +65,9 @@ public class AiTaskTownTorches : AiTaskTownBase
         target = new BlockCoord(spot.X, spot.Y, spot.Z);
         return Why($"going to put a torch at {target}", true);
     }
+
+    private bool lantern;
+    private System.Func<ItemStack, bool> Wanted => !lamp ? TorchWork.IsTorch : lantern ? TorchWork.IsLantern : TorchWork.IsLamp;
 
     private static readonly System.Collections.Generic.Dictionary<Vintagestory.API.MathTools.BlockPos, long> noWay = new();
 
@@ -80,14 +91,14 @@ public class AiTaskTownTorches : AiTaskTownBase
         if (fetching)
         {
             int want = lamp ? 1 : System.Math.Min(Load, TorchWork.Dark(world, m.town).Count);
-            if (TownStorage.Take(world, target, bag, lamp ? TorchWork.IsLamp : TorchWork.IsTorch, want) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+            if (TownStorage.Take(world, target, bag, Wanted, want) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
         }
         else if (spot != null)
         {
             bool stood = lamp ? TorchWork.PlaceLamp(world, spot, bag) : TorchWork.Place(world, m.town, spot, bag);
             if (!stood) retryAfterMs = world.ElapsedMilliseconds + 10_000;
-            if (lamp) entity.Api.Logger.Notification(stood ? "[VintageTowns] {0} stood a lamp in a home at {1}" : "[VintageTowns] {0} could not stand a lamp at {1}: {2} is there",
-                entity.GetName(), target, world.BlockAccessor.GetBlock(spot).Code);
+            if (lamp) entity.Api.Logger.Notification(stood ? "[VintageTowns] {0} stood a {2} in a home at {1}" : "[VintageTowns] {0} could not stand a {2} at {1}: {3} is there",
+                entity.GetName(), target, lantern ? "lantern" : "lamp", world.BlockAccessor.GetBlock(spot).Code);
         }
         Person.SaveCarry();
         return false;

@@ -182,7 +182,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         var ba = world.BlockAccessor;
         // Every place is tried near the top before any is tried deep, so deep ore is only dug when nothing shallower is known
         // With copper enough, a mine is looked for under the other metals first
-        var sought = SmithWork.Sought(world, town);
+        var sought = SmithWork.Digging(world, town);
         if (sought.Count > 1 && !SmithWork.Short(world, town).Contains("copper")) { sought.RemoveAt(0); sought.Add("copper"); }
         var places = Hints(town, sought).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12).ToList();
         foreach (var (place, depth) in places.Select(p => (p, Mining.MostDepth)).Concat(places.Select(p => (p, Mining.MostDeep))))

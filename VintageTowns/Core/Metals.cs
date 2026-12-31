@@ -41,7 +41,10 @@ public static class Metals
         return parts.Length > 1 && parts[0] is "ore" or "looseores" or "nugget" ? parts[1] : pathOrKind;
     }
 
-    public static string? OfMineral(string mineral) => Ores.FirstOrDefault(o => o.Minerals.Contains(mineral)).Metal;
+    public static string? OfMineral(string mineral) => mineral == Quartz ? Quartz : Ores.FirstOrDefault(o => o.Minerals.Contains(mineral)).Metal;
+
+    /// <summary>Not a metal, but dug like one when the lanterns want their glass (decision 614).</summary>
+    public const string Quartz = "quartz";
     public static string? Of(string pathOrKind) => OfMineral(Mineral(pathOrKind));
 
     /// <summary>The nugget an ore breaks into: gold and silver come out of the quartz or galena they sit in.</summary>

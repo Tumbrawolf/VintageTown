@@ -84,6 +84,9 @@ public class AiTaskTownCook : AiTaskTownBase
         }
 
         if (bag.Any(s => IsBread(s.Itemstack)) && Deliver(town, bag, s => IsBread(s.Itemstack), "taking the bread to storage") is { } loavesHome) return loavesHome;
+        // The wax left from the comb goes to store, where candles are made from it
+        bool IsWax(Vintagestory.API.Common.ItemStack? s) => s?.Collectible?.Code?.Path == "beeswax";
+        if (bag.Any(s => IsWax(s.Itemstack)) && Deliver(town, bag, s => IsWax(s.Itemstack), "taking the beeswax to storage") is { } waxHome) return waxHome;
 
         var onFire = KitchenWork.Of(world, town.Firepit);
         switch (onFire)
@@ -111,12 +114,13 @@ public class AiTaskTownCook : AiTaskTownBase
         var vegetables = new Dictionary<string, int>();
         var fruit = new Dictionary<string, int>();
         double meals = 0;
-        int fat = 0, rendered = 0, emptyCrocks = 0;
+        int fat = 0, rendered = 0, emptyCrocks = 0, comb = 0;
         foreach (var stack in Held(town, bag))
         {
             if (stack.Collectible.Code.Path == "fat") fat += stack.StackSize;
             else if (stack.Collectible.Code.Path == "fat-rendered") rendered += stack.StackSize;
             else if (KitchenWork.IsEmptyCrock(world, stack)) emptyCrocks += stack.StackSize;
+            else if (stack.Collectible.Code.ToString() == Cooking.Comb) comb += stack.StackSize;
             string path = stack.Collectible.Code.Path, code = stack.Collectible.Code.ToString();
             if (KitchenWork.IsMeal(stack)) meals += KitchenWork.Servings(world, stack);
             else if (path.StartsWith("grain-")) Add(grain, code, stack.StackSize);
@@ -130,10 +134,10 @@ public class AiTaskTownCook : AiTaskTownBase
         // One pot a day is put up, once there is something hot to eat now
         if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && grain.Values.Sum() >= Cooking.GrainToPreserve && town.PutUpDay != (int)world.Calendar.TotalDays)
         {
-            porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings);
+            porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings, comb);
             putUp = porridge != null;
         }
-        porridge ??= Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths) ?? Cooking.Render(fat, rendered);
+        porridge ??= Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths, comb) ?? Cooking.Render(fat, rendered);
         if (porridge == null)
         {
             lookAfterMs = world.ElapsedMilliseconds + 60_000;

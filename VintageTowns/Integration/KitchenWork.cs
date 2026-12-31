@@ -124,6 +124,17 @@ public static class KitchenWork
         bag.Where(s => !s.Empty && i.Matches(s.Itemstack!.Collectible.Code.ToString())).Sum(s => s.StackSize);
 
     /// <summary>Takes one ingredient out of the bag as a single stack, of one kind.</summary>
+    /// <summary>Comb squeezed into the pot: a fifth of a litre of honey each, and the wax kept (decision 614).</summary>
+    private static ItemStack? Squeeze(IWorldAccessor world, IInventory bag, int combs, Vec3d feet)
+    {
+        Take(bag, Ingredient.Of(combs, Core.Cooking.Comb));
+        if (world.GetItem(new AssetLocation("game:beeswax")) is { } wax) TownStorage.GiveOrDrop(world, bag, new ItemStack(wax, combs), feet);
+        if (world.GetItem(new AssetLocation("game:honeyportion")) is not { } item) return null;
+        var honey = new ItemStack(item);
+        honey.StackSize = (int)(combs * 0.2f * (BlockLiquidContainerBase.GetContainableProps(honey)?.ItemsPerLitre ?? 100));
+        return honey;
+    }
+
     private static ItemStack? Take(IInventory bag, Ingredient i)
     {
         ItemStack? got = null;
@@ -161,7 +172,7 @@ public static class KitchenWork
         foreach (var i in food)
             for (int lots = i.Quantity / servings; lots > 0 && next < slots.Length; lots--)
             {
-                slots[next].Itemstack = Take(bag, Ingredient.Of(servings, i.Patterns));
+                slots[next].Itemstack = i.Patterns[0] == Core.Cooking.Comb ? Squeeze(world, bag, servings, feet) : Take(bag, Ingredient.Of(servings, i.Patterns));
                 slots[next++].MarkDirty();
             }
 

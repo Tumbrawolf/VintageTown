@@ -1,5 +1,8 @@
+using Vintagestory.API.Server;
 using System.Collections.Generic;
 using System.Linq;
+using VintageTowns.Core;
+using VintageTowns.Integration.Entities;
 using Vintagestory.API.Common;
 using Vintagestory.API.MathTools;
 using VintageTowns.Core.Building;
@@ -25,7 +28,15 @@ public static class TorchWork
     private static bool IsLampBlock(Block b) => b.Code is { Domain: "game" } c && c.Path.StartsWith("oillamp-") && !c.Path.StartsWith("oillamp-genie");
 
     /// <summary>A free corner in each home that has no lamp yet (decision 595).</summary>
-    public static List<BlockPos> LampSpots(IWorldAccessor world, TownData town)
+    public static List<BlockPos> LampSpots(IWorldAccessor world, TownData town) => HomeSpots(world, town, IsLampBlock);
+
+    /// <summary>A free corner in each home that has no lantern yet (decision 614).</summary>
+    public static List<BlockPos> LanternSpots(IWorldAccessor world, TownData town) => HomeSpots(world, town, IsLanternBlock);
+
+    public static bool IsLantern(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("lantern-") && c.Path.EndsWith("-up");
+    private static bool IsLanternBlock(Block b) => b.Code is { Domain: "game" } c && c.Path.StartsWith("lantern-");
+
+    private static List<BlockPos> HomeSpots(IWorldAccessor world, TownData town, System.Func<Block, bool> lit)
     {
         var spots = new List<BlockPos>();
         var ba = world.BlockAccessor;
@@ -33,8 +44,9 @@ public static class TorchWork
         {
             var area = new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth);
             var corners = Corners(area, site.Level).Where(p => ba.GetChunkAtBlockPos(p) != null).ToList();
-            if (corners.Any(p => IsLampBlock(ba.GetBlock(p)))) continue;
-            if (corners.FirstOrDefault(p => CanStand(ba, p) && !IsAnyTorch(ba.GetBlock(p))) is { } free) spots.Add(free);
+            if (corners.Any(p => lit(ba.GetBlock(p)))) continue;
+            if (corners.FirstOrDefault(p => CanStand(ba, p) && !IsAnyTorch(ba.GetBlock(p)) && !IsLampBlock(ba.GetBlock(p)) && !IsLanternBlock(ba.GetBlock(p)))
+                is { } free) spots.Add(free);
         }
         return spots;
     }
@@ -46,15 +58,26 @@ public static class TorchWork
     /// <summary>Stands a lamp from the bag there.</summary>
     public static bool PlaceLamp(IWorldAccessor world, BlockPos p, IInventory bag)
     {
-        var slot = bag.FirstOrDefault(s => IsLamp(s.Itemstack));
+        var slot = bag.FirstOrDefault(s => IsLamp(s.Itemstack) || IsLantern(s.Itemstack));
         if (slot?.Itemstack?.Block is not { } block || !CanStand(world.BlockAccessor, p) || IsAnyTorch(world.BlockAccessor.GetBlock(p))) return false;
-        world.BlockAccessor.SetBlock(block.BlockId, p);
+        world.BlockAccessor.SetBlock(block.BlockId, p, slot.Itemstack);   // a lantern keeps what it is made of on the stack
         slot.TakeOut(1);
         slot.MarkDirty();
         return true;
     }
 
     /// <summary>Has lamps filled for the homes that lack one, from the fired lamps and rendered fat in store.</summary>
+    private static void EnsureLanternOrder(IWorldAccessor world, TownData town, Crafting.CraftOrders orders)
+    {
+        var held = Discards.Held(world, town);
+        // One just made is still in somebody's bag: counted, or a second would be ordered for the same home
+        var carried = town.Npcs.Select(n => (((IServerWorldAccessor)world).LoadedEntities.GetValueOrDefault(n.EntityId) as EntityTownsperson)?.Carry)
+            .Where(bag => bag != null).SelectMany(bag => bag!).Where(s => !s.Empty).Select(s => s.Itemstack!).ToList();
+        int Count(string path) => held.GetValueOrDefault(path) + carried.Where(s => s.Collectible.Code.Path == path).Sum(s => s.StackSize);
+        if (Lanterns.Next(LanternSpots(world, town).Count, Count) is { } order
+            && !orders.For(town).Any(o => o.RecipeId == order)) orders.Add(town, order, 1);
+    }
+
     private static void EnsureLampOrder(IWorldAccessor world, TownData town, Crafting.CraftOrders orders)
     {
         if (orders.For(town).Any(o => o.RecipeId.StartsWith("lit-lamp-"))) return;
@@ -157,6 +180,7 @@ public static class TorchWork
     public static void EnsureOrder(IWorldAccessor world, TownData town, Crafting.CraftOrders orders)
     {
         EnsureLampOrder(world, town, orders);
+        EnsureLanternOrder(world, town, orders);
         int dark = Dark(world, town).Count;
         if (dark == 0 || orders.For(town).Any(o => o.RecipeId == "torch")) return;
         int torches = 0, grass = 0, sticks = 0;
