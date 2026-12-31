@@ -21,6 +21,7 @@ public static class HeapWork
     private static readonly HashSet<BlockCoord> crates = new();
     /// <summary>How many of a kind are heaped before a crate is made for it.</summary>
     private const int CrateFrom = 32;
+    private const int Reach = 144;
 
     private static BlockPos Pos(BlockCoord c) => new(c.X, c.Y, c.Z);
 
@@ -212,38 +213,38 @@ public static class HeapWork
     public static SpoilYard? FindSite(IBlockAccessor ba, TownData town, List<Rect> taken, out string why)
     {
         int built = 0, unloaded = 0, rough = 0, water = 0, unnatural = 0, slope = 0;
-        SpoilYard? best = null;
-        double bestScore = double.MaxValue;
         var p = new BlockPos(0, 0, 0);
         int cx = town.Center.X, cz = town.Center.Z;
-        for (int x = cx - 80; x <= cx + 80; x += 4)
-            for (int z = cz - 80; z <= cz + 80; z += 4)
-            {
-                int minX = x - Heaps.Width / 2, minZ = z - Heaps.YardDeep / 2;
-                double distance = System.Math.Sqrt((x - cx) * (double)(x - cx) + (z - cz) * (double)(z - cz));
-                if (distance >= bestScore) continue;
-                if (taken.Any(r => minX - 2 < r.X + r.Width && minX + Heaps.Width + 2 > r.X && minZ - 2 < r.Z + r.Depth && minZ + Heaps.YardDeep + 2 > r.Z)) { built++; continue; }
-                if (ba.GetChunkAtBlockPos(p.Set(x, 1, z)) == null) { unloaded++; continue; }
-                int ground = ba.GetRainMapHeightAt(x, z), level = 0;
-                bool fine = true;
-                for (int ox = 0; ox < Heaps.Width && fine; ox++)
-                    for (int oz = 0; oz < Heaps.YardDeep && fine; oz++)
-                    {
-                        if (ba.GetChunkAtBlockPos(p.Set(minX + ox, 1, minZ + oz)) == null) { unloaded++; fine = false; break; }
-                        int top = ba.GetRainMapHeightAt(minX + ox, minZ + oz);
-                        p.Set(minX + ox, top, minZ + oz);
-                        if (System.Math.Abs(top - ground) > 1) { rough++; fine = false; }
-                        else if (!MineWork.Ground(ba.GetBlock(p).Code?.Path ?? "")) { unnatural++; fine = false; }
-                        else if (ba.GetBlock(p.UpCopy(), BlockLayersAccess.Fluid).Id != 0) { water++; fine = false; }
-                        else if (top == ground) level++;
-                    }
-                // Level enough that most of it can be used
-                if (!fine) continue;
-                if (level < Heaps.Width * Heaps.YardDeep * 7 / 10) { slope++; continue; }
-                bestScore = distance;
-                best = new SpoilYard { MinX = minX, MinZ = minZ, Y = ground };
-            }
+        // Nearest first, well out if it must: a grown town has planned all the ground close in
+        var spots = from x in Enumerable.Range(-Reach / 4, Reach / 2 + 1)
+                    from z in Enumerable.Range(-Reach / 4, Reach / 2 + 1)
+                    orderby x * x + z * z
+                    select (x: cx + x * 4, z: cz + z * 4);
+        foreach (var (x, z) in spots)
+        {
+            int minX = x - Heaps.Width / 2, minZ = z - Heaps.YardDeep / 2;
+            if (taken.Any(r => minX - 2 < r.X + r.Width && minX + Heaps.Width + 2 > r.X && minZ - 2 < r.Z + r.Depth && minZ + Heaps.YardDeep + 2 > r.Z)) { built++; continue; }
+            if (ba.GetChunkAtBlockPos(p.Set(x, 1, z)) == null) { unloaded++; continue; }
+            int ground = ba.GetRainMapHeightAt(x, z), level = 0;
+            bool fine = true;
+            for (int ox = 0; ox < Heaps.Width && fine; ox++)
+                for (int oz = 0; oz < Heaps.YardDeep && fine; oz++)
+                {
+                    if (ba.GetChunkAtBlockPos(p.Set(minX + ox, 1, minZ + oz)) == null) { unloaded++; fine = false; break; }
+                    int top = ba.GetRainMapHeightAt(minX + ox, minZ + oz);
+                    p.Set(minX + ox, top, minZ + oz);
+                    if (System.Math.Abs(top - ground) > 1) { rough++; fine = false; }
+                    else if (!MineWork.Ground(ba.GetBlock(p).Code?.Path ?? "")) { unnatural++; fine = false; }
+                    else if (ba.GetBlock(p.UpCopy(), BlockLayersAccess.Fluid).Id != 0) { water++; fine = false; }
+                    else if (top == ground) level++;
+                }
+            // Level enough that most of it can be used
+            if (!fine) continue;
+            if (level < Heaps.Width * Heaps.YardDeep * 7 / 10) { slope++; continue; }
+            why = "";
+            return new SpoilYard { MinX = minX, MinZ = minZ, Y = ground };
+        }
         why = $"{built} places planned or built on, {rough} uneven, {slope} sloping, {unnatural} not bare ground, {water} wet, {unloaded} not loaded";
-        return best;
+        return null;
     }
 }
