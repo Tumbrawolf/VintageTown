@@ -72,6 +72,26 @@ don't seal a room, so a hut with one would never be valid, and its beds would ne
 stones, flint and dropped items. It needs to cut tall grass too, with a knife, or no roof can be
 built.
 
+## 2b. Work buildings
+
+**[Jess]** Decision 615. Sizes are wall outlines; walls, roof and floor follow the same rules as the hut.
+
+| Building | Outline | Beds | Inside | Outside | Stands |
+|---|---|---|---|---|---|
+| Kitchen and food store | 7 x 11 | 0 | cooking fire, oven, quern, stores | | over the cellar |
+| Farmhouse | 7 x 11 | 4 | processing space, seed and tool chests | 7 x 7 bee and flower plot | by the fields |
+| Miners' hut | 7 x 7 | 4 | tool chests | | beside the quarry |
+| Guardhouse | 7 x 11 | 6 | weapons and armour | | near the square |
+| Craft workshop | 7 x 11 | 0 | crafters' and tailors' space, chests | | trades row |
+| Smithy | 7 x 9 | 0 | forge | 7 x 7 covered firing yard | trades row |
+| Lumberyard | 7 x 9 | 0 | log working, firewood | 9 x 9 open yard with the charcoal pit | toward the woods |
+
+**Order:** longhouse, cellar, kitchen, storage shed, farmhouse, family huts (whenever people lack beds), lumberyard, craft workshop,
+smithy, miners' hut (once a quarry is marked), potter's workshop (once there is a potter), guardhouse.
+
+**Built in stages:** (1) the outlines, plots and order; (2) the kitchen; (3) beds for farmers, miners and guards; (4) the yards: covered
+firing yard, charcoal pit, bee plot; (5) what each building stores.
+
 ## 3. Choosing a site
 
 - **[Jess] The longhouse stands on the civic site, on higher ground near the 25 by 25 central square, not in it** (decisions 288,
