@@ -424,8 +424,10 @@ public class AiTaskTownBuilder : AiTaskTownBase
     {
         double dx = wall.X + 0.5 - entity.Pos.X, dz = wall.Z + 0.5 - entity.Pos.Z, dy = wall.Y - entity.Pos.Y;
         // A ridge is six or more above the ground outside: the roof is reached higher and a little farther (decision 454)
-        double far = step == Step.Roof ? Reach + 1 : Reach;
-        return dx * dx + dz * dz <= far * far && dy > -2 && dy < (step == Step.Roof && !CanClimbTo(wall) ? 9 : 6) && (step == Step.Unscaffold || Mod?.SiteWork?.Occupied(wall) == false);
+        // A high wall over ground that drops away is a block out of the usual reach: once that has shown, it is reached as a roof is
+        bool high = step == Step.Wall && fromGround.Contains(wall);
+        double far = step == Step.Roof || high ? Reach + 1 : Reach;
+        return dx * dx + dz * dz <= far * far && dy > -2 && dy < (high || step == Step.Roof && !CanClimbTo(wall) ? 9 : 6) && (step == Step.Unscaffold || Mod?.SiteWork?.Occupied(wall) == false);
     }
 
     /// <summary>How much of a usual block's work each further scaffold block of a batch takes.</summary>
@@ -547,7 +549,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
                     if (!within && !reached) return true;
                     if (!within)
                     {
-                        if (step == Step.Roof && !fromGround.Contains(wall)) { fromGround.Add(wall); return false; }
+                        if (step is Step.Roof or Step.Wall && !fromGround.Contains(wall)) { fromGround.Add(wall); return false; }
                         Mod?.SiteWork?.Skip(wall);
                         Doing(Mod?.SiteWork?.Occupied(wall) == true ? "someone is in the way; trying again shortly" : "could not get to a good spot; trying another block", false);
                         return false;
