@@ -1,5 +1,6 @@
 using System.Linq;
 using Vintagestory.API.Common;
+using Vintagestory.API.MathTools;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 using Vintagestory.GameContent;
@@ -58,6 +59,12 @@ public class EntityTownsperson : EntityVillager
     /// <summary>Armour takes the edge off what hurts (decision 597).</summary>
     public override bool ReceiveDamage(Vintagestory.API.Common.DamageSource damageSource, float damage)
     {
+        // Down already: no further harm, only less time (decision 609)
+        if (Api?.Side == EnumAppSide.Server && WatchedAttributes.GetBool(WoundWork.DownAttribute) && damageSource.Type != Vintagestory.API.Common.EnumDamageType.Heal)
+        {
+            Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Struck(this, damageSource);
+            return false;
+        }
         if (damageSource.Type != Vintagestory.API.Common.EnumDamageType.Heal && (damageSource.SourceEntity != null || damageSource.CauseEntity != null))
             damage *= WatchedAttributes.GetFloat(ArmourWork.Attribute, 1f);
         return base.ReceiveDamage(damageSource, damage);
@@ -127,8 +134,24 @@ public class EntityTownsperson : EntityVillager
         base.OnHurt(dmgSource, damage);
     }
 
+    /// <summary>Set when their time has run out, so that this time they do die.</summary>
+    public bool PastHelp { get; set; }
+
+    public override void OnInteract(EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition, EnumInteractMode mode)
+    {
+        if (mode == EnumInteractMode.Interact && WatchedAttributes.GetBool(WoundWork.DownAttribute))
+        {
+            if (Api.Side == EnumAppSide.Server) Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Interact(this, byEntity, itemslot);
+            return;
+        }
+        base.OnInteract(byEntity, itemslot, hitPosition, mode);
+    }
+
     public override void Die(EnumDespawnReason reason = EnumDespawnReason.Death, DamageSource? damageSourceForDeath = null)
     {
+        // Badly hurt first; dead only if nobody comes (decision 609)
+        if (Api?.Side == EnumAppSide.Server && reason == EnumDespawnReason.Death && Alive && !PastHelp
+            && Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Fall(this, damageSourceForDeath) == true) return;
         if (Api?.Side == EnumAppSide.Server && reason == EnumDespawnReason.Death && Carry != null)
         {
             Carry.DropAll(Pos.XYZ);

@@ -39,7 +39,7 @@ public static class GuardWork
         if (guards.TryGetValue(town.Id, out var seen) && now - seen.at < SeenMs && now >= seen.at) return seen.who;
         var who = new List<EntityTownsperson>();
         foreach (var npc in town.Npcs.Where(n => n.Job == Jobs.Guard && !n.Away).OrderBy(n => n.Id, StringComparer.Ordinal))
-            if (((IServerWorldAccessor)world).LoadedEntities.TryGetValue(npc.EntityId, out var e) && e is EntityTownsperson { Alive: true } tp && Fit(tp))
+            if (((IServerWorldAccessor)world).LoadedEntities.TryGetValue(npc.EntityId, out var e) && e is EntityTownsperson { Alive: true } tp && Fit(tp) && !Wounds.Laid(npc, world.Calendar.TotalDays))
                 who.Add(tp);
         guards[town.Id] = (now, who);
         return who;

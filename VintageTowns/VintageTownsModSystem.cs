@@ -30,6 +30,7 @@ public class VintageTownsModSystem : ModSystem
 
     /// <summary>Our own walker, used by townspeople when <see cref="TownsConfig.OwnPathfinder"/> is on.</summary>
     public Integration.Walking.TownWalkers? Walkers { get; private set; }
+    public Integration.WoundWork? Wounds { get; private set; }
     public SelfCheck SelfCheck { get; } = new();
     public GameIds GameIds { get; private set; } = new();
     public TownScanner? Scanner { get; private set; }
@@ -80,6 +81,8 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
         AiTaskRegistry.Register<AiTaskTownHunter>(AiTaskTownHunter.Code);
         AiTaskRegistry.Register<AiTaskTownGuard>(AiTaskTownGuard.Code);
+        AiTaskRegistry.Register<AiTaskTownRescue>(AiTaskTownRescue.Code);
+        AiTaskRegistry.Register<AiTaskTownRecover>(AiTaskTownRecover.Code);
         AiTaskRegistry.Register<AiTaskTownFlee>(AiTaskTownFlee.Code);
         AiTaskRegistry.Register<AiTaskTownPotter>(AiTaskTownPotter.Code);
         AiTaskRegistry.Register<AiTaskTownMiner>(AiTaskTownMiner.Code);
@@ -235,6 +238,9 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
+        Wounds = new Integration.WoundWork(api, this);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Wounds.Tick(town); }, 1_000);
+        api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);
         var keeper = new TownKeeper(api);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
@@ -387,6 +393,7 @@ public class VintageTownsModSystem : ModSystem
             if (entity is not EntityTownsperson person || Towns.FindNpc(person.TownId, person.NpcId) is not { } m) continue;
             var tag = person.GetBehavior<EntityBehaviorNameTag>();
             string label = m.npc.Job == Jobs.None ? m.npc.Name : $"{m.npc.Name} ({m.npc.Job})";
+            if (Core.Wounds.State(m.npc, sapi.World.Calendar.TotalHours, sapi.World.Calendar.TotalDays) is { } hurt) label += ": " + hurt;
             if (tag != null && tag.DisplayName != label) tag.SetName(label);
         }
     }

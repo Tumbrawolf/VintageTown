@@ -10,6 +10,12 @@ namespace VintageTowns.Core.Data;
 [ProtoContract]
 public class NpcData
 {
+    /// <summary>The game hour by which they must be tended, or 0 when they are not down (decision 609).</summary>
+    [ProtoMember(40)] public double DownUntilHour { get; set; }
+
+    /// <summary>The game day they are up and about again after being tended.</summary>
+    [ProtoMember(41)] public double RecoverUntilDay { get; set; }
+
     [ProtoMember(1)]
     public string Id { get; set; } = "";
 

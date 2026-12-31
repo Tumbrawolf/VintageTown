@@ -659,6 +659,22 @@
 						maxcooldown: 1500
 					},
 					{
+						code: "vintagetowns-rescue",
+						priority: 1.7,
+						movespeed: 0.016,
+						animation: "Walk",
+						mincooldown: 500,
+						maxcooldown: 1500
+					},
+					{
+						code: "vintagetowns-recover",
+						priority: 1.45,
+						movespeed: 0.016,
+						animation: "Walk",
+						mincooldown: 500,
+						maxcooldown: 1500
+					},
+					{
 						code: "vintagetowns-guard",
 						priority: 1.3,
 						movespeed: 0.016,

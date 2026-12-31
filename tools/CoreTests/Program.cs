@@ -1474,6 +1474,17 @@ Console.WriteLine("-- guards --");
     Check("guards: a town of nine keeps one", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "", "", "" })).Count(c => c.Job == Jobs.Guard) == 1);
     Check("guards: a town of eight keeps none yet but its essentials", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "", "" })).All(c => c.Job != Jobs.Guard));
 }
+Console.WriteLine("-- going down --");
+{
+    var hurt = new NpcData();
+    Wounds.Fall(hurt, 100);
+    Check("wounds: down, with two hours", Wounds.IsDown(hurt) && !Wounds.Lost(hurt, 101.9) && Wounds.Lost(hurt, 102));
+    Check("wounds: the time left is said", Wounds.State(hurt, 100.5, 4) == "badly hurt, 1h 30m left");
+    Wounds.Hit(hurt);
+    Check("wounds: a further hit leaves less time", Wounds.Lost(hurt, 101.75) && !Wounds.Lost(hurt, 101.7));
+    Wounds.Tend(hurt, 4);
+    Check("wounds: once tended, abed for three days", !Wounds.IsDown(hurt) && !Wounds.Lost(hurt, 200) && Wounds.Recovering(hurt, 6.9) && !Wounds.Recovering(hurt, 7) && Wounds.Laid(hurt, 5));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

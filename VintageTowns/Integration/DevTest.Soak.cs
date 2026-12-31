@@ -145,6 +145,21 @@ public static partial class DevTest
                 }
                 continue;
             }
+            // hour=22 moves the clock on to that hour
+            if (line[0].Trim() == "hour" && double.TryParse(line[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double to))
+            {
+                api.World.Calendar.Add((float)((to - api.World.Calendar.HourOfDay + 24) % 24));
+                api.Logger.Notification(Soak + "Moved the clock on to hour {0}", to);
+                continue;
+            }
+            // hurt=2 knocks that many people down, to try rescue
+            if (line[0].Trim() == "hurt" && int.TryParse(line[1], out int fall))
+            {
+                foreach (var npc in town.Npcs.Take(fall).ToList())
+                    if (((IServerWorldAccessor)api.World).LoadedEntities.TryGetValue(npc.EntityId, out var e) && e is EntityTownsperson down)
+                        down.Die();
+                continue;
+            }
             // job:smith=1 brings in that many more people, fixed in that job
             if (line[0].Trim().StartsWith("job:") && int.TryParse(line[1], out int more) && Jobs.Parse(line[0].Trim()[4..]) is { Length: > 0 } job)
             {
