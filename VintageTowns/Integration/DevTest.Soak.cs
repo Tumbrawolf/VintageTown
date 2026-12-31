@@ -110,10 +110,11 @@ public static partial class DevTest
     {
         var ba = api.World.BlockAccessor;
         Block Of(string code) => api.World.GetBlock(new AssetLocation(code))!;
-        for (int i = 0; i < 2000 && town.Cellar != null; i++)
+        for (int i = 0, idle = 0; i < 4000 && town.Cellar != null; i++)
         {
             var (stage, pos, hatch) = CellarWork.Job(api, town);
-            if (hatch == null && i > 40) break;   // a few turns for the next cellar to be picked
+            if (hatch == null) { if (++idle > 3) break; continue; }   // a turn or two for the next cellar to be picked
+            idle = 0;
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
             else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(api.World.SearchBlocks(new AssetLocation("game:ladder-*-north"))[0].BlockId, pos);
             else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
@@ -164,6 +165,8 @@ public static partial class DevTest
             {
                 for (int i = 0; i < raise; i++) Raise(api, town);
                 DigCellars(api, town);   // with nothing staked, the home and great cellars come next
+                api.Logger.Notification(Soak + "cellars after raising: staked {0}, work left {1}, small cellars {2}, great {3}", town.Site?.Building ?? "nothing",
+                    mod.SiteWork?.HasWork(town), town.HomeCellars.Count, town.GreatCellar);
                 continue;
             }
             // chest=2 sets down that many more chests to put things in
