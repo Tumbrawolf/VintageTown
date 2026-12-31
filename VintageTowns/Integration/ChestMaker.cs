@@ -295,9 +295,9 @@ public static class ChestMaker
     }
 
     /// <summary>A free place for a new chest: beside one the town has, else near the centre.</summary>
-    public static BlockCoord? Spot(IWorldAccessor world, TownData town)
+    public static BlockCoord? Spot(IWorldAccessor world, TownData town, bool indoors = true)
     {
-        if (ShedSpot(world, town) is { } inShed) return inShed;   // chests go indoors first
+        if (indoors && ShedSpot(world, town) is { } inShed) return inShed;   // chests go indoors first
         var ba = world.BlockAccessor;
         var keepOff = new List<Rect>();
         foreach (var b in town.Built.Append(town.Site))

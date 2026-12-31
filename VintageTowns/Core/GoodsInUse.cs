@@ -18,7 +18,7 @@ public static class GoodsInUse
         "slantedroofing*", "ladder-*", "door-*", "bed-*", "roughhewnfence*", "torch-*", "stationarybasket*", "storagevessel*", "chest-*",
         "labeledchest*", "trunk*", "jug-*", "woodbucket*", "wateringcan-*", "baskettrap-*", "arrow-*", "bow-*", "metalnailsandstrips-*",
         "cattailtops", "papyrustops", "claypot-*", "flour-*", "dough-*", "nugget-*", "ore-*", "ingot-*",
-        "crucible-*", "toolmold-*", "charcoal", "pickaxehead-*", "hammerhead-*", "axehead-*", "shovelhead-*", "hoehead-*", "hide-*", "leather-*", "flaxtwine", "linen-*",
+        "crucible-*", "toolmold-*", "charcoal", "pickaxehead-*", "hammerhead-*", "axehead-*", "shovelhead-*", "hoehead-*", "hide-*", "leather-*", "lime", "powder-borax", "ore-borax", "seashell-*", "stone-limestone", "stone-chalk", "stone-*marble", "barrel", "flaxtwine", "linen-*",
         "bowl-*", "crock-*", "oillamp-*", "ingotmold-*", "metallamellae-*", "bladehead-*", "blade-*", "anvil-*", "prospectingpick*", "fat*",
         "saw-*", "sawblade-*", "spear*", "arrowhead-*", "knife*", "scythe*", "shears-*", "chisel-*", "wrench-*", "cleaver*", "tongsmetal-*",
         "crowbar-*", "metalchain-*", "metalplate-*", "metalscale-*", "armor-*", "anvil-*",

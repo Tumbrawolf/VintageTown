@@ -516,7 +516,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var logs = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 1, ["game:log-placed-pine-ud"] = 1, ["game:stick"] = 3 };
     Check("logs of different woods add up for a door", Recipes.Missing(Recipes.Find("door")!, logs).Count == 0 && Recipes.Find("door")!.Tool == "axe");
     Check("a roof is made from hay, and hay from dry grass", Recipes.MadeFrom(Recipes.Find("roof")!).Any(r => r.Id == "hay") && Recipes.MadeFrom(Recipes.Find("hay")!).All(r => r.Id != "roof"));
-    Check("everything is basic except sawing, which needs a metal saw, wooden chests, which need nails, and copper tools", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id == "chest" || r.Id.StartsWith("copper-")));
+    Check("everything is basic except sawing, which needs a metal saw, wooden chests, which need nails, copper tools and barrels, which need planks", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id is "chest" or "barrel" || r.Id.StartsWith("copper-")));
 }
 
 // ---- food targets (decision 388) ----
@@ -1398,6 +1398,30 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("of a clay deposit the town has a quarter", bed.Left == 5);
     bed.Taken.AddRange(bed.Cells.Take(5));
     Check("and no more once it has had it", bed.Left == 0);
+}
+{
+    Dictionary<string, int> Stock(params (string, int)[] items) => items.ToDictionary(i => i.Item1, i => i.Item2);
+    var empty = new Tanning.Barrel("", 0, "", false);
+    var hides = Stock(("hide-raw-small", 7), ("lime", 16), ("woodbucket", 1), ("log-placed-oak-ud", 3));
+    var lime = Tanning.At(Tanning.Lime, empty, hides);
+    Check("an empty lime barrel is filled with lime water", lime is { Kind: Tanning.Kind.Work, Liquid: "limewater", Litres: 10, ReagentCount: 10, Seal: false });
+    var soak = Tanning.At(Tanning.Lime, new Tanning.Barrel("limewater", 10, "", false), hides);
+    Check("ten litres soak five small hides", soak is { Solid: "hide-raw-small", SolidCount: 5, Seal: true });
+    Check("a sealed barrel is left alone", Tanning.At(Tanning.Lime, new Tanning.Barrel("limewater", 10, "hide-raw-small", true), hides) == null);
+    Check("soaked hides are taken out", Tanning.At(Tanning.Lime, new Tanning.Barrel("limewater", 0, "hide-soaked-small", false), hides)?.Kind == Tanning.Kind.TakeOut);
+    var weak = Tanning.At(Tanning.Weak, empty, hides);
+    Check("weak tannin is water and an oak log, sealed", weak is { Liquid: "water", Litres: 10, Solid: "log-placed-oak-ud", Seal: true });
+    Check("strong tannin is a second log in weak tannin", Tanning.At(Tanning.Strong, new Tanning.Barrel("weaktannin", 10, "", false), hides) is { Solid: "log-placed-oak-ud", Litres: 0, Seal: true });
+    Check("no tannin without oak or acacia", Tanning.At(Tanning.Weak, empty, Stock(("hide-raw-small", 2), ("log-placed-pine-ud", 9), ("woodbucket", 1))) == null);
+    Check("no water without a bucket or four jugs", Tanning.At(Tanning.Weak, empty, Stock(("hide-raw-small", 2), ("log-placed-oak-ud", 1), ("jug-blue-fired", 3))) == null);
+    Check("four jugs carry it", Tanning.At(Tanning.Weak, empty, Stock(("hide-raw-small", 2), ("log-placed-oak-ud", 1), ("jug-blue-fired", 4))) != null);
+    var prepared = Stock(("hide-prepared-small", 2));
+    Check("strong tannin takes prepared hides", Tanning.At(Tanning.Strong, new Tanning.Barrel("strongtannin", 10, "", false), prepared) is { SolidCount: 2, Seal: true });
+    var all = new Dictionary<int, Tanning.Barrel> { [0] = empty, [1] = empty, [2] = empty };
+    var stones = Stock(("hide-raw-small", 4), ("stone-limestone", 30), ("woodbucket", 1));
+    Check("limestone is ground for lime when there is none", Tanning.Next(all, stones, true) is { Kind: Tanning.Kind.Grind, Reagent: "stone-limestone", ReagentCount: 10 });
+    Check("and not without a quern", Tanning.Next(all, stones, false) == null);
+    Check("nothing is made for a town with no hides", Tanning.Next(all, Stock(("lime", 9), ("log-placed-oak-ud", 9), ("woodbucket", 1)), true) == null);
 }
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

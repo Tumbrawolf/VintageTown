@@ -107,10 +107,12 @@ public static class Recipes
         // Cloth and leather (decision 579): twine and linen as the game makes them; a hide is tanned with bark, a knife and time
         new("twine", "Flax twine", "item:game:flaxtwine", 1, new[] { Ingredient.Of(4, "game:flaxfibers") }),
         new("linen", "Linen", "block:game:linen-normal-down", 1, new[] { Ingredient.Of(4, "game:flaxtwine") }),
-        new("leather-small", "Leather from a small hide", "item:game:leather-normal-plain", 1, new[] { Ingredient.Of(1, "game:hide-raw-small"), Ingredient.Of(1, "game:log-placed-*-ud") }, Tool: "knife"),
-        new("leather-medium", "Leather from a hide", "item:game:leather-normal-plain", 2, new[] { Ingredient.Of(1, "game:hide-raw-medium"), Ingredient.Of(1, "game:log-placed-*-ud") }, Tool: "knife"),
-        new("leather-large", "Leather from a large hide", "item:game:leather-normal-plain", 3, new[] { Ingredient.Of(1, "game:hide-raw-large"), Ingredient.Of(1, "game:log-placed-*-ud") }, Tool: "knife"),
-        new("leather-huge", "Leather from a huge hide", "item:game:leather-normal-plain", 4, new[] { Ingredient.Of(1, "game:hide-raw-huge"), Ingredient.Of(1, "game:log-placed-*-ud") }, Tool: "knife"),
+        // Leather is tanned in barrels (decision 603): the knife's part is scraping what the lime water has soaked
+        new("scrape-small", "Scraped small hide", "item:game:hide-scraped-small", 1, new[] { Ingredient.Of(1, "game:hide-soaked-small") }, Tool: "knife"),
+        new("scrape-medium", "Scraped hide", "item:game:hide-scraped-medium", 1, new[] { Ingredient.Of(1, "game:hide-soaked-medium") }, Tool: "knife"),
+        new("scrape-large", "Scraped large hide", "item:game:hide-scraped-large", 1, new[] { Ingredient.Of(1, "game:hide-soaked-large") }, Tool: "knife"),
+        new("scrape-huge", "Scraped huge hide", "item:game:hide-scraped-huge", 1, new[] { Ingredient.Of(1, "game:hide-soaked-huge") }, Tool: "knife"),
+        new("barrel", "Barrel", "block:game:barrel", 1, new[] { Ingredient.Of(4, "game:stick"), Ingredient.Of(3, "game:plank-*") }, Tier: Tier.Metal),
         // What a coat takes; put on the person rather than made and stored
         new("coat-leather", "Leather coat", "item:game:leather-normal-plain", 1, new[] { Ingredient.Of(2, "game:leather-normal-plain"), Ingredient.Of(1, "game:flaxtwine") }),
         new("coat-linen", "Linen coat", "block:game:linen-normal-down", 1, new[] { Ingredient.Of(2, "game:linen-normal-down"), Ingredient.Of(1, "game:flaxtwine") }),

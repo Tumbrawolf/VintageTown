@@ -15,13 +15,13 @@ namespace VintageTowns.Integration.Ai;
 
 /// <summary>
 /// The tailor's day (decision 579): make up what a coat takes from the town's flax and hides, and put coats on whoever has none.
-/// Once everyone has one, tan the hides that come in.
+/// Between coats, run the tanning barrels (decision 603).
 /// </summary>
 public class AiTaskTownTailor : AiTaskTownBase
 {
     public const string Code = "vintagetowns-tailor";
 
-    private enum Step { Deliver, Fetch, Make, Dress }
+    private enum Step { Deliver, Fetch, Make, Dress, Get, Water, Grind, Barrel, Place }
 
     private readonly double bedtimeHour, wakeHour;
     private readonly float workSeconds;
@@ -32,6 +32,10 @@ public class AiTaskTownTailor : AiTaskTownBase
     private BlockCoord target;
     private Recipe? making;
     private string wearer = "", coat = "";
+    private Tanning.Job? job;
+    private bool carryingWater;
+    private System.Func<ItemStack, bool>? wanted;
+    private int wantedCount;
     private bool working;
     private float workTime;
     private List<string> workAnims = new();
@@ -80,6 +84,55 @@ public class AiTaskTownTailor : AiTaskTownBase
         return Go(Step.Fetch, from, $"fetching what {doable.Name.ToLowerInvariant()} takes");
     }
 
+    /// <summary>Takes so many of something out of storage into the bag; null when there is none or no room.</summary>
+    private bool? Get(TownData town, IInventory bag, System.Func<ItemStack, bool> match, int many, string what)
+    {
+        if (!bag.Any(s => s.Empty) || TownStorage.FindNearest(world, town, entity.Pos.XYZ, match) is not { } held) return null;
+        (wanted, wantedCount) = (match, many);
+        return Go(Step.Get, held.storage, $"fetching {what} for the tanning from storage at {held.storage}");
+    }
+
+    private static int InBag(IInventory bag, string path) => bag.Where(s => SmithWork.Path(s.Itemstack) == path).Sum(s => s.StackSize);
+
+    /// <summary>The next move in the tanning: a barrel to set up, a job at one, lime to grind or a soaked hide to scrape.</summary>
+    private bool? Tannery(TownData town, EntityTownsperson tp)
+    {
+        var bag = tp.Carry!;
+        TanningWork.Sync(world, town);
+        if (town.Barrels.Count < Tanning.Barrels)
+        {
+            if (InBag(bag, "barrel") > 0 && ChestMaker.Spot(world, town, indoors: false) is { } spot && spot.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 2)
+                return Go(Step.Place, Here(), "setting up a tanning barrel");
+            if (InBag(bag, "barrel") == 0 && Get(town, bag, s => SmithWork.Path(s) == "barrel", 1, "a barrel") is { } fetch) return fetch;
+        }
+        var stock = TanningWork.Stock(world, town, bag);
+        // With leather enough and everyone in a coat, the raw hides are left for pelts
+        if (!Tailoring.Coatless(town).Any() && stock.GetValueOrDefault("leather-normal-plain") >= Tailoring.LeatherWanted)
+            foreach (var key in stock.Keys.Where(k => k.StartsWith("hide-raw-")).ToList()) stock.Remove(key);
+        job = Tanning.Next(TanningWork.Read(world, town), stock, town.Quern != null);
+        if (job != null)
+        {
+            var next = job;
+            if (next.ReagentCount > 0 && InBag(bag, next.Reagent) < (next.Kind == Tanning.Kind.Grind ? 1 : next.ReagentCount))
+                return Get(town, bag, s => SmithWork.Path(s) == next.Reagent, next.ReagentCount - InBag(bag, next.Reagent), next.Reagent);
+            if (next.Kind == Tanning.Kind.Grind) return Go(Step.Grind, town.Quern!.Value, "going to grind lime for the tanning");
+            if (next.SolidCount > 0 && InBag(bag, next.Solid) < next.SolidCount)
+                return Get(town, bag, s => SmithWork.Path(s) == next.Solid, next.SolidCount - InBag(bag, next.Solid), next.Solid);
+            if (next.Litres > 0 && !carryingWater)
+            {
+                if (!WaterWork.Enough(bag))
+                    return TownStorage.FindNearest(world, town, entity.Pos.XYZ, WaterWork.IsBucket) != null ? Get(town, bag, WaterWork.IsBucket, 1, "a bucket")
+                        : Get(town, bag, WaterWork.IsJug, WaterWork.JugsForASource - WaterWork.Jugs(bag), "jugs");
+                if (WaterWork.Source(world, town) is not { } water) return null;
+                return Go(Step.Water, new BlockCoord(water.X, water.Y, water.Z), "going to fill up with water for the tanning");
+            }
+            return Go(Step.Barrel, town.Barrels[next.Barrel], "going to see to a tanning barrel");
+        }
+        foreach (var size in Tanning.Sizes)
+            if (Work(town, tp, Recipes.Find("scrape-" + size)!) is { } scraping) return scraping;
+        return null;
+    }
+
     public override bool ShouldExecute()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
@@ -106,11 +159,7 @@ public class AiTaskTownTailor : AiTaskTownBase
             foreach (var kind in Tailoring.Coats)
                 if (Work(town, tp, Recipes.Find("coat-" + kind)!) is { } next) return next;
         }
-        else if (HunterWork.Stored(world, town, s => SmithWork.Path(s).StartsWith("leather-")) < Tailoring.LeatherWanted)
-        {
-            foreach (var size in new[] { "huge", "large", "medium", "small" })
-                if (Work(town, tp, Recipes.Find("leather-" + size)!) is { } tanning) return tanning;
-        }
+        if (Tannery(town, tp) is { } tanning) return tanning;
         if (Deliver(town, bag) is { } put) return put;
         return Doing(NoWork(cold.e == null ? "everyone has a warm coat" : "waiting for flax or hides to make a coat of", Jobs.Tailor), false);
     }
@@ -150,6 +199,14 @@ public class AiTaskTownTailor : AiTaskTownBase
                 Doing($"took {got} item(s) from storage", false);
                 return false;
             }
+            if (step == Step.Get)
+            {
+                int got = wanted == null ? 0 : TownStorage.Take(world, target, bag, wanted, wantedCount);
+                tp.SaveCarry();
+                if (got == 0) retryAfterMs = world.ElapsedMilliseconds + 30_000;
+                Doing($"took {got} item(s) from storage", false);
+                return false;
+            }
             if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
             workAnims = AnimationUtil.Start(entity, workAnimation);
             working = true;
@@ -161,7 +218,20 @@ public class AiTaskTownTailor : AiTaskTownBase
         {
             if (making != null) Doing(TownCrafting.Craft(world, tp, making).message, false);
         }
-        else Fit(town, tp, bag);
+        else if (step == Step.Water) { carryingWater = true; Doing("filled up with water", false); }
+        else if (step == Step.Place)
+        {
+            if (TanningWork.Place(world, town, bag, Here())) entity.Api.Logger.Notification("[VintageTowns] {0} set up a tanning barrel", entity.GetName());
+            else retryAfterMs = world.ElapsedMilliseconds + 60_000;
+        }
+        else if (step is Step.Barrel or Step.Grind && job != null)
+        {
+            string done = step == Step.Grind ? TanningWork.Grind(world, job, bag, entity.Pos.XYZ) : TanningWork.Do(world, town, job, bag, entity.Pos.XYZ);
+            if (job.Litres > 0) carryingWater = false;
+            entity.Api.Logger.Notification("[VintageTowns] {0} {1}", entity.GetName(), done);
+            Doing(done, false);
+        }
+        else if (step == Step.Dress) Fit(town, tp, bag);
         tp.SaveCarry();
         return false;
     }

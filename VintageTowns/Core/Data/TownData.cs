@@ -207,6 +207,10 @@ public class TownData
     [ProtoMember(65)]
     public List<VeinData> ClayBeds { get; set; } = new();
 
+    /// <summary>The tanning barrels set up, by what each is for (decision 603).</summary>
+    [ProtoMember(66)]
+    public Dictionary<int, BlockCoord> Barrels { get; set; } = new();
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
