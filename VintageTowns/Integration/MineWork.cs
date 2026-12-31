@@ -36,7 +36,7 @@ public static class MineWork
     /// The vein an ore block belongs to, tracing it the first time any of it is met. More of a known vein, met as more land is
     /// loaded, is added to it.
     /// </summary>
-    public static VeinData VeinOf(IBlockAccessor ba, TownData town, BlockCoord ore)
+    public static VeinData VeinOf(IBlockAccessor ba, TownData town, BlockCoord ore, ILogger log)
     {
         foreach (var vein in town.Veins)
             if (vein.Cells.Contains(ore)) return vein;
@@ -45,6 +45,7 @@ public static class MineWork
         var known = town.Veins.FirstOrDefault(v => v.Cells.Any(all.Contains));
         if (known == null) town.Veins.Add(known = new VeinData());
         known.Cells.AddRange(cells.Except(known.Cells).ToList());
+        log.Notification("[VintageTowns] {0}: a copper vein of {1} at {2}, {3} of it for the town", town.Name, known.Cells.Count, ore, known.Left);
         return known;
     }
 

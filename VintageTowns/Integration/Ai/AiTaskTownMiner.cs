@@ -103,7 +103,7 @@ public class AiTaskTownMiner : AiTaskTownBase
             if (town.Mine == null) LookForOre(town);
             if (town.Mine is { } mine)
             {
-                bool Wanted(BlockCoord ore) => MineWork.VeinOf(ba, town, ore).Left > 0;
+                bool Wanted(BlockCoord ore) => MineWork.VeinOf(ba, town, ore, entity.Api.Logger).Left > 0;
                 var next = MineWork.Next(ba, mine, Wanted, out var danger);
                 if (next == null && danger == null && !MineWork.Branch(ba, mine, o => Spent(town, o))) GiveUp(town, mine, "worked out");
                 else if (danger != null) GiveUp(town, mine, danger);
@@ -149,9 +149,7 @@ public class AiTaskTownMiner : AiTaskTownBase
             if (MineWork.Lay(ba, town, ore) is { } mine)
             {
                 town.Mine = mine;
-                var vein = MineWork.VeinOf(ba, town, ore);
-                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to copper at {3}, a vein of {4} with {5} to take",
-                    town.Name, mine.Entry, mine.Depth, ore, vein.Cells.Count, vein.Left);
+                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to copper at {3}", town.Name, mine.Entry, mine.Depth, ore);
                 return;
             }
             town.SpentOre.Add(ore);
@@ -160,7 +158,7 @@ public class AiTaskTownMiner : AiTaskTownBase
     }
 
     /// <summary>Ore not to go after: it could not be reached, or the town has had its share of that vein.</summary>
-    private bool Spent(TownData town, BlockCoord ore) => town.SpentOre.Contains(ore) || MineWork.VeinOf(world.BlockAccessor, town, ore).Left == 0;
+    private bool Spent(TownData town, BlockCoord ore) => town.SpentOre.Contains(ore) || MineWork.VeinOf(world.BlockAccessor, town, ore, entity.Api.Logger).Left == 0;
 
     private void GiveUp(TownData town, MineData mine, string why)
     {
@@ -313,7 +311,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         var block = ba.GetBlock(pos);
         if (block.Id == 0) return "it was already dug";
         // Ore in the way has to come out even past the town's share; it then gives only what it would anyone
-        var vein = at.Ore ? MineWork.VeinOf(ba, town, at.Block) : null;
+        var vein = at.Ore ? MineWork.VeinOf(ba, town, at.Block, entity.Api.Logger) : null;
         var drops = MineWork.Drops(world, block, vein is { Left: > 0 });
         ba.SetBlock(0, pos);
         if (vein != null) { mine.Taken.Add(at.Block); vein.Taken.Add(at.Block); }
