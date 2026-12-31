@@ -42,6 +42,7 @@ public static class PitFence
     public static List<List<FenceColumn>> Lines(IBlockAccessor ba, TownData town)
     {
         var pits = town.PitStores.Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ))
+            .Concat(town.Quarries.Select(q => (q.MinX, q.MinZ, q.MaxX, q.MaxZ)))
             .Concat(WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)))
             .Concat(town.PitFields.Concat(town.PitReeds).Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ)))
             .ToList();

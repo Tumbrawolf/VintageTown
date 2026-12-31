@@ -19,12 +19,12 @@ public static class MineWork
     public static bool IsOre(Block b) => Path(b) is var p && p.StartsWith("ore-") && Mining.IsCopper(p);
     public static bool IsLoose(Block b) => Path(b) is var p && p.StartsWith("looseores-") && Mining.IsCopper(p);
 
-    private static bool Ground(string p) => p.StartsWith("rock-") || p.StartsWith("soil-") || p.StartsWith("sand-") || p.StartsWith("gravel-")
+    internal static bool Ground(string p) => p.StartsWith("rock-") || p.StartsWith("soil-") || p.StartsWith("sand-") || p.StartsWith("gravel-")
         || p.StartsWith("ore-") || p.StartsWith("rawclay-") || p.StartsWith("peat-") || p.StartsWith("crackedrock-") || p.StartsWith("regolith-")
         || p.StartsWith("forestfloor") || p.StartsWith("bonysoil") || p.StartsWith("muddygravel") || p.StartsWith("sludgygravel") || p.StartsWith("snow");
 
     /// <summary>Something that stands in the way of walking and so has to be dug out.</summary>
-    private static bool Fills(Block b) => b.Id != 0 && b.CollisionBoxes is { Length: > 0 };
+    internal static bool Fills(Block b) => b.Id != 0 && b.CollisionBoxes is { Length: > 0 };
 
     private static BlockPos At(BlockCoord c) => new(c.X, c.Y, c.Z);
     private static BlockCoord Of(BlockPos p) => new(p.X, p.Y, p.Z);

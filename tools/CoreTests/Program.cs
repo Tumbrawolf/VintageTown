@@ -1250,6 +1250,14 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("and stops short of running alongside another", Mining.Gallery(from, 0, 1, 6, tunnel)!.Count == 3);
     Check("and is not driven back along the tunnel it leaves", Mining.Gallery(from, -1, 0, 6, tunnel) == null);
 }
+{
+    var q = new QuarryData { MinX = 0, MinZ = 0, Size = 10, Top = 100, Depth = 8 };
+    Check("a quarry is left a stair, one step down at a time",
+        Enumerable.Range(0, 10).All(z => Quarrying.Floor(q, 0, z) == 100 - Math.Min(z, 8)));
+    Check("and is dug to its depth everywhere else", Quarrying.Floor(q, 1, 0) == 92 && Quarrying.Floor(q, 9, 9) == 92);
+    Check("a small town marks out the small quarry", Quarrying.SizeFor(9) == 10 && Quarrying.SizeFor(20) == 20);
+    Check("a town keeps the rock it quarries, to a limit", GoodsInUse.HasUse("rock-granite", false) && Stockpile.Kind("rock-granite") == "rock-");
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

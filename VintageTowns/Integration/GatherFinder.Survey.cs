@@ -188,6 +188,7 @@ public partial class GatherFinder
         foreach (var job in new[] { WorkAreas.Farm, WorkAreas.Digging, WorkAreas.Storage })
             keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Core.Layout.Rect(a.MinX, a.MinZ, a.Width, a.Depth)));
         keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Core.Layout.Rect(p.MinX, p.MinZ, p.MaxX - p.MinX + 1, p.MaxZ - p.MinZ + 1)));
+        keepOff.AddRange(town.Quarries.Select(q => new Core.Layout.Rect(q.MinX, q.MinZ, q.Size, q.Size)));
         if (town.Layout is { Valid: true } data)
         {
             var layout = Core.Layout.TownLayout.FromData(data);

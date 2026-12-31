@@ -76,6 +76,7 @@ public class AreaWork
     {
         var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
         keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
+        keepOff.AddRange(town.Quarries.Select(q => new Rect(q.MinX - 3, q.MinZ - 3, q.Size + 6, q.Size + 6)));
         foreach (var job in WorkAreas.AllJobs)
             keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
         if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
@@ -108,6 +109,35 @@ public class AreaWork
                         if (ba.GetBlock(new BlockPos(x, y, z)) is Vintagestory.GameContent.BlockFarmland) return false;
             }
         return true;
+    }
+
+    private readonly System.Collections.Generic.Dictionary<string, long> quarrySought = new();
+
+    /// <summary>A town with a miner marks out a quarry near home, once it has ground for one (decision 585).</summary>
+    public void PlanQuarry(TownData town)
+    {
+        if (town.Layout is not { Valid: true } data || QuarryWork.Active(town) != null || town.Npcs.All(n => n.Job != Jobs.Miner)) return;
+        long now = api.World.ElapsedMilliseconds;
+        if (quarrySought.TryGetValue(town.Id, out var at) && now - at < 300_000) return;
+        quarrySought[town.Id] = now;
+        var layout = TownLayout.FromData(data);
+        var taken = KeepOff(town);
+        taken.Add(layout.Square);
+        taken.AddRange(layout.RoadArms);
+        taken.AddRange(layout.Lots.Select(l => l.Area));
+        if (layout.Civic is { } civic) taken.Add(civic);
+        taken.Add(Districts.KilnYard(layout));
+        foreach (var yard in Districts.For(layout).Values) taken.AddRange(yard);
+        foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
+            if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
+        int size = Quarrying.SizeFor(town.Mouths);
+        var found = QuarryWork.Find(api.World.BlockAccessor, town, size, taken)
+            ?? (size > Quarrying.Small ? QuarryWork.Find(api.World.BlockAccessor, town, Quarrying.Small, taken) : null);
+        if (found == null) return;
+        town.Quarries.Add(found);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The town marked out a quarry {found.Size} by {found.Size}.");
+        api.Logger.Notification("[VintageTowns] {0} marked out a {1} x {1} quarry at {2}, {3}, {4}", town.Name, found.Size, found.MinX, found.Top, found.MinZ);
+        onChanged(town);
     }
 
     public void Run(TownData town)
@@ -146,6 +176,7 @@ public class AreaWork
         taken.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX, p.MinZ, p.MaxX - p.MinX + 1, p.MaxZ - p.MinZ + 1)));
         foreach (var job in WorkAreas.AllJobs)
             taken.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Rect(a.MinX, a.MinZ, a.Width, a.Depth)));
+        taken.AddRange(town.Quarries.Select(q => new Rect(q.MinX - 3, q.MinZ - 3, q.Size + 6, q.Size + 6)));
 
         var map = new LandMap(town.Center.X, town.Center.Z, Radius);
         map.Build(new GameLandSource(api.World.BlockAccessor));

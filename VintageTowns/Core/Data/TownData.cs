@@ -189,6 +189,9 @@ public class TownData
     [ProtoMember(59)]
     public List<VeinData> Veins { get; set; } = new();
 
+    [ProtoMember(60)]
+    public List<QuarryData> Quarries { get; set; } = new();
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
@@ -262,6 +265,22 @@ public class TownData
 }
 
 /// <summary>What was in a town's stores on one day.</summary>
+[ProtoContract]
+public class QuarryData
+{
+    [ProtoMember(1)] public int MinX { get; set; }
+    [ProtoMember(2)] public int MinZ { get; set; }
+    [ProtoMember(3)] public int Size { get; set; }
+    /// <summary>The ground block at the head of its stair.</summary>
+    [ProtoMember(4)] public int Top { get; set; }
+    [ProtoMember(5)] public int Depth { get; set; }
+    /// <summary>Dug as far as it goes. Its ground stays spoken for.</summary>
+    [ProtoMember(6)] public bool Done { get; set; }
+
+    public int MaxX => MinX + Size - 1;
+    public int MaxZ => MinZ + Size - 1;
+}
+
 [ProtoContract]
 public class VeinData
 {

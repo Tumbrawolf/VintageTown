@@ -129,7 +129,7 @@ public class VintageTownsModSystem : ModSystem
             Trees = new TreeFinder(api, GameIds, Reservations);
             Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
             var areas = Areas = new AreaWork(api, town => Trees.Invalidate(town));
-            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) areas.Run(town); }, 20_000);
+            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) { areas.Run(town); areas.PlanQuarry(town); } }, 20_000);
             Fields = new FieldPlanner(api, Reservations, CropsFarmersSkip);
             if (Config.FreeFillDirt)
             {

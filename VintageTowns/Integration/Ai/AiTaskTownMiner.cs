@@ -19,7 +19,7 @@ public class AiTaskTownMiner : AiTaskTownBase
 {
     public const string Code = "vintagetowns-miner";
 
-    private enum Step { Deliver, FetchPick, FetchTorch, Dig, Pick, Travel }
+    private enum Step { Deliver, FetchPick, FetchTorch, Dig, Quarry, Pick, Travel }
 
     /// <summary>How much copper, in chunks and pieces, is carried before it is taken home, and the most torches carried.</summary>
     private const int Load = 24, Torches = 8;
@@ -32,6 +32,8 @@ public class AiTaskTownMiner : AiTaskTownBase
     private Step step;
     private BlockCoord target;
     private MineTarget? digging;
+    private QuarryTarget? cutting;
+    private readonly Dictionary<(int, int), long> noWay = new();
     private BlockCoord loose;
     private bool working;
     private float workTime;
@@ -61,6 +63,7 @@ public class AiTaskTownMiner : AiTaskTownBase
     private static bool IsPick(ItemStack? s) => TownCrafting.IsTool(s, "pickaxe");
     private static bool IsCopperGoods(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c
         && (c.Path.StartsWith("ore-") || c.Path.StartsWith("nugget-"));
+    private static bool IsRock(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rock-");
 
     private bool Go(Step next, BlockCoord to, string activity)
     {
@@ -92,7 +95,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         digging = null;
 
         if (WindingDown) return Deliver(town, tp, from, true) ?? Doing("done working for the day", false);
-        if (bag.All(s => !s.Empty) || bag.Where(s => IsCopperGoods(s.Itemstack)).Sum(s => s.StackSize) >= Load)
+        if (bag.All(s => !s.Empty) || bag.Where(s => IsCopperGoods(s.Itemstack) || IsRock(s.Itemstack)).Sum(s => s.StackSize) >= Load)
             if (Deliver(town, tp, from, false) is { } full) return full;
 
         bool hasPick = IsPick(tp.RightHandItemSlot?.Itemstack) || bag.Any(s => IsPick(s.Itemstack));
@@ -128,8 +131,30 @@ public class AiTaskTownMiner : AiTaskTownBase
             loose = piece;
             return Go(Step.Pick, piece, $"going to pick up copper at {piece}");
         }
+        if (hasPick && bag.Any(s => s.Empty) && Cut(town, npc) is { } stone) return stone;
         if (Deliver(town, tp, from, false) is { } last) return last;
         return Doing(NoWork(hasPick ? "no copper ore or loose copper is known to work" : "no pick, and no loose copper about to make one from", Jobs.Miner), false);
+    }
+
+    /// <summary>The next block of the quarry, for a town that wants stone (decision 585).</summary>
+    private bool? Cut(TownData town, NpcData npc)
+    {
+        if (QuarryWork.Active(town) is not { } quarry || Mod is not { } mod) return null;
+        var held = Discards.Held(world, town);
+        if (!Discards.StorehouseRoom(world, town) && Stockpile.Full(held, "rock-granite") && Stockpile.Full(held, "stone-granite")) return null;
+        var ba = world.BlockAccessor;
+        if (ba.GetChunkAtBlockPos(new BlockPos(quarry.MinX, quarry.Top, quarry.MinZ)) == null) return null;
+        var open = QuarryWork.Candidates(ba, quarry, o => MineWork.VeinOf(ba, town, o, entity.Api.Logger).Left > 0);
+        if (open.Count == 0)
+        {
+            quarry.Done = true;
+            entity.Api.Logger.Notification("[VintageTowns] {0}: the quarry at {1}, {2} is dug as far as it goes", town.Name, quarry.MinX, quarry.MinZ);
+            return null;
+        }
+        long now = world.ElapsedMilliseconds;
+        cutting = open.FirstOrDefault(t => !(noWay.TryGetValue((t.Block.X, t.Block.Z), out long until) && now < until)
+            && mod.Reservations.TryReserve($"quarry:{t.Block.X},{t.Block.Z}", npc.Id, now, 30_000));
+        return cutting == null ? null : Go(Step.Quarry, cutting.Stand, $"going to quarry stone at {cutting.Block}");
     }
 
     /// <summary>Copper finds worth a look, nearest to town first.</summary>
@@ -208,7 +233,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        WalkTo(target, step == Step.Dig ? 0.3f : 1.6f);
+        WalkTo(target, step is Step.Dig or Step.Quarry ? 0.3f : 1.6f);
     }
 
     private bool Arrived(double within) => reached || target.DistanceSq(entity.Pos.X - 0.5, entity.Pos.Y, entity.Pos.Z - 0.5) <= within * within;
@@ -222,6 +247,7 @@ public class AiTaskTownMiner : AiTaskTownBase
             // A mine nobody can walk into is left after a few tries
             if (failed && step == Step.Dig && town?.Mine is { } stuck && ++misses >= 4) { misses = 0; GiveUp(town, stuck, "nobody can get down to where it is worked"); }
             if (failed && step == Step.Pick) lying.Remove(loose);
+            if (failed && step == Step.Quarry && cutting != null) noWay[(cutting.Block.X, cutting.Block.Z)] = world.ElapsedMilliseconds + 600_000;
             return false;
         }
         var ba = world.BlockAccessor;
@@ -282,25 +308,75 @@ public class AiTaskTownMiner : AiTaskTownBase
                 entity.Api.Logger.Notification("[VintageTowns] {0} picked up {1} {2} at {3}", entity.GetName(), count, nugget.Code.Path, loose);
                 return false;
             }
+            case Step.Quarry:
+            {
+                if (cutting == null) return false;
+                if (!Worked(dt, cutting.Block, 1.8)) return true;
+                Doing(Cut(tp, town, cutting), false);
+                tp.SaveCarry();
+                return false;
+            }
             default:
             {
                 if (digging == null || town.Mine is not { } mine) return false;
-                if (!working)
-                {
-                    if (!Arrived(0.9)) return true;
-                    pathTraverser.Stop();
-                    if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
-                    workAnims = AnimationUtil.Start(entity, workAnimation);
-                    working = true;
-                    entity.Pos.Yaw = (float)Math.Atan2(digging.Block.X + 0.5 - entity.Pos.X, digging.Block.Z + 0.5 - entity.Pos.Z);
-                }
-                workTime += dt * pace;
-                if (workTime < workSeconds) return true;
+                if (!Worked(dt, digging.Block, 0.9)) return true;
                 Doing(Dig(tp, town, mine, digging), false);
                 tp.SaveCarry();
                 return false;
             }
         }
+    }
+
+    /// <summary>Walks up to a block and swings at it; true once it has had long enough.</summary>
+    private bool Worked(float dt, BlockCoord at, double within)
+    {
+        if (!working)
+        {
+            if (!Arrived(within)) return false;
+            pathTraverser.Stop();
+            if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+            workAnims = AnimationUtil.Start(entity, workAnimation);
+            working = true;
+            entity.Pos.Yaw = (float)Math.Atan2(at.X + 0.5 - entity.Pos.X, at.Z + 0.5 - entity.Pos.Z);
+        }
+        workTime += dt * pace;
+        return workTime >= workSeconds;
+    }
+
+    private string Cut(EntityTownsperson tp, TownData town, QuarryTarget at)
+    {
+        var ba = world.BlockAccessor;
+        var pos = new BlockPos(at.Block.X, at.Block.Y, at.Block.Z);
+        var block = ba.GetBlock(pos);
+        if (block.Id == 0) return "it was already dug";
+        var held = Discards.Held(world, town);
+        var vein = at.Ore ? MineWork.VeinOf(ba, town, at.Block, entity.Api.Logger) : null;
+        bool keepAll = Discards.StorehouseRoom(world, town);
+        string path = block.Code.Path;
+        List<ItemStack> drops;
+        if (at.Ore) drops = MineWork.Drops(world, block, vein is { Left: > 0 });
+        else if (path.StartsWith("rock-"))
+        {
+            // Loose stones while the town is short of them, and whole blocks after that
+            int stones = held.Where(h => h.Key.StartsWith("stone-")).Sum(h => h.Value);
+            drops = stones < Quarrying.StonesWanted ? MineWork.Drops(world, block, false) : new List<ItemStack> { new ItemStack(block) };
+        }
+        else drops = !keepAll && held.Where(h => h.Key.StartsWith("soil-")).Sum(h => h.Value) >= Quarrying.SoilWanted
+            ? new List<ItemStack>() : MineWork.Drops(world, block, false);
+        ba.SetBlock(0, pos);
+        // Whatever grew on it goes with it
+        var above = pos.UpCopy();
+        if (ba.GetBlock(above) is { Id: not 0 } over && !MineWork.Fills(over)) ba.SetBlock(0, above);
+        vein?.Taken.Add(at.Block);
+        foreach (var drop in drops)
+        {
+            if (!at.Ore && !keepAll && Stockpile.Full(held, drop.Collectible.Code.Path)) continue;
+            Tally.Gained(world, "mined", tp.Carry!, () => TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ));
+        }
+        var hand = tp.RightHandItemSlot;
+        if (hand?.Itemstack != null) { hand.Itemstack.Collectible.DamageItem(world, entity, hand, 1, true); hand.MarkDirty(); }
+        if (at.Ore) entity.Api.Logger.Notification("[VintageTowns] {0} mined copper ore in the quarry at {1}", entity.GetName(), at.Block);
+        return $"quarried {path} at {at.Block}";
     }
 
     private string Dig(EntityTownsperson tp, TownData town, MineData mine, MineTarget at)

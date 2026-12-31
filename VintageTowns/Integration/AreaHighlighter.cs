@@ -95,6 +95,11 @@ public class AreaHighlighter
                 continue;
             }
 
+            // The quarry shows with the digging areas
+            if (job == WorkAreas.Digging)
+                foreach (var q in town.Quarries)
+                    result.Add((new BlockPos(q.MinX, q.Top - q.Depth, q.MinZ), new BlockPos(q.MaxX + 1, q.Top + 2, q.MaxZ + 1), ColorFor(job)));
+
             var (areas, unpaired) = WorkAreas.Pair(town.Markers, job);
             foreach (var a in areas)
             {

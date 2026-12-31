@@ -13,7 +13,7 @@ public static class Stockpile
     // By how the code path starts
     private static readonly (string kind, int most)[] Limits =
     {
-        ("stone-", 64), ("flint", 48), ("stick", 64), ("log-", 128), ("packeddirt", 128),
+        ("stone-", 64), ("rock-", 128), ("flint", 48), ("stick", 64), ("log-", 128), ("packeddirt", 128),
         ("cattailtops", 64), ("papyrustops", 64), ("drygrass", 64), ("flaxfibers", 64), ("treeseed-", 32), ("ore-", 128), ("nugget-", 128), ("charcoal", 64), ("hide-", 32), ("leather-", 32), ("linen-", 32), ("flaxtwine", 64),
     };
 

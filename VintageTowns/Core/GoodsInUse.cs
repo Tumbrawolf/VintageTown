@@ -14,7 +14,7 @@ public static class GoodsInUse
     private static readonly string[] Used =
     {
         "seeds-*", "treeseed-*", "sapling-*", "grain-*", "compost", "powder-*", "soil-*", "packeddirt*", "drypackeddirt*", "rammed-*",
-        "stonepath-*", "stone-*", "flint", "clay-*", "log-*", "logsection-*", "firewood", "plank-*", "stick", "drygrass", "hay-*", "thatch",
+        "stonepath-*", "stone-*", "rock-*", "flint", "clay-*", "log-*", "logsection-*", "firewood", "plank-*", "stick", "drygrass", "hay-*", "thatch",
         "slantedroofing*", "ladder-*", "door-*", "bed-*", "roughhewnfence*", "torch-*", "stationarybasket*", "storagevessel*", "chest-*",
         "labeledchest*", "trunk*", "jug-*", "woodbucket*", "wateringcan-*", "baskettrap-*", "arrow-*", "bow-*", "metalnailsandstrips-*",
         "cattailtops", "papyrustops", "claypot-*", "flour-*", "dough-*", "nugget-*", "ore-*", "ingot-*",
