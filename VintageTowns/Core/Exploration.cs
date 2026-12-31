@@ -47,12 +47,27 @@ public static class Exploration
         if (path.StartsWith("log-resin")) return "a resin tree";
         if (path.StartsWith("crop-")) return "wild crops";
         if (path.StartsWith("looseflints")) return "flint";
+        // Everything else the town can use and may not have at home (decision 604)
+        if ((path.StartsWith("loosestones-") || path.StartsWith("looseboulders-")) && (path.Contains("limestone") || path.Contains("chalk") || path.Contains("marble"))) return LimeStone;
+        if (path.StartsWith("seashell-")) return Shells;
+        if (path.StartsWith("looseores-borax-")) return Borax;
+        if (path.StartsWith("log-grown-oak-")) return Oak;
+        if (path.StartsWith("log-grown-acacia-")) return Acacia;
+        if (path.StartsWith("tallplant-tule-") && path.Contains("-normal")) return "tule";
         var parts = path.Split('-');
         if (parts.Length > 1 && parts[0] == "looseores") return parts[1] + Trace;   // a sign of ore, for a prospector to check
         return null;
     }
 
     private const string Trace = " traces";
+
+    /// <summary>What the tanning is made with that a town may have to go out for (decision 604).</summary>
+    public const string LimeStone = "lime stone", Shells = "seashells", Borax = "borax", Oak = "oak trees", Acacia = "acacia trees";
+
+    public static bool IsTimber(string kind) => kind is TimberSite or Oak or Acacia;
+
+    /// <summary>How near another find of a kind must be to be the same place: what grows or lies in drifts is noted thinly, so it does not crowd out the rest.</summary>
+    private static int Apart(string kind) => kind is LimeStone or Shells or Oak or Acacia or "tule" ? 4 * SameSpot : SameSpot;
 
     /// <summary>The ore a trace hints at, or null when this find is not a trace.</summary>
     public static string? TraceMetal(string kind) => kind.EndsWith(Trace) ? kind[..^Trace.Length] : null;
@@ -123,7 +138,7 @@ public static class Exploration
     /// <summary>Adds a find to what the town knows; one of the same kind close by is the same place.</summary>
     public static bool Learn(List<TownFind> known, TownFind found)
     {
-        var same = known.FirstOrDefault(k => k.Kind == found.Kind && Math.Abs(k.Pos.X - found.Pos.X) <= SameSpot && Math.Abs(k.Pos.Z - found.Pos.Z) <= SameSpot);
+        var same = known.FirstOrDefault(k => k.Kind == found.Kind && Math.Abs(k.Pos.X - found.Pos.X) <= Apart(found.Kind) && Math.Abs(k.Pos.Z - found.Pos.Z) <= Apart(found.Kind));
         if (same != null)
         {
             same.Count = Math.Max(same.Count, found.Count);

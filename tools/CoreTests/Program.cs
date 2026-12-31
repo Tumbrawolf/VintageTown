@@ -1430,6 +1430,21 @@ Check("everything a new town is given fits in its first chest, with room left fo
             && p.PropertyType.GetGenericArguments()[1] is { IsValueType: true, IsPrimitive: false, IsEnum: false }).Select(p => y.Name + "." + p.Name)).ToList();
     Check("no saved lookup holds bare places: " + string.Join(", ", bare), bare.Count == 0);
 }
+{
+    Check("a scout notes loose limestone, chalk and marble for lime", new[] { "loosestones-limestone-free", "looseboulders-chalk-free", "loosestones-whitemarble-free" }.All(p => Exploration.ScoutNotes(p) == Exploration.LimeStone));
+    Check("and not loose granite", Exploration.ScoutNotes("loosestones-granite-free") == null);
+    Check("a scout notes shells, borax, oak, acacia and tule", Exploration.ScoutNotes("seashell-scallop-grey") == Exploration.Shells
+        && Exploration.ScoutNotes("looseores-borax-chalk-free") == Exploration.Borax && Exploration.ScoutNotes("log-grown-oak-ud") == Exploration.Oak
+        && Exploration.ScoutNotes("log-grown-acacia-ud") == Exploration.Acacia && Exploration.ScoutNotes("tallplant-tule-land-normal-free") == "tule");
+    var short_ = new Dictionary<string, int> { ["hide-raw-small"] = 3 };
+    Check("with hides and nothing to soak them in, a gatherer goes out for it", Tanning.Errands(Jobs.Gatherer, short_).Contains(Exploration.LimeStone));
+    Check("and a woodcutter for oak", Tanning.Errands(Jobs.Woodcutter, short_).Contains(Exploration.Oak));
+    Check("but not with limestone and oak logs in store", Tanning.Errands(Jobs.Gatherer, new Dictionary<string, int> { ["hide-raw-small"] = 3, ["stone-limestone"] = 4 }).Length == 0
+        && Tanning.Errands(Jobs.Woodcutter, new Dictionary<string, int> { ["hide-raw-small"] = 3, ["log-placed-oak-ud"] = 1 }).Length == 0);
+    var finds = new List<TownFind>();
+    Exploration.Learn(finds, new TownFind { Kind = Exploration.Oak, Pos = new BlockCoord(0, 60, 0), Count = 9 });
+    Check("a wood of oaks is noted once, not every few steps", !Exploration.Learn(finds, new TownFind { Kind = Exploration.Oak, Pos = new BlockCoord(100, 60, 0), Count = 4 }) && finds.Count == 1);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

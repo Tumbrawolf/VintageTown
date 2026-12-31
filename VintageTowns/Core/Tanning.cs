@@ -45,6 +45,19 @@ public static class Tanning
         path is "stone-limestone" or "stone-chalk" || path.StartsWith("stone-") && path.EndsWith("marble") ? ("lime", 1)
         : path.StartsWith("seashell-") ? ("lime", 2) : path == "ore-borax" ? ("powder-borax", 2) : null;
 
+    /// <summary>
+    /// The kinds of find this job would go out to for the tanning, given what the town holds: a gatherer for something to soak
+    /// hides with, a woodcutter for bark (decision 604).
+    /// </summary>
+    public static string[] Errands(string job, IReadOnlyDictionary<string, int> stock)
+    {
+        if (job == Jobs.Gatherer && Any(stock, "raw") && Count(stock, "lime") == 0 && Count(stock, "powder-borax") < 2 && !stock.Any(s => s.Value > 0 && Ground(s.Key) != null))
+            return new[] { Exploration.LimeStone, Exploration.Shells, Exploration.Borax };
+        if (job == Jobs.Woodcutter && Any(stock, "raw", "soaked", "scraped", "prepared") && Bark(stock) == null)
+            return new[] { Exploration.Oak, Exploration.Acacia };
+        return Array.Empty<string>();
+    }
+
     private static bool Any(IReadOnlyDictionary<string, int> stock, params string[] stages) =>
         stages.Any(stage => Sizes.Any(s => Count(stock, $"hide-{stage}-{s}") > 0));
 

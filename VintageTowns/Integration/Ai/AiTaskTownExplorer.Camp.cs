@@ -39,11 +39,16 @@ public partial class AiTaskTownExplorer
         if (kind == Exploration.ForageSite && HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("seeds-") == true) < Bootstrap.SeedTripUnder
             && Camps.Pick(town.Finds, town.Camps, town.Center, Bootstrap.SeedSite, world.Calendar.TotalDays) != null)
             kind = Bootstrap.SeedSite;
+        // Short of what the tanning takes, a trip goes to where the scouts saw it, the nearest of them (decision 604)
+        else if (town.Npcs.Any(n => n.Job == Jobs.Tailor) && Tanning.Errands(JobToday(npc), TanningWork.Stock(world, town, Person!.Carry!))
+            .Select(k => Camps.Pick(town.Finds, town.Camps, town.Center, k, world.Calendar.TotalDays)).Where(f => f != null)
+            .OrderBy(f => Math.Abs(f!.Pos.X - town.Center.X) + Math.Abs(f.Pos.Z - town.Center.Z)).FirstOrDefault() is { } lacking)
+            kind = lacking.Kind;
         if (world.Calendar.GetSeason(entity.Pos.AsBlockPos) == EnumSeason.Winter || world.Calendar.HourOfDay >= 12) return null;
         if (npc.BackOnDayPlusOne == (int)world.Calendar.TotalDays + 1) return null;
         if (town.Npcs.Any(n => n.Id != npc.Id && n.Away && n.Trip?.CampKind == kind)) return null;   // one to a camp
-        if (kind == Exploration.TimberSite && Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Axe) return null;
-        if (kind == Exploration.TimberSite && town.FoodDaysNow < FoodDaysToPack) return null;   // nothing to eat out there but what is packed
+        if (Exploration.IsTimber(kind) && Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Axe) return null;
+        if (Exploration.IsTimber(kind) && town.FoodDaysNow < FoodDaysToPack) return null;   // nothing to eat out there but what is packed
         if (kind == Exploration.ClaySite)
         {
             // Only for a potter who is short, with a shovel to dig it. A lone digger stays while there is road work; with more, the
@@ -209,10 +214,16 @@ public partial class AiTaskTownExplorer
         var ba = world.BlockAccessor;
         var at = new BlockPos(campAt.X, campAt.Y, campAt.Z);
         var found = new List<BlockPos>();
-        if (campKind == Exploration.TimberSite)
+        if (Exploration.IsTimber(campKind))
         {
-            if (Mod?.Trees is { } trees) found = trees.BasesNear(at, WorkReach).Where(b => !trees.Shunned(b)).ToList();
+            string wood = campKind == Exploration.Oak ? "oak" : campKind == Exploration.Acacia ? "acacia" : "";
+            if (Mod?.Trees is { } trees) found = trees.BasesNear(at, WorkReach).Where(b => !trees.Shunned(b) && (wood == "" || ba.GetBlock(b).Variant["wood"] == wood)).ToList();
         }
+        else if (campKind is Exploration.LimeStone or Exploration.Shells or Exploration.Borax)
+            ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>
+            {
+                if (block.Id != 0 && block.Code?.Path is { } path && Exploration.ScoutNotes(path) == campKind) found.Add(new BlockPos(x, y, z));
+            });
         else if (campKind == Exploration.ClaySite)
             // Shallow only, with the sky over it, so no pit is dug that would trap the digger
             ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 1), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 8, at.Z + WorkReach), (block, x, y, z) =>
@@ -364,7 +375,7 @@ public partial class AiTaskTownExplorer
             workAnim = AnimationUtil.Start(entity, "hit");
         }
         workTime += dt * pace;
-        if (workTime < (campKind == Exploration.TimberSite ? 10 : 2)) return false;
+        if (workTime < (Exploration.IsTimber(campKind) ? 10 : 2)) return false;
         StopWork();
         return true;
     }
@@ -393,7 +404,7 @@ public partial class AiTaskTownExplorer
         if (block.Id == 0) return;
         try
         {
-            if (campKind == Exploration.TimberSite) Fell(p, bag);
+            if (Exploration.IsTimber(campKind)) Fell(p, bag);
             else
             {
                 ItemStack[] drops = Array.Empty<ItemStack>();
