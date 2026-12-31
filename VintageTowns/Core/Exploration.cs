@@ -11,7 +11,7 @@ namespace VintageTowns.Core;
 /// </summary>
 public static class Exploration
 {
-    public const int LegLength = 24, SameSpot = 32, MostFinds = 120;
+    public const int LegLength = 24, SameSpot = 32, MostFinds = 240;
     private static readonly string[] Headings = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" };
     private static readonly string[] Grades = { "poor", "medium", "rich", "bountiful" };
 
@@ -149,13 +149,14 @@ public static class Exploration
             return $"{p} ({(int)Math.Sqrt((double)dx * dx + (double)dz * dz)} blocks {Heading(dx, dz)})";
         }
         bool Camp(TownFind f) => f.Kind is TimberSite or ForageSite;
-        bool Ore(TownFind f) => TraceMetal(f.Kind) != null || f.Kind.EndsWith(" ore");
+        bool Ore(TownFind f) => TraceMetal(f.Kind) != null || f.Kind.EndsWith(" ore") || f.Kind.EndsWith(Prospecting.Reading);
         double Away(TownFind f) => Math.Pow(f.Pos.X - town.Center.X, 2) + Math.Pow(f.Pos.Z - town.Center.Z, 2);
         // One heading for each kind, the kind with the nearest place first, and its places nearest first (decision 506)
         IEnumerable<string> Grouped(IEnumerable<TownFind> found, Func<TownFind, string> line) => found
             .GroupBy(f => f.Kind).OrderBy(g => g.Min(Away))
             .SelectMany(g => g.OrderBy(Away).Select(line).Prepend($"{char.ToUpperInvariant(g.Key[0])}{g.Key[1..]} ({g.Count()})"));
-        string Line(TownFind f) => $"  {f.Count} at {Where(f.Pos)}, day {(int)f.Day}"
+        string Line(TownFind f) => $"  {(f.Kind.EndsWith(Prospecting.Reading) ? Prospecting.LevelName(f.Count) : f.Count.ToString())} at {Where(f.Pos)}, day {(int)f.Day}"
+            + (string.IsNullOrEmpty(f.Rock) ? "" : $", in {f.Rock}")
             + (TraceMetal(f.Kind) == null ? "" : !f.Checked ? ", not checked yet" : Confirms(f, town.Finds) ? ", ore confirmed" : ", no ore found under it")
             + (town.Camps.FirstOrDefault(c => c.Kind == f.Kind && c.At.Equals(f.Pos) && c.QuietUntil > today) is { } rest ? $", resting until day {(int)Math.Ceiling(rest.QuietUntil)}" : "");
         var finds = town.Finds;

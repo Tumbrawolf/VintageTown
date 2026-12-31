@@ -108,7 +108,7 @@ public class AiTaskTownMiner : AiTaskTownBase
             {
                 bool Wanted(BlockCoord ore) => MineWork.VeinOf(ba, town, ore, entity.Api.Logger).Left > 0;
                 var next = MineWork.Next(ba, mine, Wanted, out var danger);
-                if (next == null && danger == null && !MineWork.Branch(ba, mine, world.Rand)) GiveUp(town, mine, "worked out");
+                if (next == null && danger == null && !MineWork.Branch(ba, mine, o => Spent(town, o), world.Rand)) GiveUp(town, mine, "worked out");
                 else if (danger != null) GiveUp(town, mine, danger);
                 else
                 {
@@ -159,7 +159,7 @@ public class AiTaskTownMiner : AiTaskTownBase
 
     /// <summary>Copper finds worth a look, nearest to town first.</summary>
     private static IEnumerable<TownFind> Hints(TownData town) => town.Finds
-        .Where(f => Mining.IsCopper(f.Kind) && f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z) <= (double)Mining.Nearby * Mining.Nearby)
+        .Where(f => Mining.IsCopper(f.Kind) && !f.Kind.EndsWith(Prospecting.Reading) && f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z) <= (double)Mining.Nearby * Mining.Nearby)
         .OrderBy(f => f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z));
 
     /// <summary>Picks ore to mine under what the town has seen, or under loose copper near home. Not looked for again at once.</summary>

@@ -306,6 +306,10 @@ public class MineData
     [ProtoMember(7)] public List<BlockCoord> Side { get; set; } = new();
     /// <summary>Where ore was taken from beside the tunnels, so those gaps are not taken for a cave.</summary>
     [ProtoMember(8)] public List<BlockCoord> Taken { get; set; } = new();
+    /// <summary>Stairs winding round a small square, for ore too deep for a straight cutting.</summary>
+    [ProtoMember(9)] public bool Spiral { get; set; }
+    /// <summary>Tunnels driven that lead nowhere in particular.</summary>
+    [ProtoMember(10)] public int DeadEnds { get; set; }
 }
 
 [ProtoContract]
@@ -317,6 +321,8 @@ public class TownFind
     [ProtoMember(4)] public double Day { get; set; }
     /// <summary>For an ore trace: a prospector has been and looked (decision 451).</summary>
     [ProtoMember(5)] public bool Checked { get; set; }
+    /// <summary>For a reading: the rock under the soil there.</summary>
+    [ProtoMember(6)] public string Rock { get; set; } = "";
 }
 
 [ProtoContract]

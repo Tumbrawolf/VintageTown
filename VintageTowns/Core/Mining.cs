@@ -13,8 +13,9 @@ public static class Mining
 {
     /// <summary>How far down a mine must be before side tunnels are driven from it.</summary>
     public const int BranchDepth = 4;
-    /// <summary>The shortest and longest a side tunnel is driven.</summary>
-    public const int GalleryLeast = 3, GalleryMost = 8;
+    /// <summary>The shortest and longest a dead end is driven, and how many a mine has.</summary>
+    public const int GalleryLeast = 3, GalleryMost = 8, DeadEnds = 4;
+    public const int MostDeep = 80;
     public const int MostDepth = 24, MostRun = 48, MostBranch = 48, TorchEvery = 5;
     /// <summary>How far from the middle of town the miner works.</summary>
     public const int Nearby = 200;
@@ -73,13 +74,59 @@ public static class Mining
     }
 
     /// <summary>Where one stands in a column of the cutting; column 0 is the start, on the surface.</summary>
-    public static BlockCoord Feet(MineData mine, int column) =>
-        new(mine.Entry.X + mine.Dx * column, mine.Entry.Y - Math.Min(column, mine.Depth), mine.Entry.Z + mine.Dz * column);
+    public static BlockCoord Feet(MineData mine, int column)
+    {
+        var (u, v) = mine.Spiral ? Around(column) : (column, 0);
+        // Along the heading, and to the right of it
+        return new(mine.Entry.X + mine.Dx * u - mine.Dz * v, mine.Entry.Y - Math.Min(column, mine.Depth), mine.Entry.Z + mine.Dz * u + mine.Dx * v);
+    }
+
+    /// <summary>The sides of the square a deep mine winds round, and the steps in one turn.</summary>
+    public const int Side = 4, Turn = 4 * Side;
+
+    private static (int u, int v) Around(int column)
+    {
+        int step = column % Side;
+        return (column / Side % 4) switch { 0 => (step, 0), 1 => (Side, step), 2 => (Side - step, Side), _ => (0, Side - step) };
+    }
+
+    /// <summary>
+    /// Stairs winding down to deep ore (decision 586): a small square dug round and round, each turn well clear under the last,
+    /// ending beside the ore. Every one that could be started is offered, for the ground to be checked.
+    /// </summary>
+    public static IEnumerable<MineData> Spirals(BlockCoord ore, Func<int, int, int?> surfaceY)
+    {
+        for (int depth = 2; depth <= MostDeep; depth++)
+            foreach (var (dx, dz) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
+                foreach (var (nx, nz) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
+                {
+                    var mine = new MineData { Dx = dx, Dz = dz, Depth = depth, Run = depth + 3, Ore = ore, Spiral = true };
+                    var end = Feet(mine, mine.Run);
+                    // With the entry at nothing, the end is how far the stairs come to from it
+                    int x = ore.X + nx - end.X, z = ore.Z + nz - end.Z;
+                    if (surfaceY(x, z) is not { } top || top + 1 - ore.Y != depth) continue;
+                    mine.Entry = new BlockCoord(x, top + 1, z);
+                    yield return mine;
+                }
+    }
 
     /// <summary>The blocks to clear at a standing place, top first: three high on the steps, two on the level.</summary>
     public static IEnumerable<BlockCoord> Cells(BlockCoord feet, bool step)
     {
         for (int up = step ? 2 : 1; up >= 0; up--) yield return new BlockCoord(feet.X, feet.Y + up, feet.Z);
+    }
+
+    /// <summary>The level columns of a side tunnel from one column to beside the ore: along x first, then along z.</summary>
+    public static List<BlockCoord> ToOre(BlockCoord from, BlockCoord ore)
+    {
+        var path = new List<BlockCoord>();
+        int x = from.X, z = from.Z;
+        while (Math.Abs(ore.X - x) + Math.Abs(ore.Z - z) > 1)
+        {
+            if (x != ore.X) x += Math.Sign(ore.X - x); else z += Math.Sign(ore.Z - z);
+            path.Add(new BlockCoord(x, from.Y, z));
+        }
+        return path;
     }
 
     /// <summary>

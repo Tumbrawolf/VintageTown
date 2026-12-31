@@ -59,7 +59,7 @@ public static class MineWork
             for (int z = cz - radius; z <= cz + radius; z++)
             {
                 if (SurfaceY(ba, x, z) is not { } top) continue;
-                for (int down = 0; down <= Mining.MostDepth; down++)
+                for (int down = 0; down <= Mining.MostDeep; down++)
                 {
                     p.Set(x, top - down, z);
                     if (p.Y < 2 || !IsOre(ba.GetBlock(p))) continue;
@@ -127,19 +127,23 @@ public static class MineWork
             .OrderByDescending(d => d.Item1 * (ore.X - town.Center.X) + d.Item2 * (ore.Z - town.Center.Z));
         foreach (var (dx, dz) in sides)
         {
-            if (Mining.Plan(ore, dx, dz, (x, z) => SurfaceY(ba, x, z)) is not { } mine) continue;
-            var planned = Planned(mine);
-            planned.Add(ore);
-            bool safe = true;
-            for (int i = 1; safe && i <= mine.Run; i++)
-            {
-                var cells = Mining.Cells(Mining.Feet(mine, i), i <= mine.Depth).ToList();
-                foreach (var cell in cells)
-                    if (Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0])) != null) { safe = false; break; }
-            }
-            if (safe) return mine;
+            if (Mining.Plan(ore, dx, dz, (x, z) => SurfaceY(ba, x, z)) is { } mine && Sound(ba, mine)) return mine;
         }
-        return null;
+        // Too deep or too awkward for a straight cutting: wind down to it
+        return Mining.Spirals(ore, (x, z) => SurfaceY(ba, x, z)).FirstOrDefault(m => Sound(ba, m));
+    }
+
+    private static bool Sound(IBlockAccessor ba, MineData mine)
+    {
+        var planned = Planned(mine);
+        planned.Add(mine.Ore);
+        for (int i = 1; i <= mine.Run; i++)
+        {
+            var cells = Mining.Cells(Mining.Feet(mine, i), i <= mine.Depth).ToList();
+            foreach (var cell in cells)
+                if (Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0])) != null) return false;
+        }
+        return true;
     }
 
     /// <summary>The standing place a side column is reached from: an earlier one beside it on the same level.</summary>
@@ -193,18 +197,56 @@ public static class MineWork
     }
 
     /// <summary>
-    /// Drives another tunnel off the mine's level, blind: nothing looks through the rock to aim it (decision 584). Ore is found
-    /// only where it comes to light, so plenty of these are dead ends. False when there is no more to drive.
+    /// Drives another tunnel off the mine's level: to more ore, or now and then nowhere in particular, so it looks like a mine
+    /// somebody felt their way through (decision 587). False when there is no more to drive.
     /// </summary>
-    public static bool Branch(IBlockAccessor ba, MineData mine, Random rand)
+    public static bool Branch(IBlockAccessor ba, MineData mine, System.Func<BlockCoord, bool> skip, Random rand)
     {
         if (mine.Depth < Mining.BranchDepth || mine.Side.Count >= Mining.MostBranch) return false;
         int level = mine.Entry.Y - mine.Depth;
-        var columns = Columns(mine).Select(c => c.feet).ToList();
-        var standing = columns.ToHashSet();
-        var starts = columns.Where(f => f.Y == level).ToList();
-        if (starts.Count == 0) return false;
+        var columns = Columns(mine).Select(c => c.feet).Where(f => f.Y == level).ToList();
+        if (columns.Count == 0) return false;
+        bool wanderFirst = mine.DeadEnds < Mining.DeadEnds && rand.Next(2) == 0;
+        if (wanderFirst && Wander(ba, mine, columns, rand)) return true;
+        if (ToOre(ba, mine, columns, level, skip)) return true;
+        return !wanderFirst && mine.DeadEnds < Mining.DeadEnds && Wander(ba, mine, columns, rand);
+    }
+
+    /// <summary>A tunnel to the nearest ore on the mine's level.</summary>
+    private static bool ToOre(IBlockAccessor ba, MineData mine, List<BlockCoord> columns, int level, System.Func<BlockCoord, bool> skip)
+    {
+        var p = new BlockPos(0, 0, 0);
+        var ores = new List<BlockCoord>();
+        var end = Mining.Feet(mine, mine.Run);
+        for (int x = end.X - 8; x <= end.X + 8; x++)
+            for (int z = end.Z - 8; z <= end.Z + 8; z++)
+                for (int y = level; y <= level + 1; y++)
+                {
+                    p.Set(x, y, z);
+                    if (IsOre(ba.GetBlock(p)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
+                }
         // Never under or through where someone stands to use the rest of the mine
+        var floors = Floors(mine);
+        foreach (var ore in ores.OrderBy(o => columns.Min(c => Math.Abs(c.X - o.X) + Math.Abs(c.Z - o.Z))))
+        {
+            var from = columns.OrderBy(c => Math.Abs(c.X - ore.X) + Math.Abs(c.Z - ore.Z)).First();
+            var path = Mining.ToOre(from, ore).Where(f => !columns.Contains(f)).ToList();
+            if (path.Count == 0 || mine.Side.Count + path.Count > Mining.MostBranch) continue;
+            var planned = Planned(mine);
+            planned.Add(ore);
+            foreach (var feet in path) planned.UnionWith(Mining.Cells(feet, false));
+            if (path.Any(feet => Mining.Cells(feet, false).Any(floors.Contains))) continue;
+            if (path.Any(feet => Mining.Cells(feet, false).Any(c => Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null))) continue;
+            mine.Side.AddRange(path);
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>A dead end: a few blocks off any way at all.</summary>
+    private static bool Wander(IBlockAccessor ba, MineData mine, List<BlockCoord> starts, Random rand)
+    {
+        var standing = Columns(mine).Select(c => c.feet).ToHashSet();
         var floors = Floors(mine);
         var ways = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) };
         for (int attempt = 0; attempt < 40; attempt++)
@@ -221,6 +263,7 @@ public static class MineWork
                     && Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null)).ToList();
             if (sound.Count < 2) continue;
             mine.Side.AddRange(sound);
+            mine.DeadEnds++;
             return true;
         }
         return false;

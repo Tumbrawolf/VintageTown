@@ -1258,6 +1258,27 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("a small town marks out the small quarry", Quarrying.SizeFor(9) == 10 && Quarrying.SizeFor(20) == 20);
     Check("a town keeps the rock it quarries, to a limit", GoodsInUse.HasUse("rock-granite", false) && Stockpile.Kind("rock-granite") == "rock-");
 }
+{
+    var mine = new MineData { Entry = new BlockCoord(0, 100, 0), Dx = 1, Dz = 0, Depth = 40, Run = 43, Spiral = true };
+    bool stairs = Enumerable.Range(1, 40).All(i =>
+    {
+        BlockCoord a = Mining.Feet(mine, i - 1), b = Mining.Feet(mine, i);
+        return Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z) == 1 && a.Y - b.Y == 1;
+    });
+    Check("a deep mine winds down a step at a time", stairs);
+    Check("each turn well under the last", Mining.Feet(mine, 3).X == Mining.Feet(mine, 19).X && Mining.Feet(mine, 3).Z == Mining.Feet(mine, 19).Z
+        && Mining.Feet(mine, 3).Y - Mining.Feet(mine, 19).Y == 16);
+    var ore = new BlockCoord(50, 60, 50);
+    var found = Mining.Spirals(ore, (x, z) => 110).ToList();
+    Check("stairs can be laid to ore far under the land", found.Count > 0 && found.All(m =>
+    {
+        var end = Mining.Feet(m, m.Run);
+        return m.Depth == 51 && end.Y == 60 && Math.Abs(end.X - ore.X) + Math.Abs(end.Z - ore.Z) == 1;
+    }));
+    Check("a faint reading is only a trace", Prospecting.Level(0.01) == 0 && Prospecting.Level(0.3) > 1);
+    var toOre = Mining.ToOre(new BlockCoord(0, 90, 0), new BlockCoord(3, 90, 2));
+    Check("a side tunnel stops beside its ore", toOre.Count == 4 && toOre[^1].Equals(new BlockCoord(3, 90, 1)));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

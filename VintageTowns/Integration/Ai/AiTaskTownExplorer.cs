@@ -17,7 +17,7 @@ namespace VintageTowns.Integration.Ai;
 public partial class AiTaskTownExplorer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-explorer";
-    private const int Look = 20, ScoutDepth = 8, ProspectDepth = 30, LegMs = 3 * 60_000, Unknown = 0, MostMisses = 6;
+    private const int Look = 20, ScoutDepth = 8, ProspectDepth = Prospecting.Depth, LegMs = 3 * 60_000, Unknown = 0, MostMisses = 6;
 
     /// <summary>Days of food the town holds before anyone takes several away with them.</summary>
     private const double FoodDaysToPack = 10;
@@ -429,9 +429,21 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
             here[kind] = (pos, count);
         foreach (var (kind, found) in here)
             Exploration.Learn(seen, new TownFind { Kind = kind, Pos = found.pos, Count = found.count, Day = world.Calendar.TotalDays });
+        if (prospecting) TakeReading(at);
         if (!prospecting)
             foreach (var other in Mod?.Towns.Data.Towns.Where(t => t.Id != m.town.Id && Math.Abs(t.Center.X - at.X) <= 48 && Math.Abs(t.Center.Z - at.Z) <= 48) ?? Enumerable.Empty<TownData>())
                 Exploration.Learn(seen, new TownFind { Kind = "the town of " + other.Name, Pos = other.Center, Count = 1, Day = world.Calendar.TotalDays });
+    }
+
+    /// <summary>Notes what a reading of the ground here shows, with the rock it was taken on.</summary>
+    private void TakeReading(BlockPos at)
+    {
+        var read = ProspectWork.Read(world, at);
+        if (read.Count == 0) return;
+        string rock = ProspectWork.Rock(world.BlockAccessor, at.X, at.Z);
+        var here = new BlockCoord(at.X, at.Y, at.Z);
+        foreach (var (ore, factor) in read)
+            Exploration.Learn(seen, new TownFind { Kind = ore + Prospecting.Reading, Pos = here, Count = Prospecting.Level(factor), Rock = rock, Day = world.Calendar.TotalDays });
     }
 
     private void Report(TownData town, NpcData npc)
