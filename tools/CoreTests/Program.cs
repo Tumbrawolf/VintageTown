@@ -1282,6 +1282,13 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("a dead end stops short of stairs a step below it", Mining.Gallery(new BlockCoord(0, 40, 0), 0, 1, 6, stair)!.Count == 2);
     Check("a deeper mine has more dead ends", Mining.DeadEndsFor(8) == 4 && Mining.DeadEndsFor(64) == 8);
 }
+{
+    var danger = new BlockCoord(0, 100, 0);
+    var far = VintageTowns.Core.Walking.Pathfinder.Shy(danger, new BlockCoord(40, 100, 0));
+    Check("a walk keeps well clear of where its walker was frightened", far.Contains(new BlockCoord(20, 100, 0)) && !far.Contains(new BlockCoord(21, 100, 0)));
+    var near = VintageTowns.Core.Walking.Pathfinder.Shy(danger, new BlockCoord(10, 100, 0));
+    Check("but never shuts them in where they stand", !near.Contains(new BlockCoord(10, 100, 0)) && near.Contains(new BlockCoord(9, 100, 0)));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

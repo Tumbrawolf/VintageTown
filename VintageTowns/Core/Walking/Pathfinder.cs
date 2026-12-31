@@ -18,6 +18,25 @@ public static class Pathfinder
     static readonly (int dx, int dz)[] Sides = { (1, 0), (-1, 0), (0, 1), (0, -1) };
 
     /// <summary>Find a way from start to goal, or to any place within <paramref name="reach"/> cells of it (a chest is not stood in).</summary>
+    /// <summary>How wide a berth is given to where something frightening was, and how far up and down it counts.</summary>
+    public const int ShyRadius = 20, ShyHeight = 8;
+
+    /// <summary>
+    /// The places a walk keeps out of after its walker has fled something there (decision 590). Never where they already stand,
+    /// or nearer than that, so there is always a way out.
+    /// </summary>
+    public static HashSet<BlockCoord> Shy(BlockCoord danger, BlockCoord start)
+    {
+        var cells = new HashSet<BlockCoord>();
+        double away = Math.Sqrt((double)(start.X - danger.X) * (start.X - danger.X) + (double)(start.Z - danger.Z) * (start.Z - danger.Z));
+        double r = Math.Min(ShyRadius, away - 1);
+        for (int x = -ShyRadius; x <= ShyRadius; x++)
+            for (int z = -ShyRadius; z <= ShyRadius; z++)
+                if (x * x + z * z <= r * r && r > 0)
+                    for (int y = -ShyHeight; y <= ShyHeight; y++) cells.Add(new BlockCoord(danger.X + x, danger.Y + y, danger.Z + z));
+        return cells;
+    }
+
     public static WalkPath Find(IWalkWorld w, BlockCoord start, BlockCoord goal, WalkProfile? profile = null,
         int reach = 0, ISet<BlockCoord>? avoid = null)
     {

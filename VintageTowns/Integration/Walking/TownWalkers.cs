@@ -137,6 +137,12 @@ public class TownWalkers
         return null;
     }
 
+    private readonly Dictionary<long, (BlockCoord at, long until)> frights = new();
+    private const long FrightMs = 10 * 60_000;
+
+    /// <summary>Notes that someone fled something, so their next walks go round where it was (decision 590).</summary>
+    public void Fright(Entity e, BlockCoord at) => frights[e.EntityId] = (at, api.World.ElapsedMilliseconds + FrightMs);
+
     /// <summary>Begins a walk. Returns false (and calls nothing) if no route exists at all.</summary>
     public bool Start(EntityAgent entity, BlockCoord goal, int reach, float speed, Action? reached, Action? failed, out string why, bool exclusive = false)
     {
@@ -145,7 +151,11 @@ public class TownWalkers
         Unbury.Lift(api.World, entity);
         var start = StartOf(entity) ?? Free(entity);
         if (start == null) { why = "not standing anywhere a route can start from"; return false; }
-        var path = Plan(start.Value, goal, reach);
+        // Round whatever frightened them if there is a way, and by it if there is none
+        var shy = frights.TryGetValue(entity.EntityId, out var fright) && api.World.ElapsedMilliseconds < fright.until
+            ? Pathfinder.Shy(fright.at, start.Value) : null;
+        var path = shy == null ? Plan(start.Value, goal, reach) : Plan(start.Value, goal, reach, shy);
+        if (!path.Found && shy != null) { shy = null; path = Plan(start.Value, goal, reach); }
         if (!path.Found)
         {
             why = path.Why;
@@ -164,6 +174,7 @@ public class TownWalkers
             Entity = entity, Goal = goal, Reach = reach, Speed = speed, Path = path, OnReached = reached, OnFailed = failed,
             LastPos = entity.Pos.XYZ.Clone(), LastMoveMs = api.World.ElapsedMilliseconds, Started = api.World.ElapsedMilliseconds,
         };
+        if (shy != null) walk.Avoid.UnionWith(shy);
         // Take over before registering the walk: stopping their running task calls Cancel for this person, which would end the walk
         if (exclusive) Hold(walk);
         active[entity.EntityId] = walk;
