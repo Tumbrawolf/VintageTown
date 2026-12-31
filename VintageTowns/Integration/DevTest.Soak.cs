@@ -292,7 +292,8 @@ public static partial class DevTest
             }
             var code = new AssetLocation("game", line[0].Trim());
             var item = (CollectibleObject?)api.World.GetItem(code) ?? api.World.GetBlock(code);
-            var slot = town.Storage.Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!).FirstOrDefault(s => s.Empty);
+            // Into the store nearest the square: the first on the books may be a chest nobody can walk to
+            var slot = town.Storage.OrderBy(c => c.DistanceSq(town.Center.X, town.Center.Y, town.Center.Z)).Select(c => TownStorage.Inventory(api.World, c)).Where(i => i != null).SelectMany(i => i!).FirstOrDefault(s => s.Empty);
             if (item == null || item.Id == 0 || slot == null || !int.TryParse(line[1], out int count)) continue;
             slot.Itemstack = new ItemStack(item, Math.Min(count, item.MaxStackSize));
             slot.MarkDirty();

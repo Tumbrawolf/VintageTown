@@ -48,6 +48,7 @@ public class TownScanner
             if (!town.Owned.Contains(pos) && !Personal(town, pos) && !(town.Pile != null && town.Pile.Chest.Equals(pos)) && (IsStorage(block, pos) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
             {
                 town.Owned.Add(pos);
+                if (IsStorage(block, pos)) api.Logger.Notification("[VintageTowns] {0} takes over the {1} at {2}", town.Name, block.Code.Path, pos);
             }
         });
         return Scan(town);

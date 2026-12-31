@@ -477,3 +477,4 @@ With a craft workshop built, the crafter and tailor walk in to make things, and 
 With the food building and craft workshop roofed, someone pours water into a hole in each floor, and the cook and tailor use it (decision 617).
 A town with no flat lot picks one anyway: trees are felled and the ground cut level before the cellar is dug (decision 618).
 Found a new town: its longhouse stands with its beds within a few seconds (decision 619).
+A town on rocky ground still digs a cellar, with no pickaxe, and the stone goes into storage (decision 620).

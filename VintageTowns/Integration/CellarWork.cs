@@ -250,7 +250,7 @@ public static class CellarWork
     private const int PrepSpread = 5;
     private const long LookAgainMs = 5 * 60_000;
     private static readonly Dictionary<string, long> foundNone = new();
-    private const string NoGround = "No ground near town can be made ready for a cellar (water, rock or sand under it, or somebody's work on it).";
+    private const string NoGround = "No ground near town can be made ready for a cellar (water or sand under it, or somebody's work on it).";
 
     /// <summary>The top block of the ground here, under any tree, plant or snow.</summary>
     private static int Ground(IBlockAccessor ba, int x, int z)
@@ -272,11 +272,11 @@ public static class CellarWork
     /// Where the floor would go if the cellar were dug under this patch, and what has to come off first; null when it can't. As the land
     /// lies it must be nearly flat with no trees on it; prepared, it may be uneven and wooded (decision 618).
     /// </summary>
-    private static (int level, int blocks, int trees)? Survey(ICoreServerAPI api, TownData town, Rect area, bool prepare, Dictionary<string, int> turnedDown)
+    private static (int level, int blocks, int trees)? Survey(ICoreServerAPI api, TownData town, Rect area, bool prepare, bool rock, Dictionary<string, int> turnedDown)
     {
         var ba = api.World.BlockAccessor;
         var finder = api.ModLoader.GetModSystem<VintageTownsModSystem>().Trees;
-        (int level, int blocks, int trees)? No(string why) { if (prepare) turnedDown[why] = turnedDown.GetValueOrDefault(why) + 1; return null; }
+        (int level, int blocks, int trees)? No(string why) { if (prepare && rock) turnedDown[why] = turnedDown.GetValueOrDefault(why) + 1; return null; }
         var tops = new Dictionary<(int x, int z), int>();
         int trees = 0;
         for (int z = area.Z; z <= area.MaxZ; z++)
@@ -308,7 +308,8 @@ public static class CellarWork
                     var b = ba.GetBlock(p);
                     if (ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0 || b.Id == 0) return No("water or a hollow under it");
                     bool dug = !wall && y >= level - Cellar.Depth;   // the room, and the ground left over it
-                    if (dug && !(RoadWork.Paveable(b) && !b.Code.Path.StartsWith("sand-"))) return No(b.Code.Path.StartsWith("sand-") ? "sand where the room goes" : b.Code.Path.StartsWith("rock-") ? "rock where the room goes" : "no soil where the room goes");
+                    bool sand = b.Code.Path.StartsWith("sand-"), stone = rock && b.Code.Path.StartsWith("rock-");
+                    if (dug && (sand || !(RoadWork.Paveable(b) || stone))) return No(sand ? "sand where the room goes" : "neither soil nor rock where the room goes");
                 }
             }
         // As it lies, the hatch must be at the room's own ground level, or there is nowhere flush for the trapdoor
@@ -338,7 +339,7 @@ public static class CellarWork
     }
 
     /// <summary>
-    /// Chooses the ground for the cellar: a free lot, nearest the square first, with soil where the room goes and space for the food
+    /// Chooses the ground for the cellar: a free lot, nearest the square first, with soil (or failing that rock) where the room goes and space for the food
     /// building over it. Where none will do as it lies, one is picked to be levelled and cleared, and failing that free ground outside
     /// the planned lots (decision 618).
     /// </summary>
@@ -355,12 +356,12 @@ public static class CellarWork
         taken.Add(layout.Square);
 
         var turnedDown = new Dictionary<string, int>();
-        string? Take(Rect area, bool prepare, List<Rect> keepOff)
+        string? Take(Rect area, bool prepare, bool rock, List<Rect> keepOff)
         {
-            if (Survey(api, town, area, prepare, turnedDown) is not { } found) return null;
+            if (Survey(api, town, area, prepare, rock, turnedDown) is not { } found) return null;
             if (!RoomBeside(ba, area, found.level, keepOff))
             {
-                if (prepare) turnedDown["no room for the food building"] = turnedDown.GetValueOrDefault("no room for the food building") + 1;
+                if (prepare && rock) turnedDown["no room for the food building"] = turnedDown.GetValueOrDefault("no room for the food building") + 1;
                 return null;
             }
             town.Cellar = new BlockCoord(area.X + 1, found.level, area.Z + 1);
@@ -375,15 +376,19 @@ public static class CellarWork
             .Where(l => l.Area.Width >= Cellar.Outline && l.Area.Depth >= Cellar.Outline)
             .Select(l => new Rect(l.Area.MidX - Cellar.Outline / 2, l.Area.MidZ - Cellar.Outline / 2, Cellar.Outline, Cellar.Outline))
             .Where(a => !taken.Any(t => t.Overlaps(a, 1))).ToList();
-        foreach (bool prepare in new[] { false, true })
-            foreach (var area in lots)
-                if (Take(area, prepare, taken) is { } said) return said;
-
-        if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Areas is { } areas)
+        // Soil wherever there is any; only then into rock, which the town digs out with no pick (decision 620)
+        foreach (bool rock in new[] { false, true })
         {
-            string? said = null;
-            areas.CellarPatch(town, (area, keepOff) => (said = Take(area, true, keepOff)) != null);
-            if (said != null) return said;
+            foreach (bool prepare in new[] { false, true })
+                foreach (var area in lots)
+                    if (Take(area, prepare, rock, taken) is { } said) return said;
+
+            if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Areas is { } areas)
+            {
+                string? said = null;
+                areas.CellarPatch(town, (area, keepOff) => (said = Take(area, true, rock, keepOff)) != null);
+                if (said != null) return said;
+            }
         }
         foundNone[town.Id] = api.World.ElapsedMilliseconds;
         api.Logger.Notification("[VintageTowns] {0}: no cellar ground; patches turned down for: {1}", town.Name,
