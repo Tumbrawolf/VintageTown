@@ -1370,7 +1370,7 @@ Check("everything a new town is given fits in its first chest, with room left fo
 {
     Check("fat comes with the meat", Hunting.FatWith(0) == 0 && Hunting.FatWith(2) == 1 && Hunting.FatWith(8) == 2);
     var render = Cooking.Render(6, 0);
-    Check("a pot renders up to four pieces of fat", render != null && render.Inputs.Length == 3 && render.Inputs[2].Quantity == 4 && Cooking.ServingsOf(render) == 1);
+    Check("up to four pieces of fat are rendered at a time", render != null && render.Inputs.Length == 2 && render.Inputs[1].Quantity == 4);
     Check("no fat is rendered once there is enough", Cooking.Render(6, Cooking.RenderedKept) == null && Cooking.Render(0, 0) == null);
     Check("fat is held back for the pot", Cooking.KeptForCooking("fat") && Cooking.KeptForCooking("fat-rendered"));
     Check("there are recipes for filled lamps", new[] { "lit-lamp-blue", "lit-lamp-fire", "lit-lamp-earthyorange" }.All(id => Recipes.Find(id) != null));

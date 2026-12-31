@@ -19,7 +19,7 @@ public class AiTaskTownCook : AiTaskTownBase
 {
     public const string Code = "vintagetowns-cook";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread, Tend, Clear }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread, Tend, Clear, Render }
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -157,6 +157,7 @@ public class AiTaskTownCook : AiTaskTownBase
             return Idle(npc, "cooking needs " + what);
         }
 
+        var atFire = porridge.Id == "render" ? Step.Render : Step.Load;
         if (KitchenWork.Of(world, town.Firepit) == KitchenWork.State.None && !KitchenWork.Place(world, town))
         {
             lookAfterMs = world.ElapsedMilliseconds + 5 * 60_000;
@@ -166,7 +167,7 @@ public class AiTaskTownCook : AiTaskTownBase
         forCrocks = putUp;
         if (putUp) putUpDay = (int)world.Calendar.TotalDays;
         tp.HoldForKitchen(porridge);
-        if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, Step.Load, "going to put porridge on");
+        if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, atFire, atFire == Step.Render ? "going to render fat" : "going to put porridge on");
         if (Fetch(town, tp, bag, porridge) is { } fetch) return fetch;
         lookAfterMs = world.ElapsedMilliseconds + 60_000;
         return Idle(npc, "cannot fetch what the pot takes");
@@ -326,7 +327,7 @@ public class AiTaskTownCook : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
-        workNeeded = step is Step.Make or Step.Load or Step.Knead ? 8 : step is Step.Grind ? 4 * System.Math.Max(1, loaves) : 3;
+        workNeeded = step is Step.Make or Step.Load or Step.Knead or Step.Render ? 8 : step is Step.Grind ? 4 * System.Math.Max(1, loaves) : 3;
         WalkTo(target, 1.6f);
     }
 
@@ -334,7 +335,7 @@ public class AiTaskTownCook : AiTaskTownBase
     {
         if (failed || entity is not EntityTownsperson { Carry: { } bag } tp || Membership()?.town is not { } town) return false;
         if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 6.25) return true;
-        if (step is Step.Make or Step.Load or Step.Light or Step.Collect or Step.Grind or Step.Knead or Step.Heat or Step.Fill or Step.TakeBread)
+        if (step is Step.Make or Step.Load or Step.Render or Step.Light or Step.Collect or Step.Grind or Step.Knead or Step.Heat or Step.Fill or Step.TakeBread)
         {
             if (!working)
             {
@@ -367,13 +368,17 @@ public class AiTaskTownCook : AiTaskTownBase
                 if (!KitchenWork.Load(world, fire, bag, making, entity.Pos.XYZ)) retryAfterMs = world.ElapsedMilliseconds + 5 * 60_000;
                 else log.Notification("[VintageTowns] {0} put a {1} on the fire at {2}", entity.GetName(), making.Name, fire);
                 break;
+            case Step.Render when making != null:
+                int fat = KitchenWork.RenderFat(world, bag, making, entity.Pos.XYZ);
+                if (fat == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+                else log.Notification("[VintageTowns] {0} rendered {1} fat", entity.GetName(), fat);
+                break;
             case Step.Light when town.Firepit is { } fire:
                 relights++;
                 if (!KitchenWork.Light(world, fire, bag)) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 break;
             case Step.Collect when town.Firepit is { } fire:
                 int taken = KitchenWork.Unload(world, fire, bag, entity.Pos.XYZ);
-                KitchenWork.PourOffFat(world, bag, entity.Pos.XYZ);
                 if (taken == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 else log.Notification("[VintageTowns] {0} took {1} thing(s) off the fire", entity.GetName(), taken);
                 break;

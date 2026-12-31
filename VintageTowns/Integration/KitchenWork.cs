@@ -77,24 +77,18 @@ public static class KitchenWork
         return filled;
     }
 
-    /// <summary>Rendered fat left in a pot goes into the bag as fat, and the pot is free again.</summary>
-    public static int PourOffFat(IWorldAccessor world, IInventory bag, Vec3d feet)
+    /// <summary>
+    /// Renders fat at the fire by hand. The game's own pot leaves what it renders lying where no one collects it, so the fat
+    /// and wood are spent from the bag and the rendered fat put in it. How much was rendered.
+    /// </summary>
+    public static int RenderFat(IWorldAccessor world, IInventory bag, Recipe render, Vec3d feet)
     {
-        int got = 0;
-        foreach (var slot in bag)
-        {
-            if (slot.Itemstack?.Collectible is not BlockCookedContainerBase pot || !slot.Itemstack.Collectible.Code.Path.StartsWith("claypot-")) continue;
-            var inside = pot.GetNonEmptyContents(world, slot.Itemstack);
-            if (inside.Length == 0 || inside.Any(c => c.Collectible.Code.Path != "fat-rendered")) continue;
-            int n = inside.Sum(c => c.StackSize) * System.Math.Max(1, (int)System.Math.Round(pot.GetQuantityServings(world, slot.Itemstack)));
-            var fat = inside[0].Clone();
-            fat.StackSize = n;
-            slot.Itemstack = EmptyPot(world, slot.Itemstack);
-            slot.MarkDirty();
-            TownStorage.GiveOrDrop(world, bag, fat, feet);
-            got += n;
-        }
-        return got;
+        if (world.GetItem(new AssetLocation("game:fat-rendered")) is not { } rendered) return 0;
+        if (render.Inputs.Any(i => Count(bag, i) < i.Quantity)) return 0;
+        foreach (var i in render.Inputs) Take(bag, i);
+        int made = render.Inputs.Last().Quantity;
+        TownStorage.GiveOrDrop(world, bag, new ItemStack(rendered, made), feet);
+        return made;
     }
 
     /// <summary>The pot a meal is left in once it is eaten up.</summary>
@@ -112,8 +106,7 @@ public static class KitchenWork
         if (at is not { } c) return State.None;
         if (world.BlockAccessor.GetChunkAtBlockPos(At(c)) == null) return State.Unloaded;
         if (Fire(world, c) is not { } fire) return State.None;
-        if (!fire.outputSlot.Empty || IsMeal(fire.inputSlot.Itemstack)
-            || fire.otherCookingSlots.Any(s => s.Itemstack?.Collectible.Code.Path == "fat-rendered")) return State.Done;
+        if (!fire.outputSlot.Empty || IsMeal(fire.inputSlot.Itemstack)) return State.Done;
         if (fire.inputSlot.Empty) return State.Idle;
         return fire.IsBurning || !fire.fuelSlot.Empty ? State.Cooking : State.Stalled;
     }

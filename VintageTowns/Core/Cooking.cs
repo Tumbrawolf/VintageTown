@@ -22,18 +22,18 @@ public static class Cooking
     public const int RenderedShort = 2;
     public const double FedEnoughToRender = 3;
 
-    /// <summary>A pot of fat to render, up to four pieces; null when there is none or enough is rendered.</summary>
+    /// <summary>Fat to render at the fire, up to four pieces; null when there is none or enough is rendered.</summary>
     public static Recipe? Render(int fat, int rendered)
     {
         if (fat < 1 || rendered >= RenderedKept) return null;
-        return new Recipe("render", "pot of fat to render", "item:game:firewood", 1,
-            new[] { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood"), Ingredient.Of(Math.Min(4, fat), "game:fat") });
+        return new Recipe("render", "lot of fat to render", "item:game:firewood", 1,
+            new[] { Ingredient.Of(1, "game:firewood"), Ingredient.Of(Math.Min(4, fat), "game:fat") });
     }
 
     /// <summary>With less than this left before it spoils, nothing is held back: it is eaten.</summary>
     public const double EatAnywayHours = 24;
 
-    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 4, StarterPots = 2;
+    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 3, StarterPots = 2;
 
     /// <summary>
     /// The pot of porridge worth cooking now, as what has to be fetched for it, or null. Porridge takes two lots of grain, and a
@@ -77,7 +77,6 @@ public static class Cooking
     /// <summary>Servings a porridge from <see cref="Porridge"/> is for: what each of its grain lots comes in.</summary>
     public static int ServingsOf(Recipe porridge)
     {
-        if (porridge.Id == "render") return 1;
         int first = porridge.Inputs[2].Quantity;
         // Two kinds of grain are a lot each; one kind is both lots at once
         return porridge.Inputs.Length > 3 && porridge.Inputs[3].Patterns[0].Contains("grain-") ? first : first / GrainPerServing;
