@@ -50,14 +50,18 @@ public static class Pathfinder
         if (!Standable(w, start.X, start.Y, start.Z, profile)) { result.Why = "start is not somewhere a person can stand"; return result; }
 
         double minCost = Math.Min(WalkCost, WalkCost * profile.RoadFactor);
+        // Deep below, the way down is a ladder: count the depth at what climbing it costs, or the search combs the whole surface
+        // for a short cut first and runs out (decision 589)
+        int depth = start.Y - goal.Y;
+        double rise = depth > DeepGoal ? ClimbCost : minCost * 0.5;
         var open = new PriorityQueue<BlockCoord, double>();
         var best = new Dictionary<BlockCoord, double> { [start] = 0 };
         var from = new Dictionary<BlockCoord, (BlockCoord prev, Move move)>();
-        open.Enqueue(start, H(start, goal, minCost));
+        open.Enqueue(start, H(start, goal, minCost, rise));
         var closed = new HashSet<BlockCoord>();
         int expanded = 0;
         // A long walk (a far work area, a tree in thick forest) needs a longer search: up to six times the usual
-        int limit = profile.MaxNodes * Math.Clamp((Math.Abs(goal.X - start.X) + Math.Abs(goal.Z - start.Z)) / 48, 1, 6);
+        int limit = profile.MaxNodes * Math.Clamp((Math.Abs(goal.X - start.X) + Math.Abs(goal.Z - start.Z) + (depth > DeepGoal ? depth * 4 : 0)) / 48, 1, 6);
 
         while (open.Count > 0)
         {
@@ -72,15 +76,17 @@ public static class Pathfinder
                 double g = best[cur] + cost;
                 if (best.TryGetValue(n, out double old) && old <= g) continue;
                 best[n] = g; from[n] = (cur, move);
-                open.Enqueue(n, g + H(n, goal, minCost));
+                open.Enqueue(n, g + H(n, goal, minCost, rise));
             }
         }
         result.Why = "no way there"; result.Expanded = expanded;
         return result;
     }
 
-    static double H(BlockCoord a, BlockCoord b, double minCost) =>
-        (Math.Abs(a.X - b.X) + Math.Abs(a.Y - b.Y) + Math.Abs(a.Z - b.Z)) * minCost * 0.5;
+    const int DeepGoal = 16;
+
+    static double H(BlockCoord a, BlockCoord b, double minCost, double rise) =>
+        (Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z)) * minCost * 0.5 + Math.Abs(a.Y - b.Y) * rise;
 
     static bool Reached(BlockCoord c, BlockCoord goal, int reach) =>
         Math.Abs(c.X - goal.X) + Math.Abs(c.Z - goal.Z) <= reach && Math.Abs(c.Y - goal.Y) <= (reach > 0 ? 1 : 0) &&

@@ -1289,6 +1289,12 @@ Check("everything a new town is given fits in its first chest, with room left fo
     var near = VintageTowns.Core.Walking.Pathfinder.Shy(danger, new BlockCoord(10, 100, 0));
     Check("but never shuts them in where they stand", !near.Contains(new BlockCoord(10, 100, 0)) && near.Contains(new BlockCoord(9, 100, 0)));
 }
+{
+    var far = new ShaftLand(200, 200, 60);
+    var down = VintageTowns.Core.Walking.Pathfinder.Find(far, new BlockCoord(30, 0, 200), new BlockCoord(200, -60, 200));
+    Check("a long walk ends down a deep ladder shaft", down.Found);
+    Check("and the way back up is found", VintageTowns.Core.Walking.Pathfinder.Find(far, new BlockCoord(200, -60, 200), new BlockCoord(30, 0, 200)).Found);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
@@ -1301,6 +1307,16 @@ class TestLand : VintageTowns.Core.Layout.ILandSource
     public void SetCover(int x, int z, VintageTowns.Core.Layout.Cover cover) { var c = cols[(x, z)]; c.Cover |= cover; cols[(x, z)] = c; }
     public void Unload(int x, int z) => cols[(x, z)] = default;
     public VintageTowns.Core.Layout.Column Sample(int x, int z) => cols.TryGetValue((x, z), out var c) ? c : default;
+}
+
+// Flat land with one ladder shaft in it, however far it goes
+class ShaftLand : VintageTowns.Core.Walking.IWalkWorld
+{
+    readonly int sx, sz, depth;
+    public ShaftLand(int sx, int sz, int depth) { this.sx = sx; this.sz = sz; this.depth = depth; }
+    public VintageTowns.Core.Walking.Cell At(int x, int y, int z) =>
+        y >= 0 ? VintageTowns.Core.Walking.Cell.Air
+        : x == sx && z == sz && y >= -depth ? VintageTowns.Core.Walking.Cell.Ladder : VintageTowns.Core.Walking.Cell.Solid;
 }
 
 class Grid : VintageTowns.Core.Walking.IWalkWorld

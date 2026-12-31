@@ -170,6 +170,13 @@ public static class MineWork
         return Mining.Shafts(ore, (x, z) => SurfaceY(ba, x, z)).FirstOrDefault(m => Sound(ba, m));
     }
 
+    private static bool LadderWall(IBlockAccessor ba, MineData mine, BlockCoord rung)
+    {
+        var wall = At(Mining.Behind(mine, rung));
+        var back = BlockFacing.HORIZONTALS.First(f => f.Normali.X == mine.Dx && f.Normali.Z == mine.Dz);
+        return ba.GetBlock(wall).SideSolid[back.Index];
+    }
+
     private static bool Sound(IBlockAccessor ba, MineData mine)
     {
         var planned = Planned(mine);
@@ -177,6 +184,8 @@ public static class MineWork
         for (int i = 1; i <= mine.Run; i++)
         {
             var cells = Mining.CellsAt(mine, i, Mining.Feet(mine, i), i <= mine.Depth).ToList();
+            // A ladder needs its wall, and another working may have taken it
+            if (Mining.Rung(mine, i) && !LadderWall(ba, mine, cells[0])) return false;
             foreach (var cell in cells)
                 // Under the mouth of a shaft what is over a rung is the rung before, gone by then
                 if (Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0]) && !(Mining.Rung(mine, i) && i > 1)) != null) return false;
@@ -217,6 +226,7 @@ public static class MineWork
             {
                 var there = ba.GetBlock(At(cell));
                 if (DigFinder.IsLadderBlock(there)) continue;
+                if (Mining.Rung(mine, column) && !LadderWall(ba, mine, cell)) { danger = "there is no wall to hang the ladder on"; return null; }
                 // A rung dug and left bare still wants its ladder
                 if (there.Id == 0 && Mining.Rung(mine, column)) return new MineTarget(cell, from, false, column);
                 if (!Fills(there)) continue;
