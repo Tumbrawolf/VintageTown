@@ -481,3 +481,4 @@ A town on rocky ground still digs a cellar, with no pickaxe, and the stone goes 
 Found a town beside a chest of your own: the town leaves it alone until you hand it over (decision 621).
 A townsperson standing at a chest with a bag in it puts it on; with spare reeds the town weaves hand baskets (decision 622).
 In the storage shed each chest holds one kind of goods; write "food" on a labelled chest and food goes there (decision 630).
+The town window lists what each person likes to eat; a favourite in their food fills them a bit more (decision 625).

@@ -320,6 +320,7 @@ public static class Commands
                             string bed = npc.HasBed ? $"bed at {npc.Bed}" : "no bed";
                             string pinned = npc.JobPinned ? ", pinned" : "";
                             people.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            people.AppendLine($"    likes: {string.Join(", ", Core.Tastes.Of(npc.Id))}");
                             if (mod.Config.PlannerAssignsJobs)
                             {
                                 if (npc.DutyDay == (int)api.World.Calendar.TotalDays && npc.DutyNeed != "")

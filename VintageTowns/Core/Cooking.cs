@@ -42,7 +42,7 @@ public static class Cooking
     public const string Comb = "game:honeycomb";
 
     public static Recipe? Porridge(IReadOnlyDictionary<string, int> grain, IReadOnlyDictionary<string, int> vegetables,
-        IReadOnlyDictionary<string, int> fruit, double mealsStored, int people, int comb = 0)
+        IReadOnlyDictionary<string, int> fruit, double mealsStored, int people, int comb = 0, Func<string, int>? liked = null)
     {
         var kinds = grain.OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(2).ToList();
         if (kinds.Count == 0) return null;
@@ -57,7 +57,7 @@ public static class Cooking
         // four places, so it takes one of the vegetable's or fruit's
         if (comb >= servings) inputs.Add(Ingredient.Of(servings, Comb));
         foreach (var extra in new[] { vegetables, fruit })
-            if (extra.Where(e => e.Value >= servings).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).FirstOrDefault() is { Key: { } code })
+            if (extra.Where(e => e.Value >= servings).OrderByDescending(e => liked?.Invoke(e.Key) ?? 0).ThenByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).FirstOrDefault() is { Key: { } code })
                 inputs.Add(Ingredient.Of(servings, code));
         return new Recipe("porridge", $"pot of porridge ({servings} servings)", "item:game:firewood", 1, inputs.ToArray());
     }

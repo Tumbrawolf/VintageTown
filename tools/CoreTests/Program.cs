@@ -1598,6 +1598,10 @@ Check("shed sort: a label's word gives a chest its kind", VintageTowns.Core.Good
     var sorted = VintageTowns.Core.ChestTidy.Plan(sortSlots, chestKinds, KindOfCode);
     Check("shed sort: a stray plank leaves the food chest", sorted.Any(m => m.From == 2) && sorted.All(m => m.To >= 3));
 }
+// ---- favourite foods (decision 625) ----
+Check("tastes: a person likes the same three things every time", VintageTowns.Core.Tastes.Of("a1").Distinct().Count() == 3 && VintageTowns.Core.Tastes.Of("a1").SequenceEqual(VintageTowns.Core.Tastes.Of("a1")));
+Check("tastes: each favourite in a dish adds to it", VintageTowns.Core.Tastes.Bonus(new[] { "spelt", "turnip", "honey" }, new[] { "grain-spelt", "grain-spelt", "vegetable-turnip" }) is > 1.29 and < 1.31
+    && VintageTowns.Core.Tastes.Bonus(new[] { "rye" }, new[] { "bread-spelt-perfect" }) == 1);
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

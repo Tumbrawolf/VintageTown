@@ -110,6 +110,8 @@ public class AiTaskTownCook : AiTaskTownBase
         relights = 0;
         KitchenWork.Rinse(world, town);
 
+        var tastes = town.Npcs.Select(n => Tastes.Of(n.Id)).ToList();
+        int Liked(string code) => tastes.Count(t => t.Contains(Tastes.Ingredient(new AssetLocation(code).Path)));
         var grain = new Dictionary<string, int>();
         var vegetables = new Dictionary<string, int>();
         var fruit = new Dictionary<string, int>();
@@ -134,10 +136,11 @@ public class AiTaskTownCook : AiTaskTownBase
         // One pot a day is put up, once there is something hot to eat now
         if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && grain.Values.Sum() >= Cooking.GrainToPreserve && town.PutUpDay != (int)world.Calendar.TotalDays)
         {
-            porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings, comb);
+            porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings, comb, Liked);
             putUp = porridge != null;
         }
-        porridge ??= Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths, comb) ?? Cooking.Render(fat, rendered);
+        // What more of the town likes goes in first (decision 625)
+        porridge ??= Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths, comb, Liked) ?? Cooking.Render(fat, rendered);
         if (porridge == null)
         {
             lookAfterMs = world.ElapsedMilliseconds + 60_000;

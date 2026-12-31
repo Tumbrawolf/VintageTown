@@ -51,6 +51,11 @@ public static class TownFood
         return worth * Math.Min(1, servings);
     }
 
+    /// <summary>The things a mouthful is made of: what is in the pot, or the item itself.</summary>
+    private static IEnumerable<string> Parts(IWorldAccessor world, ItemStack stack) => KitchenWork.HasMeal(world, stack)
+        ? ((BlockCookedContainerBase)stack.Collectible).GetNonEmptyContents(world, stack).Select(c => c.Collectible.Code.Path).ToList()
+        : new List<string> { stack.Collectible.Code.Path };
+
     /// <summary>All the food in one storage, as satiety.</summary>
     private static double In(IWorldAccessor world, IInventory inventory) =>
         inventory.Sum(slot => Satiety(world, slot.Itemstack, null) * (slot.Itemstack?.StackSize ?? 0));
@@ -86,9 +91,11 @@ public static class TownFood
             if (only != null && (slot.Itemstack == null || !only(slot.Itemstack))) continue;
             while (!slot.Empty && Portion(world, slot.Itemstack, eater) > 0 && Needs.Hunger(npc, now) > Needs.FullEnough)
             {
+                // Favourites in it fill them a little more (decision 625): looked at before the food is gone
+                double liked = Tastes.Bonus(Tastes.Of(npc.Id), Parts(world, slot.Itemstack!));
                 double worth = Consume(world, slot, eater);
                 Tally.Add("eaten", worth);
-                Needs.Eat(npc, worth, satietyPerDay, now);
+                Needs.Eat(npc, worth * liked, satietyPerDay, now);
                 ate = true;
             }
             if (Needs.Hunger(npc, now) <= Needs.FullEnough) break;
