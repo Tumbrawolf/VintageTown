@@ -120,7 +120,7 @@ public static partial class DevTest
         {
             var (stage, pos) = CellarWork.Next(ba, town);
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
-            else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(Of("game:ladder-wood-north").BlockId, pos);
+            else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(api.World.SearchBlocks(new AssetLocation("game:ladder-*-north"))[0].BlockId, pos);
             else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
             else break;
         }
@@ -146,6 +146,9 @@ public static partial class DevTest
         work.HasWork(town);
         bool left = work.HasWork(town);
         api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, left);
+        if (left)
+            api.Logger.Notification(Soak + "left undone: {0} trees, {1} floor ({2} blocked), {3} walls, {4} doors, {5} roof, {6} beds", work.TreesInTheWay(town).Count,
+                work.Remaining(town).cells.Count, work.Remaining(town).blocked, work.Shell(town).walls.Count, work.Shell(town).doors.Count, work.Top(town).roof.Count, work.Top(town).beds.Count);
         // Whatever could not be done is left, so that the next building can be tried
         if (left) { town.Built.Add(site); town.Site = null; work.Invalidate(town); }
     }

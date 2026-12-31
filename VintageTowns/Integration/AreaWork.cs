@@ -73,7 +73,7 @@ public class AreaWork
 
     private readonly Dictionary<string, long> plotTried = new();
     /// <summary>How far round its work a plot is looked for.</summary>
-    private const int PlotReach = 48;
+    private const int PlotReach = 72;
 
     /// <summary>A plot for a work building beside its work (decision 615). After finding none it is not looked for again for a while.</summary>
     public WorkPlot? PlotFor(TownData town, Core.Building.Design design)
