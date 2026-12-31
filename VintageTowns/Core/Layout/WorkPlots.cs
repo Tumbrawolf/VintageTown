@@ -38,7 +38,7 @@ public static class WorkPlots
                 // Somebody can walk from its door to a road without crossing water or a building
                 var (doorX, doorZ, outward) = WallPlan.DoorsOf(plot.Building, plot.Faces)[0];
                 var start = (x: doorX + (outward == Facing.East ? 1 : outward == Facing.West ? -1 : 0), z: doorZ + (outward == Facing.South ? 1 : outward == Facing.North ? -1 : 0));
-                if (Grounds.Path(start, onRoad, (px, pz) => map.Contains(px, pz) && !map.At(px, pz).Wet && !plot.Building.Contains(px, pz)) == null) continue;
+                if (Grounds.Path(start, onRoad, (px, pz) => (!map.Contains(px, pz) || !map.At(px, pz).Wet) && !plot.Building.Contains(px, pz)) == null) continue;   // land past the map is taken as walkable
                 return plot;
             }
         return null;

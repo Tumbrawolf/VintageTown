@@ -144,7 +144,10 @@ public static partial class DevTest
         foreach (var (p, bed) in work.Top(town).beds) work.PlaceBed(town, p, bed);
         work.Invalidate(town);
         work.HasWork(town);
-        api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, work.HasWork(town));
+        bool left = work.HasWork(town);
+        api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, left);
+        // Whatever could not be done is left, so that the next building can be tried
+        if (left) { town.Built.Add(site); town.Site = null; work.Invalidate(town); }
     }
 
     private static void Give(ICoreServerAPI api, TownData town)
