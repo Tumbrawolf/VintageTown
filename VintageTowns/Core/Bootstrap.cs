@@ -22,6 +22,12 @@ public static class Bootstrap
     public const string FoundingContainer = "storagevessel-blue-fired";
     public const int FoundingSlots = 12;
 
+    /// <summary>
+    /// A new town is given this many vessels, the first holding its founding goods and the rest empty: with one, the stores were
+    /// full within days and what was dug or gathered stayed in people's bags (decision 606).
+    /// </summary>
+    public const int FoundingVessels = 4;
+
     /// <summary>A new town's first chest holds one flint tool for each kind of work (decision 562).</summary>
     public static readonly string[] StarterTools = { "axe-flint", "hoe-flint", "shovel-flint", "knife-generic-flint", "spear-generic-flint" };
 

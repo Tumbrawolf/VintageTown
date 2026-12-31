@@ -222,7 +222,7 @@ public static class ChestMaker
 
     /// <summary>
     /// What a town with nothing gets: a patch of the square to heap what stacks until the shed stores it (decision 529), and at its
-    /// founding one reed chest with its first seeds in it (decisions 526 and 529).
+    /// founding its storage vessels, the first with its seeds, tools and food in it (decisions 526, 529 and 606).
     /// </summary>
     public static void Founding(ICoreServerAPI api, TownData town)
     {
@@ -242,7 +242,10 @@ public static class ChestMaker
         if (world.GetBlock(new AssetLocation("game", Bootstrap.FoundingContainer)) is not { } vessel) return;
         var chest = new DummySlot(new ItemStack(vessel));
         if (!Place(api, town, chest, spot)) return;
-        town.FoundingOwed = false;   // one chest, once; the seeds go in as it is set down
+        town.FoundingOwed = false;   // given once; the seeds go in the first as it is set down
+        int vessels = 1;
+        while (vessels < Bootstrap.FoundingVessels && Spot(world, town) is { } more && Place(api, town, new DummySlot(new ItemStack(vessel)), more)) vessels++;
+        api.Logger.Notification("[VintageTowns] The town starts with {0} of {1} storage vessels", vessels, Bootstrap.FoundingVessels);
         if (TownStorage.Inventory(world, spot) is not { } inv) return;
         // And pots to cook in, until a potter can make more (decision 556)
         for (int i = 0; i < Core.Cooking.StarterPots; i++)
