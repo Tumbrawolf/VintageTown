@@ -467,3 +467,9 @@ Signs hang on the wall beside each front door, readable, the old posts gone (dec
 The half-laid hay cover in the old dig pit gets finished (decision 477).
 The small ladders in the pit's hay cover are gone, and the cover closes where they were (decision 478).
 Each farm gets a fence with one gate, and farmers go through the gate (decision 480).
+Work buildings go up after the storage shed: farmhouse, lumberyard, craft workshop, smithy, miners' hut (once there is a quarry), potter's workshop, guardhouse, each beside its work (decision 615).
+The smithy has a roofed firing yard with the forge and anvil under it; builders reach its roof from the ground (decision 615).
+The food building is longer than the cellar, with the cooking fire, oven and quern inside; the cellar hatch is still clear (decision 615).
+Farmers sleep in the farmhouse, miners in the miners' hut, guards in the guardhouse (decision 615).
+Each work building gets one chest of its own goods; the lumberyard stacks firewood and sticks (decision 615).
+The farmhouse's yard holds the skeps and their flowers (decision 615).
