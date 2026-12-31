@@ -105,18 +105,11 @@ public static partial class DevTest
         }, SnapshotSeconds * 1000);
     }
 
-    /// <summary>
-    /// For trying out what the town would take weeks to get to: a file <c>give.txt</c> in the run's data folder, a line of
-    /// <c>code=count</c> for each, is put into the town's storage and then removed.
-    /// </summary>
-    private static void Raise(ICoreServerAPI api, TownData town)
+    /// <summary>Digs and fits whichever cellar is next, all at once.</summary>
+    private static void DigCellars(ICoreServerAPI api, TownData town)
     {
-        var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
-        if (mod.Builds is not { } builds || mod.SiteWork is not { } work) return;
         var ba = api.World.BlockAccessor;
-        builds.Run(town);
         Block Of(string code) => api.World.GetBlock(new AssetLocation(code))!;
-        // A cellar just chosen is dug out whole
         for (int i = 0; i < 2000 && town.Cellar != null; i++)
         {
             var (stage, pos, hatch) = CellarWork.Job(api, town);
@@ -129,6 +122,20 @@ public static partial class DevTest
                 CellarWork.Work(api, stage, pos, new ItemSlot[] { new DummySlot(new ItemStack(Of("game:door-crude"))) }, new List<ItemStack>(), _ => System.Array.Empty<ItemStack>());
             else if (hatch != null) break;
         }
+    }
+
+    /// <summary>
+    /// For trying out what the town would take weeks to get to: a file <c>give.txt</c> in the run's data folder, a line of
+    /// <c>code=count</c> for each, is put into the town's storage and then removed.
+    /// </summary>
+    private static void Raise(ICoreServerAPI api, TownData town)
+    {
+        var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
+        if (mod.Builds is not { } builds || mod.SiteWork is not { } work) return;
+        var ba = api.World.BlockAccessor;
+        builds.Run(town);
+        // A cellar just chosen is dug out whole
+        DigCellars(api, town);
         if (town.Site is not { } site || FoundingHouse.PutUp(api, mod, town) is not { } left) return;
         api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, left);
         if (left)
@@ -156,6 +163,7 @@ public static partial class DevTest
             if (line[0].Trim() == "raise" && int.TryParse(line[1], out int raise))
             {
                 for (int i = 0; i < raise; i++) Raise(api, town);
+                DigCellars(api, town);   // with nothing staked, the home and great cellars come next
                 continue;
             }
             // chest=2 sets down that many more chests to put things in

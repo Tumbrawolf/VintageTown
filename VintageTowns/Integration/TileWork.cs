@@ -24,7 +24,7 @@ public static class TileWork
     {
         var world = api.World;
         var ba = world.BlockAccessor;
-        if (town.Built.Count == 0 || town.Npcs.All(n => n.Job != Jobs.Potter)) { wanted[town.Id] = false; return; }
+        if (town.Built.Count == 0) { wanted[town.Id] = false; return; }
         var slots = town.Holdings.Select(at => TownStorage.Inventory(world, at)).Where(i => i != null).SelectMany(i => i!).Where(s => !s.Empty).ToList();
         var tiles = slots.Where(s => s.Itemstack?.Collectible?.Code is { Domain: "game" } c && Tiles.IsTile(c.Path)).ToList();
         bool? needRidge = null;
@@ -52,7 +52,8 @@ public static class TileWork
                         needRidge ??= Tiles.IsRidge(code.Path);
                     }
                 }
-        // Nothing to lay: ask for pieces to be made of whatever shingles are fired
+        // Nothing to lay: ask for pieces to be made of whatever shingles are fired. Laying needs no potter, making does
+        if (town.Npcs.All(n => n.Job != Jobs.Potter)) { wanted[town.Id] = false; return; }
         int held = tiles.Sum(s => s.StackSize);
         wanted[town.Id] = needRidge != null && held < Tiles.Enough;
         if (needRidge is not { } ridge) return;
