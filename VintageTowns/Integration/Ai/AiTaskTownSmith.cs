@@ -34,7 +34,8 @@ public class AiTaskTownSmith : AiTaskTownBase
     private Recipe? making;
     private string mouldKind = "";
     private Smithing.Forged? forging;
-    private int melt = Smithing.Nuggets;
+    private List<(string metal, int nuggets)> melt = new();
+    private string crushing = "copper";
     private bool working;
     private float workTime;
     private long siteAfterMs, pitAfterMs, saidForgeMs;
@@ -120,9 +121,9 @@ public class AiTaskTownSmith : AiTaskTownBase
             return Go(Step.Pour, town.Forge!.Value, "going to pour the metal");
 
         // Heads become tools
-        foreach (var kind in Smithing.Hafted)
+        foreach (var (kind, metal) in Smithing.Hafted.SelectMany(k => new[] { "copper" }.Concat(Metals.Bronzes).Select(m => (k, m))))
         {
-            if (Recipes.Find("copper-" + kind) is not { } haft || haft.Inputs.Any(i => !Can(town, bag, s => i.Matches(TownCrafting.CodeOf(s)), i.Quantity))) continue;
+            if (Recipes.Find(metal + "-" + kind) is not { } haft || haft.Inputs.Any(i => !Can(town, bag, s => i.Matches(TownCrafting.CodeOf(s)), i.Quantity))) continue;
             if (TownCrafting.Ready(tp, haft)) { making = haft; return Go(Step.Make, Here(), "hafting a " + haft.Name.ToLowerInvariant()); }
             if (TownCrafting.NextFetch(world, town, tp, haft) is { } part)
             {
@@ -135,19 +136,23 @@ public class AiTaskTownSmith : AiTaskTownBase
 
         if (AtTheAnvil(town, bag, tp) is { } smithing) return smithing;
 
-        // The next tool: the forge, its mould, then a crucible of nuggets over charcoal
-        string? next = SmithWork.NextCast(world, town);
-        int needed = Smithing.NuggetsFor(next);
-        int nuggets = SmithWork.Count(world, town, Smithing.IsNugget);
-        if (next != null && nuggets < needed && Can(town, bag, SmithWork.IsChunk, 1)
+        // The next cast: the forge, its mould, then a crucible of nuggets over charcoal
+        var cast = SmithWork.NextCast(world, town);
+        string? next = cast?.Kind;
+        var parts = Smithing.Melt(cast?.Metal ?? "copper", Smithing.NuggetsFor(next));
+        int Nuggets(string metal) => SmithWork.Count(world, town, p => Smithing.IsNugget(p, metal));
+        // The first metal of the melt still short of nuggets
+        var (lacking, _) = next == null ? default : parts.FirstOrDefault(p => Nuggets(p.metal) < p.nuggets);
+        if (lacking != null && Can(town, bag, s => SmithWork.IsChunk(s, lacking), 1)
             && (TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, "hammer") || Can(town, bag, s => TownCrafting.IsTool(s, "hammer"), 1)))
         {
-            if (Held(bag, SmithWork.IsChunk) > 0)
+            if (Held(bag, s => SmithWork.IsChunk(s, lacking)) > 0)
             {
+                crushing = lacking;
                 if (TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, "hammer") || Held(bag, s => TownCrafting.IsTool(s, "hammer")) > 0) return Go(Step.Crush, Here(), "crushing ore");
                 if (Get(town, bag, s => TownCrafting.IsTool(s, "hammer"), 1, "a hammer").going) return true;
             }
-            else if (Get(town, bag, SmithWork.IsChunk, 1, "ore").going) return true;
+            else if (Get(town, bag, s => SmithWork.IsChunk(s, lacking), 1, $"{lacking} ore").going) return true;
         }
         bool molten = fire != null && !fire.inputSlot.Empty;
         if (molten && !fire!.IsBurning && fire.fuelSlot.Empty)
@@ -161,7 +166,8 @@ public class AiTaskTownSmith : AiTaskTownBase
         bool crucible = Can(town, bag, SmithWork.IsCrucible, 1);
         int charcoal = SmithWork.Count(world, town, p => p == "charcoal");
         if (next != null && !molten && fire?.outputSlot.Empty != false && crucible
-            && Can(town, bag, s => Smithing.IsNugget(SmithWork.Path(s)), needed) && Can(town, bag, s => SmithWork.Path(s) == "charcoal", Smithing.FuelLeast)
+            && lacking == null && parts.All(p => Can(town, bag, s => Smithing.IsNugget(SmithWork.Path(s), p.metal), p.nuggets))
+            && Can(town, bag, s => SmithWork.Path(s) == "charcoal", Smithing.FuelLeast)
             && (SmithWork.MouldKind(world, town) == next || Can(town, bag, s => SmithWork.IsMould(s, next), 1)))
         {
             if (fire == null)
@@ -187,12 +193,17 @@ public class AiTaskTownSmith : AiTaskTownBase
             {
                 var (haveC, goingC) = Get(town, bag, SmithWork.IsCrucible, 1, "the crucible");
                 if (goingC) return true;
-                var (haveN, goingN) = Get(town, bag, s => Smithing.IsNugget(SmithWork.Path(s)), needed, "copper nuggets");
-                if (goingN) return true;
+                bool haveN = true;
+                foreach (var (metal, count) in parts)
+                {
+                    var (have, going) = Get(town, bag, s => Smithing.IsNugget(SmithWork.Path(s), metal), count, $"{metal} nuggets");
+                    if (going) return true;
+                    haveN &= have;
+                }
                 var (haveF, goingF) = Get(town, bag, s => SmithWork.Path(s) == "charcoal", Smithing.FuelLeast, "charcoal");
                 if (goingF) return true;
-                melt = needed;
-                if (haveC && haveN && haveF) return Go(Step.Load, town.Forge!.Value, $"going to melt copper for a {next}");
+                melt = parts;
+                if (haveC && haveN && haveF) return Go(Step.Load, town.Forge!.Value, $"going to melt {cast!.Metal} for a {next}");
             }
         }
 
@@ -234,7 +245,7 @@ public class AiTaskTownSmith : AiTaskTownBase
         }
 
         if (Deliver(town, bag) is { } put) return put;
-        return Doing(NoWork(next == null ? "the town has its copper tools" : !crucible ? "waiting for a fired crucible" : nuggets < needed ? "waiting for copper"
+        return Doing(NoWork(next == null ? "the town has its metal tools" : !crucible ? "waiting for a fired crucible" : lacking != null ? $"waiting for {lacking}"
             : SmithWork.PitLit(town) ? "waiting on the charcoal pit" : "waiting for charcoal or the mould", Jobs.Smith), false);
     }
 
@@ -256,18 +267,36 @@ public class AiTaskTownSmith : AiTaskTownBase
             if (going) return true;
             return have ? Go(Step.PlaceAnvil, town.Forge.Value, "going to set down the anvil") : null;
         }
-        System.Func<ItemStack, bool> ingot = s => SmithWork.Path(s) == "ingot-copper", coal = s => SmithWork.Path(s) == "charcoal",
+        if (SmithWork.NextWork(world, town) is not { } work) return null;
+        System.Func<ItemStack, bool> ingot = s => SmithWork.Path(s) == "ingot-" + work.Metal, coal = s => SmithWork.Path(s) == "charcoal",
             hammer = s => TownCrafting.IsTool(s, "hammer");
-        if (SmithWork.NextWork(world, town) is not { } work || !Can(town, bag, ingot, work.Ingots) || !Can(town, bag, coal, 1)) return null;
+        if (!Can(town, bag, ingot, work.Ingots) || !Can(town, bag, coal, 1)) return null;
+        // Red-hot metal is held in tongs: wooden ones will do until metal ones are worked (decision 611)
+        // With none about they are seen to before anything else is fetched, so nothing is carried off and put back for want of them
+        bool tongs = SmithWork.IsTongs(tp.LeftHandItemSlot?.Itemstack) || Held(bag, SmithWork.IsTongs) > 0;
+        if (!tongs && !Can(town, bag, SmithWork.IsTongs, 1)) return GetTongs(town, bag, tp);
         if (!hammer(tp.RightHandItemSlot?.Itemstack!) && Held(bag, hammer) == 0)
             return Get(town, bag, hammer, 1, "a hammer").going ? true : null;
-        var (haveIngots, goingIngots) = Get(town, bag, ingot, work.Ingots, "copper ingots");
+        if (!tongs && Get(town, bag, SmithWork.IsTongs, 1, "tongs").going) return true;
+        var (haveIngots, goingIngots) = Get(town, bag, ingot, work.Ingots, $"{work.Metal} ingots");
         if (goingIngots) return true;
         var (haveCoal, goingCoal) = Get(town, bag, coal, 1, "charcoal");
         if (goingCoal) return true;
         if (!haveIngots || !haveCoal) return null;
         forging = work;
         return Go(Step.Hammer, town.Anvil.Value, $"going to work {work.Product} at the anvil");
+    }
+
+    /// <summary>Fetches tongs, or makes wooden ones, rope first; null when there is nothing to make them of yet.</summary>
+    private bool? GetTongs(TownData town, IInventory bag, EntityTownsperson tp)
+    {
+        if (Recipes.Find("tongs") is not { } wooden || TownCrafting.Doable(world, town, tp, wooden) is not { } doable) return null;
+        if (TownCrafting.Ready(tp, doable)) { making = doable; return Go(Step.Make, Here(), "making " + doable.Name.ToLowerInvariant()); }
+        if (!bag.Any(s => s.Empty) || TownCrafting.NextFetch(world, town, tp, doable) is not { } part
+            || Recipes.Missing(doable, TownCrafting.InBag(tp)) is not { Count: > 0 } need) return null;
+        wanted = s => need[0].need.Matches(TownCrafting.CodeOf(s));
+        wantedCount = need[0].missing + Held(bag, wanted);
+        return Go(Step.Fetch, part, "fetching what tongs are made of");
     }
 
     public override void StartExecute()
@@ -320,14 +349,21 @@ public class AiTaskTownSmith : AiTaskTownBase
             case Step.BuildForge: done = SmithWork.PlaceForge(world, town) ? "set up a forge" : "found nowhere for a forge"; break;
             case Step.SetMould: done = SmithWork.PlaceMould(world, town, bag, mouldKind) ? $"set out a {mouldKind} mould" : "found nowhere for the mould"; break;
             case Step.LiftMould: SmithWork.LiftMould(world, town, bag, feet); done = "took up the mould"; break;
-            case Step.Load: done = SmithWork.LoadForge(world, town, bag, melt) ? "put copper on to melt" : "could not load the forge"; break;
+            case Step.Load: done = SmithWork.LoadForge(world, town, bag, melt) ? "put metal on to melt" : "could not load the forge"; break;
             case Step.Stoke: done = SmithWork.Stoke(world, town, bag) ? "fed the forge" : "had no charcoal for the forge"; break;
             case Step.Pour: done = SmithWork.Pour(world, town, bag, feet); break;
             case Step.TakeHead: done = SmithWork.TakeHead(world, town, bag, feet); break;
             case Step.Make: done = making != null ? TownCrafting.Craft(world, tp, making).message : "had nothing to make"; break;
             case Step.PlaceAnvil: done = SmithWork.PlaceAnvil(world, town, bag) ? "set down the anvil" : "found nowhere for the anvil"; break;
-            case Step.Hammer: done = forging != null ? SmithWork.WorkAnvil(world, town, bag, forging, feet) : "had nothing to work"; break;
-            case Step.Crush: done = SmithWork.Crush(world, bag, feet); break;
+            case Step.Hammer:
+                done = forging != null ? SmithWork.WorkAnvil(world, town, bag, forging, feet) : "had nothing to work";
+                if (done.StartsWith("worked") && bag.FirstOrDefault(x => SmithWork.IsTongs(x.Itemstack)) is { } held)
+                {
+                    held.Itemstack!.Collectible.DamageItem(world, entity, held, 1, true);
+                    held.MarkDirty();
+                }
+                break;
+            case Step.Crush: done = SmithWork.Crush(world, bag, feet, crushing); break;
             case Step.LoadPit: done = SmithWork.LoadPit(world, town, bag) ? "lit a charcoal pit" : "could not fill the pit"; break;
             default: done = SmithWork.OpenPit(world, town, bag, feet); break;
         }

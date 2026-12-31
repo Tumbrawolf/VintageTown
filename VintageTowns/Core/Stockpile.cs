@@ -18,13 +18,16 @@ public static class Stockpile
     };
 
     /// <summary>The kind a good counts as, or null when there is no limit on it.</summary>
-    public static string? Kind(string path) => Limits.FirstOrDefault(l => path.StartsWith(l.kind)).kind;
+    public static string? Kind(string path) =>
+        // Ore and nuggets are counted metal by metal, so plenty of one does not crowd out another (decision 611)
+        (path.StartsWith("ore-") || path.StartsWith("nugget-")) && Metals.Of(path) is { } metal ? path.Substring(0, path.IndexOf('-') + 1) + metal
+        : Limits.FirstOrDefault(l => path.StartsWith(l.kind)).kind;
 
     /// <summary>How many of this good's kind are held beyond the limit; below zero is room for more. Goods without a limit are never over.</summary>
     public static int Over(IReadOnlyDictionary<string, int> held, string path)
     {
         if (Kind(path) is not { } kind) return int.MinValue;
-        return held.Where(h => Kind(h.Key) == kind).Sum(h => h.Value) - Limits.First(l => l.kind == kind).most;
+        return held.Where(h => Kind(h.Key) == kind).Sum(h => h.Value) - Limits.First(l => kind.StartsWith(l.kind)).most;
     }
 
     /// <summary>Whether the town holds all it wants of this.</summary>

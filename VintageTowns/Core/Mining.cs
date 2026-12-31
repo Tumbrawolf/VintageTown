@@ -54,16 +54,8 @@ public static class Mining
         return found;
     }
 
-    private static readonly string[] Copper = { "nativecopper", "malachite" };
-
     /// <summary>Whether a block or find is copper: ore in rock, loose pieces on the ground, or what a scout or prospector noted.</summary>
-    public static bool IsCopper(string pathOrKind)
-    {
-        foreach (var metal in Copper)
-            if (pathOrKind.StartsWith(metal + " ") || pathOrKind.StartsWith("looseores-" + metal + "-")
-                || pathOrKind.StartsWith("ore-") && pathOrKind.Contains("-" + metal + "-")) return true;
-        return false;
-    }
+    public static bool IsCopper(string pathOrKind) => Metals.Of(pathOrKind) == "copper";
 
     /// <summary>
     /// A straight cutting from the surface that ends beside the ore, coming from the direction given. Null when the ground that

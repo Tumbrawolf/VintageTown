@@ -57,24 +57,74 @@ public static class SmithWork
 
     public static int Count(IWorldAccessor world, TownData town, System.Func<string, bool> path) => All(world, town).Where(s => path(Path(s))).Sum(s => s.StackSize);
 
-    public static string? NextCast(IWorldAccessor world, TownData town)
+    private static Dictionary<string, int> Tallied(IWorldAccessor world, TownData town)
     {
         var have = new Dictionary<string, int>();
         foreach (var stack in All(world, town)) have[Path(stack)] = have.GetValueOrDefault(Path(stack)) + stack.StackSize;
+        return have;
+    }
+
+    /// <summary>Nuggets a chunk of ore breaks into.</summary>
+    private static int NuggetsIn(ItemStack chunk) => Math.Max(1, (chunk.ItemAttributes?["metalUnits"].AsInt(10) ?? 10) / 5);
+
+    /// <summary>The nuggets of a metal the town has, counting what its ore would break into.</summary>
+    public static int MetalHeld(IWorldAccessor world, TownData town, string metal) =>
+        All(world, town).Sum(s => Smithing.IsNugget(Path(s), metal) ? s.StackSize : IsChunk(s, metal) ? s.StackSize * NuggetsIn(s) : 0);
+
+    /// <summary>The metals the town's miners should be going after (decision 611); copper alone without a smith to use more.</summary>
+    public static List<string> Sought(IWorldAccessor world, TownData town) =>
+        !town.Npcs.Any(n => n.Job == Jobs.Smith) ? new List<string> { "copper" }
+        : Metals.Sought(metal => town.Finds.Any(f => !f.Kind.EndsWith(Prospecting.Reading) && Metals.Of(f.Kind) == metal),
+            metal => MetalHeld(world, town, metal));
+
+    /// <summary>The metals the town is short of: those sought, less copper once there is plenty of it.</summary>
+    public static List<string> Short(IWorldAccessor world, TownData town)
+    {
+        var sought = Sought(world, town);
+        if (MetalHeld(world, town, "copper") >= Smithing.CopperPlenty) sought.Remove("copper");
+        return sought;
+    }
+
+    /// <summary>What is worth picking up: what the town is short of, and copper for as long as there is room, to sell some day.</summary>
+    public static List<string> Keeping(IWorldAccessor world, TownData town)
+    {
+        var wanted = Short(world, town);
+        if (!wanted.Contains("copper") && Room(world, town)) wanted.Add("copper");
+        return wanted;
+    }
+
+    // The same spare places that surplus is cleared to keep free
+    private static bool Room(IWorldAccessor world, TownData town) => Discards.StorehouseRoom(world, town)
+        || town.Storage.Sum(at => TownStorage.Inventory(world, at)?.Count(s => s.Empty) ?? 0) > Bootstrap.SlotsForFood + 2;
+
+    private static bool Bows(Dictionary<string, int> have) => have.Keys.Any(k => k.StartsWith("bow-"));
+    private static int Hunters(TownData town) => town.Npcs.Count(n => n.Job == Jobs.Hunter);
+
+    public static Smithing.Cast? NextCast(IWorldAccessor world, TownData town)
+    {
+        var have = Tallied(world, town);
         // What is cooling in the mould counts as cast
-        if (Mould(world, town) is { MetalContent: not null } && MouldKind(world, town) is { } cooling)
-            have[Smithing.Product(cooling)] = have.GetValueOrDefault(Smithing.Product(cooling)) + 1;
+        if (Mould(world, town) is { MetalContent: { } cooling } && MouldKind(world, town) is { } kind)
+        {
+            var product = Smithing.Product(kind, cooling.Collectible.Code.Path.Split('-')[^1]);
+            have[product] = have.GetValueOrDefault(product) + 1;
+        }
         // The anvil set down is still the town's anvil
         if (town.Anvil != null) have["anvil-copper"] = have.GetValueOrDefault("anvil-copper") + 1;
-        return Smithing.NextCast(path => have.GetValueOrDefault(path));
+        return Smithing.NextCast(path => have.GetValueOrDefault(path), metal => MetalHeld(world, town, metal), Hunters(town), Bows(have));
     }
 
     public static Smithing.Forged? NextWork(IWorldAccessor world, TownData town)
     {
-        var have = new Dictionary<string, int>();
-        foreach (var stack in All(world, town)) have[Path(stack)] = have.GetValueOrDefault(Path(stack)) + stack.StackSize;
-        return Smithing.NextWork(path => have.GetValueOrDefault(path), town.Npcs.Count(n => n.Job == Jobs.Hunter), have.Keys.Any(k => k.StartsWith("bow-")));
+        var have = Tallied(world, town);
+        System.Func<string, int> count = path => have.GetValueOrDefault(path);
+        // Bronze ingots are worked first, into whatever the town has no bronze one of
+        foreach (var bronze in Metals.Bronzes)
+            if (count("ingot-" + bronze) > 0 && Smithing.NextWork(count, Hunters(town), Bows(have), bronze) is { } better) return better;
+        return Smithing.NextWork(count, Hunters(town), Bows(have));
     }
+
+    public static bool IsTongs(ItemStack? s) => Path(s) is var p && (p == "tongs" || p.StartsWith("tongsmetal-"));
 
     public static bool IsAnvil(ItemStack? s) => Path(s) == "anvil-copper";
 
@@ -98,9 +148,10 @@ public static class SmithWork
     public static string WorkAnvil(IWorldAccessor world, TownData town, IInventory bag, Smithing.Forged work, Vec3d feet)
     {
         if (world.GetItem(new AssetLocation("game:" + work.Product)) is not { } product) return "could not tell what to work";
-        if (bag.Where(s => Path(s.Itemstack) == "ingot-copper").Sum(s => s.StackSize) < work.Ingots || !bag.Any(s => Path(s.Itemstack) == "charcoal"))
+        string ingot = "ingot-" + work.Metal;
+        if (bag.Where(s => Path(s.Itemstack) == ingot).Sum(s => s.StackSize) < work.Ingots || !bag.Any(s => Path(s.Itemstack) == "charcoal"))
             return "had no metal or charcoal for the anvil";
-        TakeOne(bag, s => Path(s) == "ingot-copper", work.Ingots);
+        TakeOne(bag, s => Path(s) == ingot, work.Ingots);
         TakeOne(bag, s => Path(s) == "charcoal", 1);
         Tally.Gained(world, "smith", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(product, work.Yield), feet));
         world.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilhit1"), feet.X, feet.Y, feet.Z, null, true, 24, 1f);
@@ -113,7 +164,7 @@ public static class SmithWork
         if (!town.Npcs.Any(n => n.Job == Jobs.Smith)) yield break;
         var clays = new[] { "blue", "red", "fire" };
         if (!Has(world, town, p => p.StartsWith("crucible-"))) foreach (var c in clays) yield return "crucible-" + c;
-        if (NextCast(world, town) is { } kind && MouldKind(world, town) != kind
+        if (NextCast(world, town)?.Kind is { } kind && MouldKind(world, town) != kind
             && !Has(world, town, p => kind == "ingot" ? p.StartsWith("ingotmold-") : p.StartsWith("toolmold-") && p.EndsWith("-" + kind)))
             foreach (var c in clays) yield return kind == "ingot" ? "ingotmold-" + c : $"mould-{kind}-{c}";
     }
@@ -179,25 +230,25 @@ public static class SmithWork
             $"slots=[{string.Join(", ", fire.otherCookingSlots.Select(Of))}]";
     }
 
-    /// <summary>Puts a crucible of nuggets over charcoal and lights it.</summary>
-    public static bool LoadForge(IWorldAccessor world, TownData town, IInventory bag, int metal = Smithing.Nuggets)
+    /// <summary>Puts a crucible of nuggets over charcoal and lights it: one metal, or a bronze's metals in proportion.</summary>
+    public static bool LoadForge(IWorldAccessor world, TownData town, IInventory bag, List<(string metal, int nuggets)> parts)
     {
         if (Forge(world, town) is not { } fire || !fire.inputSlot.Empty || !fire.outputSlot.Empty) return false;
-        if (bag.Where(s => Smithing.IsNugget(Path(s.Itemstack))).Sum(s => s.StackSize) < metal) return false;
+        if (parts.Any(p => bag.Where(s => Smithing.IsNugget(Path(s.Itemstack), p.metal)).Sum(s => s.StackSize) < p.nuggets)) return false;
         if (TakeOne(bag, IsCrucible, 1) is not { } crucible) return false;
         fire.inputSlot.Itemstack = crucible;
         fire.inputSlot.MarkDirty();
-        int left = metal;
-        foreach (var slot in fire.otherCookingSlots)
-        {
-            if (left <= 0) break;
-            if (!slot.Empty) continue;
-            // A slot holds no more than a stack, and an anvil's metal is more than that
-            if (TakeOne(bag, s => Smithing.IsNugget(Path(s)), Math.Min(left, 128)) is not { } nuggets) break;
-            slot.Itemstack = nuggets;
-            slot.MarkDirty();
-            left -= nuggets.StackSize;
-        }
+        var slots = new Queue<ItemSlot>(fire.otherCookingSlots.Where(s => s.Empty));
+        foreach (var (metal, wanted) in parts)
+            for (int left = wanted; left > 0 && slots.Count > 0;)
+            {
+                // A slot holds no more than a stack of one kind, and an anvil's metal is more than that
+                if (TakeOne(bag, s => Smithing.IsNugget(Path(s), metal), Math.Min(left, 128)) is not { } nuggets) break;
+                var slot = slots.Dequeue();
+                slot.Itemstack = nuggets;
+                slot.MarkDirty();
+                left -= nuggets.StackSize;
+            }
         Stoke(world, town, bag);
         return true;
     }
@@ -413,20 +464,21 @@ public static class SmithWork
         return $"took {charcoal} charcoal from the pit";
     }
 
-    /// <summary>Breaks one ore chunk in the bag into nuggets with a hammer, as many as its metal makes.</summary>
-    public static string Crush(IWorldAccessor world, IInventory bag, Vec3d feet)
+    /// <summary>Breaks one ore chunk of a metal in the bag into nuggets with a hammer, as many as its metal makes.</summary>
+    public static string Crush(IWorldAccessor world, IInventory bag, Vec3d feet, string metal)
     {
-        var slot = bag.FirstOrDefault(s => IsChunk(s.Itemstack));
+        var slot = bag.FirstOrDefault(s => IsChunk(s.Itemstack, metal));
         if (slot == null) return "had no ore to crush";
-        var parts = Path(slot.Itemstack).Split('-');   // ore-{grade}-{metal}-{rock}
-        int units = slot.Itemstack!.ItemAttributes?["metalUnits"].AsInt(10) ?? 10;
-        if (world.GetItem(new AssetLocation("game:nugget-" + parts[2])) is not { } nugget) return "this ore makes no nuggets";
+        string mineral = Metals.Mineral(Path(slot.Itemstack));
+        if (world.GetItem(new AssetLocation("game:nugget-" + Metals.NuggetOf(mineral))) is not { } nugget) return "could not crush this ore: it makes no nuggets";
+        int count = NuggetsIn(slot.Itemstack!);
         slot.TakeOut(1);
         slot.MarkDirty();
-        int count = Math.Max(1, units / 5);
         Tally.Gained(world, "smith", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(nugget, count), feet));
-        return $"crushed ore into {count} nuggets";
+        return $"crushed ore into {count} {metal} nuggets";
     }
 
-    public static bool IsChunk(ItemStack? s) => Path(s) is var p && p.StartsWith("ore-") && Mining.IsCopper(p);
+    /// <summary>A chunk of ore of a metal the town works, or of the one asked for.</summary>
+    public static bool IsChunk(ItemStack? s, string? metal = null) =>
+        Path(s) is var p && p.StartsWith("ore-") && Metals.Of(p) is { } of && (metal == null || of == metal);
 }

@@ -44,6 +44,12 @@ public partial class AiTaskTownExplorer
             .Select(k => Camps.Pick(town.Finds, town.Camps, town.Center, k, world.Calendar.TotalDays)).Where(f => f != null)
             .OrderBy(f => Math.Abs(f!.Pos.X - town.Center.X) + Math.Abs(f.Pos.Z - town.Center.Z)).FirstOrDefault() is { } lacking)
             kind = lacking.Kind;
+        // A miner goes only for metal wanted and seen too far off to mine from home (decision 611)
+        else if (kind == Camps.OreSite)
+        {
+            if (FarOre(town) is not { } far || town.FoodDaysNow < FoodDaysToPack) return null;
+            kind = far;
+        }
         if (world.Calendar.GetSeason(entity.Pos.AsBlockPos) == EnumSeason.Winter || world.Calendar.HourOfDay >= 12) return null;
         if (npc.BackOnDayPlusOne == (int)world.Calendar.TotalDays + 1) return null;
         if (town.Npcs.Any(n => n.Id != npc.Id && n.Away && n.Trip?.CampKind == kind)) return null;   // one to a camp
@@ -69,6 +75,17 @@ public partial class AiTaskTownExplorer
         if (hay >= Camps.ShelterHay) return site;
         if (Mod is { } mod && !mod.CraftOrders.For(town).Any(o => o.RecipeId == "hay")) mod.CraftOrders.Add(town, "hay", Camps.ShelterHay);
         return null;
+    }
+
+    /// <summary>The kind of loose ore to camp for: the nearest sign of a wanted metal beyond mining reach; null when there is none.</summary>
+    private string? FarOre(TownData town)
+    {
+        var sought = SmithWork.Short(world, town);
+        double Away(TownFind f) => Math.Sqrt(Math.Pow(f.Pos.X - town.Center.X, 2) + Math.Pow(f.Pos.Z - town.Center.Z, 2));
+        bool Near(string metal) => town.Finds.Any(f => !f.Kind.EndsWith(Prospecting.Reading) && Metals.Of(f.Kind) == metal && Away(f) <= Mining.Nearby);
+        return town.Finds.Where(f => Exploration.TraceMetal(f.Kind) != null && Metals.Of(f.Kind) is { } metal && sought.Contains(metal) && !Near(metal)
+                && Away(f) <= Camps.Furthest && !town.Camps.Any(c => c.Kind == f.Kind && c.At.Equals(f.Pos) && c.QuietUntil > world.Calendar.TotalDays))
+            .OrderBy(f => sought.IndexOf(Metals.Of(f.Kind)!)).ThenBy(Away).FirstOrDefault()?.Kind;
     }
 
     /// <summary>Hay for the shelter and a spare chest. Null when packed and ready; otherwise what ShouldExecute answers.</summary>
@@ -230,6 +247,11 @@ public partial class AiTaskTownExplorer
             {
                 if (block.Code?.Path.StartsWith("rawclay-") == true && ba.GetBlock(new BlockPos(x, y + 1, z)) is var over && (over.Id == 0 || over.Replaceable >= 6000))
                     found.Add(new BlockPos(x, y, z));
+            });
+        else if (Exploration.TraceMetal(campKind) is { } mineral)
+            ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>
+            {
+                if (block.Code?.Path.StartsWith("looseores-" + mineral + "-") == true) found.Add(new BlockPos(x, y, z));
             });
         else if (campKind == Bootstrap.SeedSite)
             ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>

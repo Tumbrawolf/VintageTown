@@ -125,8 +125,8 @@ public partial class AiTaskTownHunter : AiTaskTownBase
         if (rack == null && !TownCrafting.IsTool(held, "weapon"))
             rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear"))?.storage;
         // A copper spear in store is taken in place of a stone one (decision 600)
-        if (rack == null && !far && woundedId == 0 && TownCrafting.IsTool(held, "spear") && !held!.Collectible.Code.Path.EndsWith("-copper"))
-            rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear") && s.Collectible.Code.Path.EndsWith("-copper"))?.storage;
+        if (rack == null && !far && woundedId == 0 && TownCrafting.IsTool(held, "spear") && ToolUpgrade.Rank(held) == 0)
+            rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear") && ToolUpgrade.Rank(s) > 0)?.storage;
         if (rack is { } weapons)
         {
             if (far) return HeadHome(town, npc, "for what they hunt with");
@@ -543,7 +543,7 @@ public partial class AiTaskTownHunter : AiTaskTownBase
             var slot = (HunterWork.Stored(world, Membership()!.Value.town, HunterWork.IsArrow) > 0 || arrowsHeld && !bowHeld
                            ? store.FirstOrDefault(s => TownCrafting.IsTool(s.Itemstack, "bow")) : null)
                        ?? store.Where(s => TownCrafting.IsTool(s.Itemstack, "spear"))
-                           .OrderByDescending(s => s.Itemstack!.Collectible.Code.Path.EndsWith("-copper")).FirstOrDefault();
+                           .OrderByDescending(s => ToolUpgrade.Rank(s.Itemstack)).FirstOrDefault();
             if (slot == null) { retryAfterMs = world.ElapsedMilliseconds + 30_000; return false; }
             if (!hand.Empty) TownStorage.GiveOrDrop(world, bag, hand.TakeOutWhole(), entity.Pos.XYZ);
             hand.Itemstack = slot.TakeOutWhole();

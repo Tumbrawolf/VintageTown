@@ -516,7 +516,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var logs = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 1, ["game:log-placed-pine-ud"] = 1, ["game:stick"] = 3 };
     Check("logs of different woods add up for a door", Recipes.Missing(Recipes.Find("door")!, logs).Count == 0 && Recipes.Find("door")!.Tool == "axe");
     Check("a roof is made from hay, and hay from dry grass", Recipes.MadeFrom(Recipes.Find("roof")!).Any(r => r.Id == "hay") && Recipes.MadeFrom(Recipes.Find("hay")!).All(r => r.Id != "roof"));
-    Check("everything is basic except sawing, which needs a metal saw, wooden chests, which need nails, copper tools and barrels, which need planks", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id is "chest" or "barrel" || r.Id.StartsWith("copper-")));
+    Check("everything is basic except sawing, which needs a metal saw, wooden chests, which need nails, copper tools and barrels, which need planks", Recipes.All.All(r => r.Tier == Tier.Basic || r.Tool == "saw" || r.Id is "chest" or "barrel" || r.Id.StartsWith("copper-") || r.Id.StartsWith("quern-") || Metals.Bronzes.Any(m => r.Id.StartsWith(m + "-"))));
 }
 
 // ---- food targets (decision 388) ----
@@ -1356,13 +1356,13 @@ Check("everything a new town is given fits in its first chest, with room left fo
     var had = new Dictionary<string, int>();
     Func<string, int> count = p => had.GetValueOrDefault(p);
     foreach (var cast in Smithing.Kinds) had[cast + "-copper"] = 1;
-    Check("after the tools comes the prospecting pick", Smithing.NextCast(count) == "prospectingpick");
+    Check("after the tools comes the prospecting pick", Smithing.NextCast(count)?.Kind == "prospectingpick");
     had["prospectingpick-copper"] = 1;
-    Check("then ingots, before there is an anvil", Smithing.NextCast(count) == "ingot");
+    Check("then ingots, before there is an anvil", Smithing.NextCast(count)?.Kind == "ingot");
     had["ingot-copper"] = Smithing.IngotsFirst;
-    Check("then the anvil, which takes nine ingots' metal", Smithing.NextCast(count) == "anvil" && Smithing.NuggetsFor("anvil") == 9 * Smithing.Nuggets);
+    Check("then the anvil, which takes nine ingots' metal", Smithing.NextCast(count)?.Kind == "anvil" && Smithing.NuggetsFor("anvil") == 9 * Smithing.Nuggets);
     had["anvil-copper"] = 1; had["ingot-copper"] = Smithing.IngotsKept;
-    Check("and with an anvil, weapons and armour plates", Smithing.NextCast(count) == "blade-falx");
+    Check("and with an anvil, weapons and armour plates", Smithing.NextCast(count)?.Kind == "blade-falx");
     had["blade-falx-copper"] = Smithing.FalxKept; had["metallamellae-copper"] = Smithing.LamellaeKept;
     Check("until nothing is wanted", Smithing.NextCast(count) == null);
     Check("there are recipes for the new moulds and wares", new[] { "bowl-blue", "crock-red", "can-fire", "lamp-blue", "ingotmold-red", "mould-anvil-fire", "mould-blade-falx-blue" }.All(id => Recipes.Find(id) != null));
@@ -1383,7 +1383,7 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("then a spear for each hunter", Smithing.NextWork(count, 2, false)?.Product == "spearhead-copper");
     had["spear-generic-copper"] = 2;
     Check("then arrowheads by the nine, where there are bows", Smithing.NextWork(count, 2, true) is { Product: "arrowhead-copper", Yield: 9 });
-    foreach (var tool in new[] { "knife-generic-copper", "scythe-copper", "shears-copper", "chisel-copper", "wrench-copper", "cleaver-copper", "tongsmetal-standard-copper", "crowbar-copper" }) had[tool] = 1;
+    foreach (var tool in new[] { "knife-generic-copper", "scythe-copper", "shears-copper", "chisel-copper", "cleaver-copper", "tongsmetal-standard-copper" }) had[tool] = 1;
     had["metalnailsandstrips-copper"] = Smithing.NailsKept;
     Check("armour metal waits for spare ingots", Smithing.NextWork(count, 2, false) == null);
     had["ingot-copper"] = Smithing.IngotsKept;
@@ -1484,6 +1484,37 @@ Console.WriteLine("-- going down --");
     Check("wounds: a further hit leaves less time", Wounds.Lost(hurt, 101.75) && !Wounds.Lost(hurt, 101.7));
     Wounds.Tend(hurt, 4);
     Check("wounds: once tended, abed for three days", !Wounds.IsDown(hurt) && !Wounds.Lost(hurt, 200) && Wounds.Recovering(hurt, 6.9) && !Wounds.Recovering(hurt, 7) && Wounds.Laid(hurt, 5));
+}
+Console.WriteLine("-- metals and bronze --");
+{
+    Check("metals: ores, loose pieces, nuggets and notes are all told apart",
+        Metals.Of("ore-rich-cassiterite-granite") == "tin" && Metals.Of("looseores-sphalerite-chalk-free") == "zinc" && Metals.Of("nugget-nativegold") == "gold"
+        && Metals.Of("ore-medium-quartz_nativesilver-andesite") == "silver" && Metals.Of("ore-poor-galena-limestone") == "lead"
+        && Metals.Of("bismuthinite traces") == "bismuth" && Metals.Of("malachite ore") == "copper" && Metals.Of("ore-lignite-shale") == null && Metals.Of("nativecopper reading") == null);
+    Check("metals: gold and silver break out of their stone", Metals.NuggetOf("quartz_nativegold") == "nativegold" && Metals.NuggetOf("galena_nativesilver") == "nativesilver" && Metals.NuggetOf("cassiterite") == "cassiterite");
+    Check("metals: a town that has seen no tin goes after copper only", Metals.Sought(_ => false, _ => 0).SequenceEqual(new[] { "copper" }));
+    Check("metals: having seen tin it goes after that too", Metals.Sought(m => m == "tin", _ => 0).SequenceEqual(new[] { "copper", "tin" }));
+    Check("metals: and stops once it has enough", Metals.Sought(m => m == "tin", m => m == "tin" ? 12 : 0).SequenceEqual(new[] { "copper" }));
+    Check("metals: zinc is only worth it with bismuth", Metals.Sought(m => m == "zinc", _ => 0).Count == 1 && Metals.Sought(m => m is "zinc" or "bismuth", _ => 0).Count == 3);
+    var melt = Smithing.Melt("tinbronze", Smithing.NuggetsFor("pickaxe"));
+    Check("bronze: a tool's melt is eighteen copper to two tin", melt.SequenceEqual(new[] { ("copper", 18), ("tin", 2) }));
+    Check("bronze: every alloy's parts make one head", Metals.Alloys.All(a => a.Parts.Sum(p => p.Nuggets) == Smithing.Nuggets));
+    var had = new Dictionary<string, int> { ["prospectingpick-copper"] = 1, ["anvil-copper"] = 1 };
+    foreach (var kind in Smithing.Kinds) had[kind + "-copper"] = 1;
+    Func<string, int> count = p => had.GetValueOrDefault(p);
+    Check("bronze: no tin, so copper ingots", Smithing.NextCast(count, m => m == "copper" ? 100 : 0) == new Smithing.Cast("ingot"));
+    Check("bronze: with tin, the pick again in bronze", Smithing.NextCast(count, m => 100) == new Smithing.Cast("pickaxe", "tinbronze"));
+    foreach (var kind in Smithing.Kinds) had[kind + "-tinbronze"] = 1;
+    had["blade-falx-tinbronze"] = Smithing.FalxKept;
+    Check("bronze: then ingots to work", Smithing.NextCast(count, m => 100) == new Smithing.Cast("ingot", "tinbronze"));
+    had["ingot-tinbronze"] = 1;
+    Check("bronze: worked into a saw first", Smithing.NextWork(count, 1, false, "tinbronze") is { Product: "sawblade-tinbronze", Metal: "tinbronze" });
+    Check("bronze: a bronze saw stands for a copper one", Smithing.NextWork(p => p == "saw-tinbronze" ? 1 : 0, 0, false)?.Product != "sawblade-copper");
+    Check("bronze: hafted as copper is", Recipes.Find("tinbronze-pickaxe") is { } pick && pick.Output == "item:game:pickaxe-tinbronze" && pick.Inputs[0].Matches("game:pickaxehead-tinbronze")
+        && Recipes.Find("blackbronze-spear") != null && Recipes.Find("bismuthbronze-axe")!.Output == "item:game:axe-felling-bismuthbronze");
+    Check("bronze: no wrenches or crowbars are made", !Enumerable.Range(0, 1).Any(_ => Smithing.NextWork(p => p is "wrench-copper" or "crowbar-copper" ? 0 : 99, 0, false) != null));
+    var ores = new Dictionary<string, int> { ["ore-rich-nativecopper-granite"] = 128 };
+    Check("metals: plenty of copper leaves room for tin", Stockpile.Full(ores, "ore-rich-nativecopper-granite") && !Stockpile.Full(ores, "ore-rich-cassiterite-granite"));
 }
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

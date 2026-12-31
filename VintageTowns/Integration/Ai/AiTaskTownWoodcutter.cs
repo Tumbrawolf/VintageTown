@@ -20,7 +20,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 {
     public const string Code = "vintagetowns-woodcutter";
 
-    private enum Step { Deliver, FetchAxe, Chop, Collect, Clear, FetchSeeds, Plant }
+    private enum Step { Deliver, FetchAxe, Chop, Collect, Clear, FetchSeeds, Plant, FetchShears }
 
     /// <summary>How far a woodcutter can clear floating leaves from, in blocks (decision 391): they reach up into the crown with the axe.</summary>
     private const double LeafReach = 10.5;
@@ -39,7 +39,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
         int kept = 0;
         foreach (var slot in tp.Carry!)
         {
-            if (slot.Empty) continue;
+            if (slot.Empty || IsShears(slot.Itemstack)) continue;   // its shears stay with it
             if (IsTreeSeed(slot.Itemstack) && kept + slot.StackSize <= SeedsKept) { kept += slot.StackSize; continue; }
             yield return slot;
         }
@@ -93,6 +93,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
     private ItemSlot? AxeSlot => Person?.RightHandItemSlot;
 
     private static bool IsAxe(ItemStack? stack) => stack?.Collectible.Tool == EnumTool.Axe;
+    private static bool IsShears(ItemStack? stack) => stack?.Collectible.Tool == EnumTool.Shears;
 
     /// <summary>Records what the woodcutter is up to (shown by /vt town info) and logs it when debugging.</summary>
     private bool Doing(string activity, bool result)
@@ -170,6 +171,14 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
             step = Step.FetchAxe;
             target = axe.Value.storage;
             return Doing($"fetching an axe from storage at {target}", true);
+        }
+
+        // Shears, if the town has any: leaves cut with them give far more sticks and seeds (decision 611)
+        if (!tp.Carry.Any(s => IsShears(s.Itemstack)) && tp.Carry.Any(s => s.Empty) && TownStorage.FindNearest(world, town, from, IsShears) is { } shears)
+        {
+            step = Step.FetchShears;
+            target = shears.storage;
+            return Doing($"fetching shears from storage at {target}", true);
         }
 
         // Seeds go into the town's own grove before more is felled: there are only so many places in it
@@ -288,6 +297,11 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
                     Person.SaveCarry();
                     Doing($"picked up {got} item(s)", false);
                 }
+                return false;
+
+            case Step.FetchShears:
+                if (!Arrived(2.5)) return true;
+                if (Person?.Carry is { } shearsBag) { TownStorage.Take(world, target, shearsBag, s => IsShears(s), 1); Person.SaveCarry(); }
                 return false;
 
             case Step.FetchAxe:
@@ -461,7 +475,10 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 
         // Break blocks the way the game's axe does: through BreakBlock (so leaves around get
         // their decay check and neighbours update), with fewer drops from each further leaf.
-        float leavesMul = 1f, branchyMul = 0.8f;
+        // With shears every leaf is cut and yields in full, where an axe loses more of each further one
+        var cutters = tp.Carry.FirstOrDefault(s => IsShears(s.Itemstack));
+        float leavesMul = 1f, branchyMul = cutters != null ? 1f : 0.8f;
+        int cut = 0;
         foreach (var p in tree.OrderByDescending(p => p.Y))
         {
             var block = ba.GetBlock(p);
@@ -473,17 +490,24 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 
             ba.BreakBlock(p, null, isLeaves ? leavesMul : isBranchy ? branchyMul : 1f);
 
+            if (isLeaves || isBranchy) cut++;
+            if (cutters != null) continue;
             if (isLeaves && leavesMul > 0.03f) leavesMul *= 0.85f;
             if (isBranchy && branchyMul > 0.015f) branchyMul *= 0.7f;
+        }
+        if (cutters?.Itemstack != null && cut > 0)
+        {
+            cutters.Itemstack.Collectible.DamageItem(world, entity, cutters, Math.Max(1, cut / 27), true);
+            cutters.MarkDirty();
         }
 
         // Leaves of the felled tree that a neighbour's crown had joined to are held up by nothing now: take them down with it
         var floaters = mod.Clutter?.FloatingLeavesIn(new BlockPos(minX - 6, minY - 1, minZ - 6), new BlockPos(maxX + 6, maxY + 6, maxZ + 6)) ?? new List<BlockPos>();
-        float floaterMul = 0.4f;
+        float floaterMul = cutters?.Itemstack != null ? 1f : 0.4f;
         foreach (var p in floaters.OrderByDescending(p => p.Y))
         {
             ba.BreakBlock(p, null, floaterMul);
-            if (floaterMul > 0.03f) floaterMul *= 0.97f;
+            if (cutters?.Itemstack == null && floaterMul > 0.03f) floaterMul *= 0.97f;
         }
         floatersCleared = floaters.Count;
         PickUpDrops(tp, treeBase, top, fellStart);
@@ -670,7 +694,7 @@ public class AiTaskTownWoodcutter : AiTaskTownBase
 
     private static string Describe(EntityTownsperson tp)
     {
-        var parts = tp.Carry!.Where(s => !s.Empty)
+        var parts = tp.Carry!.Where(s => !s.Empty && !IsShears(s.Itemstack))
             .GroupBy(s => s.Itemstack!.GetName())
             .Select(g => $"{g.Sum(s => s.StackSize)} {g.Key}");
         return string.Join(", ", parts);

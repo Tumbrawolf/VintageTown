@@ -16,8 +16,11 @@ public static class MineWork
 {
     private static string Path(Block b) => b.Code is { Domain: "game" } c ? c.Path : "";
 
-    public static bool IsOre(Block b) => Path(b) is var p && p.StartsWith("ore-") && Mining.IsCopper(p);
-    public static bool IsLoose(Block b) => Path(b) is var p && p.StartsWith("looseores-") && Mining.IsCopper(p);
+    public static bool IsOre(Block b) => MetalOf(b, "ore-") != null;
+    public static bool IsLoose(Block b) => MetalOf(b, "looseores-") != null;
+
+    /// <summary>The metal in a block of ore, or in loose pieces; null for anything else.</summary>
+    private static string? MetalOf(Block b, string start) => Path(b) is var p && p.StartsWith(start) ? Metals.Of(p) : null;
 
     internal static bool Ground(string p) => p.StartsWith("rock-") || p.StartsWith("soil-") || p.StartsWith("sand-") || p.StartsWith("gravel-")
         || p.StartsWith("ore-") || p.StartsWith("rawclay-") || p.StartsWith("peat-") || p.StartsWith("crackedrock-") || p.StartsWith("regolith-")
@@ -40,12 +43,13 @@ public static class MineWork
     {
         foreach (var vein in town.Veins)
             if (vein.Cells.Contains(ore)) return vein;
-        var cells = Mining.Vein(ore, c => c.Y >= 2 && IsOre(ba.GetBlock(At(c))));
+        string? metal = MetalOf(ba.GetBlock(At(ore)), "ore-");
+        var cells = Mining.Vein(ore, c => c.Y >= 2 && metal != null && MetalOf(ba.GetBlock(At(c)), "ore-") == metal);
         var all = cells.ToHashSet();
         var known = town.Veins.FirstOrDefault(v => v.Cells.Any(all.Contains));
         if (known == null) town.Veins.Add(known = new VeinData());
         known.Cells.AddRange(cells.Except(known.Cells).ToList());
-        log.Notification("[VintageTowns] {0}: a copper vein of {1} at {2}, {3} of it for the town", town.Name, known.Cells.Count, ore, known.Left);
+        log.Notification("[VintageTowns] {0}: a {4} vein of {1} at {2}, {3} of it for the town", town.Name, known.Cells.Count, ore, known.Left, metal ?? "lost");
         return known;
     }
 
@@ -82,7 +86,7 @@ public static class MineWork
     /// The shallowest copper ore under the land around a place, no further down than asked; null when there is none, or the land
     /// is not loaded.
     /// </summary>
-    public static BlockCoord? FindOre(IBlockAccessor ba, int cx, int cz, int radius, int depth, System.Func<BlockCoord, bool> skip)
+    public static BlockCoord? FindOre(IBlockAccessor ba, int cx, int cz, int radius, int depth, System.Func<BlockCoord, bool> skip, ICollection<string> metals)
     {
         BlockCoord? best = null;
         int bestScore = int.MaxValue;
@@ -95,7 +99,7 @@ public static class MineWork
         var max = new BlockPos(cx + radius, tops.Values.Max(), cz + radius);
         OresIn(ba, min, max, (block, x, y, z) =>
         {
-            if (!IsOre(block) || !tops.TryGetValue((x, z), out int top)) return;
+            if (MetalOf(block, "ore-") is not { } metal || !metals.Contains(metal) || !tops.TryGetValue((x, z), out int top)) return;
             int down = top - y;
             if (down < 0 || down > depth) return;
             var at = new BlockCoord(x, y, z);

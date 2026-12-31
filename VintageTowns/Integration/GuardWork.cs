@@ -25,7 +25,7 @@ public static class GuardWork
     public static bool Blade(ItemStack? s) => s?.Collectible?.Tool is EnumTool.Spear or EnumTool.Sword;
 
     /// <summary>A falx before a copper spear, and that before a stone one.</summary>
-    public static int Worth(ItemStack? s) => !Blade(s) ? 0 : s!.Collectible.Tool == EnumTool.Sword ? 3 : s.Collectible.Code.Path.EndsWith("-copper") ? 2 : 1;
+    public static int Worth(ItemStack? s) => !Blade(s) ? 0 : (s!.Collectible.Tool == EnumTool.Sword ? 4 : 1) + ToolUpgrade.Rank(s);
 
     public static bool Fit(EntityTownsperson e) =>
         e.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>() is not { } health || health.Health >= health.MaxHealth * 0.5f;

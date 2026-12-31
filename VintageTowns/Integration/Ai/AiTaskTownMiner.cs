@@ -62,7 +62,7 @@ public class AiTaskTownMiner : AiTaskTownBase
     }
 
     private static bool IsPick(ItemStack? s) => TownCrafting.IsTool(s, "pickaxe");
-    private static bool IsCopperGoods(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c
+    private static bool IsOreGoods(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c
         && (c.Path.StartsWith("ore-") || c.Path.StartsWith("nugget-"));
     private static bool IsRock(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rock-");
 
@@ -96,7 +96,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         digging = null;
 
         if (WindingDown) return Deliver(town, tp, from, true) ?? Doing("done working for the day", false);
-        if (bag.All(s => !s.Empty) || bag.Where(s => IsCopperGoods(s.Itemstack) || IsRock(s.Itemstack)).Sum(s => s.StackSize) >= Load)
+        if (bag.All(s => !s.Empty) || bag.Where(s => IsOreGoods(s.Itemstack) || IsRock(s.Itemstack)).Sum(s => s.StackSize) >= Load)
             if (Deliver(town, tp, from, false) is { } full) return full;
 
         bool hasPick = IsPick(tp.RightHandItemSlot?.Itemstack) || bag.Any(s => IsPick(s.Itemstack));
@@ -130,21 +130,21 @@ public class AiTaskTownMiner : AiTaskTownBase
                             && TownStorage.FindNearest(world, town, from, TorchWork.IsTorch) is { } torches)
                             return Go(Step.FetchTorch, torches.storage, "fetching torches for the mine");
                         digging = next;
-                        return Go(Step.Dig, next.Stand, next.Ore ? $"going to mine copper at {next.Block}" : $"going to drive the mine at {next.Block}");
+                        return Go(Step.Dig, next.Stand, next.Ore ? $"going to mine ore at {next.Block}" : $"going to drive the mine at {next.Block}");
                     }
                 }
             }
         }
 
-        // Loose copper, while the town is short of it
-        if (bag.Any(s => s.Empty || IsCopperGoods(s.Itemstack)) && HunterWork.Stored(world, town, IsCopperGoods) < 100 && LooseNear(town) is { } piece)
+        // Loose pieces of what the town is short of, and copper while there is room for it
+        if (bag.Any(s => s.Empty || IsOreGoods(s.Itemstack)) && SmithWork.Keeping(world, town).Count > 0 && LooseNear(town) is { } piece)
         {
             loose = piece;
-            return Go(Step.Pick, piece, $"going to pick up copper at {piece}");
+            return Go(Step.Pick, piece, $"going to pick up ore at {piece}");
         }
         if (hasPick && bag.Any(s => s.Empty) && Cut(town, npc) is { } stone) return stone;
         if (Deliver(town, tp, from, false) is { } last) return last;
-        return Doing(NoWork(hasPick ? "no copper ore or loose copper is known to work" : "no pick, and no loose copper about to make one from", Jobs.Miner), false);
+        return Doing(NoWork(hasPick ? "no ore or loose ore is known to work" : "no pick, and no loose copper about to make one from", Jobs.Miner), false);
     }
 
     /// <summary>The next block of the quarry, for a town that wants stone (decision 585).</summary>
@@ -168,10 +168,11 @@ public class AiTaskTownMiner : AiTaskTownBase
         return cutting == null ? null : Go(Step.Quarry, cutting.Stand, $"going to quarry stone at {cutting.Block}");
     }
 
-    /// <summary>Copper finds worth a look, nearest to town first.</summary>
-    private static IEnumerable<TownFind> Hints(TownData town) => town.Finds
-        .Where(f => Mining.IsCopper(f.Kind) && !f.Kind.EndsWith(Prospecting.Reading) && f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z) <= (double)Mining.Nearby * Mining.Nearby)
-        .OrderBy(f => f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z));
+    /// <summary>Finds of the metals wanted that are worth a look, copper first, nearest to town first.</summary>
+    private static IEnumerable<TownFind> Hints(TownData town, List<string> sought) => town.Finds
+        .Where(f => !f.Kind.EndsWith(Prospecting.Reading) && Metals.Of(f.Kind) is { } metal && sought.Contains(metal)
+            && f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z) <= (double)Mining.Nearby * Mining.Nearby)
+        .OrderBy(f => sought.IndexOf(Metals.Of(f.Kind)!)).ThenBy(f => f.Pos.DistanceSq(town.Center.X, f.Pos.Y, town.Center.Z));
 
     /// <summary>Picks ore to mine under what the town has seen, or under loose copper near home. Not looked for again at once.</summary>
     private void LookForOre(TownData town)
@@ -180,18 +181,21 @@ public class AiTaskTownMiner : AiTaskTownBase
         lookAfterMs = world.ElapsedMilliseconds + 120_000;
         var ba = world.BlockAccessor;
         // Every place is tried near the top before any is tried deep, so deep ore is only dug when nothing shallower is known
-        var places = Hints(town).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12).ToList();
+        // With copper enough, a mine is looked for under the other metals first
+        var sought = SmithWork.Sought(world, town);
+        if (sought.Count > 1 && !SmithWork.Short(world, town).Contains("copper")) { sought.RemoveAt(0); sought.Add("copper"); }
+        var places = Hints(town, sought).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12).ToList();
         foreach (var (place, depth) in places.Select(p => (p, Mining.MostDepth)).Concat(places.Select(p => (p, Mining.MostDeep))))
         {
-            if (MineWork.FindOre(ba, place.X, place.Z, 6, depth, o => Spent(town, o)) is not { } ore) continue;
+            if (MineWork.FindOre(ba, place.X, place.Z, 6, depth, o => Spent(town, o), sought) is not { } ore) continue;
             if (MineWork.Lay(ba, town, ore) is { } mine)
             {
                 town.Mine = mine;
-                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to copper at {3}", town.Name, mine.Entry, mine.Depth, ore);
+                entity.Api.Logger.Notification("[VintageTowns] {0}: a mine is begun at {1}, {2} down to ore at {3}", town.Name, mine.Entry, mine.Depth, ore);
                 return;
             }
             town.SpentOre.Add(ore);
-            entity.Api.Logger.Notification("[VintageTowns] {0}: no safe way down to the copper at {1}", town.Name, ore);
+            entity.Api.Logger.Notification("[VintageTowns] {0}: no safe way down to the ore at {1}", town.Name, ore);
         }
     }
 
@@ -214,17 +218,22 @@ public class AiTaskTownMiner : AiTaskTownBase
     {
         var ba = world.BlockAccessor;
         long now = world.ElapsedMilliseconds;
-        lying.RemoveAll(p => !MineWork.IsLoose(ba.GetBlock(new BlockPos(p.X, p.Y, p.Z))));
+        var wanted = SmithWork.Keeping(world, town);
+        bool Unwanted(BlockCoord p) => ba.GetBlock(new BlockPos(p.X, p.Y, p.Z)) is var b
+            && (!MineWork.IsLoose(b) || !wanted.Contains(Metals.Of(b.Code.Path)!));
+        lying.RemoveAll(Unwanted);
         if (lying.Count == 0 && now >= lyingUntilMs)
         {
             lyingUntilMs = now + 5 * 60_000;
             lying = MineWork.FindLoose(ba, town.Center.X, town.Center.Z, 64);
-            foreach (var find in Hints(town).Where(f => !town.PickedOver.Contains(f.Pos)))
+            lying.RemoveAll(Unwanted);
+            foreach (var find in Hints(town, wanted).Where(f => !town.PickedOver.Contains(f.Pos)))
             {
                 if (lying.Count > 0) break;
                 if (ba.GetChunkAtBlockPos(new BlockPos(find.Pos.X, find.Pos.Y, find.Pos.Z)) == null) { lyingUntilMs = 0; return Toward(town, find.Pos); }
                 lying = MineWork.FindLoose(ba, find.Pos.X, find.Pos.Z, 12);
                 if (lying.Count == 0) town.PickedOver.Add(find.Pos);
+                lying.RemoveAll(Unwanted);
             }
         }
         if (lying.Count == 0) return null;

@@ -145,6 +145,13 @@ public static partial class DevTest
                 }
                 continue;
             }
+            // noquern=1 takes the town's quern away, to see it made again
+            if (line[0].Trim() == "noquern" && town.Quern is { } quern)
+            {
+                api.World.BlockAccessor.SetBlock(0, new BlockPos(quern.X, quern.Y, quern.Z));
+                api.Logger.Notification(Soak + "Took the quern away to try things out");
+                continue;
+            }
             // hour=22 moves the clock on to that hour
             if (line[0].Trim() == "hour" && double.TryParse(line[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double to))
             {

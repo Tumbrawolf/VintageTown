@@ -36,7 +36,7 @@ public static class Recipes
     /// <summary>The woods the game makes planks, rough fences and gates of (decision 544).</summary>
     public static readonly string[] Woods = { "oak", "birch", "pine", "maple", "acacia", "walnut", "kapok", "larch", "redwood", "baldcypress", "aged" };
 
-    public static readonly IReadOnlyList<Recipe> All = new List<Recipe>
+    public static readonly IReadOnlyList<Recipe> All = WithBronze(new List<Recipe>
     {
         // Stone tools: a flint knapped to a head, then bound to a stick
         new("spear", "Flint spear", "item:game:spear-generic-flint", 1, new[] { Ingredient.Of(1, "game:flint"), Ingredient.Of(1, "game:stick") }),
@@ -78,6 +78,13 @@ public static class Recipes
         new("mould-hoe-blue", "Raw hoe mould", "block:game:toolmold-blue-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-blue") }),
         new("mould-hoe-red", "Raw hoe mould", "block:game:toolmold-red-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-red") }),
         new("mould-hoe-fire", "Raw hoe mould", "block:game:toolmold-fire-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-fire") }),
+        // Wooden tongs until there are metal ones, and the rope that binds them; querns, once there is a chisel (decision 611)
+        new("rope", "Rope", "item:game:rope", 1, new[] { Ingredient.Of(6, "game:cattailtops", "game:papyrustops") }),
+        new("tongs", "Wooden tongs", "item:game:tongs", 1, new[] { Ingredient.Of(1, "game:rope"), Ingredient.Of(6, "game:stick") }),
+        new("quern-granite", "Granite quern", "block:game:quern-granite", 1, new[] { Ingredient.Of(16, "game:stone-granite"), Ingredient.Of(2, "game:stick") }, Tool: "chisel", Tier: Tier.Metal),
+        new("quern-andesite", "Andesite quern", "block:game:quern-andesite", 1, new[] { Ingredient.Of(16, "game:stone-andesite"), Ingredient.Of(2, "game:stick") }, Tool: "chisel", Tier: Tier.Metal),
+        new("quern-basalt", "Basalt quern", "block:game:quern-basalt", 1, new[] { Ingredient.Of(16, "game:stone-basalt"), Ingredient.Of(2, "game:stick") }, Tool: "chisel", Tier: Tier.Metal),
+        new("quern-peridotite", "Peridotite quern", "block:game:quern-peridotite", 1, new[] { Ingredient.Of(16, "game:stone-peridotite"), Ingredient.Of(2, "game:stick") }, Tool: "chisel", Tier: Tier.Metal),
         // What is worked at the anvil, put together (decision 597)
         new("copper-saw", "Copper saw", "item:game:saw-copper", 1, new[] { Ingredient.Of(1, "game:sawblade-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
         new("copper-spear", "Copper spear", "item:game:spear-generic-copper", 1, new[] { Ingredient.Of(1, "game:spearhead-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
@@ -187,7 +194,21 @@ public static class Recipes
                 new[] { Ingredient.Of(2, "game:log-placed-" + w + "-ud"), Ingredient.Of(2, "game:stick") }, Tool: "axe"),
             new Recipe("gate-" + w, "Rough gate (" + w + ")", "block:game:roughhewnfencegate-" + w + "-n-closed-free", 2,
                 new[] { Ingredient.Of(4, "game:log-placed-" + w + "-ud"), Ingredient.Of(4, "game:stick") }, Tool: "axe"),
+        })).ToList());
+
+    /// <summary>Everything hafted in copper is hafted the same way in each bronze (decision 611).</summary>
+    private static List<Recipe> WithBronze(List<Recipe> all)
+    {
+        var bronze = all.Where(r => r.Id.StartsWith("copper-") && r.Tier == Tier.Metal).SelectMany(r => Metals.Bronzes.Select(m => r with
+        {
+            Id = m + r.Id.Substring("copper".Length),
+            Name = (m == "tinbronze" ? "Tin bronze" : m == "bismuthbronze" ? "Bismuth bronze" : "Black bronze") + r.Name.Substring("Copper".Length),
+            Output = r.Output.Replace("-copper", "-" + m),
+            Inputs = r.Inputs.Select(i => new Ingredient(i.Patterns.Select(p => p.Replace("-copper", "-" + m)).ToArray(), i.Quantity)).ToArray(),
         })).ToList();
+        all.AddRange(bronze);
+        return all;
+    }
 
     public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
