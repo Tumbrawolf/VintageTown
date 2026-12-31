@@ -66,12 +66,15 @@ public class AiTaskTownSmith : AiTaskTownBase
 
     private static int Held(IInventory bag, System.Func<ItemStack, bool> match) => bag.Where(s => !s.Empty && match(s.Itemstack!)).Sum(s => s.StackSize);
 
+    /// <summary>Whether the bag and storage between them hold enough. What is in other people's hands does not count.</summary>
+    private bool Can(TownData town, IInventory bag, System.Func<ItemStack, bool> match, int count) =>
+        Held(bag, match) + HunterWork.Stored(world, town, s => s != null && match(s)) >= count;
+
     /// <summary>Whether the bag holds enough; if not and storage has some, the walk to fetch it.</summary>
     private (bool have, bool going) Get(TownData town, IInventory bag, System.Func<ItemStack, bool> match, int count, string what)
     {
         if (Held(bag, match) >= count) return (true, false);
-        // Only fetch when there is enough to make up the whole amount, or it is carried back and fetched again for ever
-        if (Held(bag, match) + HunterWork.Stored(world, town, s => s != null && match(s)) < count) return (false, false);
+        if (!Can(town, bag, match, count)) return (false, false);
         if (!bag.Any(s => s.Empty) || TownStorage.FindNearest(world, town, entity.Pos.XYZ, s => match(s)) is not { } found) return (false, false);
         wanted = match;
         wantedCount = count;
@@ -115,7 +118,7 @@ public class AiTaskTownSmith : AiTaskTownBase
         // Heads become tools
         foreach (var kind in Smithing.Kinds)
         {
-            if (Recipes.Find("copper-" + kind) is not { } haft || !SmithWork.Has(world, town, p => p == kind + "head-copper")) continue;
+            if (Recipes.Find("copper-" + kind) is not { } haft || haft.Inputs.Any(i => !Can(town, bag, s => i.Matches(TownCrafting.CodeOf(s)), i.Quantity))) continue;
             if (TownCrafting.Ready(tp, haft)) { making = haft; return Go(Step.Make, Here(), "hafting a " + haft.Name.ToLowerInvariant()); }
             if (TownCrafting.NextFetch(world, town, tp, haft) is { } part)
             {
@@ -129,8 +132,8 @@ public class AiTaskTownSmith : AiTaskTownBase
         // The next tool: the forge, its mould, then a crucible of nuggets over charcoal
         string? next = SmithWork.NextTool(world, town);
         int nuggets = SmithWork.Count(world, town, Smithing.IsNugget);
-        if (next != null && nuggets < Smithing.Nuggets && SmithWork.Has(world, town, p => p.StartsWith("ore-") && Mining.IsCopper(p))
-            && SmithWork.Has(world, town, p => p.StartsWith("hammer-")))
+        if (next != null && nuggets < Smithing.Nuggets && Can(town, bag, SmithWork.IsChunk, 1)
+            && (TownCrafting.IsTool(tp.RightHandItemSlot?.Itemstack, "hammer") || Can(town, bag, s => TownCrafting.IsTool(s, "hammer"), 1)))
         {
             if (Held(bag, SmithWork.IsChunk) > 0)
             {
@@ -148,10 +151,11 @@ public class AiTaskTownSmith : AiTaskTownBase
         }
         // The smith stays by a melt: called away, the metal cools in the crucible before it is poured
         if (molten && fire!.IsBurning) return Doing("watching the forge", false);
-        bool crucible = SmithWork.Has(world, town, p => p.StartsWith("crucible-") && p.EndsWith("-fired"));
+        bool crucible = Can(town, bag, SmithWork.IsCrucible, 1);
         int charcoal = SmithWork.Count(world, town, p => p == "charcoal");
-        if (next != null && !molten && fire?.outputSlot.Empty != false && crucible && nuggets >= Smithing.Nuggets && charcoal >= Smithing.FuelLeast
-            && (SmithWork.MouldKind(world, town) == next || SmithWork.Has(world, town, p => p.StartsWith("toolmold-") && p.Contains("-fired-") && p.EndsWith("-" + next))))
+        if (next != null && !molten && fire?.outputSlot.Empty != false && crucible
+            && Can(town, bag, s => Smithing.IsNugget(SmithWork.Path(s)), Smithing.Nuggets) && Can(town, bag, s => SmithWork.Path(s) == "charcoal", Smithing.FuelLeast)
+            && (SmithWork.MouldKind(world, town) == next || Can(town, bag, s => SmithWork.IsMould(s, next), 1)))
         {
             if (fire == null)
             {
@@ -197,12 +201,17 @@ public class AiTaskTownSmith : AiTaskTownBase
             }
             if (!SmithWork.PitLit(town) && town.CharPit is { } site)
             {
-                var (haveGrass, goingGrass) = Get(town, bag, s => SmithWork.Path(s) == "drygrass", 1, "dry grass");
-                if (goingGrass) return true;
-                var (have, going) = Get(town, bag, s => SmithWork.Path(s) == "firewood", Smithing.PitFirewood, "firewood");
-                if (going) return true;
-                if (have && haveGrass) return Go(Step.LoadPit, site, "going to fill a charcoal pit");
-                else if (!have && Recipes.Find("firewood") is { } split && TownCrafting.Doable(world, town, tp, split) is { } doable)
+                System.Func<ItemStack, bool> grass = s => SmithWork.Path(s) == "drygrass", firewood = s => SmithWork.Path(s) == "firewood";
+                bool enoughWood = Can(town, bag, firewood, Smithing.PitFirewood);
+                if (enoughWood && Can(town, bag, grass, 1))
+                {
+                    var (haveGrass, goingGrass) = Get(town, bag, grass, 1, "dry grass");
+                    if (goingGrass) return true;
+                    var (have, going) = Get(town, bag, firewood, Smithing.PitFirewood, "firewood");
+                    if (going) return true;
+                    if (have && haveGrass) return Go(Step.LoadPit, site, "going to fill a charcoal pit");
+                }
+                else if (!enoughWood && Recipes.Find("firewood") is { } split && TownCrafting.Doable(world, town, tp, split) is { } doable)
                 {
                     if (TownCrafting.Ready(tp, doable)) { making = doable; return Go(Step.Make, Here(), "splitting firewood"); }
                     if (bag.Any(s => s.Empty) && TownCrafting.NextFetch(world, town, tp, doable) is { } wood)
