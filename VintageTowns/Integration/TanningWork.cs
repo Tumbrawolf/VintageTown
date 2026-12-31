@@ -24,8 +24,8 @@ public static class TanningWork
     /// <summary>Forgets barrels that have been broken or taken.</summary>
     public static void Sync(IWorldAccessor world, TownData town)
     {
-        foreach (var (use, at) in town.Barrels.ToList())
-            if (world.BlockAccessor.GetChunkAtBlockPos(At(at)) != null && Entity(world, at) == null) town.Barrels.Remove(use);
+        foreach (var (use, spot) in town.Barrels.ToList())
+            if (world.BlockAccessor.GetChunkAtBlockPos(At(spot.At)) != null && Entity(world, spot.At) == null) town.Barrels.Remove(use);
     }
 
     private static string Liquid(ItemStack? s) => Path(s) switch
@@ -39,8 +39,8 @@ public static class TanningWork
     public static Dictionary<int, Tanning.Barrel> Read(IWorldAccessor world, TownData town)
     {
         var read = new Dictionary<int, Tanning.Barrel>();
-        foreach (var (use, at) in town.Barrels)
-            if (Entity(world, at) is { } barrel)
+        foreach (var (use, spot) in town.Barrels)
+            if (Entity(world, spot.At) is { } barrel)
             {
                 var liquid = barrel.Inventory[1].Itemstack;
                 read[use] = new Tanning.Barrel(Liquid(liquid), liquid == null ? 0 : liquid.StackSize / PerLitre(liquid), Path(barrel.Inventory[0].Itemstack), barrel.Sealed);
@@ -77,7 +77,7 @@ public static class TanningWork
         if (Entity(world, spot) == null) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }
         slot.TakeOut(1);
         slot.MarkDirty();
-        town.Barrels[use] = spot;
+        town.Barrels[use] = new BarrelSpot { At = spot };
         return true;
     }
 
@@ -110,7 +110,7 @@ public static class TanningWork
     /// <summary>Does at its barrel what the job says, from what is in the bag. Water has been fetched by then.</summary>
     public static string Do(IWorldAccessor world, TownData town, Tanning.Job job, IInventory bag, Vec3d feet)
     {
-        if (!town.Barrels.TryGetValue(job.Barrel, out var at) || Entity(world, at) is not { Sealed: false } barrel) return "found the barrel gone or sealed";
+        if (!town.Barrels.TryGetValue(job.Barrel, out var stands) || Entity(world, stands.At) is not { Sealed: false } barrel) return "found the barrel gone or sealed";
         ItemSlot solid = barrel.Inventory[0], liquid = barrel.Inventory[1];
         if (job.Kind == Tanning.Kind.Empty) { liquid.Itemstack = null; liquid.MarkDirty(); return "emptied a barrel"; }
         if (job.Kind == Tanning.Kind.TakeOut)
@@ -145,7 +145,7 @@ public static class TanningWork
         if (barrel.CurrentRecipe is not { SealHours: > 0 } recipe)
         {
             if (solid.Itemstack is { } back) { solid.Itemstack = null; solid.MarkDirty(); TownStorage.GiveOrDrop(world, bag, back, feet); }
-            world.Logger.Warning("[VintageTowns] The barrel at {0} would make nothing of {1} {2}", at, job.SolidCount, put);
+            world.Logger.Warning("[VintageTowns] The barrel at {0} would make nothing of {1} {2}", stands.At, job.SolidCount, put);
             return "found the barrel would make nothing of it";
         }
         barrel.SealBarrel();

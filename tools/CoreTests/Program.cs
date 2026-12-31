@@ -1423,6 +1423,13 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("and not without a quern", Tanning.Next(all, stones, false) == null);
     Check("nothing is made for a town with no hides", Tanning.Next(all, Stock(("lime", 9), ("log-placed-oak-ud", 9), ("woodbucket", 1)), true) == null);
 }
+{
+    // The game's saving cannot write a bare place as a lookup's value: it would stop every town from being saved
+    var bare = typeof(TownData).Assembly.GetTypes().Where(y => y.GetCustomAttribute<ProtoContractAttribute>() != null)
+        .SelectMany(y => y.GetProperties().Where(p => p.GetCustomAttribute<ProtoMemberAttribute>() != null && p.PropertyType.IsGenericType && p.PropertyType.GetGenericTypeDefinition() == typeof(Dictionary<,>)
+            && p.PropertyType.GetGenericArguments()[1] is { IsValueType: true, IsPrimitive: false, IsEnum: false }).Select(p => y.Name + "." + p.Name)).ToList();
+    Check("no saved lookup holds bare places: " + string.Join(", ", bare), bare.Count == 0);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

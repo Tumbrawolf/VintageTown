@@ -209,7 +209,7 @@ public class TownData
 
     /// <summary>The tanning barrels set up, by what each is for (decision 603).</summary>
     [ProtoMember(66)]
-    public Dictionary<int, BlockCoord> Barrels { get; set; } = new();
+    public Dictionary<int, BarrelSpot> Barrels { get; set; } = new();
 
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
@@ -307,6 +307,13 @@ public class QuarryData
 
     public int MaxX => MinX + Size - 1;
     public int MaxZ => MinZ + Size - 1;
+}
+
+/// <summary>Where one tanning barrel stands. A class of its own, as the saving cannot take a bare place as a list's value.</summary>
+[ProtoContract]
+public class BarrelSpot
+{
+    [ProtoMember(1)] public BlockCoord At { get; set; }
 }
 
 [ProtoContract]

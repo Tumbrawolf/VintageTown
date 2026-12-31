@@ -126,7 +126,7 @@ public class AiTaskTownTailor : AiTaskTownBase
                 if (WaterWork.Source(world, town) is not { } water) return null;
                 return Go(Step.Water, new BlockCoord(water.X, water.Y, water.Z), "going to fill up with water for the tanning");
             }
-            return Go(Step.Barrel, town.Barrels[next.Barrel], "going to see to a tanning barrel");
+            return Go(Step.Barrel, town.Barrels[next.Barrel].At, "going to see to a tanning barrel");
         }
         foreach (var size in Tanning.Sizes)
             if (Work(town, tp, Recipes.Find("scrape-" + size)!) is { } scraping) return scraping;
