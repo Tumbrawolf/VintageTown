@@ -42,11 +42,13 @@ public class AiTaskTownTorches : AiTaskTownBase
             target = found.storage;
             return Why($"fetching torches from {target}", true);
         }
-        spot = dark.FirstOrDefault(p => Mod!.Reservations.TryReserve($"torch:{p.X},{p.Z}", npc.Id, now, 60_000));
+        spot = dark.FirstOrDefault(p => !(noWay.TryGetValue(p, out long until) && now < until) && Mod!.Reservations.TryReserve($"torch:{p.X},{p.Z}", npc.Id, now, 60_000));
         if (spot == null) return false;
         target = new BlockCoord(spot.X, spot.Y, spot.Z);
         return Why($"going to put a torch at {target}", true);
     }
+
+    private static readonly System.Collections.Generic.Dictionary<Vintagestory.API.MathTools.BlockPos, long> noWay = new();
 
     public override void StartExecute()
     {
@@ -59,6 +61,7 @@ public class AiTaskTownTorches : AiTaskTownBase
         if (Membership() is not { } m || Person?.Carry is not { } bag) return false;
         if (failed)
         {
+            if (!fetching && spot != null) noWay[spot] = world.ElapsedMilliseconds + 600_000;
             retryAfterMs = world.ElapsedMilliseconds + 60_000;
             return false;
         }

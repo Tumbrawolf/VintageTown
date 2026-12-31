@@ -192,7 +192,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (thatching)
             wanted1st = t => t.Kind == GatherKind.Tule || t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         // The smith builds each charcoal pit with a little dry grass: with none in store, grass is cut first (decision 578)
-        if (wanted1st == null && town.Npcs.Any(n => n.Job == Jobs.Smith) && HunterWork.Stored(world, town, s => SmithWork.Path(s) == "drygrass") < 4)
+        if (wanted1st == null && town.CharPit != null && town.CharLitDay == 0 && town.Npcs.Any(n => n.Job == Jobs.Smith) && HunterWork.Stored(world, town, s => SmithWork.Path(s) == "drygrass") < 4)
             wanted1st = t => t.Kind == GatherKind.Grass && GrassAllowed(town, tp, from);
         goal = full ? null : food ?? mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out reason, foodFirst, () => GrassAllowed(town, tp, from), mod.FoodStock, reeds, wanted1st);
 

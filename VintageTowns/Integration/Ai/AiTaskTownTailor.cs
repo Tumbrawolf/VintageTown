@@ -93,7 +93,7 @@ public class AiTaskTownTailor : AiTaskTownBase
         if (WindingDown) return Deliver(town, bag) ?? Doing("done working for the day", false);
 
         var cold = Tailoring.Coatless(town).Select(n => (npc: n, e: ((IServerWorldAccessor)world).LoadedEntities.GetValueOrDefault(n.EntityId) as EntityTownsperson))
-            .Where(x => x.e is { Alive: true }).OrderBy(x => x.e!.Pos.SquareDistanceTo(entity.Pos.XYZ)).FirstOrDefault();
+            .Where(x => x.e is { Alive: true } && x.e.Pos.SquareDistanceTo(town.Center.X, x.e.Pos.Y, town.Center.Z) <= 40 * 40).OrderBy(x => x.e!.Pos.SquareDistanceTo(entity.Pos.XYZ)).FirstOrDefault();
         if (cold.e != null)
         {
             foreach (var kind in Tailoring.Coats)
