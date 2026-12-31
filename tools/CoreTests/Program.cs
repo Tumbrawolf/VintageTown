@@ -1218,7 +1218,7 @@ var pot2 = VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["ga
 Check("cooking: one kind of grain fills both lots", VintageTowns.Core.Cooking.ServingsOf(pot2) == 4 && pot2.Inputs.Length == 3 && pot2.Inputs[2].Quantity == 8);
 Check("cooking: no more than a serving a head is kept", VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 7, 8) == null && VintageTowns.Core.Cooking.ServingsOf(VintageTowns.Core.Cooking.Porridge(rye, none9, none9, 2.5, 8)!) == 5);
 Check("cooking: two grains are not cooked for one serving", VintageTowns.Core.Cooking.Porridge(new Dictionary<string, int> { ["game:grain-rye"] = 3 }, none9, none9, 0, 8) == null);
-Check("pottery: a cooking pot is fired before jugs", VintageTowns.Core.Pottery.Wanted(0, 0, 0).First() == "pot-blue" && VintageTowns.Core.Pottery.NextLoad(0, 4, 0, 0, true, 0, 3, true)!.Inputs[0].Patterns[0] == "game:claypot-*-raw");
+Check("pottery: a cooking pot is fired before jugs", VintageTowns.Core.Pottery.Wanted(0, 0, 0).First() == "pot-blue" && VintageTowns.Core.Pottery.NextLoad(0, 4, 0, 0, true, 0, VintageTowns.Core.Cooking.PotsWanted, true)!.Inputs[0].Patterns[0] == "game:claypot-*-raw");
 
 Check("bread: dough is baked before anything more is ground", VintageTowns.Core.Cooking.Bread(40, 8, 3, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Bake, 3) && VintageTowns.Core.Cooking.Bread(40, 8, 0, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Knead, 4));
 Check("bread: grain is ground for what is short, up to four loaves", VintageTowns.Core.Cooking.Bread(40, 0, 0, 6, 9) == (VintageTowns.Core.Cooking.BreadStep.Grind, 3) && VintageTowns.Core.Cooking.Bread(40, 0, 0, 0, 9) == (VintageTowns.Core.Cooking.BreadStep.Grind, 4));

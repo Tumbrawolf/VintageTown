@@ -33,7 +33,7 @@ public static class Cooking
     /// <summary>With less than this left before it spoils, nothing is held back: it is eaten.</summary>
     public const double EatAnywayHours = 24;
 
-    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 3, StarterPots = 2;
+    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 4, StarterPots = 2;
 
     /// <summary>
     /// The pot of porridge worth cooking now, as what has to be fetched for it, or null. Porridge takes two lots of grain, and a
