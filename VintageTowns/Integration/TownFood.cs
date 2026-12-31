@@ -19,7 +19,7 @@ public static class TownFood
     public static double Satiety(IWorldAccessor world, ItemStack? stack, Entity? eater)
     {
         // A cooked pot counts for all the servings in it (decision 556)
-        if (KitchenWork.IsMeal(stack)) return Serving(world, stack!) * KitchenWork.Servings(world, stack);
+        if (KitchenWork.HasMeal(world, stack)) return Serving(world, stack!) * KitchenWork.Servings(world, stack);
         if (stack == null || stack.Collectible is BlockContainer) return 0;
         var food = stack.Collectible.GetNutritionProperties(world, stack, eater);
         return food == null || food.Health < 0 ? 0 : Math.Max(0, food.Satiety);
@@ -35,7 +35,7 @@ public static class TownFood
 
     /// <summary>What one mouthful of this is worth: an item, or a serving from a pot.</summary>
     private static double Portion(IWorldAccessor world, ItemStack? stack, Entity? eater) =>
-        KitchenWork.IsMeal(stack) ? (KitchenWork.Servings(world, stack) > 0 ? Serving(world, stack!) : 0) : Satiety(world, stack, eater);
+        KitchenWork.HasMeal(world, stack) ? (KitchenWork.Servings(world, stack) > 0 ? Serving(world, stack!) : 0) : Satiety(world, stack, eater);
 
     /// <summary>Takes one mouthful out of a slot; an eaten-up pot is left empty. Returns what it was worth.</summary>
     private static double Consume(IWorldAccessor world, ItemSlot slot, Entity? eater)
@@ -43,7 +43,7 @@ public static class TownFood
         var stack = slot.Itemstack;
         double worth = Portion(world, stack, eater);
         if (worth <= 0) return 0;
-        if (!KitchenWork.IsMeal(stack)) { slot.TakeOut(1); slot.MarkDirty(); return worth; }
+        if (!KitchenWork.HasMeal(world, stack)) { slot.TakeOut(1); slot.MarkDirty(); return worth; }
         float servings = KitchenWork.Servings(world, stack), left = servings - 1;
         if (left < 0.25f) slot.Itemstack = KitchenWork.EmptyPot(world, stack!);
         else ((BlockCookedContainerBase)stack!.Collectible).SetQuantityServings(world, stack, left);
@@ -64,7 +64,8 @@ public static class TownFood
         if (slot.Itemstack is not { } stack) return (3, double.MaxValue);
         var rots = stack.Collectible.UpdateAndGetTransitionStates(world, slot)?.FirstOrDefault(s => s.Props.Type == EnumTransitionType.Perish);
         double left = rots == null ? double.MaxValue : rots.FreshHoursLeft + (1 - rots.TransitionLevel) * rots.TransitionHours;
-        int group = KitchenWork.IsMeal(stack) ? 0 : Cooking.KeptForCooking(stack.Collectible.Code.Path) && left >= Cooking.EatAnywayHours ? 2 : 1;
+        // What is put up in crocks keeps, so it is eaten after what would spoil
+        int group = KitchenWork.IsMeal(stack) ? 0 : KitchenWork.IsCrockMeal(world, stack) ? (left < Cooking.EatAnywayHours ? 1 : 2) : Cooking.KeptForCooking(stack.Collectible.Code.Path) && left >= Cooking.EatAnywayHours ? 2 : 1;
         return (group, left);
     }
 

@@ -53,8 +53,10 @@ public partial class AiTaskTownHunter
         int pieces = Hunting.EmptyGroundMeat(npc, (int)world.Calendar.TotalDays, world.Rand.NextDouble(), world.Rand.NextDouble());
         if (pieces == 0) return;
         Tally.Gained(world, "forage-meat", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(meat, pieces), entity.Pos.XYZ));
+        if (world.GetItem(new AssetLocation("game:fat")) is { } fat)
+            Tally.Gained(world, "forage-meat", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(fat, Hunting.FatWith(pieces)), entity.Pos.XYZ));
         tp.SaveCarry();
-        entity.Api.Logger.Notification("[VintageTowns] {0} came by {1} raw meat", entity.GetName(), pieces);
+        entity.Api.Logger.Notification("[VintageTowns] {0} came by {1} raw meat and the fat with it", entity.GetName(), pieces);
     }
 
     /// <summary>One leg of a walk too long to make at once. The land at the far end is asked for as they go.</summary>

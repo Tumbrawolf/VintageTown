@@ -92,6 +92,14 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
     {
         packing = true;
         var pos = entity.Pos;
+        // A prospector takes a pick, if the town has one, to read the deep ores with (decision 595)
+        if (packTries < 3 && JobToday(npc) == Jobs.Prospector && !HasPick && Person!.Carry!.Any(s => s.Empty)
+            && TownStorage.FindNearest(world, town, pos.XYZ, IsPick) is { } tool)
+        {
+            target = tool.storage;
+            errand = Errand.Pack;
+            return true;
+        }
         bool spare = town.FoodDaysNow >= FoodDaysToPack && world.Calendar.GetSeason(entity.Pos.AsBlockPos) != EnumSeason.Winter;
         if (spare && packTries < 3 && Packed() < Exploration.TripDays * PerDay && Person!.Carry!.Any(s => s.Empty)
             && TownStorage.FindNearest(world, town, pos.XYZ, s => TownFood.Satiety(world, s, entity) > 0) is { } food)
@@ -374,8 +382,10 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
     {
         packTries++;
         if (Person?.Carry is not { } bag || TownStorage.Inventory(world, target) is not { } inv) return;
+        if (Membership() is { } me && JobToday(me.npc) == Jobs.Prospector && !HasPick) TownStorage.Take(world, target, bag, IsPick, 1);
         foreach (var slot in inv)
         {
+            if (KitchenWork.IsCrockMeal(world, slot.Itemstack)) continue;   // crocks stay at home
             double each = TownFood.Satiety(world, slot.Itemstack, entity), lacking = Exploration.TripDays * PerDay - Packed();
             if (each <= 0 || lacking <= 0) continue;
             string code = slot.Itemstack!.Collectible.Code.ToString();
@@ -383,6 +393,10 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
         }
         Person.SaveCarry();
     }
+
+    private static bool IsPick(ItemStack s) => s.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("prospectingpick-");
+
+    private bool HasPick => Person?.Carry?.Any(s => s.Itemstack != null && IsPick(s.Itemstack)) == true;
 
     /// <summary>What is left in the pack goes back into storage.</summary>
     private bool Unload(TownData town)
@@ -446,6 +460,7 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
     /// <summary>Notes what a reading of the ground here shows, with the rock it was taken on.</summary>
     private void TakeReading(BlockPos at)
     {
+        if (!HasPick) return;
         var read = ProspectWork.Read(world, at);
         if (read.Count == 0) return;
         string rock = ProspectWork.Rock(world.BlockAccessor, at.X, at.Z);
@@ -462,7 +477,8 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
         if (met.Count > 0) TownRegistry.Record(town, world.Calendar.TotalDays, $"{entity.GetName()} marked danger: {string.Join(", ", met.Select(f => f.Kind.Substring(Met.Length)).Distinct())}.");
         seen.RemoveAll(f => f.Kind.StartsWith(Met));
         int fresh = seen.Count(f => Exploration.Learn(town.Finds, f));
-        if (aim != null && trail.Any(t => Math.Abs(t.X - aim.Pos.X) <= Look && Math.Abs(t.Z - aim.Pos.Z) <= Look))
+        // Without a pick a trace can be confirmed by what lies about, but not written off
+        if (aim != null && (HasPick || Exploration.Confirms(aim, seen) || JobToday(npc) != Jobs.Prospector) && trail.Any(t => Math.Abs(t.X - aim.Pos.X) <= Look && Math.Abs(t.Z - aim.Pos.Z) <= Look))
         {
             aim.Checked = true;
             TownRegistry.Record(town, world.Calendar.TotalDays, Exploration.Confirms(aim, seen)

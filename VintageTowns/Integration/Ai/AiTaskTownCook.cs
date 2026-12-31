@@ -30,6 +30,7 @@ public class AiTaskTownCook : AiTaskTownBase
     private List<string> workAnims = new();
     private long lookAfterMs;
     private int relights, ovenRelights, loaves;
+    private bool forCrocks;
     private string? kind;
 
     public AiTaskTownCook(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -60,6 +61,15 @@ public class AiTaskTownCook : AiTaskTownBase
         if (entity is not EntityTownsperson { Carry: { } bag } tp || Mod == null) return Why("not ready");
         if (Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour)) return Why("asleep hours");
         pace = PaceOf(npc);
+
+        // Porridge cooked to be put up goes into crocks, sealed with fat (decision 595)
+        if (forCrocks && bag.FirstOrDefault(s => KitchenWork.IsMeal(s.Itemstack)) is { } cooked)
+        {
+            forCrocks = false;
+            int crocks = KitchenWork.PutUp(world, town, cooked, entity.Pos.XYZ);
+            tp.SaveCarry();
+            if (crocks > 0) entity.Api.Logger.Notification("[VintageTowns] {0} put porridge up in {1} crock(s)", entity.GetName(), crocks);
+        }
 
         if (bag.Any(s => KitchenWork.IsMeal(s.Itemstack)))
         {
@@ -102,15 +112,27 @@ public class AiTaskTownCook : AiTaskTownBase
         var vegetables = new Dictionary<string, int>();
         var fruit = new Dictionary<string, int>();
         double meals = 0;
+        int fat = 0, rendered = 0, emptyCrocks = 0;
         foreach (var stack in Held(town, bag))
         {
+            if (stack.Collectible.Code.Path == "fat") fat += stack.StackSize;
+            else if (stack.Collectible.Code.Path == "fat-rendered") rendered += stack.StackSize;
+            else if (KitchenWork.IsEmptyCrock(world, stack)) emptyCrocks += stack.StackSize;
             string path = stack.Collectible.Code.Path, code = stack.Collectible.Code.ToString();
             if (KitchenWork.IsMeal(stack)) meals += KitchenWork.Servings(world, stack);
             else if (path.StartsWith("grain-")) Add(grain, code, stack.StackSize);
             else if ((path.StartsWith("vegetable-") || path.StartsWith("mushroom-")) && TownFood.Satiety(world, stack, null) > 0) Add(vegetables, code, stack.StackSize);
             else if (path.StartsWith("fruit-") && TownFood.Satiety(world, stack, null) > 0) Add(fruit, code, stack.StackSize);
         }
-        if (Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths) is not { } porridge)
+        // Porridge for today first; then fat to render; then porridge to put up while there is grain to spare
+        var porridge = Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths) ?? Cooking.Render(fat, rendered);
+        bool putUp = false;
+        if (porridge == null && emptyCrocks > 0 && rendered > 0 && grain.Values.Sum() >= Cooking.GrainToPreserve)
+        {
+            porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings);
+            putUp = porridge != null;
+        }
+        if (porridge == null)
         {
             lookAfterMs = world.ElapsedMilliseconds + 60_000;
             return Idle(npc, meals >= town.Mouths - 1 ? "there is cooked food enough" : "not enough grain to cook");
@@ -137,6 +159,7 @@ public class AiTaskTownCook : AiTaskTownBase
             return Idle(npc, "nowhere to set down a cooking fire");
         }
         making = porridge;
+        forCrocks = putUp;
         tp.HoldForKitchen(porridge);
         if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, Step.Load, "going to put porridge on");
         if (Fetch(town, tp, bag, porridge) is { } fetch) return fetch;
@@ -345,6 +368,7 @@ public class AiTaskTownCook : AiTaskTownBase
                 break;
             case Step.Collect when town.Firepit is { } fire:
                 int taken = KitchenWork.Unload(world, fire, bag, entity.Pos.XYZ);
+                KitchenWork.PourOffFat(world, bag, entity.Pos.XYZ);
                 if (taken == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 else log.Notification("[VintageTowns] {0} took {1} thing(s) off the fire", entity.GetName(), taken);
                 break;

@@ -41,6 +41,7 @@ public static class Morale
     public static double Life(NpcData p, double day) =>
         Moods.Food(p.DaysShort, 1)                       // variety comes with cooking (MORALE.md step 2)
         + (p.HasBed ? WithBed : WithoutBed)
+        + (p.HasBowl ? 1 : 0)                            // their own bowl to eat from
         + p.Memories.Sum(m => Faded(m, day));
 
     /// <summary>

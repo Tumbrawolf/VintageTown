@@ -20,6 +20,61 @@ public static class TorchWork
 
     public static bool IsTorch(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("torch-basic-extinct");
 
+    public static bool IsLamp(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("oillamp-") && c.Path.EndsWith("-up");
+
+    private static bool IsLampBlock(Block b) => b.Code is { Domain: "game" } c && c.Path.StartsWith("oillamp-") && !c.Path.StartsWith("oillamp-genie");
+
+    /// <summary>A free corner in each home that has no lamp yet (decision 595).</summary>
+    public static List<BlockPos> LampSpots(IWorldAccessor world, TownData town)
+    {
+        var spots = new List<BlockPos>();
+        var ba = world.BlockAccessor;
+        foreach (var site in town.Built.Where(b => b.Level != 0 && Design.Of(b.Building).Beds > 0))
+        {
+            var area = new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth);
+            var corners = Corners(area, site.Level).Where(p => ba.GetChunkAtBlockPos(p) != null).ToList();
+            if (corners.Any(p => IsLampBlock(ba.GetBlock(p)))) continue;
+            if (corners.FirstOrDefault(p => CanStand(ba, p) && !IsAnyTorch(ba.GetBlock(p))) is { } free) spots.Add(free);
+        }
+        return spots;
+    }
+
+    private static IEnumerable<BlockPos> Corners(Rect area, int level) =>
+        new[] { (area.X + 1, area.Z + 1), (area.MaxX - 1, area.MaxZ - 1), (area.MaxX - 1, area.Z + 1), (area.X + 1, area.MaxZ - 1) }
+            .Select(a => new BlockPos(a.Item1, level + 1, a.Item2));
+
+    /// <summary>Stands a lamp from the bag there.</summary>
+    public static bool PlaceLamp(IWorldAccessor world, BlockPos p, IInventory bag)
+    {
+        var slot = bag.FirstOrDefault(s => IsLamp(s.Itemstack));
+        if (slot?.Itemstack?.Block is not { } block || !CanStand(world.BlockAccessor, p) || IsAnyTorch(world.BlockAccessor.GetBlock(p))) return false;
+        world.BlockAccessor.SetBlock(block.BlockId, p);
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        return true;
+    }
+
+    /// <summary>Has lamps filled for the homes that lack one, from the fired lamps and rendered fat in store.</summary>
+    private static void EnsureLampOrder(IWorldAccessor world, TownData town, Crafting.CraftOrders orders)
+    {
+        if (orders.For(town).Any(o => o.RecipeId.StartsWith("lit-lamp-"))) return;
+        int wanted = LampSpots(world, town).Count, lit = 0, fat = 0;
+        var fired = new Dictionary<string, int>();
+        foreach (var storage in town.Holdings)
+            if (TownStorage.Inventory(world, storage) is { } inv)
+                foreach (var s in inv)
+                {
+                    if (IsLamp(s.Itemstack)) lit += s.StackSize;
+                    else if (s.Itemstack?.Collectible?.Code is not { Domain: "game" } code) continue;
+                    else if (code.Path == "fat-rendered") fat += s.StackSize;
+                    else if (code.Path.StartsWith("oillamp-genie-") && code.Path.EndsWith("-fired"))
+                        fired[code.Path.Split('-')[2]] = fired.GetValueOrDefault(code.Path.Split('-')[2]) + s.StackSize;
+                }
+        if (wanted <= lit || fat == 0 || fired.Count == 0) return;
+        var most = fired.OrderByDescending(f => f.Value).First();
+        orders.Add(town, "lit-lamp-" + most.Key, System.Math.Min(System.Math.Min(wanted - lit, fat), most.Value));
+    }
+
     /// <summary>The places with no burning torch.</summary>
     public static List<BlockPos> Dark(IWorldAccessor world, TownData town)
     {
@@ -54,9 +109,8 @@ public static class TorchWork
                 foreach (var door in WallPlan.DoorsOf(area, (Facing)site.Faces)[..Design.Of(site.Building).Doors])
                     Outdoors(TorchPlan.ByDoor(area, door));
                 // One inside, in whichever corner is free
-                var corners = new[] { (area.X + 1, area.Z + 1), (area.MaxX - 1, area.MaxZ - 1), (area.MaxX - 1, area.Z + 1), (area.X + 1, area.MaxZ - 1) }
-                    .Select(a => new BlockPos(a.Item1, site.Level + 1, a.Item2)).Where(p => ba.GetChunkAtBlockPos(p) != null).ToList();
-                if (corners.Any(p => Burning(world, p))) continue;
+                var corners = Corners(area, site.Level).Where(p => ba.GetChunkAtBlockPos(p) != null).ToList();
+                if (corners.Any(p => Burning(world, p) || IsLampBlock(ba.GetBlock(p)))) continue;
                 if (corners.FirstOrDefault(p => CanStand(ba, p)) is { } free) dark.Add(free);
             }
             // And one at the bottom of each pit store, or it is dark under its cover
@@ -102,6 +156,7 @@ public static class TorchWork
     /// <summary>Has torches made when there are more dark spots than torches in store and the town holds the grass and sticks.</summary>
     public static void EnsureOrder(IWorldAccessor world, TownData town, Crafting.CraftOrders orders)
     {
+        EnsureLampOrder(world, town, orders);
         int dark = Dark(world, town).Count;
         if (dark == 0 || orders.For(town).Any(o => o.RecipeId == "torch")) return;
         int torches = 0, grass = 0, sticks = 0;

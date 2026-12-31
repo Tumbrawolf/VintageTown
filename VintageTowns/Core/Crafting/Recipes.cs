@@ -140,7 +140,10 @@ public static class Recipes
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),
 
         // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
-    }.Concat(new[] { "blue", "red", "fire" }.SelectMany(c => new[]
+    }.Concat(new[] { "blue", "fire", "earthyorange" }.Select(c =>
+        // A clay lamp filled with rendered fat (decision 595); red clay fires to earthyorange
+        new Recipe("lit-lamp-" + c, "Clay lamp", "block:game:oillamp-" + c + "-up", 1, new[] { Ingredient.Of(1, "game:oillamp-genie-" + c + "-fired"), Ingredient.Of(1, "game:fat-rendered") })))
+        .Concat(new[] { "blue", "red", "fire" }.SelectMany(c => new[]
         {
             // The household wares and the new moulds (decision 595)
             new Recipe("bowl-" + c, "Raw clay bowl", "block:game:bowl-" + c + "-raw", 1, new[] { Ingredient.Of(2, "game:clay-" + c) }),

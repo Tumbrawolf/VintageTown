@@ -156,8 +156,9 @@ public class AiTaskTownFarmer : AiTaskTownBase
             if (can == null) return Fetch(town, from, Step.FetchCan, IsCan, "a watering can");
             if (CanWater(can) < waterSeconds)
             {
-                var water = FindWater(job.Pos);
-                if (water == null) return Doing(NoWork("needs water within 24 blocks of the field to fill the watering can", Jobs.Farmer), false);
+                // Fields away from water are what the can is for: it is filled by the town when there is none near (decision 595)
+                var water = FindWater(job.Pos) ?? WaterWork.Source(world, town);
+                if (water == null) return Doing(NoWork("needs water near the field or the town to fill the watering can", Jobs.Farmer), false);
                 step = Step.Refill;
                 target = new BlockCoord(water.X, water.Y, water.Z);
                 return Doing($"filling the watering can at {target}", true);

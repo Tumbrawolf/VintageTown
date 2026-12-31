@@ -24,8 +24,78 @@ public static class KitchenWork
     public static bool IsRawPot(ItemStack? s) => Pot(s, "-raw");
     public static bool IsMeal(ItemStack? s) => Pot(s, "-cooked") && s!.Collectible is BlockCookedContainerBase;
 
+    private static bool Crock(ItemStack? s) => s?.Collectible is BlockCrock c && c.Code.Domain == "game" && c.Code.Path.EndsWith("-fired");
+
+    /// <summary>A crock with a meal put up in it (decision 595).</summary>
+    public static bool IsCrockMeal(IWorldAccessor world, ItemStack? s) => Crock(s) && ((BlockCrock)s!.Collectible).GetQuantityServings(world, s) > 0;
+
+    public static bool IsEmptyCrock(IWorldAccessor world, ItemStack? s) => Crock(s) && ((BlockCrock)s!.Collectible).GetNonEmptyContents(world, s).Length == 0;
+
+    /// <summary>A meal in a pot or a crock.</summary>
+    public static bool HasMeal(IWorldAccessor world, ItemStack? s) => IsMeal(s) || IsCrockMeal(world, s);
+
     public static float Servings(IWorldAccessor world, ItemStack? s) =>
-        IsMeal(s) ? ((BlockCookedContainerBase)s!.Collectible).GetQuantityServings(world, s) : 0;
+        HasMeal(world, s) ? ((BlockCookedContainerBase)s!.Collectible).GetQuantityServings(world, s) : 0;
+
+    private static ItemSlot? Stored(IWorldAccessor world, TownData town, System.Func<ItemStack, bool> which) =>
+        town.Storage.Select(at => TownStorage.Inventory(world, at)).Where(i => i != null).SelectMany(i => i!)
+            .FirstOrDefault(s => s.Itemstack != null && which(s.Itemstack));
+
+    /// <summary>Fills the town's empty crocks from a pot of porridge and seals each with rendered fat. How many were filled.</summary>
+    public static int PutUp(IWorldAccessor world, TownData town, ItemSlot potSlot, Vec3d feet)
+    {
+        int filled = 0;
+        while (IsMeal(potSlot.Itemstack) && Servings(world, potSlot.Itemstack) >= 1)
+        {
+            var stored = Stored(world, town, s => IsEmptyCrock(world, s));
+            var fat = Stored(world, town, s => s.Collectible.Code.Path == "fat-rendered");
+            if (stored == null || fat == null) break;
+            var pot = (BlockCookedContainerBase)potSlot.Itemstack!.Collectible;
+            float servings = Servings(world, potSlot.Itemstack), part = System.Math.Min(Core.Cooking.CrockServings, servings);
+            var contents = pot.GetNonEmptyContents(world, potSlot.Itemstack).Select(c => c.Clone()).ToArray();
+            string recipe = pot.GetRecipeCode(world, potSlot.Itemstack) ?? "porridge";
+            var crock = stored.TakeOut(1);
+            ((BlockCookedContainerBase)crock.Collectible).SetContents(recipe, crock, contents, part);
+            crock.Attributes.SetBool("sealed", true);
+            fat.TakeOut(1);
+            fat.MarkDirty();
+            // Back where it came from, or into the first free place when others are still stacked there
+            var into = stored.Empty ? stored : town.Storage.Select(at => TownStorage.Inventory(world, at)).Where(i => i != null)
+                .SelectMany(i => i!).FirstOrDefault(s => s.Empty);
+            if (into == null) world.SpawnItemEntity(crock, feet);
+            else
+            {
+                into.Itemstack = crock;
+                into.MarkDirty();
+            }
+            stored.MarkDirty();
+            if (servings - part < 0.25f) potSlot.Itemstack = EmptyPot(world, potSlot.Itemstack);
+            else pot.SetQuantityServings(world, potSlot.Itemstack, servings - part);
+            potSlot.MarkDirty();
+            filled++;
+        }
+        return filled;
+    }
+
+    /// <summary>Rendered fat left in a pot goes into the bag as fat, and the pot is free again.</summary>
+    public static int PourOffFat(IWorldAccessor world, IInventory bag, Vec3d feet)
+    {
+        int got = 0;
+        foreach (var slot in bag)
+        {
+            if (slot.Itemstack?.Collectible is not BlockCookedContainerBase pot || !slot.Itemstack.Collectible.Code.Path.StartsWith("claypot-")) continue;
+            var inside = pot.GetNonEmptyContents(world, slot.Itemstack);
+            if (inside.Length == 0 || inside.Any(c => c.Collectible.Code.Path != "fat-rendered")) continue;
+            int n = inside.Sum(c => c.StackSize) * System.Math.Max(1, (int)System.Math.Round(pot.GetQuantityServings(world, slot.Itemstack)));
+            var fat = inside[0].Clone();
+            fat.StackSize = n;
+            slot.Itemstack = EmptyPot(world, slot.Itemstack);
+            slot.MarkDirty();
+            TownStorage.GiveOrDrop(world, bag, fat, feet);
+            got += n;
+        }
+        return got;
+    }
 
     /// <summary>The pot a meal is left in once it is eaten up.</summary>
     public static ItemStack? EmptyPot(IWorldAccessor world, ItemStack meal)
@@ -42,7 +112,8 @@ public static class KitchenWork
         if (at is not { } c) return State.None;
         if (world.BlockAccessor.GetChunkAtBlockPos(At(c)) == null) return State.Unloaded;
         if (Fire(world, c) is not { } fire) return State.None;
-        if (!fire.outputSlot.Empty || IsMeal(fire.inputSlot.Itemstack)) return State.Done;
+        if (!fire.outputSlot.Empty || IsMeal(fire.inputSlot.Itemstack)
+            || fire.otherCookingSlots.Any(s => s.Itemstack?.Collectible.Code.Path == "fat-rendered")) return State.Done;
         if (fire.inputSlot.Empty) return State.Idle;
         return fire.IsBurning || !fire.fuelSlot.Empty ? State.Cooking : State.Stalled;
     }
@@ -155,7 +226,7 @@ public static class KitchenWork
         foreach (var at in town.Storage)
             if (TownStorage.Inventory(world, at) is { } inventory)
                 foreach (var slot in inventory)
-                    if (IsMeal(slot.Itemstack) && TownFood.Satiety(world, slot.Itemstack, null) <= 0 && EmptyPot(world, slot.Itemstack!) is { } pot)
+                    if (HasMeal(world, slot.Itemstack) && TownFood.Satiety(world, slot.Itemstack, null) <= 0 && EmptyPot(world, slot.Itemstack!) is { } pot)
                     {
                         slot.Itemstack = pot;
                         slot.MarkDirty();

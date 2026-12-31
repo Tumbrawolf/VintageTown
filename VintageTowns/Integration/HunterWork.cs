@@ -152,6 +152,8 @@ public static class HunterWork
         var held = trap.Inventory[0].Itemstack;
         if (held?.Attributes?.GetString("creaturecode") is { } code && world.GetEntityType(new AssetLocation(code)) is { } type)
             got = Drops(world, type, 1f);
+        // A hare has no fat of its own to give, but the town needs it as it needs the meat (decision 595)
+        if (got.Count > 0 && world.GetItem(new AssetLocation("game:fat")) is { } fat) got.Add(new ItemStack(fat, 1));
         trap.Inventory[0].Itemstack = null;
         trap.TrapState = EnumTrapState.Empty;
         trap.MarkDirty(true);

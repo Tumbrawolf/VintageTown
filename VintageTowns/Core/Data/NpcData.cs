@@ -130,6 +130,8 @@ public class NpcData
 
     /// <summary>The warm coat the tailor made them: leather, linen or none (decision 579).</summary>
     [ProtoMember(37)] public string Coat { get; set; } = "";
+    /// <summary>They have taken a bowl of their own to eat from (decision 595).</summary>
+    [ProtoMember(38)] public bool HasBowl { get; set; }
 
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;

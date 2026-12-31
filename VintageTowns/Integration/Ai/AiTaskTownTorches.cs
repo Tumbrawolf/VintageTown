@@ -16,6 +16,8 @@ public class AiTaskTownTorches : AiTaskTownBase
     private const int Load = 16;
 
     private bool fetching;
+
+    private bool lamp;
     private BlockCoord target;
     private BlockPos? spot;
 
@@ -34,11 +36,19 @@ public class AiTaskTownTorches : AiTaskTownBase
 
         long now = world.ElapsedMilliseconds;
         var dark = TorchWork.Dark(world, town).OrderBy(p => entity.Pos.SquareDistanceTo(p.X, p.Y, p.Z)).ToList();
-        if (dark.Count == 0) return false;
-        fetching = !bag.Any(s => TorchWork.IsTorch(s.Itemstack));
+        lamp = false;
+        if (dark.Count == 0)
+        {
+            // With the torches all burning, the homes get their lamps
+            dark = TorchWork.LampSpots(world, town).OrderBy(p => entity.Pos.SquareDistanceTo(p.X, p.Y, p.Z)).ToList();
+            if (dark.Count == 0 || !bag.Any(s => TorchWork.IsLamp(s.Itemstack)) && TownStorage.FindNearest(world, town, entity.Pos.XYZ, TorchWork.IsLamp) == null) return false;
+            lamp = true;
+        }
+        System.Func<ItemStack, bool> wanted = lamp ? TorchWork.IsLamp : TorchWork.IsTorch;
+        fetching = !bag.Any(s => wanted(s.Itemstack!));
         if (fetching)
         {
-            if (TownStorage.FindNearest(world, town, entity.Pos.XYZ, TorchWork.IsTorch) is not { } found) return Why("dark spots, but no torches in storage");
+            if (TownStorage.FindNearest(world, town, entity.Pos.XYZ, wanted) is not { } found) return Why("dark spots, but no torches in storage");
             target = found.storage;
             return Why($"fetching torches from {target}", true);
         }
@@ -68,10 +78,10 @@ public class AiTaskTownTorches : AiTaskTownBase
         if (!reached && target.DistanceSq(entity.Pos.X, entity.Pos.Y, entity.Pos.Z) > 3 * 3) return true;
         if (fetching)
         {
-            int want = System.Math.Min(Load, TorchWork.Dark(world, m.town).Count);
-            if (TownStorage.Take(world, target, bag, TorchWork.IsTorch, want) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
+            int want = lamp ? 1 : System.Math.Min(Load, TorchWork.Dark(world, m.town).Count);
+            if (TownStorage.Take(world, target, bag, lamp ? TorchWork.IsLamp : TorchWork.IsTorch, want) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
         }
-        else if (spot != null && !TorchWork.Place(world, m.town, spot, bag)) retryAfterMs = world.ElapsedMilliseconds + 10_000;
+        else if (spot != null && !(lamp ? TorchWork.PlaceLamp(world, spot, bag) : TorchWork.Place(world, m.town, spot, bag))) retryAfterMs = world.ElapsedMilliseconds + 10_000;
         Person.SaveCarry();
         return false;
     }

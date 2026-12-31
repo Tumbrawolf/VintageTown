@@ -78,7 +78,22 @@ public class AiTaskTownEat : AiTaskTownBase
         var config = Mod?.Config;
         if (m == null || config == null) return;
         if (Mod?.AwaitingCatchUp(m.Value.town) == true) return;   // the clock jumped while walking over
-        TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay);
+        if (TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay)) TakeBowl(m.Value.town, m.Value.npc);
+    }
+
+    /// <summary>Anyone without a bowl takes one of the town's for their own the next time they eat at the stores.</summary>
+    private void TakeBowl(TownData town, NpcData npc)
+    {
+        if (npc.HasBowl) return;
+        foreach (var at in town.Storage)
+        {
+            if (TownStorage.Inventory(world, at)?.FirstOrDefault(s => s.Itemstack?.Collectible.Code.Path is { } p && p.StartsWith("bowl-") && p.EndsWith("-fired")) is not { } bowl) continue;
+            bowl.TakeOut(1);
+            bowl.MarkDirty();
+            npc.HasBowl = true;
+            entity.Api.Logger.Notification("[VintageTowns] {0} took a bowl of their own", entity.GetName());
+            return;
+        }
     }
 
     /// <summary>What is on them is eaten where they stand (decision 560). A cook leaves the makings of the next meal alone,
@@ -90,7 +105,7 @@ public class AiTaskTownEat : AiTaskTownBase
         bool cooks = Cooking.Cook(town)?.Id == npc.Id;
         bool mine(ItemStack stack) => TownFood.Satiety(world, stack, entity) > 0
             && !(cooks && stack.Collectible.Code.Path.StartsWith("grain-"))
-            && !(job == Jobs.Hunter && stack.Collectible.Code.Path.EndsWith("-raw"));
+            && !(job == Jobs.Hunter && (stack.Collectible.Code.Path.EndsWith("-raw") || stack.Collectible.Code.Path == "fat"));
         if (!TownFood.EatMeal(world, bag, npc, entity, config.SatietyPerDay, mine)) return false;
         tp.SaveCarry();
         return true;

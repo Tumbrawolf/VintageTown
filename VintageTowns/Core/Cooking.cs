@@ -14,7 +14,18 @@ public static class Cooking
     /// has stews, soups, pies and jams too, and as the town learns them their makings belong here.
     /// </summary>
     public static bool KeptForCooking(string path) =>
-        path.StartsWith("grain-") || path.StartsWith("flour-") || path.StartsWith("dough-") || path.EndsWith("-raw");
+        path.StartsWith("grain-") || path.StartsWith("flour-") || path.StartsWith("dough-") || path.EndsWith("-raw") || path is "fat" or "fat-rendered";
+
+    /// <summary>Rendered fat kept for lamps and for sealing crocks, and the grain in store before porridge is put up in them (decision 595).</summary>
+    public const int RenderedKept = 8, CrockServings = 4, GrainToPreserve = 40;
+
+    /// <summary>A pot of fat to render, up to four pieces; null when there is none or enough is rendered.</summary>
+    public static Recipe? Render(int fat, int rendered)
+    {
+        if (fat < 1 || rendered >= RenderedKept) return null;
+        return new Recipe("render", "pot of fat to render", "item:game:firewood", 1,
+            new[] { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood"), Ingredient.Of(Math.Min(4, fat), "game:fat") });
+    }
 
     /// <summary>With less than this left before it spoils, nothing is held back: it is eaten.</summary>
     public const double EatAnywayHours = 24;
@@ -63,6 +74,7 @@ public static class Cooking
     /// <summary>Servings a porridge from <see cref="Porridge"/> is for: what each of its grain lots comes in.</summary>
     public static int ServingsOf(Recipe porridge)
     {
+        if (porridge.Id == "render") return 1;
         int first = porridge.Inputs[2].Quantity;
         // Two kinds of grain are a lot each; one kind is both lots at once
         return porridge.Inputs.Length > 3 && porridge.Inputs[3].Patterns[0].Contains("grain-") ? first : first / GrainPerServing;

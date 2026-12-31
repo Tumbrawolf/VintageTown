@@ -35,6 +35,9 @@ public static class Hunting
     public const double EmptyGroundChance = 0.6;
     public const int EmptyGroundLeast = 2, EmptyGroundMost = 8;
 
+    /// <summary>The fat that comes with so much meat (decision 595).</summary>
+    public static int FatWith(int meat) => meat <= 0 ? 0 : Math.Max(1, meat / 3);
+
     /// <summary>Raw meat found on an empty ground: none when today's try is used up or does not come off. Rolls are 0 to 1.</summary>
     public static int EmptyGroundMeat(NpcData npc, int day, double luck, double size)
     {
