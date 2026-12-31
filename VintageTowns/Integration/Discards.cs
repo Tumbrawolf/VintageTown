@@ -79,6 +79,7 @@ public static class Discards
             foreach (var slot in who.Carry!.Where(s => !s.Empty).ToList())
             {
                 if (!NoUse(world, town, slot.Itemstack)) continue;
+                if (CellarWork.StoreRare(world, town, slot)) { slot.MarkDirty(); dropped = true; continue; }   // kept below (decision 627)
                 var stack = slot.TakeOutWhole();
                 slot.MarkDirty();
                 api.Logger.Notification("[VintageTowns] {0} dropped {1} {2}: the town has no use for it", who.GetName(), stack.StackSize, stack.Collectible.Code.Path);

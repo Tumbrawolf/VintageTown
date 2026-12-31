@@ -167,11 +167,12 @@ public partial class SiteWork
         if (cache.TryGetValue(town.Id, out var c) && now - c.at < RescanMs) return (c.cells, c.blocked, c.total);
         var cells = new List<FloorCell>();
         int blocked = 0, total = 0, level = LevelOf(site);
+        var stairs = town.GreatCellar ? CellarWork.Great(town)?.Stairwell : null;   // left open in the longhouse floor
         if (level != 0)
             foreach (var (x, z) in FloorPlan.Cells(AreaOf(site)).Concat(CoveredYard(site) is { } covered ? FloorPlan.Cells(covered) : Enumerable.Empty<(int x, int z)>()))
             {
                 if (town.Cellar is { } k && x == k.X && z == k.Z || town.HomeCellars.Any(h => h.X == x && h.Z == z)) continue;   // cellar hatches stay in the floor
-                if (WaterBasins.IsBasin(town, x, level, z)) continue;   // and the water basin
+                if (WaterBasins.IsBasin(town, x, level, z) || stairs?.Contains((x, z)) == true) continue;   // and the water basin, and the stairs
                 total++;
                 var cell = Plan(x, z, level, out bool done);
                 if (cell == null) blocked++;

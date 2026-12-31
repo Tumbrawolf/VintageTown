@@ -22,7 +22,7 @@ namespace VintageTowns.Integration;
 /// </summary>
 public static class CellarWork
 {
-    public enum Stage { Done, Dig, Ladder, Trapdoor, Container }
+    public enum Stage { Done, Dig, Ladder, Trapdoor, Container, Door }
 
     public static bool IsTrapdoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("trapdoor-solid-");
 
@@ -104,8 +104,93 @@ public static class CellarWork
             if (Supplied(api, town, step.stage)) return (step.stage, step.pos, home);
             digging |= step.stage != Stage.Container;   // one that only waits for containers holds nothing up
         }
-        if (!digging && PickHome(api, town) is { } next) town.HomeCellars.Add(next);
+        if (digging) return none;
+        if (PickHome(api, town) is { } next) { town.HomeCellars.Add(next); return none; }
+        // Every house and work building has its cellar: the great one under the square
+        if (Great(town) is not { } plan) return none;
+        if (!town.GreatCellar) { town.GreatCellar = ChooseGreat(api, town, plan); return none; }
+        var great = GreatStep(ba, plan);
+        return great.stage != Stage.Done && Supplied(api, town, great.stage) ? (great.stage, great.pos, new BlockCoord(plan.Stand.x, town.Built.First(b => b.Building == Design.Longhouse.Key).Level, plan.Stand.z)) : none;
+    }
+
+    private static bool IsDoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game", Path: "door-crude" };
+
+    private static bool IsDoorPart(Block b) => b.Code?.Path is { } p && (p.StartsWith("door-") || p.StartsWith("multiblock-"));
+
+    /// <summary>Where the great cellar goes for this town; null when it has no longhouse in front of its square.</summary>
+    public static GreatCellar.Plan? Great(TownData town)
+    {
+        if (town.Layout is not { Valid: true } data || town.Built.FirstOrDefault(b => b.Building == Design.Longhouse.Key && b.Level != 0) is not { } house) return null;
+        var area = new Rect(house.Area.X, house.Area.Z, house.Area.Width, house.Area.Depth);
+        return GreatCellar.For(area, (Facing)house.Faces, TownLayout.FromData(data).Square, house.Level);
+    }
+
+    /// <summary>Whether all of it would be dug out of sound ground; rock waits for a pickaxe.</summary>
+    private static bool ChooseGreat(ICoreServerAPI api, TownData town, GreatCellar.Plan plan)
+    {
+        var ba = api.World.BlockAccessor;
+        if (noRoom.Contains((town.Id, plan.Stand.x, plan.Stand.z))) return false;
+        int level = town.Built.First(b => b.Building == Design.Longhouse.Key).Level;
+        bool rock = false;
+        foreach (var c in plan.Dig)
+        {
+            if (c.y >= level - 1) continue;   // the floor and what stands in the house
+            var p = new BlockPos(c.x, c.y, c.z);
+            if (ba.GetChunkAtBlockPos(p) == null) return false;
+            var block = ba.GetBlock(p);
+            bool wet = BlockFacing.HORIZONTALS.Any(f => ba.GetBlock(p.AddCopy(f), BlockLayersAccess.Fluid).Id != 0);
+            if (block.Id == 0 || block.EntityClass != null || wet || ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0)
+            {
+                noRoom.Add((town.Id, plan.Stand.x, plan.Stand.z));
+                api.Logger.Notification("[VintageTowns] {0}: no ground for a great cellar: {1} at {2}, {3}, {4}", town.Name, wet ? "water" : block.Code?.Path ?? "air", c.x, c.y, c.z);
+                return false;
+            }
+            rock |= block.Code?.Path.StartsWith("rock-") == true;
+        }
+        if (rock && !HasPick(api, town)) return false;
+        api.Logger.Notification("[VintageTowns] {0}: a great cellar under the square, stairs in the longhouse, {1} blocks to dig", town.Name, plan.Dig.Count);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, "The town began a great cellar under its square.");
+        return true;
+    }
+
+    /// <summary>The next of the great cellar: all the digging, then the doors, then containers round the room.</summary>
+    private static (Stage stage, BlockPos pos) GreatStep(IBlockAccessor ba, GreatCellar.Plan plan)
+    {
+        var none = (Stage.Done, new BlockPos(0, 0, 0));
+        foreach (var c in plan.Dig)
+        {
+            var p = new BlockPos(c.x, c.y, c.z);
+            if (ba.GetChunkAtBlockPos(p) == null) return none;
+            var b = ba.GetBlock(p);
+            if (b.Id != 0 && b.EntityClass == null && !IsDoorPart(b) && !DigFinder.IsLadderBlock(b)) return (Stage.Dig, p);
+        }
+        foreach (var d in plan.Doors)
+        {
+            var p = new BlockPos(d.x, d.y, d.z);
+            if (!IsDoorPart(ba.GetBlock(p))) return (Stage.Door, p);
+        }
+        if (GreatContainers(ba, plan).Count() < Cellar.Containers)
+            foreach (var s in plan.Spots)
+                if (ba.GetBlock(new BlockPos(s.x, s.y, s.z)).Id == 0) return (Stage.Container, new BlockPos(s.x, s.y, s.z));
         return none;
+    }
+
+    private static IEnumerable<BlockCoord> GreatContainers(IBlockAccessor ba, GreatCellar.Plan plan) =>
+        plan.Spots.Where(s => ba.GetBlockEntity(new BlockPos(s.x, s.y, s.z)) is IBlockEntityContainer).Select(s => new BlockCoord(s.x, s.y, s.z));
+
+    /// <summary>
+    /// Puts something the town has no use for in the great cellar instead of dropping it (decision 627); false when there is no room.
+    /// Plant litter and rot are not kept.
+    /// </summary>
+    public static bool StoreRare(IWorldAccessor world, TownData town, ItemSlot slot)
+    {
+        if (!town.GreatCellar || slot.Itemstack?.Collectible?.Code?.Path is not { } path || Core.GoodsInUse.IsLitter(path) || Great(town) is not { } plan) return false;
+        foreach (var at in GreatContainers(world.BlockAccessor, plan))
+        {
+            TownStorage.DepositSlot(world, at, slot);
+            if (slot.Empty) return true;
+        }
+        return false;
     }
 
     /// <summary>Buildings whose ground won't take a cellar; looked at again after a restart.</summary>
@@ -180,6 +265,7 @@ public static class CellarWork
         Stage.Ladder => DigFinder.IsLadder,
         Stage.Trapdoor => IsHatch,
         Stage.Container => IsContainer,
+        Stage.Door => IsDoor,
         _ => RoadWork.IsEarth,
     };
 
@@ -216,6 +302,16 @@ public static class CellarWork
         }
         var slot = goods.FirstOrDefault(s => !s.Empty);
         if (slot == null) return false;
+        if (stage == Stage.Door)
+        {
+            var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
+            if (mod.Towns.Towns.FirstOrDefault(t => Great(t) is { } g && g.Doors.Any(d => d.x == pos.X && d.y == pos.Y && d.z == pos.Z)) is not { } owner) return false;
+            var door = Great(owner)!.Doors.First(d => d.x == pos.X && d.y == pos.Y && d.z == pos.Z);
+            if (mod.SiteWork?.PlaceDoor(owner, pos, door.outward, slot.Itemstack!.Clone()) != true) return false;
+            slot.TakeOut(1);
+            slot.MarkDirty();
+            return true;
+        }
         if (stage == Stage.Ladder)
         {
             if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Digging?.PlaceLadder(pos, 0, slot.Itemstack!) != true) return false;   // on the north wall

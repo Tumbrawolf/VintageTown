@@ -260,6 +260,10 @@ public class TownData
     [ProtoMember(80)]
     public List<BlockCoord> HomeCellars { get; set; } = new();
 
+    /// <summary>The great cellar under the square has been chosen and is dug or being dug (decision 627).</summary>
+    [ProtoMember(81)]
+    public bool GreatCellar { get; set; }
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

@@ -979,6 +979,7 @@ public class RoadWork
         {
             // The small cellars want the same ladders and hatch cover, and a chest or two
             if (!CellarWork.Supplied(api, town, CellarWork.Stage.Container) && !orders.For(town).Any(o => o.RecipeId.StartsWith("basket"))) orders.Add(town, "basket-sticks", 1);
+            if (town.GreatCellar && !CellarWork.Supplied(api, town, CellarWork.Stage.Door) && !orders.For(town).Any(o => o.RecipeId == "door")) orders.Add(town, "door", 2);
         }
         else if (stage is CellarWork.Stage.Done or CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
         if (!CellarWork.Supplied(api, town, CellarWork.Stage.Ladder) && !orders.For(town).Any(o => o.RecipeId == "ladder")) orders.Add(town, "ladder", 1);

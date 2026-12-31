@@ -117,14 +117,16 @@ public static partial class DevTest
         builds.Run(town);
         Block Of(string code) => api.World.GetBlock(new AssetLocation(code))!;
         // A cellar just chosen is dug out whole
-        for (int i = 0; i < 900 && town.Cellar != null; i++)
+        for (int i = 0; i < 2000 && town.Cellar != null; i++)
         {
             var (stage, pos, hatch) = CellarWork.Job(api, town);
-            if (hatch == null && i > 0) break;
+            if (hatch == null && i > 40) break;   // a few turns for the next cellar to be picked
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
             else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(api.World.SearchBlocks(new AssetLocation("game:ladder-*-north"))[0].BlockId, pos);
             else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
             else if (stage == CellarWork.Stage.Container && !Equals(hatch, town.Cellar)) ba.SetBlock(Of("game:stationarybasket-east").BlockId, pos);
+            else if (stage == CellarWork.Stage.Door)
+                CellarWork.Work(api, stage, pos, new ItemSlot[] { new DummySlot(new ItemStack(Of("game:door-crude"))) }, new List<ItemStack>(), _ => System.Array.Empty<ItemStack>());
             else if (hatch != null) break;
         }
         if (town.Site is not { } site || FoundingHouse.PutUp(api, mod, town) is not { } left) return;

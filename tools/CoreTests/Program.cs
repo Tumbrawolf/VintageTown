@@ -1630,6 +1630,20 @@ Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.
     var small = VintageTowns.Core.Building.Cellar.Spots(10, 100, 20, 3).ToList();
     Check("house cellar: 3 by 3 with four places, none under the hatch", VintageTowns.Core.Building.Cellar.Room(10, 100, 20, 3).Count() == 16 && small.Count == 4 && !small.Any(s => s.x == 10 && s.z == 20));
 }
+// ---- the great cellar (decision 627) ----
+{
+    var house = new VintageTowns.Core.Layout.Rect(100, 200, 13, 7);
+    var square = new VintageTowns.Core.Layout.Rect(94, 172, 25, 25);
+    var great = VintageTowns.Core.Building.GreatCellar.For(house, VintageTowns.Core.Layout.Facing.North, square, 110);
+    Check("great cellar: found when the square lies in front", great != null && VintageTowns.Core.Building.GreatCellar.For(house, VintageTowns.Core.Layout.Facing.South, square, 110) == null);
+    var beds = VintageTowns.Core.Building.RoofPlan.BedsIn(house, VintageTowns.Core.Layout.Facing.North).ToList();
+    Check("great cellar: the stairs are two wide, inside the longhouse and clear of the beds", great != null && great.Stairwell.Count == 4
+        && great.Stairwell.All(s => house.Contains(s.x, s.z) && !beds.Any(b => s.x == b.X && Math.Abs(s.z - b.Z) <= 1)));
+    Check("great cellar: everything but the stairs lies two blocks and more under the ground", great != null
+        && great.Dig.Where(d => !great.Stairwell.Contains((d.x, d.z))).All(d => d.y <= 110 - 1 || (d.x >= house.X && d.x <= house.MaxX && d.z >= house.Z && d.z <= house.MaxZ) == false));
+    var underSquare = great!.Dig.Where(d => square.Contains(d.x, d.z) && d.z <= house.Z - 4).ToList();
+    Check("great cellar: the room is under the square, below the other cellars", underSquare.Count >= 243 && underSquare.All(d => d.y <= 110 - 4) && great.Spots.Count >= 8 && great.Doors.Count >= 2);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
