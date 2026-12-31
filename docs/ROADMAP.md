@@ -3,6 +3,8 @@
 > Status: **draft for review (2026-12-19).** **[Jess]** marks decided lines; the rest is proposed.
 > Everything here comes from DESIGN.md. This file only adds the order.
 
+**[Jess] Danger is built last** (decision 610, 2026-12-31): what is left of 0.4 moves to the end, and the parts of other releases that lean on it (robbing and ambushes in 0.5, fighting in 0.8) go with it.
+
 **Rule for the order:** each release is worth playing by itself, and nothing is built before what it
 depends on.
 
