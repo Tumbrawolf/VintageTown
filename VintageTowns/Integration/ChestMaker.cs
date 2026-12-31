@@ -324,7 +324,10 @@ public static class ChestMaker
         // Level with the town: a chest down in a hollow can be one nobody can walk to
         bool Good(BlockPos p) => ba.GetChunkAtBlockPos(p) != null && Math.Abs(p.Y - town.Center.Y) <= 2 && Open(p) && !stored.Contains((p.X, p.Z))
             && !keepOff.Any(r => r.Contains(p.X, p.Z))
-            && BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) >= 3;   // never wall anyone or any chest in
+            && BlockFacing.HORIZONTALS.Count(f => Open(p.AddCopy(f))) >= 3   // never wall anyone or any chest in
+            && !Stood(p);
+        bool Stood(BlockPos p) => world.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 1f, 1.5f, e => e is EntityAgent { Alive: true })
+            .Any(e => Math.Abs(e.Pos.X - p.X - 0.5) < 0.8 && Math.Abs(e.Pos.Z - p.Z - 0.5) < 0.8);
 
         BlockCoord? Standing(int x, int z)
         {

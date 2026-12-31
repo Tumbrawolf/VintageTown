@@ -17,6 +17,7 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 | 1036035789 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 1772898349 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 1699404680 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 90210777 | At founding a storage vessel was set down where a person stood, leaving two briefly stuck | 2027-01-01 | Fixed, not yet replayed |
 | 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 
 ## Long test towns
