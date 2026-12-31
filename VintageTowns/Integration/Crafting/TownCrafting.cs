@@ -180,6 +180,19 @@ public static class TownCrafting
         && (r.Tool == null || HasTool(r.Tool, tp.Carry!.Select(s => s.Itemstack).Append(tp.RightHandItemSlot?.Itemstack)));
 
     /// <summary>Takes what is missing from this storage into the bag. Returns how many items moved.</summary>
+    /// <summary>
+    /// The goods that waiting orders are short of, as the patterns that would fill them: nothing made on the side should take these,
+    /// or a few sticks at a time go into spare tools and the order that needs seven is never made (the ladder of seed 26775993).
+    /// </summary>
+    public static HashSet<string> Short(IWorldAccessor world, TownData town, EntityTownsperson tp, IEnumerable<Recipe> orders)
+    {
+        var slots = town.Holdings.Select(at => TownStorage.Inventory(world, at)).Where(i => i != null).SelectMany(i => i!)
+            .Concat(tp.Carry!).Where(s => !s.Empty).ToList();
+        return orders.SelectMany(r => r.Inputs)
+            .Where(need => slots.Where(s => need.Matches(CodeOf(s.Itemstack!))).Sum(s => s.StackSize) < need.Quantity)
+            .SelectMany(need => need.Patterns).ToHashSet();
+    }
+
     public static int FetchInto(IWorldAccessor world, BlockCoord storage, EntityTownsperson tp, Recipe r)
     {
         int moved = 0;

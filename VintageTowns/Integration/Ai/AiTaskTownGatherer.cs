@@ -447,6 +447,8 @@ public class AiTaskTownGatherer : AiTaskTownBase
     /// <summary>The first kind of tool storage is short of that can be made now; one person at a time makes each kind, so they don't all make the same one.</summary>
     private (Recipe? wanted, Recipe? doable) SpareTool(TownData town, NpcData npc, EntityTownsperson tp)
     {
+        var held = Mod?.CraftOrders is { } orders
+            ? TownCrafting.Short(world, town, tp, orders.For(town).Select(o => Recipes.Find(o.RecipeId)).OfType<Recipe>()) : new HashSet<string>();
         foreach (var kind in SpareKinds)
         {
             int stored = 0;
@@ -455,6 +457,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
                     stored += inv.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
             stored += tp.Carry!.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
             if (stored >= SpareTools || Recipes.Find(kind) is not { } recipe) continue;
+            if (recipe.Inputs.Any(i => i.Patterns.Any(held.Contains))) continue;   // an order is waiting for the same goods
             if (TownCrafting.Doable(world, town, tp, recipe) is not { } doable) continue;
             if (Mod?.Reservations.TryReserve($"spare:{town.Id}:{kind}", npc.Id, world.ElapsedMilliseconds, 90_000) != true) continue;
             return (recipe, doable);
