@@ -23,7 +23,7 @@ public static class Mining
 
     /// <summary>How many dead ends a mine of a depth has: more, the further down it goes.</summary>
     public static int DeadEndsFor(int depth) => DeadEnds + depth / 16;
-    /// <summary>The deepest a mine winds down: as far as the world goes (decision 588).</summary>
+    /// <summary>The deepest a shaft is sunk: as far as the world goes (decision 588).</summary>
     public const int MostDeep = 254;
     public const int MostDepth = 24, MostRun = 48, MostBranch = 48, TorchEvery = 5;
     /// <summary>How far from the middle of town the miner works.</summary>
@@ -85,38 +85,43 @@ public static class Mining
     /// <summary>Where one stands in a column of the cutting; column 0 is the start, on the surface.</summary>
     public static BlockCoord Feet(MineData mine, int column)
     {
-        var (u, v) = mine.Spiral ? Around(column) : (column, 0);
-        // Along the heading, and to the right of it
-        return new(mine.Entry.X + mine.Dx * u - mine.Dz * v, mine.Entry.Y - Math.Min(column, mine.Depth), mine.Entry.Z + mine.Dz * u + mine.Dx * v);
+        // A shaft goes straight down a block in from the start, and the level runs on from its foot
+        int along = !mine.Shaft ? column : column == 0 ? 0 : 1 + Math.Max(0, column - mine.Depth);
+        return new(mine.Entry.X + mine.Dx * along, mine.Entry.Y - Math.Min(column, mine.Depth), mine.Entry.Z + mine.Dz * along);
     }
 
-    /// <summary>The sides of the square a deep mine winds round, and the steps in one turn.</summary>
-    public const int Side = 4, Turn = 4 * Side;
+    /// <summary>Whether a column is a rung of the shaft: one block, with a ladder to be hung in it.</summary>
+    public static bool Rung(MineData mine, int column) => mine.Shaft && column >= 1 && column <= mine.Depth;
 
-    private static (int u, int v) Around(int column)
-    {
-        int step = column % Side;
-        return (column / Side % 4) switch { 0 => (step, 0), 1 => (Side, step), 2 => (Side - step, Side), _ => (0, Side - step) };
-    }
+    /// <summary>The blocks to clear in a column, given where one stands in it.</summary>
+    public static IEnumerable<BlockCoord> CellsAt(MineData mine, int column, BlockCoord feet, bool step) =>
+        Rung(mine, column) ? new[] { feet } : Cells(feet, step && !mine.Shaft);
+
+    /// <summary>The block a rung's ladder hangs on: the one back towards the start, which is never dug.</summary>
+    public static BlockCoord Behind(MineData mine, BlockCoord rung) => new(rung.X - mine.Dx, rung.Y, rung.Z - mine.Dz);
+
+    /// <summary>That side of a block, numbered north, east, south, west.</summary>
+    public static int LadderSide(MineData mine) => mine.Dz > 0 ? 0 : mine.Dx < 0 ? 1 : mine.Dz < 0 ? 2 : 3;
+
+    /// <summary>The level stretch at the foot of a shaft, and the rungs between one torch niche and the next.</summary>
+    public const int Drift = 3, NicheEvery = 5;
 
     /// <summary>
-    /// Stairs winding down to deep ore (decision 586): a small square dug round and round, each turn well clear under the last,
-    /// ending beside the ore. Every one that could be started is offered, for the ground to be checked.
+    /// Ladder shafts to ore too deep for a straight cutting (decision 589), each ending beside it. Every one that could be started
+    /// is offered, for the ground to be checked.
     /// </summary>
-    public static IEnumerable<MineData> Spirals(BlockCoord ore, Func<int, int, int?> surfaceY)
+    public static IEnumerable<MineData> Shafts(BlockCoord ore, Func<int, int, int?> surfaceY)
     {
-        for (int depth = 2; depth <= MostDeep; depth++)
-            foreach (var (dx, dz) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
-                foreach (var (nx, nz) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
-                {
-                    var mine = new MineData { Dx = dx, Dz = dz, Depth = depth, Run = depth + 3, Ore = ore, Spiral = true };
-                    var end = Feet(mine, mine.Run);
-                    // With the entry at nothing, the end is how far the stairs come to from it
-                    int x = ore.X + nx - end.X, z = ore.Z + nz - end.Z;
-                    if (surfaceY(x, z) is not { } top || top + 1 - ore.Y != depth) continue;
-                    mine.Entry = new BlockCoord(x, top + 1, z);
-                    yield return mine;
-                }
+        foreach (var (dx, dz) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
+            foreach (var (nx, nz) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1) })
+            {
+                int x = ore.X + nx - dx * (1 + Drift), z = ore.Z + nz - dz * (1 + Drift);
+                // The ground must be level over the mouth
+                if (surfaceY(x, z) is not { } top || surfaceY(x + dx, z + dz) != top) continue;
+                int depth = top + 1 - ore.Y;
+                if (depth < 2 || depth > MostDeep) continue;
+                yield return new MineData { Entry = new BlockCoord(x, top + 1, z), Dx = dx, Dz = dz, Depth = depth, Run = depth + Drift, Ore = ore, Shaft = true };
+            }
     }
 
     /// <summary>The blocks to clear at a standing place, top first: three high on the steps, two on the level.</summary>

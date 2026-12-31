@@ -1259,18 +1259,14 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("a town keeps the rock it quarries, to a limit", GoodsInUse.HasUse("rock-granite", false) && Stockpile.Kind("rock-granite") == "rock-");
 }
 {
-    var mine = new MineData { Entry = new BlockCoord(0, 100, 0), Dx = 1, Dz = 0, Depth = 40, Run = 43, Spiral = true };
-    bool stairs = Enumerable.Range(1, 40).All(i =>
-    {
-        BlockCoord a = Mining.Feet(mine, i - 1), b = Mining.Feet(mine, i);
-        return Math.Abs(a.X - b.X) + Math.Abs(a.Z - b.Z) == 1 && a.Y - b.Y == 1;
-    });
-    Check("a deep mine winds down a step at a time", stairs);
-    Check("each turn well under the last", Mining.Feet(mine, 3).X == Mining.Feet(mine, 19).X && Mining.Feet(mine, 3).Z == Mining.Feet(mine, 19).Z
-        && Mining.Feet(mine, 3).Y - Mining.Feet(mine, 19).Y == 16);
+    var mine = new MineData { Entry = new BlockCoord(0, 100, 0), Dx = 1, Dz = 0, Depth = 40, Run = 43, Shaft = true };
+    Check("a shaft goes straight down a block in from its mouth", Enumerable.Range(1, 40).All(i => Mining.Feet(mine, i).Equals(new BlockCoord(1, 100 - i, 0))));
+    Check("with one block to a rung", Mining.CellsAt(mine, 12, Mining.Feet(mine, 12), true).Count() == 1 && Mining.Rung(mine, 40) && !Mining.Rung(mine, 41));
+    Check("and a level running on from its foot", Mining.Feet(mine, 43).Equals(new BlockCoord(4, 60, 0)));
+    Check("whose ladders hang on the side of the mouth", Mining.Behind(mine, Mining.Feet(mine, 5)).X == 0 && Mining.LadderSide(mine) == 3);
     var ore = new BlockCoord(50, 60, 50);
-    var found = Mining.Spirals(ore, (x, z) => 110).ToList();
-    Check("stairs can be laid to ore far under the land", found.Count > 0 && found.All(m =>
+    var found = Mining.Shafts(ore, (x, z) => 110).ToList();
+    Check("a shaft can be sunk to ore far under the land", found.Count > 0 && found.All(m =>
     {
         var end = Mining.Feet(m, m.Run);
         return m.Depth == 51 && end.Y == 60 && Math.Abs(end.X - ore.X) + Math.Abs(end.Z - ore.Z) == 1;
@@ -1281,7 +1277,7 @@ Check("everything a new town is given fits in its first chest, with room left fo
 }
 {
     var bottom = new BlockCoord(10, 3, 10);
-    Check("stairs reach ore at the bottom of the world", Mining.Spirals(bottom, (x, z) => 110).Any(m => m.Depth == 108));
+    Check("a shaft reaches ore at the bottom of the world", Mining.Shafts(bottom, (x, z) => 110).Any(m => m.Depth == 108));
     var stair = new HashSet<BlockCoord> { new BlockCoord(0, 40, 0), new BlockCoord(1, 39, 4) };
     Check("a dead end stops short of stairs a step below it", Mining.Gallery(new BlockCoord(0, 40, 0), 0, 1, 6, stair)!.Count == 2);
     Check("a deeper mine has more dead ends", Mining.DeadEndsFor(8) == 4 && Mining.DeadEndsFor(64) == 8);

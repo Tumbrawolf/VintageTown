@@ -126,14 +126,18 @@ public static class MineWork
     private static HashSet<BlockCoord> Planned(MineData mine)
     {
         var cells = new HashSet<BlockCoord>(mine.Taken);
-        for (int i = 1; i <= mine.Run; i++) cells.UnionWith(Mining.Cells(Mining.Feet(mine, i), i <= mine.Depth));
+        for (int i = 1; i <= mine.Run; i++) cells.UnionWith(Mining.CellsAt(mine, i, Mining.Feet(mine, i), i <= mine.Depth));
         foreach (var feet in mine.Side) cells.UnionWith(Mining.Cells(feet, false));
         return cells;
     }
 
-    /// <summary>The blocks people stand on in the mine. Nothing takes these, or a step would become a drop.</summary>
-    private static HashSet<BlockCoord> Floors(MineData mine) =>
-        Columns(mine).Select(c => new BlockCoord(c.feet.X, c.feet.Y - 1, c.feet.Z)).ToHashSet();
+    /// <summary>
+    /// The blocks people stand on in the mine, and those a shaft's ladders hang on. Nothing takes these, or a step would become a
+    /// drop.
+    /// </summary>
+    private static HashSet<BlockCoord> Floors(MineData mine) => Columns(mine)
+        .Select(c => Mining.Rung(mine, c.column) ? Mining.Behind(mine, c.feet) : new BlockCoord(c.feet.X, c.feet.Y - 1, c.feet.Z))
+        .ToHashSet();
 
     /// <summary>Why a block must not be taken, or null when it is safe: water, a hollow, loose ground overhead or something built.</summary>
     private static string? Unsafe(IBlockAccessor ba, BlockPos p, HashSet<BlockCoord> planned, bool floor, bool top)
@@ -162,8 +166,8 @@ public static class MineWork
         {
             if (Mining.Plan(ore, dx, dz, (x, z) => SurfaceY(ba, x, z)) is { } mine && Sound(ba, mine)) return mine;
         }
-        // Too deep or too awkward for a straight cutting: wind down to it
-        return Mining.Spirals(ore, (x, z) => SurfaceY(ba, x, z)).FirstOrDefault(m => Sound(ba, m));
+        // Too deep or too awkward for a straight cutting: sink a shaft to it
+        return Mining.Shafts(ore, (x, z) => SurfaceY(ba, x, z)).FirstOrDefault(m => Sound(ba, m));
     }
 
     private static bool Sound(IBlockAccessor ba, MineData mine)
@@ -172,9 +176,10 @@ public static class MineWork
         planned.Add(mine.Ore);
         for (int i = 1; i <= mine.Run; i++)
         {
-            var cells = Mining.Cells(Mining.Feet(mine, i), i <= mine.Depth).ToList();
+            var cells = Mining.CellsAt(mine, i, Mining.Feet(mine, i), i <= mine.Depth).ToList();
             foreach (var cell in cells)
-                if (Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0])) != null) return false;
+                // Under the mouth of a shaft what is over a rung is the rung before, gone by then
+                if (Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0]) && !(Mining.Rung(mine, i) && i > 1)) != null) return false;
         }
         return true;
     }
@@ -207,10 +212,14 @@ public static class MineWork
         var floors = Floors(mine);
         foreach (var (feet, from, step, column) in Columns(mine))
         {
-            var cells = Mining.Cells(feet, step).ToList();
+            var cells = Mining.CellsAt(mine, column, feet, step).ToList();
             foreach (var cell in cells)
             {
-                if (!Fills(ba.GetBlock(At(cell)))) continue;
+                var there = ba.GetBlock(At(cell));
+                if (DigFinder.IsLadderBlock(there)) continue;
+                // A rung dug and left bare still wants its ladder
+                if (there.Id == 0 && Mining.Rung(mine, column)) return new MineTarget(cell, from, false, column);
+                if (!Fills(there)) continue;
                 if (IsOre(ba.GetBlock(At(cell)))) return new MineTarget(cell, from, true, column);
                 danger = Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0]));
                 return danger != null ? null : new MineTarget(cell, from, false, column);

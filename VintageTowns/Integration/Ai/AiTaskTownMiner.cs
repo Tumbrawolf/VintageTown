@@ -19,10 +19,10 @@ public class AiTaskTownMiner : AiTaskTownBase
 {
     public const string Code = "vintagetowns-miner";
 
-    private enum Step { Deliver, FetchPick, FetchTorch, Dig, Quarry, Pick, Travel }
+    private enum Step { Deliver, FetchPick, FetchTorch, FetchLadder, Dig, Quarry, Pick, Travel }
 
     /// <summary>How much copper, in chunks and pieces, is carried before it is taken home, and the most torches carried.</summary>
-    private const int Load = 24, Torches = 8;
+    private const int Load = 24, Torches = 8, Ladders = 16;
 
     private readonly double bedtimeHour, wakeHour;
     private readonly float workSeconds;
@@ -74,7 +74,7 @@ public class AiTaskTownMiner : AiTaskTownBase
 
     private bool? Deliver(TownData town, EntityTownsperson tp, Vec3d from, bool torchesToo)
     {
-        var load = tp.Carry!.Where(s => !s.Empty && (torchesToo || !TorchWork.IsTorch(s.Itemstack)) && !IsPick(s.Itemstack)).ToList();
+        var load = tp.Carry!.Where(s => !s.Empty && (torchesToo || !TorchWork.IsTorch(s.Itemstack) && !DigFinder.IsLadder(s.Itemstack)) && !IsPick(s.Itemstack)).ToList();
         var first = TownStorage.FirstWithPlace(world, town, from, load);
         if (first == null || TownStorage.FindNearestWithRoomFor(world, town, from, first) is not { } shelf) return null;
         return Go(Step.Deliver, shelf, $"bringing what it mined to storage at {shelf}");
@@ -113,6 +113,16 @@ public class AiTaskTownMiner : AiTaskTownBase
                 else
                 {
                     next ??= MineWork.Next(ba, mine, Wanted, out _);
+                    // A rung is not dug without a ladder to hang in it
+                    if (next != null && Mining.Rung(mine, next.Column) && !bag.Any(s => DigFinder.IsLadder(s.Itemstack)))
+                    {
+                        if (bag.Any(s => s.Empty) && TownStorage.FindNearest(world, town, from, DigFinder.IsLadder) is { } ladders)
+                            return Go(Step.FetchLadder, ladders.storage, "fetching ladders for the shaft");
+                        if (mod.CraftOrders.For(town).All(o => o.RecipeId != "ladder"))
+                            mod.CraftOrders.Add(town, "ladder", (Math.Min(Ladders, mine.Depth - next.Column + 1) + 2) / 3);
+                        Person.Activity = "waiting for ladders for the shaft";
+                        next = null;
+                    }
                     if (next != null)
                     {
                         if (!bag.Any(s => TorchWork.IsTorch(s.Itemstack)) && bag.Any(s => s.Empty)
@@ -290,6 +300,15 @@ public class AiTaskTownMiner : AiTaskTownBase
                 Doing($"took {got} torch(es)", false);
                 return false;
             }
+            case Step.FetchLadder:
+            {
+                if (!Arrived(2.5)) return true;
+                int got = TownStorage.Take(world, target, tp.Carry, DigFinder.IsLadder, Ladders);
+                tp.SaveCarry();
+                if (got == 0) retryAfterMs = world.ElapsedMilliseconds + 10_000;
+                Doing($"took {got} ladder(s)", false);
+                return false;
+            }
             case Step.Travel:
                 if (!Arrived(2.5)) return true;
                 return false;
@@ -395,7 +414,8 @@ public class AiTaskTownMiner : AiTaskTownBase
         var ba = world.BlockAccessor;
         var pos = new BlockPos(at.Block.X, at.Block.Y, at.Block.Z);
         var block = ba.GetBlock(pos);
-        if (block.Id == 0) return "it was already dug";
+        bool rung = Mining.Rung(mine, at.Column);
+        if (block.Id == 0) return rung ? Hang(tp, mine, pos) : "it was already dug";
         // Ore in the way has to come out even past the town's share; it then gives only what it would anyone
         var vein = at.Ore ? MineWork.VeinOf(ba, town, at.Block, entity.Api.Logger) : null;
         var drops = MineWork.Drops(world, block, vein is { Left: > 0 });
@@ -413,13 +433,47 @@ public class AiTaskTownMiner : AiTaskTownBase
         }
         var hand = tp.RightHandItemSlot;
         if (hand?.Itemstack != null) { hand.Itemstack.Collectible.DamageItem(world, entity, hand, 1, true); hand.MarkDirty(); }
-        if (!at.Ore && at.Column % Mining.TorchEvery == 0)
+        if (rung)
+        {
+            Hang(tp, mine, pos);
+            if (at.Column % Mining.NicheEvery == 0) Niche(tp, town, mine, pos);
+        }
+        else if (!at.Ore && at.Column % Mining.TorchEvery == 0)
         {
             var feet = at.Column <= mine.Run ? Mining.Feet(mine, at.Column) : mine.Side[at.Column - mine.Run - 1];
             if (feet.Equals(at.Block)) TorchWork.Place(world, town, new BlockPos(feet.X, feet.Y, feet.Z), tp.Carry!);
         }
         if (at.Ore) entity.Api.Logger.Notification("[VintageTowns] {0} mined {1} copper ore at {2}", entity.GetName(), ore, at.Block);
         return at.Ore ? $"mined copper at {at.Block}" : $"drove the mine on at {at.Block}";
+    }
+
+    private string Hang(EntityTownsperson tp, MineData mine, BlockPos at)
+    {
+        var slot = tp.Carry!.FirstOrDefault(s => DigFinder.IsLadder(s.Itemstack));
+        if (slot == null || Mod?.Digging is not { } digging) return "had no ladder for the shaft";
+        if (!digging.PlaceLadder(at, Mining.LadderSide(mine), slot.Itemstack!))
+        {
+            entity.Api.Logger.Warning("[VintageTowns] {0} could not hang a ladder at {1}", entity.GetName(), at);
+            return "could not hang a ladder there";
+        }
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        return $"hung a ladder at {at.X}, {at.Y}, {at.Z}";
+    }
+
+    /// <summary>A torch cannot share a block with a ladder, so now and then one is set in a hole cut beside the shaft.</summary>
+    private void Niche(EntityTownsperson tp, TownData town, MineData mine, BlockPos rung)
+    {
+        if (!tp.Carry!.Any(s => TorchWork.IsTorch(s.Itemstack))) return;
+        var at = rung.AddCopy(mine.Dx, 0, mine.Dz);
+        var ba = world.BlockAccessor;
+        var block = ba.GetBlock(at);
+        if (block.Id == 0 || block.Code is not { Domain: "game" } code || !MineWork.Ground(code.Path) || MineWork.IsOre(block)) return;
+        if (!ba.GetBlock(at.DownCopy()).SideSolid[BlockFacing.UP.Index]) return;
+        if (BlockFacing.ALLFACES.Any(f => ba.GetBlock(at.AddCopy(f), BlockLayersAccess.Fluid).Id != 0)) return;
+        ba.SetBlock(0, at);
+        mine.Taken.Add(new BlockCoord(at.X, at.Y, at.Z));
+        TorchWork.Place(world, town, at, tp.Carry!);
     }
 
     public override void FinishExecute(bool cancelled)
