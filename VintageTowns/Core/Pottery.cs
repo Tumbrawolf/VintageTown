@@ -13,12 +13,13 @@ public static class Pottery
     /// <summary>A household thing of clay (decision 595): what the raw and fired ones are called, how many are kept and fired at once.</summary>
     public record Ware(string Id, string Raw, string Fired, int Keep, int PerKiln);
 
-    public static Ware[] Wares(int people) => new[]
+    public static Ware[] Wares(int people, bool tiles = false) => new[]
     {
         new Ware("bowl", "game:bowl-*-raw", "game:bowl-*-fired", people, 4),
         new Ware("crock", "game:crock-*-raw", "game:crock-*-fired", 6, 4),
         new Ware("can", "game:wateringcan-*-raw", "game:wateringcan-*-fired", 2, 1),
         new Ware("lamp", "game:oillamp-genie-*-raw", "game:oillamp-genie-*-fired", 6, 4),
+        new Ware("shingle", "game:shingle-raw-*", "game:shingle-burned-*", tiles ? Tiles.Shingles : 0, Tiles.PerKiln),
     };
 
     public static Crafting.Recipe WareLoad(Ware ware, int count) => new("kiln", $"kiln of {count} {ware.Id}(s)", "item:game:firewood", 1, new[]

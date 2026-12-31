@@ -182,13 +182,17 @@ public static class KilnWork
         ba.SetBlock(block.BlockId, p);
         if (ba.GetBlockEntity(p) is not BlockEntityPitKiln kiln) { ba.SetBlock(0, p); return false; }
 
-        // One to a place, as a player sets them down
-        var pots = Take(load.Inputs[0]).SelectMany(part => Enumerable.Range(0, part.StackSize).Select(_ =>
+        // One to a place, as a player sets them down; shingles go in by the pile
+        var pots = Take(load.Inputs[0]).SelectMany(part =>
         {
-            var one = part.Clone();
-            one.StackSize = 1;
-            return one;
-        })).ToList();
+            int each = part.Collectible.Code.Path.StartsWith("shingle-") ? Core.Tiles.Stack : 1;
+            return Enumerable.Range(0, (part.StackSize + each - 1) / each).Select(i =>
+            {
+                var one = part.Clone();
+                one.StackSize = System.Math.Min(each, part.StackSize - i * each);
+                return one;
+            });
+        }).ToList();
         for (int i = 0; i < pots.Count && i < 4; i++) kiln.Inventory[i].Itemstack = pots[i];
         int slotAt = 4;
         foreach (var fuel in load.Inputs.Skip(1))

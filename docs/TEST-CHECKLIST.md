@@ -487,3 +487,4 @@ Animal pens (decision 623): a deep old pit or a fenced yard; young animals arriv
 Market stall (decision 624): right click the stall in the square; buy spare goods, sell what the town wants from your hand, for rusty gears.
 Home cellars (decision 627): when nothing is being built, diggers dig a 3 by 3 cellar under each hut, then under work buildings; rock needs a pickaxe; the floor stays open only at the hatch.
 Great cellar (decision 627): after every house and work building has a cellar, stairs go down from inside the longhouse to a room under the square, with doors on the way; unused goods are kept there.
+Tiled roofs (decision 628): with a potter and clay, shingles are fired and thatch roofs turn to tile piece by piece.

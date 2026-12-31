@@ -1644,6 +1644,10 @@ Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.
     var underSquare = great!.Dig.Where(d => square.Contains(d.x, d.z) && d.z <= house.Z - 4).ToList();
     Check("great cellar: the room is under the square, below the other cellars", underSquare.Count >= 243 && underSquare.All(d => d.y <= 110 - 4) && great.Spots.Count >= 8 && great.Doors.Count >= 2);
 }
+// ---- tiled roofs (decision 628) ----
+Check("tiles: a tile takes the place of the same piece of thatch", VintageTowns.Core.Tiles.Instead("slantedroofing-thatch-north-free", "slantedroofing-redclay-east-free") == "slantedroofing-redclay-north-free"
+    && VintageTowns.Core.Tiles.Instead("slantedroofingridge-thatch-we-free", "slantedroofing-redclay-east-free") == null
+    && VintageTowns.Core.Tiles.Instead("slantedroofingridge-thatch-we-free", "slantedroofingridge-blackclay-ns-free") == "slantedroofingridge-blackclay-we-free");
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

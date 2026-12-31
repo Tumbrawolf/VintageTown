@@ -183,8 +183,14 @@ public static class Recipes
     }.Concat(new[] { "blue", "fire", "earthyorange" }.Select(c =>
         // A clay lamp filled with rendered fat (decision 595); red clay fires to earthyorange
         new Recipe("lit-lamp-" + c, "Clay lamp", "block:game:oillamp-" + c + "-up", 1, new[] { Ingredient.Of(1, "game:oillamp-genie-" + c + "-fired"), Ingredient.Of(1, "game:fat-rendered") })))
+        .Concat(Tiles.Colours.SelectMany(c => new[]
+        {
+            new Recipe("tile-" + c, "Tile roofing", "block:game:slantedroofing-" + c + "clay-east-free", 2, new[] { Ingredient.Of(3, "game:shingle-burned-" + c) }),
+            new Recipe("tileridge-" + c, "Tile roof ridge", "block:game:slantedroofingridge-" + c + "clay-ns-free", 2, new[] { Ingredient.Of(3, "game:shingle-burned-" + c) }),
+        }))
         .Concat(new[] { "blue", "red", "fire" }.SelectMany(c => new[]
         {
+            new Recipe("shingle-" + c, "Raw shingles", "item:game:shingle-raw-" + c, 12, new[] { Ingredient.Of(4, "game:clay-" + c) }),
             // The household wares and the new moulds (decision 595)
             new Recipe("bowl-" + c, "Raw clay bowl", "block:game:bowl-" + c + "-raw", 1, new[] { Ingredient.Of(2, "game:clay-" + c) }),
             new Recipe("crock-" + c, "Raw crock", "block:game:crock-" + c + "-raw", 1, new[] { Ingredient.Of(4, "game:clay-" + c) }),
