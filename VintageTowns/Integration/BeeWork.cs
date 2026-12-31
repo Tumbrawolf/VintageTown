@@ -74,6 +74,17 @@ public static class BeeWork
     /// <summary>Chooses ground for the apiary once there are wild bees to start it from: level, clear of the plan, by the most flowers.</summary>
     public static void Plan(IWorldAccessor world, TownData town, List<Rect> taken)
     {
+        // The farmhouse's yard is the bee plot (decision 615): taken up as soon as it stands, unless skeps are already out elsewhere
+        if (YardWork.Of(town, Core.Building.Design.Farmhouse) is var (yard, level)
+            && (town.Apiary is not { } old || !YardWork.In(yard, old) && Look(world.BlockAccessor, old) is { full.Count: 0, empty.Count: 0 }))
+        {
+            var middle = new BlockPos(yard.X + yard.Width / 2, level + 2, yard.Z + 2);
+            if (world.BlockAccessor.GetChunkAtBlockPos(middle) == null) return;
+            while (middle.Y > level - 3 && !world.BlockAccessor.GetBlock(middle).SideSolid[BlockFacing.UP.Index]) middle.Y--;
+            town.Apiary = new BlockCoord(middle.X, middle.Y + 1, middle.Z);
+            world.Logger.Notification("[VintageTowns] {0} will keep bees in the farmhouse yard at {1}", town.Name, town.Apiary);
+            return;
+        }
         if (town.Apiary != null || town.Layout is not { Valid: true } || Keeper(town) == null || WildHive(town) == null) return;
         long now = world.ElapsedMilliseconds;
         if (looked.TryGetValue(town.Id, out var last) && now - last < 300_000) return;

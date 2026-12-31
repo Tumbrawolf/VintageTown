@@ -144,7 +144,7 @@ public static class SmithWork
     public static bool PlaceAnvil(IWorldAccessor world, TownData town, IInventory bag)
     {
         var slot = bag.FirstOrDefault(s => IsAnvil(s.Itemstack));
-        if (slot?.Itemstack?.Block is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
+        if (slot?.Itemstack?.Block is not { } block || (YardWork.Spot(world, town, Core.Building.Design.Smithy) ?? ChestMaker.Spot(world, town)) is not { } spot) return false;
         world.BlockAccessor.SetBlock(block.BlockId, At(spot));
         if (world.BlockAccessor.GetBlockEntity(At(spot)) is not BlockEntityAnvil) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }
         slot.TakeOut(1);
@@ -184,7 +184,7 @@ public static class SmithWork
     /// <summary>Sets the forge's firepit down by the town's chests.</summary>
     public static bool PlaceForge(IWorldAccessor world, TownData town)
     {
-        if (world.GetBlock(new AssetLocation("game:firepit-extinct")) is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
+        if (world.GetBlock(new AssetLocation("game:firepit-extinct")) is not { } block || (YardWork.Spot(world, town, Core.Building.Design.Smithy) ?? ChestMaker.Spot(world, town)) is not { } spot) return false;
         world.BlockAccessor.SetBlock(block.BlockId, At(spot));
         town.Forge = spot;
         return true;
@@ -194,7 +194,7 @@ public static class SmithWork
     public static bool PlaceMould(IWorldAccessor world, TownData town, IInventory bag, string kind)
     {
         var slot = bag.FirstOrDefault(s => IsMould(s.Itemstack, kind));
-        if (slot?.Itemstack?.Block is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
+        if (slot?.Itemstack?.Block is not { } block || (YardWork.Spot(world, town, Core.Building.Design.Smithy) ?? ChestMaker.Spot(world, town)) is not { } spot) return false;
         world.BlockAccessor.SetBlock(block.BlockId, At(spot));
         if (world.BlockAccessor.GetBlockEntity(At(spot)) is not (BlockEntityToolMold or BlockEntityIngotMold)) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }
         slot.TakeOut(1);
@@ -354,6 +354,16 @@ public static class SmithWork
     /// <summary>Ground for the pit: in the kiln yard if it will take one, else the nearest open ground that will, off the roads, square and lots.</summary>
     public static BlockCoord? PitSite(IWorldAccessor world, TownData town)
     {
+        // The lumberyard's yard first (decision 615)
+        if (YardWork.Of(town, Core.Building.Design.Lumberyard) is var (lumber, level))
+            for (int z = lumber.Z + 2; z < lumber.Z + lumber.Depth - 2; z++)
+                for (int x = lumber.X + 2; x < lumber.X + lumber.Width - 2; x++)
+                {
+                    var ground = new BlockPos(x, 0, z);
+                    if (world.BlockAccessor.GetChunkAtBlockPos(ground) == null) continue;
+                    ground.Y = world.BlockAccessor.GetRainMapHeightAt(x, z);
+                    if (Math.Abs(ground.Y - level) <= 2 && FitsPit(world, ground)) return new BlockCoord(x, ground.Y, z);
+                }
         if (KilnWork.Site(world, town, p => FitsPit(world, p)) is { } yard) return yard;
         if (town.Layout is not { Valid: true } data) return null;
         var layout = TownLayout.FromData(data);

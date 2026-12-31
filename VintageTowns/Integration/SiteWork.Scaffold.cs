@@ -75,6 +75,7 @@ public partial class SiteWork
     {
         if (town.Site is not { } site || LevelOf(site) is not (var level and not 0)) return null;
         var area = AreaOf(site);
+        if (!RoofedAt(site, at.X, at.Z).Equals(area)) return null;   // no walkway round a covered yard: worked from the ground
         var faces = (Facing)site.Faces;
         var (x, z) = RoofPlan.StandOutside(area, faces, at.X, at.Z);
         if (faces is Facing.North or Facing.South) x = System.Math.Max(x, area.X + 2); else z = System.Math.Max(z, area.Z + 2);

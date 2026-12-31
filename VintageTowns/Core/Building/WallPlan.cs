@@ -52,6 +52,14 @@ public static class WallPlan
             }
     }
 
+    /// <summary>The four posts that hold the roof over a covered yard, lowest layer first.</summary>
+    public static IEnumerable<(int x, int up, int z)> Posts(Rect yard)
+    {
+        for (int up = 1; up <= Height; up++)
+            foreach (var (x, z) in new[] { (yard.X, yard.Z), (yard.MaxX, yard.Z), (yard.X, yard.MaxZ), (yard.MaxX, yard.MaxZ) })
+                yield return (x, up, z);
+    }
+
     /// <summary>The step out from a column of the outline to the ground beside it.</summary>
     public static (int dx, int dz) Outward(Rect r, int x, int z) =>
         (x == r.X ? -1 : x == r.MaxX ? 1 : 0, z == r.Z ? -1 : z == r.MaxZ ? 1 : 0);

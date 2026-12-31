@@ -62,6 +62,11 @@ public partial class SiteWork
         int level = LevelOf(site), margin = Grounds.YardWidth + 1;
         var area = AreaOf(site);
         if (site.Cut is { } plot) area = new Rect(plot.X, plot.Z, plot.Width, plot.Depth);   // the whole of a mound plot is cleared
+        if (site.Yard is { } y)   // and the yard with the building
+        {
+            int x = System.Math.Min(area.X, y.X), z = System.Math.Min(area.Z, y.Z);
+            area = new Rect(x, z, System.Math.Max(area.MaxX, y.X + y.Width - 1) - x + 1, System.Math.Max(area.MaxZ, y.Z + y.Depth - 1) - z + 1);
+        }
         if (level != 0)
             for (int z = area.Z - margin; z <= area.MaxZ + margin; z++)
                 for (int x = area.X - margin; x <= area.MaxX + margin; x++)
@@ -89,6 +94,13 @@ public partial class SiteWork
     private static bool Soil(Block b) => RoadWork.Paveable(b) || IsFloor(b);
 
     private static Rect AreaOf(BuildSiteData s) => new(s.Area.X, s.Area.Z, s.Area.Width, s.Area.Depth);
+
+    /// <summary>The yard the builders roof over, for a design that has one.</summary>
+    private static Rect? CoveredYard(BuildSiteData s) =>
+        Design.Of(s.Building).Covered && s.Yard is { } y ? new Rect(y.X, y.Z, y.Width, y.Depth) : null;
+
+    /// <summary>The roofed rectangle a column belongs to: the building, or its covered yard.</summary>
+    private static Rect RoofedAt(BuildSiteData s, int x, int z) => CoveredYard(s) is { } y && y.Contains(x, z) ? y : AreaOf(s);
 
     /// <summary>The top block of the ground in a column: the first one from above that is not air, a plant or a stake.</summary>
     private int? GroundAt(int x, int z, int near)
@@ -156,7 +168,7 @@ public partial class SiteWork
         var cells = new List<FloorCell>();
         int blocked = 0, total = 0, level = LevelOf(site);
         if (level != 0)
-            foreach (var (x, z) in FloorPlan.Cells(AreaOf(site)))
+            foreach (var (x, z) in FloorPlan.Cells(AreaOf(site)).Concat(CoveredYard(site) is { } covered ? FloorPlan.Cells(covered) : Enumerable.Empty<(int x, int z)>()))
             {
                 if (town.Cellar is { } k && x == k.X && z == k.Z) continue;   // the cellar hatch stays in the floor
                 total++;
@@ -211,7 +223,9 @@ public partial class SiteWork
         var area = AreaOf(site);
         if (level != 0)
         {
-            foreach (var (x, up, z) in WallPlan.Walls(area, (Facing)site.Faces, Design.Of(site.Building).Doors))
+            var walling = WallPlan.Walls(area, (Facing)site.Faces, Design.Of(site.Building).Doors);
+            if (CoveredYard(site) is { } yard) walling = walling.Concat(WallPlan.Posts(yard)).OrderBy(c => c.up);
+            foreach (var (x, up, z) in walling)
             {
                 var p = new BlockPos(x, level + up, z);
                 if (ba.GetChunkAtBlockPos(p) == null) continue;
@@ -246,7 +260,9 @@ public partial class SiteWork
         if (tops.TryGetValue(town.Id, out var c) && now - c.at < RescanMs) return (c.roof, c.beds);
         var ba = api.World.BlockAccessor;
         bool Open(BlockPos p) => !IsBuilt(ba.GetBlock(p)) && RoadWork.Clearable(ba.GetBlock(p)) && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0;
-        foreach (var cell in RoofPlan.Roof(AreaOf(site), (Facing)site.Faces))
+        var roofing = RoofPlan.Roof(AreaOf(site), (Facing)site.Faces);
+        if (CoveredYard(site) is { } under) roofing = roofing.Concat(RoofPlan.Roof(under, (Facing)site.Faces)).OrderBy(c => c.Up);
+        foreach (var cell in roofing)
         {
             var p = new BlockPos(cell.X, level + cell.Up, cell.Z);
             if (ba.GetChunkAtBlockPos(p) != null && Open(p)) roof.Add((p, cell));
@@ -284,7 +300,7 @@ public partial class SiteWork
     public BlockPos RoofStandBy(TownData town, BlockPos at)
     {
         var site = town.Site!;
-        var (x, z) = RoofPlan.StandOutside(AreaOf(site), (Facing)site.Faces, at.X, at.Z);
+        var (x, z) = RoofPlan.StandOutside(RoofedAt(site, at.X, at.Z), (Facing)site.Faces, at.X, at.Z);
         return new BlockPos(x, (GroundAt(x, z, site.Level) ?? site.Level) + 1, z);
     }
 

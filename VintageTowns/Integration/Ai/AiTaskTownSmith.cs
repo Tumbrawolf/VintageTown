@@ -216,6 +216,12 @@ public class AiTaskTownSmith : AiTaskTownBase
             {
                 pitAfterMs = world.ElapsedMilliseconds + 60_000;
                 town.CharPit = SmithWork.PitSite(world, town);
+            // Once the lumberyard stands the pit belongs in its yard: an old one with nothing in it is given up
+            if (town.CharPit is { } outside && town.CharLitDay == 0 && YardWork.Of(town, Core.Building.Design.Lumberyard) is var (pitYard, _)
+                && !YardWork.In(pitYard, outside) && world.BlockAccessor.GetBlock(new BlockPos(outside.X, outside.Y, outside.Z)).Code?.Path is { } under
+                && !under.StartsWith("groundstorage") && !under.StartsWith("firewood") && !under.StartsWith("charcoal")
+                && SmithWork.PitSite(world, town) is { } better && YardWork.In(pitYard, better))
+                town.CharPit = better;
                 if (town.CharPit == null) entity.Api.Logger.Notification("[VintageTowns] {0}: no ground near the town will take a charcoal pit", town.Name);
             }
             if (!SmithWork.PitLit(town) && town.CharPit is { } site)

@@ -1576,6 +1576,14 @@ Console.WriteLine("-- bees --");
     TownRegistry.AssignBeds(lodge);
     Check("beds: others still use the longhouse before a work house", smith.Bed.Equals(common));
 }
+// ---- the smithy's covered yard (decision 615) ----
+{
+    var smithy = VintageTowns.Core.Building.Design.Smithy;
+    var plain = smithy with { Covered = false };
+    var yard = new Rect(0, 0, smithy.Yard, smithy.Yard);
+    Check("covered yard: the posts and roof are counted in the parts", smithy.WallBlocks - plain.WallBlocks == VintageTowns.Core.Building.WallPlan.Posts(yard).Count()
+        && smithy.Slopes + smithy.Ridges - plain.Slopes - plain.Ridges == VintageTowns.Core.Building.RoofPlan.Roof(yard, Facing.South).Count());
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

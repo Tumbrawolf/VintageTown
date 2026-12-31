@@ -5,7 +5,7 @@ namespace VintageTowns.Core.Building;
 /// from those by the same rules (WallPlan, RoofPlan, FloorPlan). <c>Across</c> is the side that the ridge spans, <c>Along</c> the side
 /// the door is in and the ridge runs.
 /// </summary>
-public record Design(string Key, string Name, int Across, int Along, int Doors, int[] BedsAlong, int Yard = 0)
+public record Design(string Key, string Name, int Across, int Along, int Doors, int[] BedsAlong, int Yard = 0, bool Covered = false)
 {
     /// <summary>The long house for the whole town: 7 by 13, a door in each long side, 8 beds.</summary>
     public static readonly Design Longhouse = new("longhouse", "longhouse", 7, 13, 2, new[] { 2, 4, 8, 10 });
@@ -26,7 +26,7 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
     public static readonly Design MinersHut = new("minershut", "miners' hut", 7, 7, 1, new[] { 1, 5 });
     public static readonly Design Guardhouse = new("guardhouse", "guardhouse", 7, 11, 1, new[] { 1, 3, 7 });
     public static readonly Design CraftHouse = new("crafthouse", "craft workshop", 7, 11, 1, System.Array.Empty<int>());
-    public static readonly Design Smithy = new("smithy", "smithy", 7, 9, 1, System.Array.Empty<int>(), 7);
+    public static readonly Design Smithy = new("smithy", "smithy", 7, 9, 1, System.Array.Empty<int>(), 7, true);
     public static readonly Design Lumberyard = new("lumberyard", "lumberyard", 7, 9, 1, System.Array.Empty<int>(), 9);
 
     public static readonly Design[] Works = { Farmhouse, MinersHut, Guardhouse, CraftHouse, Smithy, Lumberyard };
@@ -37,8 +37,8 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
 
     /// <summary>A bed against each long side at every place along.</summary>
     public int Beds => BedsAlong.Length * 2;
-    public int Slopes => Across / 2 * 2 * Along;
-    public int Ridges => Along;
+    public int Slopes => Across / 2 * 2 * Along + (Covered ? Yard / 2 * 2 * Yard : 0);
+    public int Ridges => Along + (Covered ? Yard : 0);
 
     public int GableBlocks
     {
@@ -50,5 +50,5 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
         }
     }
 
-    public int WallBlocks => (2 * (Across + Along) - 4) * WallPlan.Height - Doors * WallPlan.DoorHeight + GableBlocks;
+    public int WallBlocks => (2 * (Across + Along) - 4) * WallPlan.Height - Doors * WallPlan.DoorHeight + GableBlocks + (Covered ? 4 * WallPlan.Height : 0);   // and the posts
 }
