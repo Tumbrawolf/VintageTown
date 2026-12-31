@@ -12,7 +12,9 @@ namespace VintageTowns.Core;
 public static class Mining
 {
     /// <summary>How far down a mine must be before side tunnels are driven from it.</summary>
-    public const int BranchDepth = 8;
+    public const int BranchDepth = 4;
+    /// <summary>The shortest and longest a side tunnel is driven.</summary>
+    public const int GalleryLeast = 3, GalleryMost = 8;
     public const int MostDepth = 24, MostRun = 48, MostBranch = 48, TorchEvery = 5;
     /// <summary>How far from the middle of town the miner works.</summary>
     public const int Nearby = 200;
@@ -80,16 +82,28 @@ public static class Mining
         for (int up = step ? 2 : 1; up >= 0; up--) yield return new BlockCoord(feet.X, feet.Y + up, feet.Z);
     }
 
-    /// <summary>The level columns of a side tunnel from one column to beside the ore: along x first, then along z.</summary>
-    public static List<BlockCoord> Side(BlockCoord from, BlockCoord ore)
+    /// <summary>
+    /// The level columns of a tunnel driven blind from one standing place (decision 584). It leaves rock between itself and the
+    /// tunnels already there: it stops short of running into or alongside one, and is null when that leaves nothing worth driving.
+    /// </summary>
+    public static List<BlockCoord>? Gallery(BlockCoord from, int dx, int dz, int length, ICollection<BlockCoord> standing)
     {
         var path = new List<BlockCoord>();
-        int x = from.X, z = from.Z;
-        while (Math.Abs(ore.X - x) + Math.Abs(ore.Z - z) > 1)
+        for (int i = 1; i <= length; i++)
         {
-            if (x != ore.X) x += Math.Sign(ore.X - x); else z += Math.Sign(ore.Z - z);
-            path.Add(new BlockCoord(x, from.Y, z));
+            var at = new BlockCoord(from.X + dx * i, from.Y, from.Z + dz * i);
+            bool crowds = false;
+            for (int x = -1; x <= 1; x++)
+                for (int z = -1; z <= 1; z++)
+                {
+                    var next = new BlockCoord(at.X + x, at.Y, at.Z + z);
+                    // Where it leaves from, and at the very mouth whatever is around that, is no crowding
+                    bool atMouth = i == 1 && Math.Abs(next.X - from.X) <= 1 && Math.Abs(next.Z - from.Z) <= 1 && !next.Equals(at);
+                    if (!next.Equals(from) && !atMouth && standing.Contains(next)) crowds = true;
+                }
+            if (crowds) break;
+            path.Add(at);
         }
-        return path;
+        return path.Count >= 2 ? path : null;
     }
 }

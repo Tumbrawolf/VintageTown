@@ -179,7 +179,7 @@ public static class MineWork
                 return danger != null ? null : new MineTarget(cell, from, false, column);
             }
             // This column is clear: take any ore in its walls or roof
-            foreach (var cell in cells)
+            foreach (var cell in cells.Concat(Holes(mine, cells)).ToList())
                 foreach (var face in BlockFacing.ALLFACES)
                 {
                     if (face == BlockFacing.DOWN) continue;
@@ -192,39 +192,46 @@ public static class MineWork
         return null;
     }
 
-    /// <summary>Drives a side tunnel to more ore on the mine's level. False when there is none to be had, so the mine is finished.</summary>
-    public static bool Branch(IBlockAccessor ba, MineData mine, System.Func<BlockCoord, bool> skip)
+    /// <summary>
+    /// Drives another tunnel off the mine's level, blind: nothing looks through the rock to aim it (decision 584). Ore is found
+    /// only where it comes to light, so plenty of these are dead ends. False when there is no more to drive.
+    /// </summary>
+    public static bool Branch(IBlockAccessor ba, MineData mine, Random rand)
     {
         if (mine.Depth < Mining.BranchDepth || mine.Side.Count >= Mining.MostBranch) return false;
         int level = mine.Entry.Y - mine.Depth;
-        var columns = Columns(mine).Select(c => c.feet).Where(f => f.Y == level).ToList();
-        var p = new BlockPos(0, 0, 0);
-        var ores = new List<BlockCoord>();
-        var end = Mining.Feet(mine, mine.Run);
-        for (int x = end.X - 8; x <= end.X + 8; x++)
-            for (int z = end.Z - 8; z <= end.Z + 8; z++)
-                for (int y = level; y <= level + 1; y++)
-                {
-                    p.Set(x, y, z);
-                    if (IsOre(ba.GetBlock(p)) && !skip(new BlockCoord(x, y, z))) ores.Add(new BlockCoord(x, y, z));
-                }
-        foreach (var ore in ores.OrderBy(o => columns.Min(c => Math.Abs(c.X - o.X) + Math.Abs(c.Z - o.Z))))
+        var columns = Columns(mine).Select(c => c.feet).ToList();
+        var standing = columns.ToHashSet();
+        var starts = columns.Where(f => f.Y == level).ToList();
+        if (starts.Count == 0) return false;
+        // Never under or through where someone stands to use the rest of the mine
+        var floors = Floors(mine);
+        var ways = new[] { (1, 0), (-1, 0), (0, 1), (0, -1) };
+        for (int attempt = 0; attempt < 40; attempt++)
         {
-            var from = columns.OrderBy(c => Math.Abs(c.X - ore.X) + Math.Abs(c.Z - ore.Z)).First();
-            var path = Mining.Side(from, ore).Where(f => !columns.Contains(f)).ToList();
-            if (path.Count == 0 || mine.Side.Count + path.Count > Mining.MostBranch) continue;
+            var from = starts[rand.Next(starts.Count)];
+            var (dx, dz) = ways[rand.Next(ways.Length)];
+            int length = Math.Min(Mining.GalleryLeast + rand.Next(Mining.GalleryMost - Mining.GalleryLeast + 1), Mining.MostBranch - mine.Side.Count);
+            if (Mining.Gallery(from, dx, dz, length, standing) is not { } path) continue;
             var planned = Planned(mine);
-            planned.Add(ore);
             foreach (var feet in path) planned.UnionWith(Mining.Cells(feet, false));
-            // Never under or through where someone stands to use the rest of the mine
-            var floors = Floors(mine);
-            if (path.Any(feet => Mining.Cells(feet, false).Any(floors.Contains))) continue;
-            if (path.Any(feet => Mining.Cells(feet, false).Any(c => Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null))) continue;
-            mine.Side.AddRange(path);
+            // It ends where the ground turns bad, or where too little of it is left overhead
+            var sound = path.TakeWhile(feet => ba.GetTerrainMapheightAt(At(feet)) >= feet.Y + 3
+                && !Mining.Cells(feet, false).Any(c => floors.Contains(c) || !IsOre(ba.GetBlock(At(c)))
+                    && Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null)).ToList();
+            if (sound.Count < 2) continue;
+            mine.Side.AddRange(sound);
             return true;
         }
         return false;
     }
+
+    /// <summary>
+    /// The holes a seam can be followed into from a stretch of tunnel: ore already taken out of its walls. No further than that,
+    /// so nobody works a block they could not have seen or reached.
+    /// </summary>
+    private static IEnumerable<BlockCoord> Holes(MineData mine, List<BlockCoord> cells) =>
+        mine.Taken.Where(t => cells.Any(c => Math.Abs(c.X - t.X) + Math.Abs(c.Y - t.Y) + Math.Abs(c.Z - t.Z) == 1));
 
     /// <summary>
     /// What taking a block gives: ore as the game's own chunk, rock as a few stones, the rest as itself. A block of the town's

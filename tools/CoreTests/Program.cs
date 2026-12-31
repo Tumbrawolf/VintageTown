@@ -1109,8 +1109,6 @@ Check("hunters take raccoons, foxes and mouflon too", Hunting.IsPrey("raccoon-co
     var shallow = Mining.Plan(ore, 1, 0, (x, z) => 102)!;
     Check("shallow ore takes a short cutting", shallow.Depth == 3 && shallow.Run == 3 && shallow.Entry.Y == 103);
     Check("ore too deep for a mine is left", Mining.Plan(ore, 1, 0, (x, z) => 140) == null);
-    var side = Mining.Side(new BlockCoord(0, 90, 0), new BlockCoord(3, 90, 2));
-    Check("a side tunnel stops beside its ore", side.Count == 4 && side[^1].Equals(new BlockCoord(3, 90, 1)));
     Check("three high on the steps and two on the level", Mining.Cells(ore, true).Count() == 3 && Mining.Cells(ore, false).Count() == 2);
 }
 {
@@ -1243,6 +1241,15 @@ Check("bread: nothing is ground with a loaf a head in store", VintageTowns.Core.
 }
 Check("everything a new town is given fits in its first chest, with room left for food",
     Cooking.StarterPots + Bootstrap.StarterTools.Length + Bootstrap.StarterCrops.Length + Bootstrap.SlotsForFood <= Bootstrap.FoundingSlots);
+{
+    var from = new BlockCoord(0, 40, 0);
+    var tunnel = new HashSet<BlockCoord> { new BlockCoord(-1, 40, 0), from };
+    var side = Mining.Gallery(from, 0, 1, 6, tunnel);
+    Check("a blind tunnel runs straight and level from the mine", side != null && side.Count == 6 && side[5].Equals(new BlockCoord(0, 40, 6)));
+    tunnel.Add(new BlockCoord(1, 40, 5));
+    Check("and stops short of running alongside another", Mining.Gallery(from, 0, 1, 6, tunnel)!.Count == 3);
+    Check("and is not driven back along the tunnel it leaves", Mining.Gallery(from, -1, 0, 6, tunnel) == null);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -105,7 +105,7 @@ public class AiTaskTownMiner : AiTaskTownBase
             {
                 bool Wanted(BlockCoord ore) => MineWork.VeinOf(ba, town, ore, entity.Api.Logger).Left > 0;
                 var next = MineWork.Next(ba, mine, Wanted, out var danger);
-                if (next == null && danger == null && !MineWork.Branch(ba, mine, o => Spent(town, o))) GiveUp(town, mine, "worked out");
+                if (next == null && danger == null && !MineWork.Branch(ba, mine, world.Rand)) GiveUp(town, mine, "worked out");
                 else if (danger != null) GiveUp(town, mine, danger);
                 else
                 {
@@ -329,7 +329,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         if (hand?.Itemstack != null) { hand.Itemstack.Collectible.DamageItem(world, entity, hand, 1, true); hand.MarkDirty(); }
         if (!at.Ore && at.Column % Mining.TorchEvery == 0)
         {
-            var feet = at.Column <= mine.Run ? Mining.Feet(mine, at.Column) : at.Block;
+            var feet = at.Column <= mine.Run ? Mining.Feet(mine, at.Column) : mine.Side[at.Column - mine.Run - 1];
             if (feet.Equals(at.Block)) TorchWork.Place(world, town, new BlockPos(feet.X, feet.Y, feet.Z), tp.Carry!);
         }
         if (at.Ore) entity.Api.Logger.Notification("[VintageTowns] {0} mined {1} copper ore at {2}", entity.GetName(), ore, at.Block);
