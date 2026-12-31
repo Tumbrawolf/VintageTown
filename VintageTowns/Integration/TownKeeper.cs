@@ -100,6 +100,11 @@ public class TownKeeper
         if (town.Pile != null) places.Add(town.Pile.Chest);
         foreach (var at in places) { Box(at.X, at.Z, at.X, at.Z, 0); Way(at.X, at.Z); }
         if (town.Site is { } site) Box(site.Area.X, site.Area.Z, site.Area.X + site.Area.Width, site.Area.Z + site.Area.Depth, 1);
+        foreach (var b in town.Built)   // work buildings stand out by their work
+        {
+            Box(b.Area.X, b.Area.Z, b.Area.X + b.Area.Width, b.Area.Z + b.Area.Depth, 1);
+            Way(b.Area.X + b.Area.Width / 2, b.Area.Z + b.Area.Depth / 2);
+        }
         foreach (var npc in town.Npcs.Where(n => n.Away))   // under those away exploring, and ahead of them
         {
             Box(npc.AwayX, npc.AwayZ, npc.AwayX, npc.AwayZ, 2);

@@ -22,4 +22,6 @@ public class BuildSiteData
     [ProtoMember(8)] public bool Signed { get; set; }
     /// <summary>The whole plot, when a mound on it is taken off down to the floor's level (decision 545); null otherwise.</summary>
     [ProtoMember(9)] public RectData? Cut { get; set; }
+    /// <summary>The yard beside a work building (decision 615); null when it has none.</summary>
+    [ProtoMember(10)] public RectData? Yard { get; set; }
 }

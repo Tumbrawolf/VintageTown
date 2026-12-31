@@ -71,6 +71,63 @@ public class AreaWork
         onChanged(town);
     }
 
+    private readonly Dictionary<string, long> plotTried = new();
+    /// <summary>How far round its work a plot is looked for.</summary>
+    private const int PlotReach = 48;
+
+    /// <summary>A plot for a work building beside its work (decision 615). After finding none it is not looked for again for a while.</summary>
+    public WorkPlot? PlotFor(TownData town, Core.Building.Design design)
+    {
+        if (town.Layout is not { Valid: true } data) return null;
+        string id = $"{town.Id}:{design.Key}";
+        long now = api.World.ElapsedMilliseconds;
+        if (plotTried.TryGetValue(id, out var last) && now - last < RetryMs) return null;
+        var layout = TownLayout.FromData(data);
+        (int x, int z) square = (layout.Square.MidX, layout.Square.MidZ);
+        var anchor = AnchorOf(town, layout, design);
+
+        var keepOff = KeepOff(town);
+        keepOff.Add(layout.Square);
+        keepOff.AddRange(layout.RoadArms);
+        keepOff.AddRange(layout.Lots.Select(l => l.Area));
+        if (layout.Civic is { } civic) keepOff.Add(civic);
+        keepOff.Add(Districts.KilnYard(layout));
+        foreach (var job in WorkAreas.AllJobs.Append(WorkAreas.Forestry).Distinct())
+            keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Select(a => new Rect(a.MinX, a.MinZ, a.MaxX - a.MinX + 1, a.MaxZ - a.MinZ + 1)));
+        foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
+            if (spot is { } b) keepOff.Add(new Rect(b.X - 3, b.Z - 3, 7, 7));
+
+        var map = new LandMap(anchor.x, anchor.z, PlotReach);
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        var roads = new List<Rect>(layout.RoadArms) { layout.Square };
+        var plot = WorkPlots.Find(map, design, anchor, square, keepOff, (x, z) => roads.Any(r => r.Contains(x, z)));
+        if (plot == null) plotTried[id] = now;
+        else plotTried.Remove(id);
+        return plot;
+    }
+
+    /// <summary>The spot a work building wants to stand beside.</summary>
+    private static (int x, int z) AnchorOf(TownData town, TownLayout layout, Core.Building.Design design)
+    {
+        (int x, int z) Mid(Rect r) => (r.MidX, r.MidZ);
+        (int x, int z)? Marked(string job)
+        {
+            var areas = WorkAreas.Pair(town.Markers, job).areas.ToList();
+            return areas.Count == 0 ? null : (((areas[0].MinX + areas[0].MaxX) / 2), ((areas[0].MinZ + areas[0].MaxZ) / 2));
+        }
+        if (design == Core.Building.Design.Farmhouse)
+            return Marked(WorkAreas.Farm) ?? (Districts.Fields(layout).Count > 0 ? Mid(Districts.Fields(layout)[0]) : Mid(layout.Square));
+        if (design == Core.Building.Design.Lumberyard)
+            return Marked(WorkAreas.Forestry) ?? (Districts.Woods(layout).Count > 0 ? Mid(Districts.Woods(layout)[0]) : Mid(layout.Square));
+        if (design == Core.Building.Design.MinersHut && town.Quarries.Count > 0)
+        {
+            var q = town.Quarries.FirstOrDefault(q => !q.Done) ?? town.Quarries[0];
+            return (q.MinX + q.Size / 2, q.MinZ + q.Size / 2);
+        }
+        if (design == Core.Building.Design.Smithy || design == Core.Building.Design.CraftHouse) return Mid(Districts.KilnYard(layout));
+        return Mid(layout.Square);
+    }
+
     /// <summary>Everything the town has built on or means to: nothing is dug there for its own sake.</summary>
     public List<Rect> Planned(TownData town)
     {
@@ -95,6 +152,7 @@ public class AreaWork
     private List<Rect> KeepOff(TownData town)
     {
         var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
+        keepOff.AddRange(town.Built.Append(town.Site).Where(b => b?.Yard != null).Select(b => RectOf(b!.Yard!)));
         keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
         keepOff.AddRange(town.Quarries.Select(q => new Rect(q.MinX - 3, q.MinZ - 3, q.Size + 6, q.Size + 6)));
         keepOff.AddRange(town.Yards.Select(y => new Rect(y.MinX - 2, y.MinZ - 2, Spoil.Width + 4, Spoil.YardDeep + 4)));

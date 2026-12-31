@@ -946,7 +946,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var plans = new TownData { Name = "T" };
     for (int i = 0; i < 6; i++) plans.Npcs.Add(new NpcData { Name = "n" + i });
     var wantedFirst = VintageTowns.Core.Building.BuildOrder.Wanted(plans, false);
-    Check("a new town wants the longhouse, the cellar, the shed, then huts", string.Join(",", wantedFirst) == "longhouse,cellar,shed,hut");
+    Check("a new town wants its buildings in order", string.Join(",", wantedFirst) == "longhouse,cellar,shed,farmhouse,hut,lumberyard,crafthouse,smithy,guardhouse");
     plans.Cellar = new BlockCoord(0, 100, 0);
     plans.Built.Add(new BuildSiteData { Building = "longhouse", Area = new RectData { X = 0, Z = 0, Width = 9, Depth = 15 } });
     plans.Built.Add(new BuildSiteData { Building = "shed", Area = new RectData() });
@@ -1543,6 +1543,21 @@ Console.WriteLine("-- bees --");
     Check("bees: then empty skeps beside it", Bees.Next(1, 0, 0, 2, false, true, false, Bees.FlowersWanted, true) == Bees.Task.SetEmpty);
     Check("bees: enough flowers for the third skep to fill", Bees.FlowersWanted == 10 && Bees.FlowersFor(1) == 7);
     Check("bees: scouts note flowers and wild hives", Exploration.ScoutNotes("flower-wilddaisy-free") == "flowers" && Exploration.ScoutNotes("wildbeehive-medium") == "wild bees");
+}
+// ---- plots for work buildings (decision 615) ----
+{
+    var open = new TestLand();
+    for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) open.Set(x, z, 100);
+    var land = new LandMap(0, 0, 40); land.Build(open);
+    var road = new Rect(-40, -2, 81, 5);
+    var taken = new List<Rect> { road, new Rect(10, 8, 9, 9) };
+    var farm = WorkPlots.Find(land, VintageTowns.Core.Building.Design.Farmhouse, (14, 12), (0, 0), taken, (x, z) => road.Contains(x, z));
+    Check("work plot: found beside its work, clear of what is there", farm != null && farm.Yard is { } y && !taken.Any(t => t.Overlaps(farm.Building, 2) || t.Overlaps(y, 2))
+        && !farm.Building.Overlaps(y) && System.Math.Abs(farm.Building.MidX - 14) < 25 && System.Math.Abs(farm.Building.MidZ - 12) < 25);
+    Check("work plot: a yard only where the design has one", WorkPlots.Find(land, VintageTowns.Core.Building.Design.Guardhouse, (0, 14), (0, 0), taken, (x, z) => road.Contains(x, z)) is { Yard: null });
+    for (int x = -40; x <= 40; x++) for (int z = -40; z <= 40; z++) open.SetWater(x, z, 100, 1);
+    var drowned = new LandMap(0, 0, 40); drowned.Build(open);
+    Check("work plot: none on water", WorkPlots.Find(drowned, VintageTowns.Core.Building.Design.Smithy, (0, 14), (0, 0), taken, (x, z) => road.Contains(x, z)) == null);
 }
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

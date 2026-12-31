@@ -32,6 +32,8 @@ public class Stakes
             return $"{town.Name} already has a storage shed.";
         if (design == Design.Workshop && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
             return $"{town.Name} already has a potter's workshop.";
+        if (design.IsWork && (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)))
+            return $"{town.Name} already has a {design.Name}.";
         if (design == Design.Food)
         {
             if (town.Site?.Building == design.Key || town.Built.Any(b => b.Building == design.Key)) return $"{town.Name} already has a food building.";
@@ -46,12 +48,30 @@ public class Stakes
 
         // Where it may go: the civic site for the longhouse; for a hut the small lots, then any other, nearest the square first
         var places = new List<(Rect area, Facing faces)>();
+        Rect? yard = null;
         if (design == Design.Food)
         {
+            // Over the cellar, and on past it one way or another for the kitchen
             var under = town.Cellar!.Value;
-            var area = new Rect(under.X - 1, under.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline);
-            var lot = layout.Lots.FirstOrDefault(l => l.Area.Contains(area.MidX, area.MidZ));
-            places.Add((area, lot?.Faces ?? Facing.South));
+            int x = under.X - 1, z = under.Z - 1, more = design.Along - design.Across;
+            var lot = layout.Lots.FirstOrDefault(l => l.Area.Contains(under.X + 2, under.Z + 2));
+            var facing = lot?.Faces ?? Facing.South;
+            var northSouth = facing is Facing.North or Facing.South ? facing : Facing.South;
+            var eastWest = facing is Facing.East or Facing.West ? facing : Facing.East;
+            var options = new List<(Rect area, Facing faces)>
+            {
+                (new Rect(x, z, design.Along, design.Across), northSouth), (new Rect(x - more, z, design.Along, design.Across), northSouth),
+                (new Rect(x, z, design.Across, design.Along), eastWest), (new Rect(x, z - more, design.Across, design.Along), eastWest),
+            };
+            if (eastWest == facing) options.Reverse(0, 4);
+            places.AddRange(options.Where(o => !layout.RoadArms.Any(a => a.Overlaps(o.area)) && !layout.Square.Overlaps(o.area)));
+        }
+        else if (design.IsWork)
+        {
+            if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Areas?.PlotFor(town, design) is not { } plot)
+                return $"No free land beside its work fits the {design.Name} yet.";
+            places.Add((plot.Building, plot.Faces));
+            yard = plot.Yard;
         }
         else if (design == Design.Longhouse)
         {
@@ -72,7 +92,7 @@ public class Stakes
 
         var taken = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
         if (design != Design.Food && town.Cellar is { } cellar) taken.Add(new Rect(cellar.X - 1, cellar.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
-        string why = "no lot is big enough";
+        string why = design == Design.Food ? "there is no room beside the cellar for the kitchen" : "no lot is big enough";
         foreach (var (area, faces) in places)
         {
             if (taken.Any(t => t.Overlaps(area, 1))) { why = "every lot has a building on it"; continue; }
@@ -94,7 +114,7 @@ public class Stakes
             foreach (var p in spots) ba.SetBlock(stake.BlockId, p);   // every corner is checked before the first stake goes in
 
             // A plot with a mound: the floor goes at the ground round it, and the whole plot is cleared down to that
-            var mound = design == Design.Food ? null : layout.Lots.FirstOrDefault(l => l.Cut && l.Area.Contains(area.MidX, area.MidZ));
+            var mound = design == Design.Food || design.IsWork ? null : layout.Lots.FirstOrDefault(l => l.Cut && l.Area.Contains(area.MidX, area.MidZ));
             if (town.Site != null) town.Built.Add(town.Site);
             town.Site = new BuildSiteData
             {
@@ -103,6 +123,7 @@ public class Stakes
                 Faces = (int)faces,
                 Stakes = spots.Select(p => new BlockCoord(p.X, p.Y, p.Z)).ToList(),
                 Level = design == Design.Food ? town.Cellar!.Value.Y : mound?.Level ?? 0,   // the food building's floor is the cellar's ceiling
+                Yard = yard is { } y ? new RectData { X = y.X, Z = y.Z, Width = y.Width, Depth = y.Depth } : null,
                 Cut = mound == null ? null : new RectData { X = mound.Area.X, Z = mound.Area.Z, Width = mound.Area.Width, Depth = mound.Area.Depth },
             };
             siteWork?.Invalidate(town);

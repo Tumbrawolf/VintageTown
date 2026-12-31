@@ -13,8 +13,9 @@ public static class BuildOrder
     private const int HutBeds = 4;
 
     /// <summary>
-    /// What is wanted, first first: the longhouse, the cellar, the food building once the cellar is dug, the storage shed, then huts
-    /// while people have no home of their own. One that cannot be placed does not hold up the next.
+    /// What is wanted, first first: the longhouse, the cellar, the food building once the cellar is dug, the storage shed, the
+    /// farmhouse, huts while people have no home of their own, then the other work buildings (decision 615). One that cannot be placed
+    /// does not hold up the next.
     /// </summary>
     public static List<string> Wanted(TownData town, bool cellarDug)
     {
@@ -24,8 +25,16 @@ public static class BuildOrder
         if (town.Cellar == null) wanted.Add(Cellar);
         else if (cellarDug && !sites.Contains(Design.Food.Key)) wanted.Add(Design.Food.Key);
         if (!sites.Contains(Design.Shed.Key)) wanted.Add(Design.Shed.Key);
-        if (!sites.Contains(Design.Workshop.Key) && town.Npcs.Any(n => n.Job == Jobs.Potter)) wanted.Add(Design.Workshop.Key);
+        // The work buildings in their order (decision 615), filled job or not; homes come between while people lack beds
+        void Want(Design d) { if (!sites.Contains(d.Key)) wanted.Add(d.Key); }
+        Want(Design.Farmhouse);
         if (NeedsHut(town, sites.Count(s => s == Design.Hut.Key))) wanted.Add(Design.Hut.Key);
+        Want(Design.Lumberyard);
+        Want(Design.CraftHouse);
+        Want(Design.Smithy);
+        if (town.Quarries.Count > 0) Want(Design.MinersHut);   // it stands beside the quarry
+        if (town.Npcs.Any(n => n.Job == Jobs.Potter)) Want(Design.Workshop);
+        Want(Design.Guardhouse);
         return wanted;
     }
 
