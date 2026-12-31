@@ -10,7 +10,7 @@ public static class Tiles
     public static readonly string[] Clays = { "blue", "red", "fire" };
 
     /// <summary>Raw shingles the town keeps shaping towards, how many a kiln takes and how many to a place in it.</summary>
-    public const int Shingles = 48, PerKiln = 64, Stack = 16;
+    public const int Shingles = 48, PerKiln = 48, Stack = 12;
 
     /// <summary>Roof pieces in store past which no more are wanted.</summary>
     public const int Enough = 64;

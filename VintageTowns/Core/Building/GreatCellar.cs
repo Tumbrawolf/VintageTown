@@ -18,7 +18,7 @@ public static class GreatCellar
     private static readonly int[] Rows = { 6, 7 };
 
     public record Plan(IReadOnlyList<(int x, int y, int z)> Dig, IReadOnlyList<(int x, int y, int z, Facing outward)> Doors,
-        IReadOnlyList<(int x, int y, int z)> Spots, IReadOnlyList<(int x, int z)> Stairwell, (int x, int z) Stand);
+        IReadOnlyList<(int x, int y, int z)> Spots, IReadOnlyList<(int x, int z)> Stairwell, (int x, int z) Stand, int ToFirstDoors);
 
     /// <summary>Null when the square does not lie out in front of the longhouse, where the passage goes.</summary>
     public static Plan? For(Rect house, Facing front, Rect square, int level)
@@ -75,6 +75,7 @@ public static class GreatCellar
                 bool wall = c == edge - Side + 1 || a == first || a == first + Side - 1;
                 if (wall && (c + a) % 2 == 0) { var p = At(c, a); spots.Add((p.x, floor, p.z)); }
             }
-        return new Plan(dig, doors, spots, stairwell, At(5, Rows[0]));
+        // The stairs and the doorway at their foot: dug and shut off before the rest is opened, so the longhouse stays a closed room
+        return new Plan(dig, doors, spots, stairwell, At(5, Rows[0]), (Down - 1) * Rows.Length * 2 + Rows.Length * 2);
     }
 }

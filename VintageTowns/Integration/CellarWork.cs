@@ -113,6 +113,15 @@ public static class CellarWork
         return great.stage != Stage.Done && Supplied(api, town, great.stage) ? (great.stage, great.pos, new BlockCoord(plan.Stand.x, town.Built.First(b => b.Building == Design.Longhouse.Key).Level, plan.Stand.z)) : none;
     }
 
+    /// <summary>What the small cellars and the great one are each waiting to do next, so that it can be ordered.</summary>
+    public static HashSet<Stage> Waiting(IBlockAccessor ba, TownData town)
+    {
+        var waiting = new HashSet<Stage>(town.HomeCellars.Select(h => Step(ba, town, h, Cellar.HomeSize, Cellar.HomeContainers, open: false, prepare: false).stage));
+        if (town.GreatCellar && Great(town) is { } plan) waiting.Add(GreatStep(ba, plan).stage);
+        waiting.Remove(Stage.Done);
+        return waiting;
+    }
+
     private static bool IsDoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game", Path: "door-crude" };
 
     private static bool IsDoorPart(Block b) => b.Code?.Path is { } p && (p.StartsWith("door-") || p.StartsWith("multiblock-"));
@@ -157,8 +166,16 @@ public static class CellarWork
     private static (Stage stage, BlockPos pos) GreatStep(IBlockAccessor ba, GreatCellar.Plan plan)
     {
         var none = (Stage.Done, new BlockPos(0, 0, 0));
-        foreach (var c in plan.Dig)
+        // To the foot of the stairs, then its doors, then the rest
+        for (int i = 0; i < plan.Dig.Count; i++)
         {
+            if (i == plan.ToFirstDoors)
+                foreach (var d in plan.Doors.Take(2))
+                {
+                    var at = new BlockPos(d.x, d.y, d.z);
+                    if (!IsDoorPart(ba.GetBlock(at))) return (Stage.Door, at);
+                }
+            var c = plan.Dig[i];
             var p = new BlockPos(c.x, c.y, c.z);
             if (ba.GetChunkAtBlockPos(p) == null) return none;
             var b = ba.GetBlock(p);

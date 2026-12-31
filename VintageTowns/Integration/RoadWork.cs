@@ -974,14 +974,21 @@ public class RoadWork
     private void EnsureCellarOrder(TownData town, Crafting.CraftOrders orders)
     {
         var (stage, _) = CellarWork.Next(api.World.BlockAccessor, town);
-        bool home = stage == CellarWork.Stage.Done && town.HomeCellars.Count > 0;
-        if (home)
+        if (stage is CellarWork.Stage.Done)
         {
-            // The small cellars want the same ladders and hatch cover, and a chest or two
-            if (!CellarWork.Supplied(api, town, CellarWork.Stage.Container) && !orders.For(town).Any(o => o.RecipeId.StartsWith("basket"))) orders.Add(town, "basket-sticks", 1);
-            if (town.GreatCellar && !CellarWork.Supplied(api, town, CellarWork.Stage.Door) && !orders.For(town).Any(o => o.RecipeId == "door")) orders.Add(town, "door", 2);
+            // The small cellars and the great one: only what one of them is waiting for
+            var waiting = CellarWork.Waiting(api.World.BlockAccessor, town);
+            void Order(CellarWork.Stage step, string recipe, int runs)
+            {
+                if (waiting.Contains(step) && !CellarWork.Supplied(api, town, step) && !orders.For(town).Any(o => o.RecipeId.StartsWith(recipe))) orders.Add(town, recipe, runs);
+            }
+            Order(CellarWork.Stage.Ladder, "ladder", 1);
+            Order(CellarWork.Stage.Trapdoor, "hay", 1);
+            Order(CellarWork.Stage.Container, "basket-sticks", 1);
+            Order(CellarWork.Stage.Door, "door", 2);
+            return;
         }
-        else if (stage is CellarWork.Stage.Done or CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
+        if (stage is CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
         if (!CellarWork.Supplied(api, town, CellarWork.Stage.Ladder) && !orders.For(town).Any(o => o.RecipeId == "ladder")) orders.Add(town, "ladder", 1);
         if (!CellarWork.Supplied(api, town, CellarWork.Stage.Trapdoor) && !orders.For(town).Any(o => o.RecipeId == "hay")) orders.Add(town, "hay", 1);
     }
