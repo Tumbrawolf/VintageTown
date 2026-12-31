@@ -160,17 +160,21 @@ public static class CellarWork
         if (FoodBuilding(town) is not { Level: not 0 } b) return;
         var r = new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth);
         var faces = (Facing)b.Faces;
-        // The hatch is in the north-west corner of the room, so the row that would hold it starts one along
+        if (town.Cellar is not { } k) return;
+        // Kept over the cellar, the rest of the room being the kitchen. The hatch is in its north-west corner, so the row that would
+        // hold it starts one along
+        int last = Cellar.Size - 1;
         var (x1, z1, x2, z2) = faces switch
         {
-            Facing.South => (r.X + 2, r.Z + 1, r.MaxX - 1, r.Z + 1),
-            Facing.North => (r.X + 1, r.MaxZ - 1, r.MaxX - 1, r.MaxZ - 1),
-            Facing.East => (r.X + 1, r.Z + 2, r.X + 1, r.MaxZ - 1),
-            _ => (r.MaxX - 1, r.Z + 1, r.MaxX - 1, r.MaxZ - 1),
+            Facing.South => (k.X + 1, k.Z, k.X + last, k.Z),
+            Facing.North => (k.X, k.Z + last, k.X + last, k.Z + last),
+            Facing.East => (k.X, k.Z + 1, k.X, k.Z + last),
+            _ => (k.X + last, k.Z, k.X + last, k.Z + last),
         };
         var first = new BlockCoord(x1, b.Level + 1, z1);
         if (api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(r.MidX, b.Level, r.MidZ)) == null) return;
         if (b == town.Site && api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.HasWork(town) != false) return;
+        KitchenHouse.MoveIn(api.World, town);
         if (ShedWork.MarkStore(town, first, new BlockCoord(x2, b.Level + 1, z2), "firewood"))
             TownRegistry.Record(town, api.World.Calendar.TotalDays, "The food building has its firewood store.");
     }

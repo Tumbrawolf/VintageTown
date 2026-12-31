@@ -51,6 +51,7 @@ public static class BakeWork
     public static bool Place(IWorldAccessor world, TownData town, BlockCoord at)
     {
         if (world.GetBlock(new AssetLocation("game:clayoven-north")) is not { } block) return false;
+        at = KitchenHouse.Spot(world, town) ?? at;
         world.BlockAccessor.SetBlock(block.BlockId, At(at));
         town.Oven = at;
         return true;

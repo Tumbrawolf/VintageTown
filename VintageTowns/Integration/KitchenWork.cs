@@ -114,7 +114,7 @@ public static class KitchenWork
     /// <summary>Sets a fire down by the town's chests, if it has none.</summary>
     public static bool Place(IWorldAccessor world, TownData town)
     {
-        if (world.GetBlock(new AssetLocation("game:firepit-extinct")) is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
+        if (world.GetBlock(new AssetLocation("game:firepit-extinct")) is not { } block || (KitchenHouse.Spot(world, town) ?? ChestMaker.Spot(world, town)) is not { } spot) return false;
         world.BlockAccessor.SetBlock(block.BlockId, At(spot));
         town.Firepit = spot;
         return true;
