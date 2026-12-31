@@ -257,8 +257,8 @@ public class AiTaskTownMiner : AiTaskTownBase
         var town = Membership()?.town;
         if (failed || tp?.Carry == null || town == null)
         {
-            // A mine nobody can walk into is left after a few tries
-            if (failed && step == Step.Dig && town?.Mine is { } stuck && ++misses >= 4) { misses = 0; GiveUp(town, stuck, "nobody can get down to where it is worked"); }
+            // A mine nobody can walk into is left after a few tries, unless it is the miner who is shut in somewhere
+            if (failed && step == Step.Dig && tp?.Trapped != true && town?.Mine is { } stuck && ++misses >= 4) { misses = 0; GiveUp(town, stuck, "nobody can get down to where it is worked"); }
             if (failed && step == Step.Pick) lying.Remove(loose);
             if (failed && step == Step.Quarry && cutting != null) noWay[(cutting.Block.X, cutting.Block.Z)] = world.ElapsedMilliseconds + 600_000;
             return false;

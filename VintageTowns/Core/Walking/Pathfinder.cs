@@ -197,7 +197,8 @@ public static class Pathfinder
         {
             var upCell = w.At(x, y + 1, z);
             bool upNext = (upCell & Cell.Ladder) != 0 || ((here & Cell.Ladder) != 0 && Free(upCell, p) && Free(w.At(x, y + 2, z), p));
-            if (onLadder && upNext && Standable(w, x, y + 1, z, p))
+            // A ladder that starts at head height is taken hold of from below
+            if ((onLadder || (upCell & Cell.Ladder) != 0) && upNext && Standable(w, x, y + 1, z, p))
                 yield return (new BlockCoord(x, y + 1, z), Move.Climb, ClimbCost);
             var downCell = w.At(x, y - 1, z);
             if ((downCell & Cell.Ladder) != 0 && Standable(w, x, y - 1, z, p))

@@ -1295,6 +1295,14 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("a long walk ends down a deep ladder shaft", down.Found);
     Check("and the way back up is found", VintageTowns.Core.Walking.Pathfinder.Find(far, new BlockCoord(200, -60, 200), new BlockCoord(30, 0, 200)).Found);
 }
+{
+    var short_ = new Grid();
+    short_.Fill(0, -1, 0, 8, -1, 8, VintageTowns.Core.Walking.Cell.Solid);
+    for (int y = 0; y <= 6; y++) short_.Set(3, y, 4, VintageTowns.Core.Walking.Cell.Solid);
+    for (int y = 1; y <= 6; y++) short_.Set(4, y, 4, VintageTowns.Core.Walking.Cell.Ladder);
+    var up = VintageTowns.Core.Walking.Pathfinder.Find(short_, new BlockCoord(1, 0, 1), new BlockCoord(3, 7, 4));
+    Check("a ladder that starts at head height can still be climbed", up.Found);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
