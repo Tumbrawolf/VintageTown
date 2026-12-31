@@ -479,3 +479,4 @@ A town with no flat lot picks one anyway: trees are felled and the ground cut le
 Found a new town: its longhouse stands with its beds within a few seconds (decision 619).
 A town on rocky ground still digs a cellar, with no pickaxe, and the stone goes into storage (decision 620).
 Found a town beside a chest of your own: the town leaves it alone until you hand it over (decision 621).
+A townsperson standing at a chest with a bag in it puts it on; with spare reeds the town weaves hand baskets (decision 622).

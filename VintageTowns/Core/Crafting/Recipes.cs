@@ -82,6 +82,10 @@ public static class Recipes
         // Skeps for the town's bees (decision 613)
         new("skep", "Reed skep", "block:game:skep-reed-empty-east", 1, new[] { Ingredient.Of(16, "game:cattailtops"), Ingredient.Of(2, "game:clay-*") }),
         new("skep-papyrus", "Papyrus skep", "block:game:skep-papyrus-empty-east", 1, new[] { Ingredient.Of(16, "game:papyrustops"), Ingredient.Of(2, "game:clay-*") }),
+        // Bags for townspeople, as the game makes them (decision 413)
+        new("handbasket", "Hand basket", "item:game:basket-normal-reed", 1, new[] { Ingredient.Of(10, "game:cattailtops") }),
+        new("handbasket-papyrus", "Papyrus hand basket", "item:game:basket-normal-papyrus", 1, new[] { Ingredient.Of(10, "game:papyrustops") }),
+        new("linensack", "Linen sack", "item:game:linensack", 1, new[] { Ingredient.Of(1, "game:flaxtwine"), Ingredient.Of(1, "game:linen-*") }),
         new("rope", "Rope", "item:game:rope", 1, new[] { Ingredient.Of(6, "game:cattailtops", "game:papyrustops") }),
         new("tongs", "Wooden tongs", "item:game:tongs", 1, new[] { Ingredient.Of(1, "game:rope"), Ingredient.Of(6, "game:stick") }),
         new("quern-granite", "Granite quern", "block:game:quern-granite", 1, new[] { Ingredient.Of(16, "game:stone-granite"), Ingredient.Of(2, "game:stick") }, Tool: "chisel", Tier: Tier.Metal),

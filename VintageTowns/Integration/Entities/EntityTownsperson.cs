@@ -34,6 +34,23 @@ public class EntityTownsperson : EntityVillager
         set => WatchedAttributes.SetString(NpcIdKey, value);
     }
 
+    private const string BagKey = "vintagetownsBag";
+
+    /// <summary>The bag worn, which adds its slots to those carried in (decision 413). Server side only; saved with the entity.</summary>
+    public ItemStack? Bag { get; private set; }
+
+    /// <summary>Puts a bag on, in place of any worn before; the old one is the caller's to put away.</summary>
+    public void Wear(ItemStack bag)
+    {
+        var old = Carry!;
+        Bag = bag;
+        WatchedAttributes.SetItemstack(BagKey, bag);
+        Carry = new InventoryGeneric(CarrySlots + BagWork.Slots(bag), "vintagetownscarry-" + EntityId, Api);
+        int i = 0;
+        foreach (var slot in old.Where(s => !s.Empty).ToList()) if (i < Carry.Count) Carry[i++].Itemstack = slot.Itemstack;
+        SaveCarry();
+    }
+
     /// <summary>Goods being carried. Server side only; saved with the entity.</summary>
     public InventoryGeneric? Carry { get; private set; }
 
@@ -96,7 +113,9 @@ public class EntityTownsperson : EntityVillager
         base.Initialize(properties, api, InChunkIndex3d);
         if (api.Side != EnumAppSide.Server) return;
 
-        Carry = new InventoryGeneric(CarrySlots, "vintagetownscarry-" + EntityId, api);
+        Bag = WatchedAttributes.GetItemstack(BagKey);
+        Bag?.ResolveBlockOrItem(api.World);
+        Carry = new InventoryGeneric(CarrySlots + BagWork.Slots(Bag), "vintagetownscarry-" + EntityId, api);
         var tree = WatchedAttributes.GetTreeAttribute(CarryKey);
         if (tree != null)
         {
@@ -155,6 +174,7 @@ public class EntityTownsperson : EntityVillager
         if (Api?.Side == EnumAppSide.Server && reason == EnumDespawnReason.Death && Carry != null)
         {
             Carry.DropAll(Pos.XYZ);
+            if (Bag != null) { Api.World.SpawnItemEntity(Bag, Pos.XYZ); Bag = null; WatchedAttributes.RemoveAttribute(BagKey); }
             SaveCarry();
         }
         bool died = Alive && reason == EnumDespawnReason.Death && Api?.Side == EnumAppSide.Server;
