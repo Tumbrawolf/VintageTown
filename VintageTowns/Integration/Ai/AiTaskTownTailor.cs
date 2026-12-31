@@ -110,6 +110,8 @@ public class AiTaskTownTailor : AiTaskTownBase
         if (!Tailoring.Coatless(town).Any() && stock.GetValueOrDefault("leather-normal-plain") >= Tailoring.LeatherWanted)
             foreach (var key in stock.Keys.Where(k => k.StartsWith("hide-raw-")).ToList()) stock.Remove(key);
         job = Tanning.Next(TanningWork.Read(world, town), stock, town.Quern != null);
+        // Nothing is fetched for a filling with no water to fill it from: it would only be carried back and forth
+        if (job is { Litres: > 0 } && !carryingWater && WaterWork.Source(world, town) == null) job = null;
         if (job != null)
         {
             var next = job;
