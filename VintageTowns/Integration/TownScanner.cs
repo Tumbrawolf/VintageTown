@@ -35,7 +35,7 @@ public class TownScanner
     /// Makes every bed in an enclosed room and every storage container around the town its own, then
     /// rescans. For new towns and testing; see also <see cref="Give"/>. Returns false if the area isn't loaded.
     /// </summary>
-    public bool Adopt(TownData town)
+    public bool Adopt(TownData town, bool chests = true)
     {
         if (!IsLoaded(town)) return false;
 
@@ -45,7 +45,7 @@ public class TownScanner
         api.World.BlockAccessor.WalkBlocks(min, max, (block, x, y, z) =>
         {
             var pos = new BlockCoord(x, y, z);
-            if (!town.Owned.Contains(pos) && !Personal(town, pos) && !(town.Pile != null && town.Pile.Chest.Equals(pos)) && (IsStorage(block, pos) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
+            if (!town.Owned.Contains(pos) && !Personal(town, pos) && !(town.Pile != null && town.Pile.Chest.Equals(pos)) && ((chests && IsStorage(block, pos)) || (ids.IsBlockIn("bedHeads", block) && InEnclosedRoom(pos) == true)))
             {
                 town.Owned.Add(pos);
                 if (IsStorage(block, pos)) api.Logger.Notification("[VintageTowns] {0} takes over the {1} at {2}", town.Name, block.Code.Path, pos);

@@ -478,3 +478,4 @@ With the food building and craft workshop roofed, someone pours water into a hol
 A town with no flat lot picks one anyway: trees are felled and the ground cut level before the cellar is dug (decision 618).
 Found a new town: its longhouse stands with its beds within a few seconds (decision 619).
 A town on rocky ground still digs a cellar, with no pickaxe, and the stone goes into storage (decision 620).
+Found a town beside a chest of your own: the town leaves it alone until you hand it over (decision 621).

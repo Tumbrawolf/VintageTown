@@ -10,8 +10,8 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 
 | Seed | What failed | Seen | State |
 |---|---|---|---|
-| 1011291803 | No ground near town would take a cellar, even with preparing it (decision 618). Replayed: of the patches turned down, rock where the room goes 1679, no soil there 155, too uneven 32, other 22 | 2027-01-01 | Open: cause is rock |
-| 26775993 | Diggers did not start on the cellar on the first run, and later left it at the ladder step once they had switched to gathering | 2027-01-01 | Open |
+| 1011291803 | No ground near town would take a cellar, even with preparing it (decision 618). Replayed: of the patches turned down, rock where the room goes 1679, no soil there 155, too uneven 32, other 22 | 2027-01-01 | Fixed (decision 620): diggers cut the whole cellar into the rock with no pickaxe |
+| 26775993 | The cellar stalled at the ladder step: the ladders were in a chest the town had taken over and nobody could walk to (first put down to diggers switching to gathering) | 2027-01-01 | Fixed by decision 621, not yet replayed |
 | 980298863 | The instant-build test switch left 4 wall blocks of a family hut unplaced | 2027-01-01 | Open, cause unknown |
 | 1568940970 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 1036035789 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |

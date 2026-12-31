@@ -93,7 +93,8 @@ public static class Commands
 
         var town = towns.CreateTown(name, centre, api.World.Calendar.TotalDays);
         if (layout != null) town.Layout = layout.ToData(api.World.Calendar.TotalDays);
-        mod.Scanner?.Adopt(town);
+        // Beds only: a chest already standing may be one nobody can walk to, so a new town uses only its own (decision 621)
+        mod.Scanner?.Adopt(town, chests: false);
         town.FoundingOwed = true;
         town.FarSurveyOwed = true;
         town.QuernOwed = true;
