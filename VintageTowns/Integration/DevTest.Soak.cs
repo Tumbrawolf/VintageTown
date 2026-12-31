@@ -119,11 +119,13 @@ public static partial class DevTest
         // A cellar just chosen is dug out whole
         for (int i = 0; i < 900 && town.Cellar != null; i++)
         {
-            var (stage, pos) = CellarWork.Next(ba, town);
+            var (stage, pos, hatch) = CellarWork.Job(api, town);
+            if (hatch == null && i > 0) break;
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
             else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(api.World.SearchBlocks(new AssetLocation("game:ladder-*-north"))[0].BlockId, pos);
             else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
-            else break;
+            else if (stage == CellarWork.Stage.Container && !Equals(hatch, town.Cellar)) ba.SetBlock(Of("game:stationarybasket-east").BlockId, pos);
+            else if (hatch != null) break;
         }
         if (town.Site is not { } site || FoundingHouse.PutUp(api, mod, town) is not { } left) return;
         api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, left);

@@ -1625,6 +1625,11 @@ Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.
     Check("market: it pays for what it lacks, double when it has none", VintageTowns.Core.Market.Pays(held, "flint") == 1 && VintageTowns.Core.Market.Pays(held, "clay-blue") == 2 && VintageTowns.Core.Market.Pays(held, "log-oak-ud") == null);
     Check("market: nothing can be bought and sold straight back", VintageTowns.Core.Market.Goods.All(g => g.Lot >= 1 && g.Keep >= g.Lot));
 }
+// ---- cellars under houses (decision 627) ----
+{
+    var small = VintageTowns.Core.Building.Cellar.Spots(10, 100, 20, 3).ToList();
+    Check("house cellar: 3 by 3 with four places, none under the hatch", VintageTowns.Core.Building.Cellar.Room(10, 100, 20, 3).Count() == 16 && small.Count == 4 && !small.Any(s => s.x == 10 && s.z == 20));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

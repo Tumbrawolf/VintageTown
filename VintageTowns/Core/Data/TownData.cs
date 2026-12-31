@@ -256,6 +256,10 @@ public class TownData
     [ProtoMember(79)]
     public int? Purse { get; set; }
 
+    /// <summary>The hatches of the small cellars under houses and work buildings, dug or being dug (decision 627).</summary>
+    [ProtoMember(80)]
+    public List<BlockCoord> HomeCellars { get; set; } = new();
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

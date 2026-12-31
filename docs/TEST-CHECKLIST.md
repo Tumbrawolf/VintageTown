@@ -485,3 +485,4 @@ The town window lists what each person likes to eat; a favourite in their food f
 Town menu, Scouts' map: a drawn map with north up, coloured spots and the list beside it (decision 626).
 Animal pens (decision 623): a deep old pit or a fenced yard; young animals arrive, stay put, are fed, give eggs and milk, and the extra are butchered. Hunters leave them alone.
 Market stall (decision 624): right click the stall in the square; buy spare goods, sell what the town wants from your hand, for rusty gears.
+Home cellars (decision 627): when nothing is being built, diggers dig a 3 by 3 cellar under each hut, then under work buildings; rock needs a pickaxe; the floor stays open only at the hatch.

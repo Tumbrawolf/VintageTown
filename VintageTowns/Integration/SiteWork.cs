@@ -170,7 +170,7 @@ public partial class SiteWork
         if (level != 0)
             foreach (var (x, z) in FloorPlan.Cells(AreaOf(site)).Concat(CoveredYard(site) is { } covered ? FloorPlan.Cells(covered) : Enumerable.Empty<(int x, int z)>()))
             {
-                if (town.Cellar is { } k && x == k.X && z == k.Z) continue;   // the cellar hatch stays in the floor
+                if (town.Cellar is { } k && x == k.X && z == k.Z || town.HomeCellars.Any(h => h.X == x && h.Z == z)) continue;   // cellar hatches stay in the floor
                 if (WaterBasins.IsBasin(town, x, level, z)) continue;   // and the water basin
                 total++;
                 var cell = Plan(x, z, level, out bool done);

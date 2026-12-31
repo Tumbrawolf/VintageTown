@@ -10,6 +10,7 @@ using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Building;
 using VintageTowns.Core.Data;
+using VintageTowns.Integration.Crafting;
 using VintageTowns.Core.Layout;
 using VintageTowns.Integration.Entities;
 
@@ -44,19 +45,22 @@ public static class CellarWork
 
     public static BlockCoord HatchOf(TownData town) => town.Cellar!.Value;
 
-    /// <summary>The next thing to do, and where. Done when there is no cellar, or its land is not loaded.</summary>
-    public static (Stage stage, BlockPos pos) Next(IBlockAccessor ba, TownData town)
+    /// <summary>The next thing to do for the town's cellar, and where. Done when there is none, or its land is not loaded.</summary>
+    public static (Stage stage, BlockPos pos) Next(IBlockAccessor ba, TownData town) =>
+        town.Cellar is { } k ? Step(ba, town, k, Cellar.Size, Cellar.Containers, town.CellarOpen, prepare: true) : (Stage.Done, new BlockPos(0, 0, 0));
+
+    private static (Stage stage, BlockPos pos) Step(IBlockAccessor ba, TownData town, BlockCoord k, int size, int containers, bool open, bool prepare)
     {
         var none = (Stage.Done, new BlockPos(0, 0, 0));
-        if (town.Cellar is not { } k || ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null) return none;
+        if (ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null) return none;
         BlockPos At((int x, int y, int z) c) => new(c.x, c.y, c.z);
         bool InTheWay(Block b) => b.Id != 0 && !DigFinder.IsLadderBlock(b) && b.EntityClass == null;
 
         // Before anything is dug the ground is made ready: trees felled, then the higher ground taken off from the top down (decision 618).
         // Never once the ladder is in or the food building is staked, so nothing built later is touched
-        if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - Cellar.Depth, k.Z))) && FoodBuilding(town) == null)
+        if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - Cellar.Depth, k.Z))) && FoodBuilding(town) == null && prepare)
         {
-            var patch = new Rect(k.X - 1, k.Z - 1, Cellar.Outline, Cellar.Outline);
+            var patch = new Rect(k.X - 1, k.Z - 1, size + 2, size + 2);
             foreach (bool trunks in new[] { true, false })
                 for (int y = k.Y + PrepSpread + 2; y > k.Y; y--)
                     for (int z = patch.Z; z <= patch.MaxZ; z++)
@@ -72,13 +76,83 @@ public static class CellarWork
             if (InTheWay(ba.GetBlock(At(c))) && !(c.y == k.Y && IsCover(ba.GetBlock(At(c))))) return (Stage.Dig, At(c));
         for (int y = k.Y - Cellar.Depth; y < k.Y; y++)
             if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, y, k.Z)))) return (Stage.Ladder, new BlockPos(k.X, y, k.Z));
-        if (!town.CellarOpen && !IsCover(ba.GetBlock(new BlockPos(k.X, k.Y, k.Z)))) return (Stage.Trapdoor, new BlockPos(k.X, k.Y, k.Z));
-        foreach (var c in Cellar.Room(k.X, k.Y, k.Z))
+        if (!open && !IsCover(ba.GetBlock(new BlockPos(k.X, k.Y, k.Z)))) return (Stage.Trapdoor, new BlockPos(k.X, k.Y, k.Z));
+        foreach (var c in Cellar.Room(k.X, k.Y, k.Z, size))
             if (InTheWay(ba.GetBlock(At(c)))) return (Stage.Dig, At(c));
-        if (Containers(ba, town).Count() < Cellar.Containers)
-            foreach (var c in Cellar.Spots(k.X, k.Y, k.Z))
+        if (Standing(ba, k, size).Count() < containers)
+            foreach (var c in Cellar.Spots(k.X, k.Y, k.Z, size))
                 if (ba.GetBlock(At(c)).Id == 0) return (Stage.Container, At(c));
         return none;
+    }
+
+    /// <summary>
+    /// The cellar step for the diggers now, and the hatch it is done from: the town's cellar first; then, while there is nothing to
+    /// build, the small cellars under houses and after those under work buildings (decision 627). No hatch when there is nothing.
+    /// </summary>
+    public static (Stage stage, BlockPos pos, BlockCoord? hatch) Job(ICoreServerAPI api, TownData town)
+    {
+        var ba = api.World.BlockAccessor;
+        var food = Next(ba, town);
+        if (food.stage != Stage.Done && Supplied(api, town, food.stage)) return (food.stage, food.pos, town.Cellar);
+        var none = (Stage.Done, food.pos, (BlockCoord?)null);
+        if (town.Cellar == null || town.Site != null || api.ModLoader.GetModSystem<VintageTownsModSystem>().SiteWork?.HasWork(town) == true) return none;
+        bool digging = false;
+        foreach (var home in town.HomeCellars)
+        {
+            var step = Step(ba, town, home, Cellar.HomeSize, Cellar.HomeContainers, open: false, prepare: false);
+            if (step.stage == Stage.Done) continue;
+            if (Supplied(api, town, step.stage)) return (step.stage, step.pos, home);
+            digging |= step.stage != Stage.Container;   // one that only waits for containers holds nothing up
+        }
+        if (!digging && PickHome(api, town) is { } next) town.HomeCellars.Add(next);
+        return none;
+    }
+
+    /// <summary>Buildings whose ground won't take a cellar; looked at again after a restart.</summary>
+    private static readonly HashSet<(string, int, int)> noRoom = new();
+
+    private static BlockCoord? PickHome(ICoreServerAPI api, TownData town)
+    {
+        var ba = api.World.BlockAccessor;
+        var buildings = town.Built.Where(b => b.Level != 0 && b.Building != Design.Longhouse.Key && b.Building != Design.Food.Key)
+            .OrderBy(b => b.Building == Design.Hut.Key ? 0 : 1).ToList();
+        bool? pick = null;
+        foreach (var b in buildings)
+        {
+            var hatch = new BlockCoord(b.Area.X + b.Area.Width / 2 - 1, b.Level, b.Area.Z + b.Area.Depth / 2 - 1);
+            if (town.HomeCellars.Any(h => h.X == hatch.X && h.Z == hatch.Z) || noRoom.Contains((town.Id, hatch.X, hatch.Z))) continue;
+            bool bad = false, rock = false, loaded = true;
+            for (int x = hatch.X - 1; x <= hatch.X + Cellar.HomeSize && loaded && !bad; x++)
+                for (int z = hatch.Z - 1; z <= hatch.Z + Cellar.HomeSize && loaded && !bad; z++)
+                    for (int y = hatch.Y - Cellar.Depth - 1; y < hatch.Y; y++)
+                    {
+                        var p = new BlockPos(x, y, z);
+                        if (ba.GetChunkAtBlockPos(p) == null) { loaded = false; break; }
+                        var block = ba.GetBlock(p);
+                        // Walls and a floor of solid ground: no water, no open hollow, nothing somebody set there
+                        if (block.Id == 0 || block.IsLiquid() || block.EntityClass != null || ba.GetBlock(p, BlockLayersAccess.Fluid).Id != 0) { bad = true; break; }
+                        rock |= block.Code?.Path.StartsWith("rock-") == true;
+                    }
+            if (!loaded) continue;
+            if (bad) { noRoom.Add((town.Id, hatch.X, hatch.Z)); api.Logger.Notification("[VintageTowns] {0}: no ground for a cellar under the {1} at {2}", town.Name, b.Building, hatch); continue; }
+            if (rock && !(pick ??= HasPick(api, town))) continue;   // rock waits for a pickaxe: only the first cellar is dug without (decision 620)
+            api.Logger.Notification("[VintageTowns] {0}: a cellar under the {1}, hatch at {2}", town.Name, b.Building, hatch);
+            return hatch;
+        }
+        return null;
+    }
+
+    private static bool HasPick(ICoreServerAPI api, TownData town) =>
+        town.Holdings.Any(c => TownStorage.Inventory(api.World, c)?.Any(s => TownCrafting.IsTool(s.Itemstack, "pickaxe")) == true)
+        || api.World.LoadedEntities.Values.OfType<EntityTownsperson>().Any(e => e.TownId == town.Id && e.Alive
+            && (e.Carry?.Any(s => TownCrafting.IsTool(s.Itemstack, "pickaxe")) == true || TownCrafting.IsTool(e.RightHandItemSlot?.Itemstack, "pickaxe")));
+
+    private static IEnumerable<BlockCoord> Standing(IBlockAccessor ba, BlockCoord k, int size)
+    {
+        for (int y = k.Y - Cellar.Depth; y < k.Y; y++)
+            for (int z = k.Z; z < k.Z + size; z++)
+                for (int x = k.X; x < k.X + size; x++)
+                    if (ba.GetBlockEntity(new BlockPos(x, y, z)) is IBlockEntityContainer) yield return new BlockCoord(x, y, z);
     }
 
     /// <summary>The containers standing in the cellar, whoever put them there.</summary>

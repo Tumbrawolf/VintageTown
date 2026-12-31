@@ -430,10 +430,9 @@ public class RoadWork
         }
         // The cellar goes first while the town has what its next step takes: one job, done from the hatch (decision 427)
         cellars.Remove(town.Id);
-        var (stage, spot) = CellarWork.Next(api.World.BlockAccessor, town);
-        if (CellarWork.Supplied(api, town, stage))
+        var (stage, spot, door) = CellarWork.Job(api, town);
+        if (door is { } hatch)
         {
-            var hatch = CellarWork.HatchOf(town);
             var cell = new BlockPos(hatch.X, hatch.Y, hatch.Z);
             cellars[town.Id] = (stage, spot, KeyOf(cell));
             if (stage == CellarWork.Stage.Dig) tidy.Add(KeyOf(cell)); else tidy.Remove(KeyOf(cell));
@@ -742,7 +741,7 @@ public class RoadWork
         var ba = api.World.BlockAccessor;
         if (cellars.TryGetValue(town.Id, out var k) && k.key == KeyOf(surface))
         {
-            var (stage, at) = CellarWork.Next(ba, town);   // look again: it may have moved on
+            var (stage, at, _) = CellarWork.Job(api, town);   // look again: it may have moved on
             cache.Remove(town.Id);
             bool worked = stage == k.stage && CellarWork.Work(api, stage, at, earth, dug, dropsOf);
             if (worked) api.Logger.Notification("[VintageTowns] {0}: cellar {1} at {2}", town.Name, stage, at);
@@ -975,7 +974,13 @@ public class RoadWork
     private void EnsureCellarOrder(TownData town, Crafting.CraftOrders orders)
     {
         var (stage, _) = CellarWork.Next(api.World.BlockAccessor, town);
-        if (stage is CellarWork.Stage.Done or CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
+        bool home = stage == CellarWork.Stage.Done && town.HomeCellars.Count > 0;
+        if (home)
+        {
+            // The small cellars want the same ladders and hatch cover, and a chest or two
+            if (!CellarWork.Supplied(api, town, CellarWork.Stage.Container) && !orders.For(town).Any(o => o.RecipeId.StartsWith("basket"))) orders.Add(town, "basket-sticks", 1);
+        }
+        else if (stage is CellarWork.Stage.Done or CellarWork.Stage.Container || CellarWork.Supplied(api, town, stage) && stage != CellarWork.Stage.Dig) return;
         if (!CellarWork.Supplied(api, town, CellarWork.Stage.Ladder) && !orders.For(town).Any(o => o.RecipeId == "ladder")) orders.Add(town, "ladder", 1);
         if (!CellarWork.Supplied(api, town, CellarWork.Stage.Trapdoor) && !orders.For(town).Any(o => o.RecipeId == "hay")) orders.Add(town, "hay", 1);
     }
