@@ -13,9 +13,6 @@ public static class Prospecting
     public const string Reading = " reading";
     /// <summary>The least a reading holds to be worth noting, and the least that counts as more than a trace.</summary>
     public const double Mention = 0.002, Worth = 0.025;
-    /// <summary>How far down a prospector finds ore in the rock.</summary>
-    public const int Depth = 80;
-
     private static readonly string[] Levels = { "a trace", "very poor", "poor", "decent", "high", "very high", "ultra high" };
 
     /// <summary>How strong a reading is, 0 to 6, from the game's own measure of it.</summary>

@@ -1279,6 +1279,13 @@ Check("everything a new town is given fits in its first chest, with room left fo
     var toOre = Mining.ToOre(new BlockCoord(0, 90, 0), new BlockCoord(3, 90, 2));
     Check("a side tunnel stops beside its ore", toOre.Count == 4 && toOre[^1].Equals(new BlockCoord(3, 90, 1)));
 }
+{
+    var bottom = new BlockCoord(10, 3, 10);
+    Check("stairs reach ore at the bottom of the world", Mining.Spirals(bottom, (x, z) => 110).Any(m => m.Depth == 108));
+    var stair = new HashSet<BlockCoord> { new BlockCoord(0, 40, 0), new BlockCoord(1, 39, 4) };
+    Check("a dead end stops short of stairs a step below it", Mining.Gallery(new BlockCoord(0, 40, 0), 0, 1, 6, stair)!.Count == 2);
+    Check("a deeper mine has more dead ends", Mining.DeadEndsFor(8) == 4 && Mining.DeadEndsFor(64) == 8);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

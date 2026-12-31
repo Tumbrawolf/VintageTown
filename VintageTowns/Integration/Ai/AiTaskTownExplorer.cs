@@ -17,7 +17,7 @@ namespace VintageTowns.Integration.Ai;
 public partial class AiTaskTownExplorer : AiTaskTownBase
 {
     public const string Code = "vintagetowns-explorer";
-    private const int Look = 20, ScoutDepth = 8, ProspectDepth = Prospecting.Depth, LegMs = 3 * 60_000, Unknown = 0, MostMisses = 6;
+    private const int Look = 20, ScoutDepth = 8,  LegMs = 3 * 60_000, Unknown = 0, MostMisses = 6;
 
     /// <summary>Days of food the town holds before anyone takes several away with them.</summary>
     private const double FoodDaysToPack = 10;
@@ -414,16 +414,24 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
         var here = new Dictionary<string, (BlockCoord pos, int count)>();
         var trunks = new Dictionary<(int, int), BlockCoord>();   // one to a column, so a tall tree counts once
         var plants = new List<BlockCoord>();
-        ba.WalkBlocks(new BlockPos(at.X - Look, Math.Max(1, at.Y - (prospecting ? ProspectDepth : ScoutDepth)), at.Z - Look),
+        ba.WalkBlocks(new BlockPos(at.X - Look, Math.Max(1, at.Y - ScoutDepth), at.Z - Look),
             new BlockPos(at.X + Look, at.Y + ScoutDepth, at.Z + Look),
             (block, x, y, z) =>
             {
                 if (block.Id == 0 || block.Code?.Path is not { } path) return;
                 if (!prospecting && path.StartsWith("log-grown-")) trunks[(x, z)] = new BlockCoord(x, y, z);
                 if (!prospecting && (path.StartsWith("fruitingbush") || path.StartsWith("mushroom-"))) plants.Add(new BlockCoord(x, y, z));
-                var kind = prospecting ? Exploration.ProspectorNotes(path) : Exploration.ScoutNotes(path);
+                var kind = prospecting ? path.StartsWith("looseores-") ? Exploration.ProspectorNotes(path) : null : Exploration.ScoutNotes(path);
                 if (kind == null) return;
                 here[kind] = here.TryGetValue(kind, out var old) ? (old.pos, old.count + 1) : (new BlockCoord(x, y, z), 1);
+            });
+        // A prospector finds ore in the rock all the way down, and notes where each kind comes nearest the top (decision 588)
+        if (prospecting)
+            MineWork.OresIn(ba, new BlockPos(at.X - Look, 1, at.Z - Look), new BlockPos(at.X + Look, at.Y + ScoutDepth, at.Z + Look), (block, x, y, z) =>
+            {
+                if (Exploration.ProspectorNotes(block.Code.Path) is not { } kind) return;
+                var pos = new BlockCoord(x, y, z);
+                here[kind] = !here.TryGetValue(kind, out var old) ? (pos, 1) : (y > old.pos.Y ? pos : old.pos, old.count + 1);
             });
         foreach (var (kind, pos, count) in Exploration.CampSites(trunks.Values, plants, m.town.Center))
             here[kind] = (pos, count);

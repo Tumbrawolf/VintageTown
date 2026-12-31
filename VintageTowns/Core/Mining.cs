@@ -15,7 +15,11 @@ public static class Mining
     public const int BranchDepth = 4;
     /// <summary>The shortest and longest a dead end is driven, and how many a mine has.</summary>
     public const int GalleryLeast = 3, GalleryMost = 8, DeadEnds = 4;
-    public const int MostDeep = 80;
+
+    /// <summary>How many dead ends a mine of a depth has: more, the further down it goes.</summary>
+    public static int DeadEndsFor(int depth) => DeadEnds + depth / 16;
+    /// <summary>The deepest a mine winds down: as far as the world goes (decision 588).</summary>
+    public const int MostDeep = 254;
     public const int MostDepth = 24, MostRun = 48, MostBranch = 48, TorchEvery = 5;
     /// <summary>How far from the middle of town the miner works.</summary>
     public const int Nearby = 200;
@@ -146,7 +150,9 @@ public static class Mining
                     var next = new BlockCoord(at.X + x, at.Y, at.Z + z);
                     // Where it leaves from, and at the very mouth whatever is around that, is no crowding
                     bool atMouth = i == 1 && Math.Abs(next.X - from.X) <= 1 && Math.Abs(next.Z - from.Z) <= 1 && !next.Equals(at);
-                    if (!next.Equals(from) && !atMouth && standing.Contains(next)) crowds = true;
+                    // Stairs beside it a step or two up or down count as well as anything level with it
+                    for (int y = -2; y <= 2; y++)
+                        if (!next.Equals(from) && !atMouth && standing.Contains(new BlockCoord(next.X, next.Y + y, next.Z))) crowds = true;
                 }
             if (crowds) break;
             path.Add(at);

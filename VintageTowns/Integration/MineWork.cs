@@ -49,26 +49,59 @@ public static class MineWork
         return known;
     }
 
-    /// <summary>The shallowest copper ore under the land around a place; null when there is none, or the land is not loaded.</summary>
-    public static BlockCoord? FindOre(IBlockAccessor ba, int cx, int cz, int radius, System.Func<BlockCoord, bool> skip)
+    private const int Cube = 32;
+    private static readonly List<int> kinds = new();
+
+    /// <summary>
+    /// Every ore block in a box. The game keeps a list of what each 32 block cube holds, so a cube with no ore in it is passed
+    /// over without reading it (decision 588).
+    /// </summary>
+    public static void OresIn(IBlockAccessor ba, BlockPos min, BlockPos max, Action<Block, int, int, int> found)
+    {
+        var p = new BlockPos(0, 0, 0);
+        for (int cx = min.X / Cube; cx <= max.X / Cube; cx++)
+            for (int cy = min.Y / Cube; cy <= max.Y / Cube; cy++)
+                for (int cz = min.Z / Cube; cz <= max.Z / Cube; cz++)
+                {
+                    if (ba.GetChunk(cx, cy, cz) is not { } chunk) continue;
+                    chunk.Unpack_ReadOnly();
+                    kinds.Clear();
+                    chunk.Data.FuzzyListBlockIds(kinds);
+                    if (!kinds.Any(id => Path(ba.GetBlock(id)).StartsWith("ore-"))) continue;
+                    for (int x = Math.Max(min.X, cx * Cube); x <= Math.Min(max.X, cx * Cube + Cube - 1); x++)
+                        for (int y = Math.Max(min.Y, cy * Cube); y <= Math.Min(max.Y, cy * Cube + Cube - 1); y++)
+                            for (int z = Math.Max(min.Z, cz * Cube); z <= Math.Min(max.Z, cz * Cube + Cube - 1); z++)
+                            {
+                                var block = ba.GetBlock(p.Set(x, y, z));
+                                if (Path(block).StartsWith("ore-")) found(block, x, y, z);
+                            }
+                }
+    }
+
+    /// <summary>
+    /// The shallowest copper ore under the land around a place, no further down than asked; null when there is none, or the land
+    /// is not loaded.
+    /// </summary>
+    public static BlockCoord? FindOre(IBlockAccessor ba, int cx, int cz, int radius, int depth, System.Func<BlockCoord, bool> skip)
     {
         BlockCoord? best = null;
         int bestScore = int.MaxValue;
-        var p = new BlockPos(0, 0, 0);
+        var tops = new Dictionary<(int, int), int>();
         for (int x = cx - radius; x <= cx + radius; x++)
             for (int z = cz - radius; z <= cz + radius; z++)
-            {
-                if (SurfaceY(ba, x, z) is not { } top) continue;
-                for (int down = 0; down <= Mining.MostDeep; down++)
-                {
-                    p.Set(x, top - down, z);
-                    if (p.Y < 2 || !IsOre(ba.GetBlock(p))) continue;
-                    var found = Of(p);
-                    if (skip(found)) continue;
-                    int score = down * 4 + Math.Abs(x - cx) + Math.Abs(z - cz);
-                    if (score < bestScore) (best, bestScore) = (found, score);
-                }
-            }
+                if (SurfaceY(ba, x, z) is { } top) tops[(x, z)] = top;
+        if (tops.Count == 0) return null;
+        var min = new BlockPos(cx - radius, Math.Max(2, tops.Values.Min() - depth), cz - radius);
+        var max = new BlockPos(cx + radius, tops.Values.Max(), cz + radius);
+        OresIn(ba, min, max, (block, x, y, z) =>
+        {
+            if (!IsOre(block) || !tops.TryGetValue((x, z), out int top)) return;
+            int down = top - y;
+            if (down < 0 || down > depth) return;
+            var at = new BlockCoord(x, y, z);
+            int score = down * 4 + Math.Abs(x - cx) + Math.Abs(z - cz);
+            if (score < bestScore && !skip(at)) (best, bestScore) = (at, score);
+        });
         return best;
     }
 
@@ -206,10 +239,12 @@ public static class MineWork
         int level = mine.Entry.Y - mine.Depth;
         var columns = Columns(mine).Select(c => c.feet).Where(f => f.Y == level).ToList();
         if (columns.Count == 0) return false;
-        bool wanderFirst = mine.DeadEnds < Mining.DeadEnds && rand.Next(2) == 0;
-        if (wanderFirst && Wander(ba, mine, columns, rand)) return true;
+        // A dead end can break off anywhere along the mine, whatever its depth
+        var anywhere = Columns(mine).Select(c => c.feet).ToList();
+        bool more = mine.DeadEnds < Mining.DeadEndsFor(mine.Depth), wanderFirst = more && rand.Next(2) == 0;
+        if (wanderFirst && Wander(ba, mine, anywhere, rand)) return true;
         if (ToOre(ba, mine, columns, level, skip)) return true;
-        return !wanderFirst && mine.DeadEnds < Mining.DeadEnds && Wander(ba, mine, columns, rand);
+        return !wanderFirst && more && Wander(ba, mine, anywhere, rand);
     }
 
     /// <summary>A tunnel to the nearest ore on the mine's level.</summary>
@@ -259,6 +294,7 @@ public static class MineWork
             foreach (var feet in path) planned.UnionWith(Mining.Cells(feet, false));
             // It ends where the ground turns bad, or where too little of it is left overhead
             var sound = path.TakeWhile(feet => ba.GetTerrainMapheightAt(At(feet)) >= feet.Y + 3
+                && !planned.Contains(new BlockCoord(feet.X, feet.Y - 1, feet.Z))
                 && !Mining.Cells(feet, false).Any(c => floors.Contains(c) || !IsOre(ba.GetBlock(At(c)))
                     && Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null)).ToList();
             if (sound.Count < 2) continue;

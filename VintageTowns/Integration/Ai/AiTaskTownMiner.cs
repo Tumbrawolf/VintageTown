@@ -168,9 +168,11 @@ public class AiTaskTownMiner : AiTaskTownBase
         if (world.ElapsedMilliseconds < lookAfterMs) return;
         lookAfterMs = world.ElapsedMilliseconds + 120_000;
         var ba = world.BlockAccessor;
-        foreach (var place in Hints(town).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12))
+        // Every place is tried near the top before any is tried deep, so deep ore is only dug when nothing shallower is known
+        var places = Hints(town).Select(f => f.Pos).Concat(lying).Concat(town.PickedOver).Take(12).ToList();
+        foreach (var (place, depth) in places.Select(p => (p, Mining.MostDepth)).Concat(places.Select(p => (p, Mining.MostDeep))))
         {
-            if (MineWork.FindOre(ba, place.X, place.Z, 6, o => Spent(town, o)) is not { } ore) continue;
+            if (MineWork.FindOre(ba, place.X, place.Z, 6, depth, o => Spent(town, o)) is not { } ore) continue;
             if (MineWork.Lay(ba, town, ore) is { } mine)
             {
                 town.Mine = mine;
