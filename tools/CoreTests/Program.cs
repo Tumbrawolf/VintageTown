@@ -1349,6 +1349,9 @@ Check("everything a new town is given fits in its first chest, with room left fo
     var oak = Recipes.Find("crate-oak")!;
     Check("a crate takes sixteen planks and a saw", oak.Inputs[0].Quantity == 16 && oak.Tool == "saw" && oak.Type == "wood-oak" && Recipes.Find("crate-aged") == null);
 }
+{
+    Check("clay is taken only from ground no lower than what is round it", Pottery.Diggable(10, 10, 10, 9, 10) && !Pottery.Diggable(10, 10, 11, 10, 10));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

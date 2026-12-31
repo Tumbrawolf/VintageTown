@@ -71,6 +71,25 @@ public class AreaWork
         onChanged(town);
     }
 
+    /// <summary>Everything the town has built on or means to: nothing is dug there for its own sake.</summary>
+    public List<Rect> Planned(TownData town)
+    {
+        var taken = KeepOff(town);
+        if (town.Layout is { Valid: true } data)
+        {
+            var layout = TownLayout.FromData(data);
+            taken.Add(layout.Square);
+            taken.AddRange(layout.RoadArms);
+            taken.AddRange(layout.Lots.Select(l => l.Area));
+            if (layout.Civic is { } civic) taken.Add(civic);
+            taken.Add(Districts.KilnYard(layout));
+            foreach (var district in Districts.For(layout).Values) taken.AddRange(district);
+        }
+        foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
+            if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
+        return taken;
+    }
+
     /// <summary>Ground already spoken for: buildings, old pits, work areas in use and the cellar.</summary>
     private List<Rect> KeepOff(TownData town)
     {
@@ -117,21 +136,12 @@ public class AreaWork
     /// <summary>A town that digs sets aside a yard for what comes out, and another once crates fill that one (decision 593).</summary>
     public void PlanSpoilYard(TownData town)
     {
-        if (town.Layout is not { Valid: true } data || town.Yards.Count >= Spoil.Most || town.Npcs.All(n => n.Job != Jobs.Miner && n.Job != Jobs.Digger)) return;
+        if (town.Layout is not { Valid: true } || town.Yards.Count >= Spoil.Most || town.Npcs.All(n => n.Job != Jobs.Miner && n.Job != Jobs.Digger)) return;
         if (town.Yards.Count > 0 && (SpoilWork.CrateSpot(api.World, town) != null || !SpoilWork.CrateDue(api.World, town))) return;
         long now = api.World.ElapsedMilliseconds;
         if (yardSought.TryGetValue(town.Id, out var at) && now - at < 300_000) return;
         yardSought[town.Id] = now;
-        var layout = TownLayout.FromData(data);
-        var taken = KeepOff(town);
-        taken.Add(layout.Square);
-        taken.AddRange(layout.RoadArms);
-        taken.AddRange(layout.Lots.Select(l => l.Area));
-        if (layout.Civic is { } civic) taken.Add(civic);
-        taken.Add(Districts.KilnYard(layout));
-        foreach (var district in Districts.For(layout).Values) taken.AddRange(district);
-        foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
-            if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
+        var taken = Planned(town);
         if (SpoilWork.FindSite(api.World.BlockAccessor, town, taken, out string why) is not { } yard)
         {
             api.Logger.Notification("[VintageTowns] {0} found no ground for a spoil yard: {1}", town.Name, why);
@@ -151,20 +161,11 @@ public class AreaWork
     /// <summary>A town with a miner marks out a quarry near home, once it has ground for one (decision 585).</summary>
     public void PlanQuarry(TownData town)
     {
-        if (town.Layout is not { Valid: true } data || QuarryWork.Active(town) != null || town.Npcs.All(n => n.Job != Jobs.Miner)) return;
+        if (town.Layout is not { Valid: true } || QuarryWork.Active(town) != null || town.Npcs.All(n => n.Job != Jobs.Miner)) return;
         long now = api.World.ElapsedMilliseconds;
         if (quarrySought.TryGetValue(town.Id, out var at) && now - at < 300_000) return;
         quarrySought[town.Id] = now;
-        var layout = TownLayout.FromData(data);
-        var taken = KeepOff(town);
-        taken.Add(layout.Square);
-        taken.AddRange(layout.RoadArms);
-        taken.AddRange(layout.Lots.Select(l => l.Area));
-        if (layout.Civic is { } civic) taken.Add(civic);
-        taken.Add(Districts.KilnYard(layout));
-        foreach (var yard in Districts.For(layout).Values) taken.AddRange(yard);
-        foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
-            if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
+        var taken = Planned(town);
         int size = Quarrying.SizeFor(town.Mouths);
         var found = QuarryWork.Find(api.World.BlockAccessor, town, size, taken)
             ?? (size > Quarrying.Small ? QuarryWork.Find(api.World.BlockAccessor, town, Quarrying.Small, taken) : null);

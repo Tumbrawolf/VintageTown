@@ -99,7 +99,8 @@ public class AiTaskTownPotter : AiTaskTownBase
             var clay = new Recipe("oven", "clay oven", "item:game:firewood", 1, new[] { Ingredient.Of(Cooking.OvenClay, "game:clay-*") });
             if (TownCrafting.Ready(tp, clay))
             {
-                if (ChestMaker.Spot(world, town) is { } spot) return GoToKiln(Step.Build, spot, "going to build an oven");
+                // Where it cannot be got at, the potting goes on without it
+                if (ChestMaker.Spot(world, town) is { } spot && Beside(spot, 0) != null) return GoToKiln(Step.Build, spot, "going to build an oven");
             }
             else if (Recipes.Missing(clay, TownCrafting.Held(world, town, tp)).Count == 0 && bag.Any(s => s.Empty)
                 && TownCrafting.NextFetch(world, town, tp, clay) is { } more) return Fetch(clay, more, "fetching clay for an oven");
@@ -192,19 +193,29 @@ public class AiTaskTownPotter : AiTaskTownBase
         return Doing($"taking goods to storage at {target}", true);
     }
 
+    /// <summary>
+    /// Somewhere to stand by this block. A kiln is sunk in the ground, so beside it is a step up from <paramref name="at"/>; the oven
+    /// stands on the floor, so beside that is level with it.
+    /// </summary>
+    private BlockCoord? Beside(BlockCoord at, int lowest)
+    {
+        // Ground still to be cut may stand higher than the kiln's rim
+        for (int up = lowest; up <= 4; up++)
+            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1), (2, 0), (-2, 0), (0, 2), (0, -2) })
+                if (Mod?.Walkers?.Standable(at.X + dx, at.Y + up, at.Z + dz) == true) return new BlockCoord(at.X + dx, at.Y + up, at.Z + dz);
+        return null;
+    }
+
     /// <summary>A kiln is worked from beside it, never from on it.</summary>
     private bool GoToKiln(Step what, BlockCoord at, string doing)
     {
         kiln = at;
         step = what;
-        // Ground still to be cut may stand higher than the kiln's rim
-        for (int up = 1; up <= 4; up++)
-            foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1), (2, 0), (-2, 0), (0, 2), (0, -2) })
-                if (Mod?.Walkers?.Standable(at.X + dx, at.Y + up, at.Z + dz) == true)
-                {
-                    target = new BlockCoord(at.X + dx, at.Y + up, at.Z + dz);
-                    return Doing($"{doing} at {at}", true);
-                }
+        if (Beside(at, what == Step.Build ? 0 : 1) is { } stand)
+        {
+            target = stand;
+            return Doing($"{doing} at {at}", true);
+        }
         retryAfterMs = world.ElapsedMilliseconds + 60_000;
         return Doing($"cannot get beside the kiln at {at}", false);
     }

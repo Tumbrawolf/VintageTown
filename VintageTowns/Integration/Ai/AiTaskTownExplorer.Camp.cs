@@ -52,6 +52,7 @@ public partial class AiTaskTownExplorer
             if (!town.Npcs.Any(n => n.Job == Jobs.Potter) || Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Shovel) return null;
             if (town.FoodDaysNow < FoodDaysToPack || !spare && Mod?.Roads?.HasWork(town) == true) return null;
             if (HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("clay-") == true) >= Pottery.ClayWanted) return null;
+            if (Mod?.Areas is { } areas && ClayDig.Known(world, areas, town).Count > 0) return null;   // there is clay near home (decision 596)
         }
         if (Camps.Pick(town.Finds, town.Camps, town.Center, kind, world.Calendar.TotalDays) is not { } site) return null;
         // Claimed while packing too, so a second person does not fetch hay for the same camp

@@ -18,11 +18,14 @@ public class AiTaskTownDigger : AiTaskTownBase
 {
     public const string Code = "vintagetowns-digger";
 
-    private enum Step { Deliver, Dig, FetchShovel, FetchLadders, FetchEarth, Pave }
+    private enum Step { Deliver, Dig, FetchShovel, FetchLadders, FetchEarth, Pave, Clay }
 
     /// <summary>Packed earth the digger carries to lay the road (decision 398).</summary>
     private const int EarthCarried = 64;
-    private BlockPos? paveCell;
+    private BlockPos? paveCell, clayAt;
+    /// <summary>Clay dug before it is carried home.</summary>
+    private const int ClayLoad = 32;
+    private static bool IsClay(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("clay-");
 
     /// <summary>Ladders the digger carries to hang in its pit (decision 395); they are not put back in storage with the soil.</summary>
     private const int LaddersCarried = 18;
@@ -117,6 +120,8 @@ public class AiTaskTownDigger : AiTaskTownBase
             target = dest.Value;
             return Doing($"bringing soil to storage at {target}", true);
         }
+        // Clay for the potter (decision 596): spare diggers put it ahead of the road, a lone one after it
+        if (Pottery.PutsClayFirst(town, npc) && PlanClay(town, npc, tp, from, full) is { } first) return first;
         // 1b. Lay the town's road (decision 398): packed earth from the chests, outward from the square
         if (roadWork)
         {
@@ -137,6 +142,7 @@ public class AiTaskTownDigger : AiTaskTownBase
                 return Doing($"fetching paving for the road or square from storage at {target}", true);
             }
         }
+        if (PlanClay(town, npc, tp, from, full) is { } digging) return digging;
         if (enough) return Doing(NoWork($"the town already holds {Digging.SoilCap} soil", Jobs.Digger), false);
 
         // 2. A shovel in hand
@@ -196,6 +202,34 @@ public class AiTaskTownDigger : AiTaskTownBase
         return Doing($"going to dig at {target}", true);
     }
 
+    /// <summary>Digging clay near town, and bringing it home; null when there is none of that to do.</summary>
+    private bool? PlanClay(TownData town, NpcData npc, EntityTownsperson tp, Vec3d from, bool full)
+    {
+        var mod = Mod!;
+        int bagged = tp.Carry!.Where(s => IsClay(s.Itemstack)).Sum(s => s.StackSize);
+        if (!full && bagged < ClayLoad && Pottery.WantsClay(town, HunterWork.Stored(world, town, IsClay) + bagged)
+            && ClayDig.Next(world, mod, town, npc.Id, from) is { } next)
+        {
+            if (IsShovel(Hand.Itemstack))
+            {
+                step = Step.Clay;
+                clayAt = next.at;
+                target = next.stand;
+                return Doing($"going to dig clay at {new BlockCoord(next.at.X, next.at.Y, next.at.Z)}", true);
+            }
+            ClayDig.Release(mod, next.at, npc.Id);
+            if (TownStorage.FindNearest(world, town, from, IsShovel) is not { } shovel) return null;
+            step = Step.FetchShovel;
+            target = shovel.storage;
+            return Doing($"fetching a shovel from storage at {target}", true);
+        }
+        if (bagged == 0 || tp.Carry!.FirstOrDefault(s => IsClay(s.Itemstack)) is not { } load
+            || TownStorage.FindNearestWithRoomFor(world, town, from, load) is not { } shelf) return null;
+        step = Step.Deliver;
+        target = shelf;
+        return Doing($"bringing clay to storage at {target}", true);
+    }
+
     public override void StartExecute()
     {
         base.StartExecute();
@@ -222,6 +256,30 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             if (spot != null && npcId != null) Mod?.Digging?.Release(spot, npcId);
             if (paveCell != null && npcId != null) Mod?.Roads?.Release(paveCell, npcId);
+            if (step == Step.Clay && clayAt != null)
+            {
+                if (failed) ClayDig.Shun(world, clayAt);
+                if (npcId != null && Mod is { } m) ClayDig.Release(m, clayAt, npcId);
+            }
+            return false;
+        }
+
+        if (step == Step.Clay && clayAt != null)
+        {
+            if (!working)
+            {
+                if (!Arrived(2.4)) return true;
+                pathTraverser.Stop();
+                if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+                workAnims = AnimationUtil.Start(entity, workAnimation);
+                working = true;
+                entity.Pos.Yaw = (float)Math.Atan2(clayAt.X + 0.5 - entity.Pos.X, clayAt.Z + 0.5 - entity.Pos.Z);
+            }
+            workTime += dt * pace;
+            if (workTime < workSeconds) return true;
+            Doing(DigClay(tp, clayAt), false);
+            if (npcId != null && Mod is { } m) ClayDig.Release(m, clayAt, npcId);
+            tp.SaveCarry();
             return false;
         }
 
@@ -328,6 +386,25 @@ public class AiTaskTownDigger : AiTaskTownBase
         if (npcId != null) Mod?.Digging?.Release(spot, npcId);
         tp.SaveCarry();
         return false;
+    }
+
+    private string DigClay(EntityTownsperson tp, BlockPos pos)
+    {
+        var ba = world.BlockAccessor;
+        if (Mod?.Digging is not { } digging || !ClayDig.StillGood(ba, pos)) return "that clay could not be dug any more; moving on";
+        var drops = digging.DropsOf(pos);
+        ba.SetBlock(0, pos);
+        ba.TriggerNeighbourBlockUpdate(pos);
+        var hand = Hand;
+        hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
+        hand.MarkDirty();
+        int count = 0;
+        foreach (var drop in drops)
+        {
+            count += drop.StackSize;
+            TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
+        }
+        return $"dug {count} clay at {new BlockCoord(pos.X, pos.Y, pos.Z)}";
     }
 
     private string Dig(EntityTownsperson tp, BlockPos pos)

@@ -34,6 +34,12 @@ public static class Pottery
         : jugs < Jugs && rawJugs > 0 && (rawJugs >= JugsPerKiln || !canShapeJug) ? Load(false, System.Math.Min(rawJugs, JugsPerKiln))
         : vessels < Vessels && rawVessels > 0 ? Load(true, 1) : null;
 
+    /// <summary>Clay is dug while there is a potter to use it and the stock is short (decision 596).</summary>
+    public static bool WantsClay(Data.TownData town, int stored) => stored < ClayWanted && System.Linq.Enumerable.Any(town.Npcs, n => n.Job == Jobs.Potter);
+
+    /// <summary>A block of clay is taken only where it stands no lower than the ground round it, so no hole is more than a step deep.</summary>
+    public static bool Diggable(int y, params int[] round) => System.Linq.Enumerable.All(round, h => y >= h);
+
     /// <summary>Every digger but the first puts fetching clay ahead of the town's road work.</summary>
     public static bool PutsClayFirst(Data.TownData town, Data.NpcData npc)
     {
