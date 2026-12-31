@@ -110,11 +110,16 @@ public static class TownStorage
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack && !Refused(world, stack, source)) return stack;
         var code = source.Itemstack?.Collectible?.Code;
+        // A work building's own goods go to its chest (decision 615); that chest takes nothing else
+        string house = code == null ? "" : WorkStores.BuildingFor(code.Path);
+        if (house != "")
+            foreach (var c in town.Storage.Where(c => HouseStores.HouseOf(town, c) == house).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
+                if (Inventory(world, c) is { } theirs && !Refused(world, c, source) && (spared ? ToppedUp(theirs, source) : Takes(theirs, source))) return c;
         BlockCoord? best = null;
         (int apart, int filled, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
         foreach (var storage in town.Storage)
         {
-            if (CellarWork.Inside(town, storage) || Refused(world, storage, source)) continue;
+            if (CellarWork.Inside(town, storage) || HouseStores.HouseOf(town, storage) != "" || Refused(world, storage, source)) continue;
             var inv = Inventory(world, storage);
             if (inv == null) continue;
             bool room = spared ? ToppedUp(inv, source) : Takes(inv, source);

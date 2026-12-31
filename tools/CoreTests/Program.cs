@@ -1584,6 +1584,9 @@ Console.WriteLine("-- bees --");
     Check("covered yard: the posts and roof are counted in the parts", smithy.WallBlocks - plain.WallBlocks == VintageTowns.Core.Building.WallPlan.Posts(yard).Count()
         && smithy.Slopes + smithy.Ridges - plain.Slopes - plain.Ridges == VintageTowns.Core.Building.RoofPlan.Roof(yard, Facing.South).Count());
 }
+// ---- work building stores (decision 615) ----
+Check("work stores: each kind of goods has its building", VintageTowns.Core.WorkStores.BuildingFor("seeds-flax") == "farmhouse" && VintageTowns.Core.WorkStores.BuildingFor("pickaxe-copper") == "minershut"
+    && VintageTowns.Core.WorkStores.BuildingFor("spear-generic-flint") == "guardhouse" && VintageTowns.Core.WorkStores.BuildingFor("ingot-copper") == "smithy" && VintageTowns.Core.WorkStores.BuildingFor("vegetable-turnip") == "");
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

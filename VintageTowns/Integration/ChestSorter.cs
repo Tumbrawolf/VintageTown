@@ -49,7 +49,8 @@ public static class ChestSorter
     private static List<BlockCoord> Around(TownData town, BlockCoord at)
     {
         bool below = CellarWork.Inside(town, at);
-        return town.Storage.Where(c => CellarWork.Inside(town, c) == below && Math.Abs(c.X - at.X) <= Across && Math.Abs(c.Z - at.Z) <= Across
+        string house = HouseStores.HouseOf(town, at);   // a work building's chest is tidied apart from the rest
+        return town.Storage.Where(c => CellarWork.Inside(town, c) == below && HouseStores.HouseOf(town, c) == house && Math.Abs(c.X - at.X) <= Across && Math.Abs(c.Z - at.Z) <= Across
             && Math.Abs(c.Y - at.Y) <= UpDown).ToList();
     }
 

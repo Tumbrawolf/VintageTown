@@ -37,7 +37,7 @@ public static class ChestMaker
     /// <summary>Whether a chest should be set down among the others (the cellar fills itself from storage).</summary>
     public static bool StoreShort(IWorldAccessor world, TownData town)
     {
-        var above = town.Storage.Where(c => !CellarWork.Inside(town, c)).ToList();
+        var above = town.Storage.Where(c => !CellarWork.Inside(town, c) && HouseStores.HouseOf(town, c) == "").ToList();
         if (above.Count >= MostChests) return false;
         int free = 0;
         foreach (var c in above)
@@ -48,7 +48,7 @@ public static class ChestMaker
 
     /// <summary>Whether not one slot is free above ground.</summary>
     public static bool NoRoom(IWorldAccessor world, TownData town) =>
-        town.Storage.Where(c => !CellarWork.Inside(town, c)).All(c => TownStorage.Inventory(world, c) is { } inv && inv.All(s => !s.Empty));
+        town.Storage.Where(c => !CellarWork.Inside(town, c) && HouseStores.HouseOf(town, c) == "").All(c => TownStorage.Inventory(world, c) is { } inv && inv.All(s => !s.Empty));
 
     /// <summary>A place for a chest in the storage shed that has none yet.</summary>
     public static BlockCoord? ShedSpot(IWorldAccessor world, TownData town)
