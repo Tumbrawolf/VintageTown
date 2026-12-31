@@ -285,7 +285,7 @@ public class AreaWork
         bool InAYard(WorkArea a) => yards[a.Job].Any(y => y.X == a.MinX && y.Z == a.MinZ && y.Width == a.Width && y.Depth == a.Depth);
         // An area of the town's own that lies away from the plan is given up and picked again
         var far = AreaPlanner.Planned.SelectMany(j => WorkAreas.Pair(town.Markers, j).areas)
-            .Where(a => a.Planned && !InAYard(a) && AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan) > AreaPlanner.MaxGap).ToList();
+            .Where(a => a.Planned && !InAYard(a) && AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan) > (a.Job == WorkAreas.Digging ? AreaPlanner.FarGap : AreaPlanner.MaxGap)).ToList();
         foreach (var a in far) town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
         if (far.Count > 0) onChanged(town);
         var have = AreaPlanner.Planned.ToDictionary(j => j, j => town.Markers.Where(m => m.Planned && m.Job == j).Select(m => m.Area).Distinct().Count());
