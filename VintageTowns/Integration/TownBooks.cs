@@ -83,7 +83,7 @@ public class TownBooks
             if (inventory == null) continue;
             foreach (var slot in inventory)
             {
-                if (!HeapWork.Is(pos)) ledger.Slots++;   // a heap is not a shelf
+                if (!SpoilWork.IsCrate(pos)) ledger.Slots++;   // a crate takes only its own kind
                 if (slot.Empty) { ledger.FreeSlots++; continue; }
                 var stack = slot.Itemstack;
                 double satiety = TownFood.Satiety(api.World, stack, null);

@@ -94,8 +94,8 @@ public static class StorageStacks
                 if (TownStorage.Inventory(world, chest)?.FirstOrDefault(s => CellarWork.Keeps(world, s.Itemstack)) is { } food)
                     return (chest, food.Itemstack!.Collectible.Code.ToString());
 
-        // Heaped blocks go into a crate that has room for them (decision 594)
-        if (HeapWork.NextToCrate(world, town, from) is { } crating) return crating;
+        // Dug blocks in the chests go into a crate that has room for them (decision 594)
+        if (SpoilWork.NextToCrate(world, town, from) is { } crating) return crating;
 
         var kinds = WorkAreas.Pair(town.Markers, WorkAreas.Storage).areas.Count == 0 ? new List<string>()
             : town.Markers.Where(m => m.Job == WorkAreas.Storage && m.Goods != "").Select(m => m.Goods).Distinct().ToList();

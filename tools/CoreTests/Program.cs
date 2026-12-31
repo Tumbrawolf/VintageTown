@@ -1340,11 +1340,10 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("two blocks are not enough for a pit that deep", VintageTowns.Core.Walking.WayOut.Plan(hard, bottom, 2, c => Home(hard, c), 0) == null);
 }
 {
-    var cells = Heaps.Cells(new SpoilYard { MinX = 100, MinZ = 200, Y = 10 }).ToList();
-    Check("a spoil yard heaps two high, two rows wide with a way between", cells.Count == 6 * 9 * 2 && !cells.Any(c => (c.X - 100) % 3 == 2) && cells.Max(c => c.Y) == 12);
-    Check("and fills the bottom first", cells.Take(54).All(c => c.Y == 11));
-    Check("what is dug is kept", Heaps.Dug("soil-low-none") && Heaps.Dug("stone-granite") && Heaps.Dug("gravel-chalk") && !Heaps.Dug("flower-daisy"));
-    Check("and only whole blocks are heaped", Heaps.Heapable("rock-granite") && !Heaps.Heapable("stone-granite"));
+    var places = Spoil.CratePlaces(new SpoilYard { MinX = 100, MinZ = 200, Y = 10 }).ToList();
+    Check("a spoil yard has two rows of crate places with a way between", places.Count == 18 && places.All(c => c.Y == 11 && c.Z is 200 or 202));
+    Check("what is dug is kept", Spoil.Dug("soil-low-none") && Spoil.Dug("stone-granite") && Spoil.Dug("gravel-chalk") && !Spoil.Dug("flower-daisy"));
+    Check("and only whole blocks are crated", Spoil.Block("rock-granite") && !Spoil.Block("stone-granite"));
 }
 {
     var oak = Recipes.Find("crate-oak")!;

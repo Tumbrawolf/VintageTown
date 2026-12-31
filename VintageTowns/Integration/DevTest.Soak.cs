@@ -270,7 +270,7 @@ public static partial class DevTest
         if (mod.Gathering != null) api.Logger.Notification(Soak + "around: {0}", mod.Gathering.Describe(town));
         var orders = mod.CraftOrders.For(town).Select(o => o.RecipeId).ToList();
         if (orders.Count > 0) api.Logger.Notification(Soak + "orders: {0}", string.Join(", ", orders));
-        if (town.Yards.Count > 0) api.Logger.Notification(Soak + "spoil: {0}", HeapWork.State(api.World, town));
+        if (town.Yards.Count > 0) api.Logger.Notification(Soak + "spoil: {0}", SpoilWork.State(api.World, town));
         api.Logger.Notification(Soak + "held: {0}", held.Count == 0 ? "nothing" : string.Join(", ", held.Select(h => $"{h.Value} {h.Key}")));
         if (mod.Piles != null && town.Pile != null) api.Logger.Notification(Soak + "pile: {0}", mod.Piles.Describe(town).Replace("\n", " / "));
         if (mod.SiteWork != null && town.Site != null) api.Logger.Notification(Soak + "site: {0}", mod.SiteWork.Describe(town).Replace("\n", " / "));

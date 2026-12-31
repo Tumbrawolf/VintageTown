@@ -26,7 +26,7 @@ public static class GoodsInUse
     public static bool HasUse(string path, bool rootsWanted)
     {
         if (path is "cattailroot" or "papyrusroot") return rootsWanted;
-        if (Heaps.Dug(path)) return true;
+        if (Spoil.Dug(path)) return true;
         if (Used.Any(p => Recipes.Match(p, path))) return true;
         string code = "game:" + path;
         return Recipes.All.Concat(Recipes.All.SelectMany(Bootstrap.InStone)).Any(r => r.Code == code || r.Inputs.Any(i => i.Matches(code)));

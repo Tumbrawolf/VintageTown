@@ -195,10 +195,6 @@ public class TownData
     [ProtoMember(61)]
     public List<SpoilYard> Yards { get; set; } = new();
 
-    /// <summary>Cells of the spoil yards with a block heaped on them.</summary>
-    [ProtoMember(62)]
-    public List<BlockCoord> Heaps { get; set; } = new();
-
     /// <summary>Crates standing in the yards, each for one kind of block.</summary>
     [ProtoMember(63)]
     public List<BlockCoord> Crates { get; set; } = new();
@@ -242,7 +238,7 @@ public class TownData
     /// <summary>Where people are bound for supplies, so that land is loaded until they have been. Not saved.</summary>
     public Dictionary<string, (int x, int z, long untilMs)> Heading { get; } = new();
 
-    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Storage, Stacks), Heaps), Crates);
+    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Storage, Stacks), Crates);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
     [ProtoMember(27)]

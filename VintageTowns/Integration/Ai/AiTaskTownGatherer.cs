@@ -272,13 +272,13 @@ public class AiTaskTownGatherer : AiTaskTownBase
         static bool Crate(ItemStack? s) => s?.Block?.Code?.Path == "crate";
         if (tp.Carry!.FirstOrDefault(s => Crate(s.Itemstack)) != null)
         {
-            if (HeapWork.CrateSpot(world, town) is not { } spot) return null;   // otherwise it goes to storage
+            if (SpoilWork.CrateSpot(world, town) is not { } spot) return null;   // otherwise it goes to storage
             deliverNext = false;
             step = Step.PlaceCrate;
             target = spot;
             return Doing($"going to set down a crate at {target}", true);
         }
-        if (!tp.Carry!.Any(s => s.Empty) || !HeapWork.CrateDue(world, town) || TownStorage.FindNearest(world, town, from, Crate) is not { } stored) return null;
+        if (!tp.Carry!.Any(s => s.Empty) || !SpoilWork.CrateDue(world, town) || TownStorage.FindNearest(world, town, from, Crate) is not { } stored) return null;
         step = Step.FetchCrate;
         target = stored.storage;
         return Doing($"fetching a crate from storage at {target}", true);
@@ -340,7 +340,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         if (orders == null) return null;
         Mod?.Roads?.EnsureEarthOrder(town, orders);
         ChestMaker.EnsureOrder(world, town, tp, orders, Mod?.Gathering?.ReedsKnown(town) == false);
-        HeapWork.EnsureCrateOrder(world, town, tp, orders);
+        SpoilWork.EnsureCrateOrder(world, town, tp, orders);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
         // The building's parts are made ahead only while there is a crafter; without one the builder makes them as before
@@ -677,7 +677,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
             if (!Arrived(2.5)) return true;
             if (Person?.Carry?.FirstOrDefault(s => s.Itemstack?.Block?.Code?.Path == "crate") is { } crate && Membership()?.town is { } own)
             {
-                bool placed = HeapWork.PlaceCrate(world, own, crate, target);
+                bool placed = SpoilWork.PlaceCrate(world, own, crate, target);
                 Person.SaveCarry();
                 Doing(placed ? $"set down a crate at {target}" : $"could not set the crate down at {target}", false);
             }
