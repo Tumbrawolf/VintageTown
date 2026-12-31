@@ -446,6 +446,9 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
                 here[kind] = !here.TryGetValue(kind, out var old) ? (pos, 1) : (y > old.pos.Y ? pos : old.pos, old.count + 1);
             });
         foreach (var find in notes.Finds(m.town.Center, world.Calendar.TotalDays)) Exploration.Learn(seen, find);
+        // Coming on the outcasts' camp (decision 629)
+        if (m.town.Outcasts is { Built: true, Y: > 0 } camp && Math.Abs(camp.X - at.X) <= 64 && Math.Abs(camp.Z - at.Z) <= 64)
+            Exploration.Learn(seen, new TownFind { Kind = OutcastWork.Kind, Pos = new BlockCoord(camp.X, camp.Y, camp.Z), Count = 1, Day = world.Calendar.TotalDays });
         foreach (var (kind, found) in here)
             Exploration.Learn(seen, new TownFind { Kind = kind, Pos = found.pos, Count = found.count, Day = world.Calendar.TotalDays });
         if (prospecting) TakeReading(at);

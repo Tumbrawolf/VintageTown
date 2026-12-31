@@ -1648,6 +1648,12 @@ Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.
 Check("tiles: a tile takes the place of the same piece of thatch", VintageTowns.Core.Tiles.Instead("slantedroofing-thatch-north-free", "slantedroofing-redclay-east-free") == "slantedroofing-redclay-north-free"
     && VintageTowns.Core.Tiles.Instead("slantedroofingridge-thatch-we-free", "slantedroofing-redclay-east-free") == null
     && VintageTowns.Core.Tiles.Instead("slantedroofingridge-thatch-we-free", "slantedroofingridge-blackclay-ns-free") == "slantedroofingridge-blackclay-we-free");
+// ---- outcast camps (decision 629) ----
+{
+    var near = VintageTowns.Core.OutcastCamps.Place(0, 0, 0.9, 0, 0);
+    var far = VintageTowns.Core.OutcastCamps.Place(0, 0, 0.9, 1, 0.25);
+    Check("camps: three towns in ten have none, the rest one 600 to 4500 off", VintageTowns.Core.OutcastCamps.Place(0, 0, 0.29, 0.5, 0.5) == null && near == (600, 0) && far is { } f && f.x == 0 && f.z == 4500);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

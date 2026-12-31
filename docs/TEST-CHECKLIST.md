@@ -488,3 +488,4 @@ Market stall (decision 624): right click the stall in the square; buy spare good
 Home cellars (decision 627): when nothing is being built, diggers dig a 3 by 3 cellar under each hut, then under work buildings; rock needs a pickaxe; the floor stays open only at the hatch.
 Great cellar (decision 627): after every house and work building has a cellar, stairs go down from inside the longhouse to a room under the square, with doors on the way; unused goods are kept there.
 Tiled roofs (decision 628): with a potter and clay, shingles are fired and thatch roofs turn to tile piece by piece.
+Outcast camp (decision 629): most new towns have one 600 to 4500 blocks off (the server log says where); lean-tos, a fire, a basket and two outcasts.

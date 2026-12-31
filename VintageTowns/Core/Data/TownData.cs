@@ -264,6 +264,12 @@ public class TownData
     [ProtoMember(81)]
     public bool GreatCellar { get; set; }
 
+    /// <summary>The outcast camp far off from this town, if it has one, and whether that has been settled yet (decision 629).</summary>
+    [ProtoMember(82)]
+    public OutcastCampData? Outcasts { get; set; }
+    [ProtoMember(83)]
+    public bool OutcastsRolled { get; set; }
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }
@@ -468,6 +474,16 @@ public struct BlockCoord
     public static int MapOffsetX, MapOffsetZ;
 
     public override string ToString() => $"{X - MapOffsetX}, {Y}, {Z - MapOffsetZ}";
+}
+
+/// <summary>An outcast camp: where it is, and whether it has been set up on the ground.</summary>
+[ProtoContract]
+public class OutcastCampData
+{
+    [ProtoMember(1)] public int X { get; set; }
+    [ProtoMember(2)] public int Y { get; set; }
+    [ProtoMember(3)] public int Z { get; set; }
+    [ProtoMember(4)] public bool Built { get; set; }
 }
 
 /// <summary>The town's animal pen (decision 623): its sides, the height its animals stand on, and whether it lies in an old pit.</summary>
