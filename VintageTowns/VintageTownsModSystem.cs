@@ -71,6 +71,7 @@ public class VintageTownsModSystem : ModSystem
         TownWindow.Register(api);
         api.RegisterEntity(EntityTownsperson.ClassName, typeof(EntityTownsperson));
         api.RegisterBlockClass(Integration.Blocks.BlockWorkMarker.ClassName, typeof(Integration.Blocks.BlockWorkMarker));
+        api.RegisterBlockClass(Integration.Blocks.BlockStall.ClassName, typeof(Integration.Blocks.BlockStall));
         api.RegisterItemClass(Integration.Items.ItemSurveyStick.ClassName, typeof(Integration.Items.ItemSurveyStick));
         api.RegisterItemClass(Integration.Items.ItemDeed.ClassName, typeof(Integration.Items.ItemDeed));
         AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
@@ -252,7 +253,8 @@ public class VintageTownsModSystem : ModSystem
         var builds = Builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); } }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); } }, 30_000);
+        Integration.MarketWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
 
         Commands.Register(api, this);

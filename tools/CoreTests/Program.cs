@@ -1617,6 +1617,14 @@ Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.
     Check("pens: the extra grown are culled, a pair always left", culled.Count == 2 && culled.All(a => !a.Female)
         && VintageTowns.Core.Husbandry.Cull(new List<VintageTowns.Core.Data.HerdAnimal> { herd[0], herd[2] }, 40).Count == 0);
 }
+// ---- the market stall (decision 624) ----
+{
+    var held = new Dictionary<string, int> { ["log-oak-ud"] = 60, ["log-pine-ud"] = 40, ["vegetable-turnip"] = 100, ["flint"] = 4 };
+    Check("market: the town sells only what it has over its keep", VintageTowns.Core.Market.Price(held, "log-oak-ud", false) == 1 && VintageTowns.Core.Market.Price(held, "flint", false) == null);
+    Check("market: no food is sold while food is short", VintageTowns.Core.Market.Price(held, "vegetable-turnip", true) == null && VintageTowns.Core.Market.Price(held, "vegetable-turnip", false) == 1);
+    Check("market: it pays for what it lacks, double when it has none", VintageTowns.Core.Market.Pays(held, "flint") == 1 && VintageTowns.Core.Market.Pays(held, "clay-blue") == 2 && VintageTowns.Core.Market.Pays(held, "log-oak-ud") == null);
+    Check("market: nothing can be bought and sold straight back", VintageTowns.Core.Market.Goods.All(g => g.Lot >= 1 && g.Keep >= g.Lot));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

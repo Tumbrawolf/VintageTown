@@ -484,3 +484,4 @@ In the storage shed each chest holds one kind of goods; write "food" on a labell
 The town window lists what each person likes to eat; a favourite in their food fills them a bit more (decision 625).
 Town menu, Scouts' map: a drawn map with north up, coloured spots and the list beside it (decision 626).
 Animal pens (decision 623): a deep old pit or a fenced yard; young animals arrive, stay put, are fed, give eggs and milk, and the extra are butchered. Hunters leave them alone.
+Market stall (decision 624): right click the stall in the square; buy spare goods, sell what the town wants from your hand, for rusty gears.

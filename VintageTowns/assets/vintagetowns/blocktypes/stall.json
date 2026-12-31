@@ -1,0 +1,23 @@
+{
+	"_comment": "A town's market stall (decision 624): right click to trade with the town. The town puts it in its square.",
+	code: "stall",
+	class: "VintageTowns.BlockStall",
+	creativeinventory: { "general": ["*"] },
+	shape: { base: "vintagetowns:block/stall" },
+	textures: {
+		wood: { base: "game:block/wood/debarked/oak" },
+		cloth: { base: "game:block/cloth/linen/green" }
+	},
+	blockmaterial: "Wood",
+	drawtype: "json",
+	renderpass: "OpaqueNoCull",
+	faceCullMode: "NeverCull",
+	sidesolid: { all: false },
+	sideopaque: { all: false },
+	lightAbsorption: 0,
+	resistance: 3,
+	drops: [],
+	collisionbox: { x1: 0, y1: 0, z1: 0, x2: 1, y2: 0.875, z2: 1 },
+	selectionbox: { x1: 0, y1: 0, z1: 0, x2: 1, y2: 1, z2: 1 },
+	sounds: { place: "game:block/planks", break: "game:block/planks", hit: "game:block/planks" }
+}

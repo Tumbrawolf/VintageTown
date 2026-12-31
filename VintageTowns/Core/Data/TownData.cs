@@ -250,6 +250,12 @@ public class TownData
     [ProtoMember(77)]
     public Dictionary<string, double> Births { get; set; } = new();
 
+    /// <summary>Where the market stall stands, and the rusty gears the town has for trading (null: not traded yet) (decision 624).</summary>
+    [ProtoMember(78)]
+    public BlockCoord? Stall { get; set; }
+    [ProtoMember(79)]
+    public int? Purse { get; set; }
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }
