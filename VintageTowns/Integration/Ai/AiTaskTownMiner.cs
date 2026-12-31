@@ -38,6 +38,7 @@ public class AiTaskTownMiner : AiTaskTownBase
     private bool working;
     private float workTime, needed;
     private int misses;
+    private int unhung;
     private long lookAfterMs;
     private List<string> workAnims = new();
     private List<BlockCoord> lying = new();
@@ -453,9 +454,16 @@ public class AiTaskTownMiner : AiTaskTownBase
         if (slot == null || Mod?.Digging is not { } digging) return "had no ladder for the shaft";
         if (!digging.PlaceLadder(at, Mining.LadderSide(mine), slot.Itemstack!))
         {
-            entity.Api.Logger.Warning("[VintageTowns] {0} could not hang a ladder at {1}", entity.GetName(), at);
+            var ba = world.BlockAccessor;
+            int side = Mining.LadderSide(mine);
+            var wall = at.AddCopy(side == 1 ? 1 : side == 3 ? -1 : 0, 0, side == 0 ? -1 : side == 2 ? 1 : 0);
+            entity.Api.Logger.Warning("[VintageTowns] {0} could not hang a ladder at {1}: there is {2}, its wall is {3}, side {4}, ladder {5}",
+                entity.GetName(), at, ba.GetBlock(at).Code, ba.GetBlock(wall).Code, side, slot.Itemstack?.Collectible.Code);
+            // A working that will not take its ladder is left, or it is tried without end
+            if (Membership()?.town is { } town && ++unhung >= 3) { unhung = 0; GiveUp(town, mine, "a ladder cannot be hung in it"); }
             return "could not hang a ladder there";
         }
+        unhung = 0;
         slot.TakeOut(1);
         slot.MarkDirty();
         return $"hung a ladder at {at.X}, {at.Y}, {at.Z}";

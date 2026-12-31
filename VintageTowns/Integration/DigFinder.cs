@@ -147,7 +147,7 @@ public class DigFinder
             var variant = world.GetBlock(ladder.Block.CodeWithVariant("side", side));
             var box = variant?.CollisionBoxes?.FirstOrDefault();
             if (box == null) continue;
-            int face = box.Z1 <= 0.01 && box.Z2 < 0.5 ? 0 : box.Z2 >= 0.99 && box.Z1 > 0.5 ? 2 : box.X1 <= 0.01 && box.X2 < 0.5 ? 3 : box.X1 >= 0.99 && box.X2 > 0.5 ? 1 : -1;
+            int face = box.Z1 <= 0.01 && box.Z2 < 0.5 ? 0 : box.Z2 >= 0.99 && box.Z1 > 0.5 ? 2 : box.X1 <= 0.01 && box.X2 < 0.5 ? 3 : box.X2 >= 0.99 && box.X1 > 0.5 ? 1 : -1;
             if (face != wallSide) continue;
             ba.SetBlock(variant!.BlockId, pos);
             return true;
