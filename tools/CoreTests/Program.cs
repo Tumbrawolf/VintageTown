@@ -1516,6 +1516,20 @@ Console.WriteLine("-- metals and bronze --");
     var ores = new Dictionary<string, int> { ["ore-rich-nativecopper-granite"] = 128 };
     Check("metals: plenty of copper leaves room for tin", Stockpile.Full(ores, "ore-rich-nativecopper-granite") && !Stockpile.Full(ores, "ore-rich-cassiterite-granite"));
 }
+Console.WriteLine("-- bees --");
+{
+    Check("bees: the only full skep is never harvested", Bees.Next(1, 1, 0, 2, false, true, true, 20, true) != Bees.Task.Harvest);
+    Check("bees: with another left, a ripe one is", Bees.Next(2, 1, 1, 0, false, true, true, 20, true) == Bees.Task.Harvest);
+    Check("bees: none yet and a skep to hand: to the wild hive", Bees.Next(0, 0, 0, 3, false, true, true, 0, true) == Bees.Task.GoToWildHive);
+    Check("bees: no skep or no wild bees, nothing to do", Bees.Next(0, 0, 0, 3, false, false, true, 0, true) == Bees.Task.None
+        && Bees.Next(0, 0, 0, 3, false, true, false, 0, true) == Bees.Task.None);
+    Check("bees: a colony carried home is set down first", Bees.Next(0, 0, 0, 3, true, true, true, 0, true) == Bees.Task.SetColony);
+    Check("bees: then flowers, while there are some to be had", Bees.Next(1, 0, 0, 2, false, true, false, 3, true) == Bees.Task.PlantFlower
+        && Bees.Next(1, 0, 0, 2, false, true, false, 3, false) == Bees.Task.SetEmpty);
+    Check("bees: then empty skeps beside it", Bees.Next(1, 0, 0, 2, false, true, false, Bees.FlowersWanted, true) == Bees.Task.SetEmpty);
+    Check("bees: enough flowers for the third skep to fill", Bees.FlowersWanted == 10 && Bees.FlowersFor(1) == 7);
+    Check("bees: scouts note flowers and wild hives", Exploration.ScoutNotes("flower-wilddaisy-free") == "flowers" && Exploration.ScoutNotes("wildbeehive-medium") == "wild bees");
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

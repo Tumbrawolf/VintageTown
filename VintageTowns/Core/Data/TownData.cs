@@ -239,6 +239,14 @@ public class TownData
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }
 
+    /// <summary>Where the town keeps its bees: the middle place of the row of skeps.</summary>
+    [ProtoMember(69)]
+    public BlockCoord? Apiary { get; set; }
+
+    /// <summary>A colony taken from a wild hive and not yet set down: what the skep it is in is made of.</summary>
+    [ProtoMember(70)]
+    public string? Colony { get; set; }
+
     /// <summary>The town's cooking fire.</summary>
     [ProtoMember(48)]
     public BlockCoord? Firepit { get; set; }

@@ -79,6 +79,9 @@ public static class Recipes
         new("mould-hoe-red", "Raw hoe mould", "block:game:toolmold-red-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-red") }),
         new("mould-hoe-fire", "Raw hoe mould", "block:game:toolmold-fire-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-fire") }),
         // Wooden tongs until there are metal ones, and the rope that binds them; querns, once there is a chisel (decision 611)
+        // Skeps for the town's bees (decision 613)
+        new("skep", "Reed skep", "block:game:skep-reed-empty-east", 1, new[] { Ingredient.Of(16, "game:cattailtops"), Ingredient.Of(2, "game:clay-*") }),
+        new("skep-papyrus", "Papyrus skep", "block:game:skep-papyrus-empty-east", 1, new[] { Ingredient.Of(16, "game:papyrustops"), Ingredient.Of(2, "game:clay-*") }),
         new("rope", "Rope", "item:game:rope", 1, new[] { Ingredient.Of(6, "game:cattailtops", "game:papyrustops") }),
         new("tongs", "Wooden tongs", "item:game:tongs", 1, new[] { Ingredient.Of(1, "game:rope"), Ingredient.Of(6, "game:stick") }),
         new("quern-granite", "Granite quern", "block:game:quern-granite", 1, new[] { Ingredient.Of(16, "game:stone-granite"), Ingredient.Of(2, "game:stick") }, Tool: "chisel", Tier: Tier.Metal),

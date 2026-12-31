@@ -145,6 +145,40 @@ public static partial class DevTest
                 }
                 continue;
             }
+            // threat=60 lets a wolf loose that many blocks east and marks it, to see a guard go after it
+            if (line[0].Trim() == "threat" && int.TryParse(line[1], out int away) && api.World.GetEntityType(new AssetLocation("game:wolf-eurasian-adult-male")) is { } wolf)
+            {
+                var beast = api.World.ClassRegistry.CreateEntity(wolf);
+                int x = town.Center.X + away, z = town.Center.Z, y = api.World.BlockAccessor.GetTerrainMapheightAt(new BlockPos(x, town.Center.Y, z)) + 1;
+                beast.Pos.SetPos(x + 0.5, y, z + 0.5);
+                api.World.SpawnEntity(beast);
+                Core.Threats.Mark(town.Threats, new TownFind { Kind = "wolf", Pos = new BlockCoord(x, y, z), Count = 1, Day = api.World.Calendar.TotalDays }, api.World.Calendar.TotalDays);
+                api.Logger.Notification(Soak + "Marked a wolf at {0}, {1} to try things out", x, z);
+                continue;
+            }
+            // wildbees=60 hangs a wild hive that many blocks east of the town's middle, seen by the town
+            if (line[0].Trim() == "wildbees" && int.TryParse(line[1], out int east) && api.World.GetBlock(new AssetLocation("game:wildbeehive-medium")) is { } nest)
+            {
+                var ba = api.World.BlockAccessor;
+                int x = town.Center.X + east, z = town.Center.Z, ground = ba.GetRainMapHeightAt(x, z);
+                ba.SetBlock(nest.BlockId, new BlockPos(x, ground + 2, z));
+                town.Finds.Add(new TownFind { Kind = Core.Exploration.WildBees, Pos = new BlockCoord(x, ground + 2, z), Count = 1, Day = api.World.Calendar.TotalDays });
+                api.Logger.Notification(Soak + "Hung a wild hive at {0}, {1}, {2} to try things out", x, ground + 2, z);
+                continue;
+            }
+            // swarm=1 fills an empty skep in the apiary, and ripen=1 makes the full ones ready, without the game's days of waiting
+            if (line[0].Trim() is "swarm" or "ripen" && town.Apiary is { } apiary && BeeWork.Look(api.World.BlockAccessor, apiary) is { } places)
+            {
+                var ba = api.World.BlockAccessor;
+                if (line[0].Trim() == "swarm" && places.empty.Count > 0
+                    && api.World.GetBlock(ba.GetBlock(places.empty[0]).CodeWithVariant("type", "populated")) is { } filled)
+                    ba.SetBlock(filled.BlockId, places.empty[0]);
+                if (line[0].Trim() == "ripen")
+                    foreach (var at in places.full)
+                        if (ba.GetBlockEntity(at) is Vintagestory.GameContent.BlockEntityBeehive hiveEntity) hiveEntity.Harvestable = true;
+                api.Logger.Notification(Soak + "{0}: {1} full, {2} empty, {3} bare before it", line[0].Trim(), places.full.Count, places.empty.Count, places.bare.Count);
+                continue;
+            }
             // noquern=1 takes the town's quern away, to see it made again
             if (line[0].Trim() == "noquern" && town.Quern is { } quern)
             {

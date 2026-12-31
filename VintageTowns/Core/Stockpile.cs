@@ -14,7 +14,7 @@ public static class Stockpile
     private static readonly (string kind, int most)[] Limits =
     {
         ("stone-", 64), ("rock-", 128), ("flint", 48), ("stick", 64), ("log-", 128), ("packeddirt", 128),
-        ("cattailtops", 64), ("papyrustops", 64), ("drygrass", 64), ("flaxfibers", 64), ("treeseed-", 32), ("ore-", 128), ("nugget-", 128), ("charcoal", 64), ("hide-", 32), ("leather-", 32), ("linen-", 32), ("flaxtwine", 64),
+        ("cattailtops", 64), ("papyrustops", 64), ("drygrass", 64), ("flaxfibers", 64), ("honeycomb", 64), ("treeseed-", 32), ("ore-", 128), ("nugget-", 128), ("charcoal", 64), ("hide-", 32), ("leather-", 32), ("linen-", 32), ("flaxtwine", 64),
     };
 
     /// <summary>The kind a good counts as, or null when there is no limit on it.</summary>

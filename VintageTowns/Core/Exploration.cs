@@ -43,7 +43,8 @@ public static class Exploration
         if (path.StartsWith("rawclay-")) return "clay";
         if (path.StartsWith("peat-")) return "peat";
         if (path.StartsWith("mushroom-")) return "mushrooms";
-        if (path.StartsWith("wildbeehive")) return "wild bees";
+        if (path.StartsWith("wildbeehive")) return WildBees;
+        if (path.StartsWith("flower-")) return Flowers;   // for the bees (decision 613)
         if (path.StartsWith("log-resin")) return "a resin tree";
         if (path.StartsWith("crop-")) return "wild crops";
         if (path.StartsWith("looseflints")) return "flint";
@@ -60,6 +61,7 @@ public static class Exploration
     }
 
     private const string Trace = " traces";
+    public const string WildBees = "wild bees", Flowers = "flowers";
 
     /// <summary>What the tanning is made with that a town may have to go out for (decision 604).</summary>
     public const string LimeStone = "lime stone", Shells = "seashells", Borax = "borax", Oak = "oak trees", Acacia = "acacia trees";
@@ -67,7 +69,7 @@ public static class Exploration
     public static bool IsTimber(string kind) => kind is TimberSite or Oak or Acacia;
 
     /// <summary>How near another find of a kind must be to be the same place: what grows or lies in drifts is noted thinly, so it does not crowd out the rest.</summary>
-    private static int Apart(string kind) => kind is LimeStone or Shells or Oak or Acacia or "tule" ? 4 * SameSpot : SameSpot;
+    private static int Apart(string kind) => kind is LimeStone or Shells or Oak or Acacia or Flowers or "tule" ? 4 * SameSpot : SameSpot;
 
     /// <summary>The ore a trace hints at, or null when this find is not a trace.</summary>
     public static string? TraceMetal(string kind) => kind.EndsWith(Trace) ? kind[..^Trace.Length] : null;

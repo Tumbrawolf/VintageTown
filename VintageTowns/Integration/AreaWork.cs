@@ -87,6 +87,7 @@ public class AreaWork
         }
         foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
             if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
+        if (town.Apiary is { } bees) taken.Add(new Rect(bees.X - 6, bees.Z - 7, 13, 15));
         return taken;
     }
 

@@ -81,6 +81,7 @@ public class VintageTownsModSystem : ModSystem
         AiTaskRegistry.Register<AiTaskTownGatherer>(AiTaskTownGatherer.Code);
         AiTaskRegistry.Register<AiTaskTownHunter>(AiTaskTownHunter.Code);
         AiTaskRegistry.Register<AiTaskTownGuard>(AiTaskTownGuard.Code);
+        AiTaskRegistry.Register<AiTaskTownBeekeeper>(AiTaskTownBeekeeper.Code);
         AiTaskRegistry.Register<AiTaskTownRescue>(AiTaskTownRescue.Code);
         AiTaskRegistry.Register<AiTaskTownRecover>(AiTaskTownRecover.Code);
         AiTaskRegistry.Register<AiTaskTownFlee>(AiTaskTownFlee.Code);
@@ -133,7 +134,7 @@ public class VintageTownsModSystem : ModSystem
             Trees = new TreeFinder(api, GameIds, Reservations);
             Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
             var areas = Areas = new AreaWork(api, town => Trees.Invalidate(town));
-            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) { areas.Run(town); areas.PlanQuarry(town); areas.PlanSpoilYard(town); } }, 20_000);
+            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) { areas.Run(town); areas.PlanQuarry(town); areas.PlanSpoilYard(town); Integration.BeeWork.Plan(api.World, town, areas.Planned(town)); } }, 20_000);
             Fields = new FieldPlanner(api, Reservations, CropsFarmersSkip);
             if (Config.FreeFillDirt)
             {
