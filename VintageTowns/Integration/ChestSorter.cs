@@ -72,15 +72,29 @@ public static class ChestSorter
         return (slots, real);
     }
 
+    /// <summary>The tidying to be done among these chests, with the shed's chests kept to their kinds (decision 417).</summary>
+    private static List<ChestMove> Moves(IWorldAccessor world, TownData town, List<BlockCoord> chests, List<ChestSlot> slots, List<ItemSlot> real)
+    {
+        var kinds = new Dictionary<int, string>();
+        for (int c = 0; c < chests.Count; c++)
+            if (ShedSort.InShed(town, chests[c]) && TownStorage.Inventory(world, chests[c]) is { } inv)
+                kinds[c] = ShedSort.ChestKind(world, chests[c], inv);
+        var byCode = new Dictionary<string, string>();
+        for (int i = 0; i < slots.Count; i++)
+            if (real[i].Itemstack is { } s) byCode[slots[i].Code] = ShedSort.KindOf(s);
+        return ChestTidy.Plan(slots, kinds, code => byCode.GetValueOrDefault(code, GoodsKind.Other));
+    }
+
     /// <summary>A chest to stand at where there is tidying to do, the nearest first; null when the chests are in order.</summary>
     public static BlockCoord? Next(IWorldAccessor world, TownData town, Vec3d from)
     {
         foreach (var chest in town.Storage.OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
         {
             if (shunned.TryGetValue(chest, out long until) && until > world.ElapsedMilliseconds) continue;
-            var (slots, real) = Read(world, Around(town, chest));
+            var around = Around(town, chest);
+            var (slots, real) = Read(world, around);
             // Only worth the walk if the game will let at least one of the moves happen
-            if (ChestTidy.Plan(slots).Any(m => !real[m.From].Empty && real[m.To].CanTakeFrom(real[m.From]))) return chest;
+            if (Moves(world, town, around, slots, real).Any(m => !real[m.From].Empty && real[m.To].CanTakeFrom(real[m.From]))) return chest;
         }
         return null;
     }
@@ -91,7 +105,7 @@ public static class ChestSorter
         var chests = Around(town, at);
         var (slots, real) = Read(world, chests);
         int moved = 0;
-        foreach (var move in ChestTidy.Plan(slots))
+        foreach (var move in Moves(world, town, chests, slots, real))
         {
             var source = real[move.From];
             var target = real[move.To];

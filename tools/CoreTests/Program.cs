@@ -1587,6 +1587,17 @@ Console.WriteLine("-- bees --");
 // ---- work building stores (decision 615) ----
 Check("work stores: each kind of goods has its building", VintageTowns.Core.WorkStores.BuildingFor("seeds-flax") == "farmhouse" && VintageTowns.Core.WorkStores.BuildingFor("pickaxe-copper") == "minershut"
     && VintageTowns.Core.WorkStores.BuildingFor("spear-generic-flint") == "guardhouse" && VintageTowns.Core.WorkStores.BuildingFor("ingot-copper") == "smithy" && VintageTowns.Core.WorkStores.BuildingFor("vegetable-turnip") == "");
+// ---- one kind of goods to a shed chest (decision 417) ----
+Check("shed sort: goods are told apart by kind", VintageTowns.Core.GoodsKind.Of("seeds-flax") == "seeds" && VintageTowns.Core.GoodsKind.Of("vegetable-turnip") == "food"
+    && VintageTowns.Core.GoodsKind.Of("plank-oak") == "building" && VintageTowns.Core.GoodsKind.Of("storagevessel-red-fired") == "clay" && VintageTowns.Core.GoodsKind.Of("axe-flint", true) == "tools");
+Check("shed sort: a label's word gives a chest its kind", VintageTowns.Core.GoodsKind.Labelled("Food store") == "food" && VintageTowns.Core.GoodsKind.Labelled("Mine") == "");
+{
+    var sortSlots = new List<VintageTowns.Core.ChestSlot> { new(0, 0, "bread", 2, 8), new(0, 1, "bread2", 2, 8), new(0, 2, "plank", 5, 32), new(1, 0, "plank", 3, 32), new(1, 1, "", 0, 0) };
+    var chestKinds = new Dictionary<int, string> { [0] = "food", [1] = "building" };
+    string KindOfCode(string c) => c.StartsWith("bread") ? "food" : "building";
+    var sorted = VintageTowns.Core.ChestTidy.Plan(sortSlots, chestKinds, KindOfCode);
+    Check("shed sort: a stray plank leaves the food chest", sorted.Any(m => m.From == 2) && sorted.All(m => m.To >= 3));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

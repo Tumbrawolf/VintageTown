@@ -17,8 +17,14 @@ public record ChestMove(int From, int To, int Count);
 /// </summary>
 public static class ChestTidy
 {
-    public static List<ChestMove> Plan(IReadOnlyList<ChestSlot> slots)
+    /// <summary>
+    /// The moves that tidy these slots. <paramref name="chestKind"/> gives the chests of the storage shed their kind (decision 417,
+    /// "" for an empty one); goods of another kind then go to a chest of their own kind, or to an empty one.
+    /// </summary>
+    public static List<ChestMove> Plan(IReadOnlyList<ChestSlot> slots, IReadOnlyDictionary<int, string>? chestKind = null, Func<string, string>? kindOf = null)
     {
+        var kinds = chestKind?.ToDictionary(k => k.Key, k => k.Value) ?? new Dictionary<int, string>();
+        bool Home(int chest, string what) => kindOf != null && kinds.TryGetValue(chest, out var k) && k == kindOf(what);
         var code = slots.Select(s => s.Code).ToArray();
         var count = slots.Select(s => s.Count).ToArray();
         var max = slots.Select(s => s.Max).ToArray();
@@ -36,7 +42,7 @@ public static class ChestTidy
         {
             var held = Enumerable.Range(0, slots.Count).Where(i => code[i] == kind).ToList();
             var totals = held.GroupBy(i => slots[i].Chest).ToDictionary(g => g.Key, g => g.Sum(i => count[i]));
-            var order = held.OrderByDescending(i => totals[slots[i].Chest]).ThenBy(i => slots[i].Chest).ThenBy(i => slots[i].Slot).ToList();
+            var order = held.OrderByDescending(i => Home(slots[i].Chest, kind)).ThenByDescending(i => totals[slots[i].Chest]).ThenBy(i => slots[i].Chest).ThenBy(i => slots[i].Slot).ToList();
             int main = slots[order[0]].Chest;
 
             // Fill the part stacks of the biggest holder first, from the far end of the list
@@ -55,6 +61,17 @@ public static class ChestTidy
                 if (free < 0) break;
                 Move(from, free, count[from]);
             }
+        }
+        if (kindOf == null) return moves;
+        // Then whatever lies in a chest of another kind goes to its own. Only ever towards the right chest, so this ends too
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (count[i] == 0 || !kinds.ContainsKey(slots[i].Chest) || Home(slots[i].Chest, code[i])) continue;
+            string kind = kindOf(code[i]);
+            int Free(string want) => Enumerable.Range(0, slots.Count).FirstOrDefault(s => count[s] == 0 && kinds.TryGetValue(slots[s].Chest, out var k) && k == want, -1);
+            int to = Free(kind);
+            if (to < 0 && (to = Free("")) >= 0) kinds[slots[to].Chest] = kind;
+            if (to >= 0) Move(i, to, count[i]);
         }
         return moves;
     }

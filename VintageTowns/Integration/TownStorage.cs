@@ -116,7 +116,7 @@ public static class TownStorage
             foreach (var c in town.Storage.Where(c => HouseStores.HouseOf(town, c) == house).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
                 if (Inventory(world, c) is { } theirs && !Refused(world, c, source) && (spared ? ToppedUp(theirs, source) : Takes(theirs, source))) return c;
         BlockCoord? best = null;
-        (int apart, int filled, double dist) bestKey = (int.MaxValue, 0, double.MaxValue);
+        (int kind, int apart, int filled, double dist) bestKey = (int.MaxValue, 0, 0, double.MaxValue);
         foreach (var storage in town.Storage)
         {
             if (CellarWork.Inside(town, storage) || HouseStores.HouseOf(town, storage) != "" || Refused(world, storage, source)) continue;
@@ -126,7 +126,8 @@ public static class TownStorage
             if (!room) continue;
             bool holdsSame = code != null && inv.Any(s => !s.Empty && s.Itemstack.Collectible.Code.Equals(code));
             int emptySlots = inv.Count(s => s.Empty);
-            var key = (apart: holdsSame ? 0 : 1, filled: -emptySlots, dist: storage.DistanceSq(from.X, from.Y, from.Z));
+            // In the shed a chest of the goods' own kind comes first (decision 417)
+            var key = (kind: ShedSort.Rank(world, town, storage, inv, source.Itemstack), apart: holdsSame ? 0 : 1, filled: -emptySlots, dist: storage.DistanceSq(from.X, from.Y, from.Z));
             if (best == null || key.CompareTo(bestKey) < 0) { best = storage; bestKey = key; }
         }
         return best;
