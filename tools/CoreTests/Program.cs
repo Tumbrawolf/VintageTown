@@ -1606,6 +1606,17 @@ Check("tastes: each favourite in a dish adds to it", VintageTowns.Core.Tastes.Bo
 Check("scout map: finds are told apart by colour", VintageTowns.Core.ScoutMap.GroupOf("copper trace") == VintageTowns.Core.ScoutMap.Ore && VintageTowns.Core.ScoutMap.GroupOf("limestone") == VintageTowns.Core.ScoutMap.Stone
     && VintageTowns.Core.ScoutMap.GroupOf("timber site") == VintageTowns.Core.ScoutMap.Wood && VintageTowns.Core.ScoutMap.GroupOf("forage site") == VintageTowns.Core.ScoutMap.Food);
 Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.ScoutMap.Reach(new[] { new VintageTowns.Core.ScoutMap.Spot(10, -300, 0) }) == 512);
+// ---- animal pens (decision 623) ----
+{
+    var H = VintageTowns.Core.Husbandry.Chicken;
+    var herd = new List<VintageTowns.Core.Data.HerdAnimal> { new() { Kind = H, Female = true, Born = 0 } };
+    Check("pens: a pair is made up before anything else", VintageTowns.Core.Husbandry.Wanted(herd, 10) is { } w1 && w1.kind != H);
+    Check("pens: a cold land keeps no chickens", VintageTowns.Core.Husbandry.Wanted(new List<VintageTowns.Core.Data.HerdAnimal>(), -12) is { } w2 && w2.kind == "goat");
+    for (int i = 0; i < 6; i++) herd.Add(new() { Kind = H, Female = i % 2 == 0, Born = i + 1 });
+    var culled = VintageTowns.Core.Husbandry.Cull(herd, 40);
+    Check("pens: the extra grown are culled, a pair always left", culled.Count == 2 && culled.All(a => !a.Female)
+        && VintageTowns.Core.Husbandry.Cull(new List<VintageTowns.Core.Data.HerdAnimal> { herd[0], herd[2] }, 40).Count == 0);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -95,7 +95,7 @@ public static partial class DevTest
         listener = api.Event.RegisterGameTickListener(_ =>
         {
             double ran = (DateTime.UtcNow - started).TotalMinutes;
-            try { Give(api, town); Snapshot(api, mod, town, ran, was, logged); }
+            try { Give(api, mod, town); Snapshot(api, mod, town, ran, was, logged); }
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
             if (ran < minutes && !File.Exists(stop)) return;
             api.Event.UnregisterGameTickListener(listener);
@@ -137,7 +137,7 @@ public static partial class DevTest
         if (left) { town.Built.Add(site); town.Site = null; work.Invalidate(town); }
     }
 
-    private static void Give(ICoreServerAPI api, TownData town)
+    private static void Give(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)
     {
         string file = Path.Combine(GamePaths.DataPath, "give.txt");
         if (!File.Exists(file) || town.Storage.Count == 0 || TownStorage.Inventory(api.World, town.Storage[0]) == null) return;
@@ -167,6 +167,8 @@ public static partial class DevTest
                 api.Logger.Notification(Soak + "Set down chests to try things out; the town has {0}", town.Storage.Count);
                 continue;
             }
+            // pen=N claims an animal yard at once, if there is no pen, and puts N young animals in it
+            if (line[0].Trim() == "pen" && int.TryParse(line[1], out int young)) { PenWork.TryOut(api, mod, town, young); continue; }
             // spawn:wolf-eurasian-adult-male=1 lets that creature loose 24 blocks east of the town's middle
             if (line[0].Trim().StartsWith("spawn:") && int.TryParse(line[1], out int wild) && api.World.GetEntityType(new AssetLocation("game", line[0].Trim()[6..])) is { } type)
             {
@@ -261,7 +263,6 @@ public static partial class DevTest
             }
             if (line[0].Trim() == "hunters" && int.TryParse(line[1], out int extra))
             {
-                var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
                 for (int i = 0; i < extra; i++)
                 {
                     var (npc, spawned) = mod.Spawner!.CreateAndSpawn(town, new Vec3d(town.Center.X + 0.5 + i, town.Center.Y + 1, town.Center.Z + 1.5));

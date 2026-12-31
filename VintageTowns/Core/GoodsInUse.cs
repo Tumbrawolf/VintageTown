@@ -23,6 +23,7 @@ public static class GoodsInUse
         "saw-*", "sawblade-*", "spear*", "arrowhead-*", "knife*", "scythe*", "shears-*", "chisel-*", "wrench-*", "cleaver*", "tongsmetal-*",
         "crowbar-*", "metalchain-*", "metalplate-*", "metalscale-*", "armor-*", "anvil-*",
         "basket-normal-*", "linensack", "backpack-*", "hunterbackpack", "miningbag",
+        "egg-*",
         "skep-*", "honeycomb", "beeswax", "candle", "clearquartz", "lantern-*",   // kept to use or sell; nothing is made from it yet (decision 613)
         "flaxfibers",   // nothing is made from it yet; the flax rows build up a stock for when it is (decision 554)
     };

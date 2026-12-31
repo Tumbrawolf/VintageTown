@@ -483,3 +483,4 @@ A townsperson standing at a chest with a bag in it puts it on; with spare reeds 
 In the storage shed each chest holds one kind of goods; write "food" on a labelled chest and food goes there (decision 630).
 The town window lists what each person likes to eat; a favourite in their food fills them a bit more (decision 625).
 Town menu, Scouts' map: a drawn map with north up, coloured spots and the list beside it (decision 626).
+Animal pens (decision 623): a deep old pit or a fenced yard; young animals arrive, stay put, are fed, give eggs and milk, and the extra are butchered. Hunters leave them alone.

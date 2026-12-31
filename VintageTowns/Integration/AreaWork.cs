@@ -110,7 +110,7 @@ public class AreaWork
     /// Free ground near the square, outside the planned plots, offered nearest first until one is taken for the cellar (decision 618).
     /// It must be possible to walk from it to a road without crossing water.
     /// </summary>
-    public void CellarPatch(TownData town, System.Func<Rect, System.Collections.Generic.List<Rect>, bool> take)
+    public void CellarPatch(TownData town, System.Func<Rect, System.Collections.Generic.List<Rect>, bool> take, int side = Core.Building.Cellar.Outline)
     {
         if (town.Layout is not { Valid: true } data) return;
         var layout = TownLayout.FromData(data);
@@ -120,7 +120,7 @@ public class AreaWork
         keepOff.AddRange(layout.Lots.Select(l => l.Area));
         if (layout.Civic is { } civic) keepOff.Add(civic);
         keepOff.Add(Districts.KilnYard(layout));
-        int size = Core.Building.Cellar.Outline, midX = layout.Square.MidX, midZ = layout.Square.MidZ;
+        int size = side, midX = layout.Square.MidX, midZ = layout.Square.MidZ;
         var map = new LandMap(midX, midZ, PlotReach);
         map.Build(new GameLandSource(api.World.BlockAccessor));
         var roads = new System.Collections.Generic.List<Rect>(layout.RoadArms) { layout.Square };
@@ -188,6 +188,7 @@ public class AreaWork
         keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
         keepOff.AddRange(town.Quarries.Select(q => new Rect(q.MinX - 3, q.MinZ - 3, q.Size + 6, q.Size + 6)));
         keepOff.AddRange(town.Yards.Select(y => new Rect(y.MinX - 2, y.MinZ - 2, Spoil.Width + 4, Spoil.YardDeep + 4)));
+        if (town.Pen is { } pen) keepOff.Add(new Rect(pen.MinX - 2, pen.MinZ - 2, pen.MaxX - pen.MinX + 5, pen.MaxZ - pen.MinZ + 5));
         foreach (var job in WorkAreas.AllJobs)
             keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
         if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));

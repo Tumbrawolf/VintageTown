@@ -312,6 +312,7 @@ public static class ChestMaker
         var keepOff = new List<Rect>();
         foreach (var b in town.Built.Append(town.Site))
             if (b != null) keepOff.Add(new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth));
+        if (town.Pen is { } pen) keepOff.Add(new Rect(pen.MinX - 1, pen.MinZ - 1, pen.MaxX - pen.MinX + 3, pen.MaxZ - pen.MinZ + 3));
         if (town.Cellar is { } k) keepOff.Add(new Rect(k.X - 1, k.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
         if (town.Layout is { Valid: true } data) keepOff.AddRange(TownLayout.FromData(data).RoadArms);
         var stored = StorageStacks.Cells(world, town).Select(c => (c.cell.X, c.cell.Z)).ToHashSet();

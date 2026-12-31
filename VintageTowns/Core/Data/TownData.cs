@@ -239,6 +239,17 @@ public class TownData
     [ProtoMember(73)]
     public bool LonghouseOwed { get; set; }
 
+    /// <summary>The animal pen and what is in it (decision 623).</summary>
+    [ProtoMember(74)]
+    public PenData? Pen { get; set; }
+    [ProtoMember(75)]
+    public List<HerdAnimal> Herd { get; set; } = new();
+    /// <summary>The last day the pen was seen to, and the last day each kind had young.</summary>
+    [ProtoMember(76)]
+    public int PenDay { get; set; }
+    [ProtoMember(77)]
+    public Dictionary<string, double> Births { get; set; } = new();
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }
@@ -443,6 +454,29 @@ public struct BlockCoord
     public static int MapOffsetX, MapOffsetZ;
 
     public override string ToString() => $"{X - MapOffsetX}, {Y}, {Z - MapOffsetZ}";
+}
+
+/// <summary>The town's animal pen (decision 623): its sides, the height its animals stand on, and whether it lies in an old pit.</summary>
+[ProtoContract]
+public class PenData
+{
+    [ProtoMember(1)] public int MinX { get; set; }
+    [ProtoMember(2)] public int MinZ { get; set; }
+    [ProtoMember(3)] public int MaxX { get; set; }
+    [ProtoMember(4)] public int MaxZ { get; set; }
+    [ProtoMember(5)] public int FloorY { get; set; }
+    [ProtoMember(6)] public bool InPit { get; set; }
+}
+
+/// <summary>One animal of the town's herd.</summary>
+[ProtoContract]
+public class HerdAnimal
+{
+    [ProtoMember(1)] public string Kind { get; set; } = "";
+    [ProtoMember(2)] public bool Female { get; set; }
+    /// <summary>The day it was born; a grown one brought in is given a day long past.</summary>
+    [ProtoMember(3)] public double Born { get; set; }
+    [ProtoMember(4)] public long EntityId { get; set; }
 }
 
 /// <summary>A pit used as a store: its sides, and the height of the cover (level with the ground round it).</summary>

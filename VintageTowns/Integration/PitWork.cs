@@ -67,7 +67,14 @@ public static class PitWork
             }
             town.Markers.RemoveAll(m => m.Job == WorkAreas.Digging && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB)));
 
-            if (use == PitUse.Farm)
+            // A deep enough pit pens the town's animals, before anything else (decision 623)
+            if (town.Pen == null && area.Width >= Husbandry.PenSide && area.Depth >= Husbandry.PenSide && floors.Max(p => p.Y) <= surface - Husbandry.PitDeep
+                && !(StorageShort(world, town) && town.PitStores.Count == 0))
+            {
+                town.Pen = new PenData { MinX = area.MinX, MinZ = area.MinZ, MaxX = area.MaxX, MaxZ = area.MaxZ, FloorY = floor, InPit = true };
+                world.Logger.Notification("[VintageTowns] {0} will pen animals in the old pit at {1}, {2}, {3}", town.Name, area.MinX, floor, area.MinZ);
+            }
+            else if (use == PitUse.Farm)
             {
                 town.PitFields.Add(new PitStoreData { MinX = area.MinX, MinZ = area.MinZ, MaxX = area.MaxX, MaxZ = area.MaxZ, RimY = surface, FloorY = floor });
                 int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;

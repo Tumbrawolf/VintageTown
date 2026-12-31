@@ -43,10 +43,12 @@ public static class PitFence
     {
         var pits = town.PitStores.Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ))
             .Concat(town.Quarries.Select(q => (q.MinX, q.MinZ, q.MaxX, q.MaxZ)))
+            .Concat(town.Pen is { InPit: true } sunk ? new[] { (sunk.MinX, sunk.MinZ, sunk.MaxX, sunk.MaxZ) } : System.Array.Empty<(int MinX, int MinZ, int MaxX, int MaxZ)>())
             .Concat(WorkAreas.Pair(town.Markers, WorkAreas.Digging).areas.Select(a => (a.MinX, a.MinZ, a.MaxX, a.MaxZ)))
             .Concat(town.PitFields.Concat(town.PitReeds).Select(p => (p.MinX, p.MinZ, p.MaxX, p.MaxZ)))
             .ToList();
         int holes = pits.Count;
+        if (town.Pen is { InPit: false } yard) pits.Add((yard.MinX, yard.MinZ, yard.MaxX, yard.MaxZ));
         // A field in an old pit is already ringed as a pit: a second ring a block inside stood gate behind gate (decision 503)
         pits.AddRange(WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas
             .Where(a => !town.PitFields.Any(p => a.MinX <= p.MaxX && a.MaxX >= p.MinX && a.MinZ <= p.MaxZ && a.MaxZ >= p.MinZ))
