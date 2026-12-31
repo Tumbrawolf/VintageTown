@@ -13,7 +13,8 @@ param(
     [double]$Hours = 12,
     [int]$SegmentMinutes = 120,
     [switch]$Rebuild,
-    [int]$Port = 42999
+    [int]$Port = 42999,
+    [string]$Seed = ""      # a new town on this world seed, to replay one that failed (docs\FAILED-SEEDS.md)
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,13 +49,14 @@ $stop = Join-Path $data "stop"
 if (Test-Path $stop) { Remove-Item $stop }
 
 $env:VINTAGETOWNS_DEVTEST = "town"
+$world = if ($Seed) { ", WorldConfig: { Seed: '$Seed' }" } else { "" }
 $end = (Get-Date).AddHours($Hours)
 while ((Get-Date) -lt $end -and -not (Test-Path $stop)) {
     $segment = "segment-{0:000}" -f (@(Get-ChildItem $logs -Filter "segment-*.log").Count + 1)
     $env:VINTAGETOWNS_DEVTEST_MINUTES = [Math]::Max(1, [Math]::Min($SegmentMinutes, [int][Math]::Round(($end - (Get-Date)).TotalMinutes)))
     Write-Host "$(Get-Date -Format T) $segment for $env:VINTAGETOWNS_DEVTEST_MINUTES minutes"
 
-    & $server --dataPath $data --addModPath $mods "--withconfig={ PassTimeWhenEmpty: true, Ip: '127.0.0.1', Port: $Port, AdvertiseServer: false, Upnp: false }" |
+    & $server --dataPath $data --addModPath $mods "--withconfig={ PassTimeWhenEmpty: true, Ip: '127.0.0.1', Port: $Port, AdvertiseServer: false, Upnp: false$world }" |
         Out-File (Join-Path $run "console.txt") -Encoding utf8
 
     $log = Join-Path $logs "$segment.log"

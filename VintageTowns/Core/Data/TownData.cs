@@ -235,6 +235,10 @@ public class TownData
     [ProtoMember(46)]
     public bool QuernOwed { get; set; }
 
+    /// <summary>A new town is still to have its longhouse put up (decision 619).</summary>
+    [ProtoMember(73)]
+    public bool LonghouseOwed { get; set; }
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

@@ -28,6 +28,7 @@ public static partial class DevTest
 
     private static void StartSoak(ICoreServerAPI api, VintageTownsModSystem mod)
     {
+        api.Logger.Notification(Soak + "World seed {0}", api.WorldManager.Seed);   // to replay a town that failed
         // A world from an earlier run: nothing is loaded for it, so the town has to fetch its own land again
         if (mod.Towns.Towns.FirstOrDefault(t => t.Name == "Soak") is { } kept)
         {
@@ -124,27 +125,7 @@ public static partial class DevTest
             else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
             else break;
         }
-        if (town.Site is not { } site) return;
-        work.Invalidate(town);
-        if (!work.HasWork(town)) return;
-        foreach (var cell in work.Remaining(town).cells)
-        {
-            var p = cell.Pos.Copy();
-            for (p.Y = cell.Ground + 1; p.Y < cell.Pos.Y; p.Y++) ba.SetBlock(Of("game:packeddirt").BlockId, p);
-            ba.SetBlock(Of("game:packeddirt").BlockId, cell.Pos);
-            for (int up = 1; up <= 6; up++) ba.SetBlock(0, cell.Pos.UpCopy(up));
-        }
-        work.Invalidate(town);
-        foreach (var p in work.Shell(town).walls) work.PlaceWall(town, p, Of("game:rammed-light-plain"));
-        work.Invalidate(town);
-        foreach (var (p, outward) in work.Shell(town).doors) work.PlaceDoor(town, p, outward, new ItemStack(Of("game:door-crude")));
-        work.Invalidate(town);
-        foreach (var (p, cell) in work.Top(town).roof) work.PlaceRoof(town, p, cell);
-        work.Invalidate(town);
-        foreach (var (p, bed) in work.Top(town).beds) work.PlaceBed(town, p, bed);
-        work.Invalidate(town);
-        work.HasWork(town);
-        bool left = work.HasWork(town);
+        if (town.Site is not { } site || FoundingHouse.PutUp(api, mod, town) is not { } left) return;
         api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, left);
         if (left)
             api.Logger.Notification(Soak + "left undone: {0} trees, {1} floor ({2} blocked), {3} walls, {4} doors, {5} roof, {6} beds", work.TreesInTheWay(town).Count,

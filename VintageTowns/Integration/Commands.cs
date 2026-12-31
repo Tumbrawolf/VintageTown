@@ -97,6 +97,7 @@ public static class Commands
         town.FoundingOwed = true;
         town.FarSurveyOwed = true;
         town.QuernOwed = true;
+        town.LonghouseOwed = layout != null;
 
         // The first people stand on open, dry ground by the middle of the square
         var places = new System.Collections.Generic.List<Vec3d>();

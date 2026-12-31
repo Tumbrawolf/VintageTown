@@ -1,0 +1,20 @@
+# Failed test towns, by world seed
+
+Each town that failed in testing, so the failure can be replayed and the fix tried on the same ground:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\townrun.ps1 -Name replay1 -Hours 0.5 -Seed 1011291803
+```
+
+A town is marked fixed only once its own seed passes. A replay gives the same land; what people do on it can still differ run to run.
+
+| Seed | What failed | Seen | State |
+|---|---|---|---|
+| 1011291803 | No ground near town would take a cellar, even with preparing it (decision 618) | 2027-01-01 | Open |
+| 26775993 | Diggers did not start on the cellar on the first run, and later left it at the ladder step once they had switched to gathering | 2027-01-01 | Open |
+| 980298863 | The instant-build test switch left 4 wall blocks of a family hut unplaced | 2027-01-01 | Open, cause unknown |
+| 1568940970 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 1036035789 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 1772898349 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 1699404680 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
