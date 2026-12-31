@@ -211,6 +211,14 @@ public class TownData
     [ProtoMember(66)]
     public Dictionary<int, BarrelSpot> Barrels { get; set; } = new();
 
+    /// <summary>A new town has its one look over the land far round still to finish (decision 607).</summary>
+    [ProtoMember(67)]
+    public bool FarSurveyOwed { get; set; }
+
+    /// <summary>How many columns of that look are done.</summary>
+    [ProtoMember(68)]
+    public int FarSurveyNext { get; set; }
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();

@@ -40,10 +40,45 @@ public partial class GatherFinder
 
     private bool Loaded(int cx, int cz, int y) => api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(cx * Chunk + 16, y, cz * Chunk + 16)) != null;
 
+    private const int FarAtOnce = 4;
+    private readonly Dictionary<(string town, int x, int z), long> farScanning = new();
+    private readonly Dictionary<string, (long since, List<(int x, int z)> columns)> farRounds = new();
+
+    /// <summary>
+    /// A new town looks over the land far round it, once, so that it starts knowing where things are (decision 607). Each column is
+    /// loaded just long enough to note it; how far it has got is saved with the town.
+    /// </summary>
+    private void SurveyFar(TownData town, int radius)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        if (!farRounds.TryGetValue(town.Id, out var far)) farRounds[town.Id] = far = (now, ColumnsWithin(town, radius).ToList());
+        foreach (var key in farScanning.Where(s => now - s.Value > ScanWaitMs).Select(s => s.Key).ToList()) farScanning.Remove(key);
+
+        while (town.FarSurveyNext < far.columns.Count && farScanning.Count(s => s.Key.town == town.Id) < FarAtOnce)
+        {
+            var (x, z) = far.columns[town.FarSurveyNext++];
+            if (Loaded(x, z, town.Center.Y)) { LookAt(town, x, z, true); continue; }
+            farScanning[(town.Id, x, z)] = now;
+            api.WorldManager.LoadChunkColumnPriority(x, z, new Vintagestory.API.Server.ChunkLoadOptions
+            {
+                OnLoaded = () => { farScanning.Remove((town.Id, x, z)); LookAt(town, x, z, true); },
+            });
+        }
+
+        if (town.FarSurveyNext < far.columns.Count || farScanning.Any(s => s.Key.town == town.Id)) return;
+        town.FarSurveyOwed = false;
+        farRounds.Remove(town.Id);
+        string known = string.Join(", ", town.Finds.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => $"{g.Count()} {g.Key}"));
+        api.Logger.Notification("[VintageTowns] {0} has looked over the land {1} blocks round ({2} columns, {3} s). It knows of: {4}",
+            town.Name, radius, far.columns.Count, (now - far.since) / 1000, known.Length == 0 ? "nothing" : known);
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The town knows the land {radius} blocks round.");
+    }
+
     /// <summary>Looks over a few more columns of the town's land: those in memory, and then some nobody has seen.</summary>
-    public void Survey(TownData town)
+    public void Survey(TownData town, int farRadius = 0)
     {
         if (town.Npcs.Count == 0) return;
+        if (town.FarSurveyOwed) SurveyFar(town, Math.Clamp(farRadius, 0, 800));
         long now = api.World.ElapsedMilliseconds;
         double day = api.World.Calendar.TotalDays;
         var within = ColumnsWithin(town).ToList();
@@ -76,9 +111,12 @@ public partial class GatherFinder
     }
 
     /// <summary>Looks over a column that is in memory and writes down what it holds. False when it isn't.</summary>
-    private bool LookAt(TownData town, int x, int z)
+    private bool LookAt(TownData town, int x, int z, bool noteAll = false)
     {
-        if (Look(x, z, town.Center.Y, api.World.ElapsedMilliseconds) is not { } column) return false;
+        var notes = noteAll ? new LandNotes() : null;
+        if (Look(x, z, town.Center.Y, api.World.ElapsedMilliseconds, notes) is not { } column) return false;
+        foreach (var find in notes?.Finds(town.Center, api.World.Calendar.TotalDays) ?? Enumerable.Empty<TownFind>())
+            Exploration.LearnSurveyed(town.Finds, find, town.Center);
         columns[(x, z)] = column;
         var ba = api.World.BlockAccessor;
         SupplyLog.Record(town, x, z,
@@ -128,10 +166,11 @@ public partial class GatherFinder
     public bool ReedsKnown(TownData town) =>
         ReedsNear(town).Count > 0 || SupplyLog.Nearest(town, town.SupplyReach, k => k == SupplyKind.Reeds, api.World.Calendar.TotalDays, town.Center.X, town.Center.Z) != null;
 
-    private IEnumerable<(int x, int z)> ColumnsWithin(TownData town)
+    private IEnumerable<(int x, int z)> ColumnsWithin(TownData town) => ColumnsWithin(town, town.SupplyReach);
+
+    private IEnumerable<(int x, int z)> ColumnsWithin(TownData town, int reach)
     {
         var at = town.Center;
-        int reach = town.SupplyReach;
         var all = new List<(int x, int z)>();
         for (int x = Math.Max(0, (at.X - reach) / Chunk); x <= (at.X + reach) / Chunk; x++)
             for (int z = Math.Max(0, (at.Z - reach) / Chunk); z <= (at.Z + reach) / Chunk; z++)
@@ -139,7 +178,7 @@ public partial class GatherFinder
         return all.OrderBy(c => Math.Abs(c.x * Chunk + 16 - at.X) + Math.Abs(c.z * Chunk + 16 - at.Z));
     }
 
-    private Column? Look(int cx, int cz, int townY, long now)
+    private Column? Look(int cx, int cz, int townY, long now, LandNotes? notes = null)
     {
         var ba = api.World.BlockAccessor;
         int x0 = cx * Chunk, z0 = cz * Chunk;
@@ -162,9 +201,10 @@ public partial class GatherFinder
             (block, x, y, z) =>
             {
                 if (block.Id == 0) return;
+                if (notes != null && block.Code?.Path is { } seen) notes.See(seen, x, y, z);
                 if (!kinds.TryGetValue(block.Id, out var kind)) kinds[block.Id] = kind = Kind(block);
                 if (kind is not { } k) return;
-                var path = block.Code.Path;
+                var path = block.Code!.Path;
                 if (k == GatherKind.Reeds && reeds.Count < PerColumn && (path.StartsWith("tallplant-coopersreed-") || path.StartsWith("tallplant-papyrus-")))
                     reeds.Add(new BlockPos(x, y, z));
                 var noted = NoteOf(k, block);

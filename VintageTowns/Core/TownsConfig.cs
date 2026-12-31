@@ -31,6 +31,9 @@ public class TownsConfig
     /// 100 blocks past its own edge (decision 539).</summary>
     public int SupplyReach { get; set; } = 256;
 
+    /// <summary>How far round it a newly founded town looks over the land, once, so it starts knowing where things are. 0 to turn off.</summary>
+    public int FoundingSurvey { get; set; } = 500;
+
     /// <summary>Keep each town's land loaded and its people at work with no player near (decision 422).</summary>
     public bool KeepTownsLoaded { get; set; } = true;
 

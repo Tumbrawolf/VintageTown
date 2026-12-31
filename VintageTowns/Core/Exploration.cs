@@ -150,6 +150,21 @@ public static class Exploration
         return true;
     }
 
+    /// <summary>How many places of one kind a new town's first look over the land remembers.</summary>
+    public const int SurveyPerKind = 6;
+
+    /// <summary>
+    /// Adds a find from a new town's first look over the land (decision 607). Only the nearest few of each kind are kept: that much
+    /// land holds more than a town can remember, and the later places would push out the nearer ones.
+    /// </summary>
+    public static void LearnSurveyed(List<TownFind> known, TownFind found, BlockCoord centre)
+    {
+        if (!Learn(known, found)) return;
+        var same = known.Where(k => k.Kind == found.Kind).ToList();
+        double Away(TownFind f) => Math.Pow(f.Pos.X - centre.X, 2) + Math.Pow(f.Pos.Z - centre.Z, 2);
+        if (same.Count > SurveyPerKind) known.Remove(same.OrderByDescending(Away).First());
+    }
+
     public static string Describe(TownData town, double today = 0) => Pages.Flat(Tabs(town, today));
 
     /// <summary>What the town knows of the land, sorted into tabs.</summary>

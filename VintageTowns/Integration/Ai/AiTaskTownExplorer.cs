@@ -426,16 +426,14 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
         var ba = world.BlockAccessor;
         var at = entity.Pos.AsBlockPos;
         var here = new Dictionary<string, (BlockCoord pos, int count)>();
-        var trunks = new Dictionary<(int, int), BlockCoord>();   // one to a column, so a tall tree counts once
-        var plants = new List<BlockCoord>();
+        var notes = new LandNotes();
         ba.WalkBlocks(new BlockPos(at.X - Look, Math.Max(1, at.Y - ScoutDepth), at.Z - Look),
             new BlockPos(at.X + Look, at.Y + ScoutDepth, at.Z + Look),
             (block, x, y, z) =>
             {
                 if (block.Id == 0 || block.Code?.Path is not { } path) return;
-                if (!prospecting && path.StartsWith("log-grown-")) trunks[(x, z)] = new BlockCoord(x, y, z);
-                if (!prospecting && (path.StartsWith("fruitingbush") || path.StartsWith("mushroom-"))) plants.Add(new BlockCoord(x, y, z));
-                var kind = prospecting ? path.StartsWith("looseores-") ? Exploration.ProspectorNotes(path) : null : Exploration.ScoutNotes(path);
+                if (!prospecting) { notes.See(path, x, y, z); return; }
+                var kind = path.StartsWith("looseores-") ? Exploration.ProspectorNotes(path) : null;
                 if (kind == null) return;
                 here[kind] = here.TryGetValue(kind, out var old) ? (old.pos, old.count + 1) : (new BlockCoord(x, y, z), 1);
             });
@@ -447,8 +445,7 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
                 var pos = new BlockCoord(x, y, z);
                 here[kind] = !here.TryGetValue(kind, out var old) ? (pos, 1) : (y > old.pos.Y ? pos : old.pos, old.count + 1);
             });
-        foreach (var (kind, pos, count) in Exploration.CampSites(trunks.Values, plants, m.town.Center))
-            here[kind] = (pos, count);
+        foreach (var find in notes.Finds(m.town.Center, world.Calendar.TotalDays)) Exploration.Learn(seen, find);
         foreach (var (kind, found) in here)
             Exploration.Learn(seen, new TownFind { Kind = kind, Pos = found.pos, Count = found.count, Day = world.Calendar.TotalDays });
         if (prospecting) TakeReading(at);

@@ -1445,6 +1445,16 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Exploration.Learn(finds, new TownFind { Kind = Exploration.Oak, Pos = new BlockCoord(0, 60, 0), Count = 9 });
     Check("a wood of oaks is noted once, not every few steps", !Exploration.Learn(finds, new TownFind { Kind = Exploration.Oak, Pos = new BlockCoord(100, 60, 0), Count = 4 }) && finds.Count == 1);
 }
+Console.WriteLine("-- founding survey --");
+{
+    var known = new List<TownFind>();
+    var centre = new BlockCoord(0, 100, 0);
+    foreach (var x in new[] { 400, 320, 40, 480, 200, 120, 80, 440 })
+        Exploration.LearnSurveyed(known, new TownFind { Kind = "clay", Pos = new BlockCoord(x, 100, 0), Count = 1 }, centre);
+    Check("survey: only the nearest few places of a kind are kept", known.Count == Exploration.SurveyPerKind && known.Max(k => k.Pos.X) == 400 && known.Min(k => k.Pos.X) == 40);
+    Exploration.LearnSurveyed(known, new TownFind { Kind = "reeds", Pos = new BlockCoord(480, 100, 0), Count = 1 }, centre);
+    Check("survey: each kind has its own few", known.Count(k => k.Kind == "reeds") == 1);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
