@@ -350,6 +350,9 @@ public static partial class DevTest
         var orders = mod.CraftOrders.For(town).Select(o => o.RecipeId).ToList();
         if (orders.Count > 0) api.Logger.Notification(Soak + "orders: {0}", string.Join(", ", orders));
         if (town.Yards.Count > 0) api.Logger.Notification(Soak + "spoil: {0}", SpoilWork.State(api.World, town));
+        if (town.Finds.Count > 0)
+            api.Logger.Notification(Soak + "finds: {0}", string.Join(", ", town.Finds.GroupBy(f => f.Kind).OrderBy(g => g.Key)
+                .Select(g => $"{g.Key} x{g.Count()} (nearest {g.Min(f => System.Math.Abs(f.Pos.X - town.Center.X) + System.Math.Abs(f.Pos.Z - town.Center.Z))})")));
         if (town.Npcs.Any(n => n.Job == Jobs.Tailor))
         {
             var barrels = TanningWork.Read(api.World, town);
