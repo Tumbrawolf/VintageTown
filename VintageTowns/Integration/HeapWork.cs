@@ -160,6 +160,22 @@ public static class HeapWork
         return null;
     }
 
+    /// <summary>What state the yards' places are in, for the log: full and unusable read the same from outside.</summary>
+    public static string State(IWorldAccessor world, TownData town)
+    {
+        int heaped = 0, open = 0, unloaded = 0, blocked = 0, crated = 0;
+        var ba = world.BlockAccessor;
+        foreach (var cell in town.Yards.SelectMany(Heaps.Cells))
+        {
+            if (ba.GetChunkAtBlockPos(Pos(cell)) == null) unloaded++;
+            else if (town.Crates.Contains(cell)) crated++;
+            else if (Heaped(ba, cell)) heaped++;
+            else if (Open(ba, cell)) open++;
+            else blocked++;
+        }
+        return $"{town.Yards.Count} yard(s): {heaped} heaped, {crated} crates, {open} open, {blocked} with nothing to rest on or in the way, {unloaded} not loaded";
+    }
+
     /// <summary>A delivery to a yard cell by someone who does not say for which town.</summary>
     public static int Put(IWorldAccessor world, BlockCoord here, ItemSlot source) =>
         noted.TryGetValue(here, out var town) ? Put(world, town, here, source) : 0;
