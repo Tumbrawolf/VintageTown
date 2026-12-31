@@ -18,6 +18,8 @@ public static class AreaPlanner
     public const int FieldPerPerson = 16;
     /// <summary>The most ground between a planned area and the nearest part of the town plan (square, road or lot).</summary>
     public const int MaxGap = 16;
+    /// <summary>The pit taken when nothing better is left, and how far out it may then be.</summary>
+    public const int SmallDigSide = 6, FarGap = 40;
 
     /// <summary>The blocks of ground between a rectangle and the nearest of the others (0 when touching).</summary>
     public static int Gap(Rect area, IEnumerable<Rect> others) => others.Select(o =>
@@ -64,6 +66,9 @@ public static class AreaPlanner
                 // by the plan will do, level first (decisions 561 and 567)
                 if (found == null && slots != null && job is WorkAreas.Farm or WorkAreas.Digging)
                     found = Best(map, job, centre, near, used, refused) ?? Best(map, job, centre, near, used, refused, rough: 3);
+                // Soil the town must have: failing all else, a small pit, on rougher ground and farther out, will do
+                if (found == null && job == WorkAreas.Digging)
+                    found = Best(map, job, centre, near, used, refused, rough: 5, small: SmallDigSide, maxGap: FarGap);
                 if (found == null) break;
                 result.Add(found);
                 used.Add(found.Area);
@@ -71,9 +76,9 @@ public static class AreaPlanner
         return result;
     }
 
-    private static PlannedArea? Best(LandMap map, string job, (int x, int z) centre, IReadOnlyList<Rect> near, List<Rect> used, IReadOnlyList<(int x, int z)>? refused, int rough = 0)
+    private static PlannedArea? Best(LandMap map, string job, (int x, int z) centre, IReadOnlyList<Rect> near, List<Rect> used, IReadOnlyList<(int x, int z)>? refused, int rough = 0, int small = 0, int maxGap = MaxGap)
     {
-        int side = job == WorkAreas.Farm ? FarmSide : job == WorkAreas.Digging ? DigSide : ForestSide;
+        int side = small > 0 ? small : job == WorkAreas.Farm ? FarmSide : job == WorkAreas.Digging ? DigSide : ForestSide;
         int margin = job == WorkAreas.Digging ? 5 : 3;   // pits keep well off roads and buildings
         PlannedArea? best = null;
         double bestScore = double.MaxValue;
@@ -83,7 +88,7 @@ public static class AreaPlanner
                 var area = new Rect(x, z, side, side);
                 if (used.Any(u => u.Overlaps(area, margin)) || refused?.Any(r => area.Contains(r.x, r.z)) == true) continue;
                 int gap = Gap(area, near);
-                if (gap > MaxGap) continue;
+                if (gap > maxGap) continue;
                 var fit = map.Fit(x, z, side, side);
                 if (!fit.AllKnown || fit.Built > 0 || fit.Ruins > 0) continue;
                 double away = Math.Sqrt(Math.Pow(area.MidX - centre.x, 2) + Math.Pow(area.MidZ - centre.z, 2));

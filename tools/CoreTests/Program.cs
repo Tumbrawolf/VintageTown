@@ -1251,6 +1251,16 @@ Check("bread: nothing is ground with a loaf a head in store", VintageTowns.Core.
     };
     var areas = VintageTowns.Core.Layout.AreaPlanner.Plan(map, (0, 0), new[] { square }, new Dictionary<string, int>(), 8, slots: noYards);
     Check("with no yard fit for a field, fields still go on good ground by the plan", areas.Count(a => a.Job == "farm") == 3);
+    // Rough ground everywhere but one small level patch well out: the town still gets somewhere to dig
+    var crags = new TestLand();
+    for (int x = -60; x <= 60; x++)
+        for (int z = -60; z <= 60; z++) crags.Set(x, z, 100 + ((x + 60) % 3) * 8);
+    for (int x = 40; x <= 47; x++)
+        for (int z = -4; z <= 3; z++) crags.Set(x, z, 100);
+    var cragMap = new VintageTowns.Core.Layout.LandMap(0, 0, 60);
+    cragMap.Build(crags);
+    var small = VintageTowns.Core.Layout.AreaPlanner.Plan(cragMap, (0, 0), new[] { square }, new Dictionary<string, int>(), 8, slots: noYards).Where(a => a.Job == "digging").ToList();
+    Check("on rough land a small pit farther out is taken", small.Count == 1 && small[0].Area.Width == VintageTowns.Core.Layout.AreaPlanner.SmallDigSide);
     Check("so does a digging area, or the town has no soil to build with", areas.Count(a => a.Job == "digging") == 1 && areas.All(a => a.Job != "forestry"));
 }
 Check("everything a new town is given fits in its first chest, with room left for food",
