@@ -1352,6 +1352,21 @@ Check("everything a new town is given fits in its first chest, with room left fo
 {
     Check("clay is taken only from ground no lower than what is round it", Pottery.Diggable(10, 10, 10, 9, 10) && !Pottery.Diggable(10, 10, 11, 10, 10));
 }
+{
+    var had = new Dictionary<string, int>();
+    Func<string, int> count = p => had.GetValueOrDefault(p);
+    foreach (var cast in Smithing.Kinds) had[cast + "-copper"] = 1;
+    Check("after the tools comes the prospecting pick", Smithing.NextCast(count) == "prospectingpick");
+    had["prospectingpick-copper"] = 1;
+    Check("then ingots, before there is an anvil", Smithing.NextCast(count) == "ingot");
+    had["ingot-copper"] = Smithing.IngotsFirst;
+    Check("then the anvil, which takes nine ingots' metal", Smithing.NextCast(count) == "anvil" && Smithing.NuggetsFor("anvil") == 9 * Smithing.Nuggets);
+    had["anvil-copper"] = 1; had["ingot-copper"] = Smithing.IngotsKept;
+    Check("and with an anvil, weapons and armour plates", Smithing.NextCast(count) == "blade-falx");
+    had["blade-falx-copper"] = Smithing.FalxKept; had["metallamellae-copper"] = Smithing.LamellaeKept;
+    Check("until nothing is wanted", Smithing.NextCast(count) == null);
+    Check("there are recipes for the new moulds and wares", new[] { "bowl-blue", "crock-red", "can-fire", "lamp-blue", "ingotmold-red", "mould-anvil-fire", "mould-blade-falx-blue" }.All(id => Recipes.Find(id) != null));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

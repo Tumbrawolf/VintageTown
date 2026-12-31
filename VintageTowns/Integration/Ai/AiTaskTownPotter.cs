@@ -43,7 +43,10 @@ public class AiTaskTownPotter : AiTaskTownBase
         return Why(activity, result);
     }
 
-    private static bool Fired(ItemStack? s) => WaterWork.IsJug(s) || KitchenWork.IsPot(s) || ChestMaker.TierOf(s) == StorageTiers.Vessel;
+    private static bool Fired(ItemStack? s) => WaterWork.IsJug(s) || KitchenWork.IsPot(s) || ChestMaker.TierOf(s) == StorageTiers.Vessel
+        || s != null && Pottery.Wares(0).Any(w => Is(w.Fired, s))
+        || SmithWork.Path(s) is var p && (p.StartsWith("toolmold-") && p.Contains("-fired") || p.StartsWith("ingotmold-") && p.EndsWith("-fired"));
+    private static bool Is(string pattern, ItemStack? s) => s != null && Ingredient.Of(1, pattern).Matches(s.Collectible.Code.ToString());
     private static bool Cookware(ItemStack? s) => KitchenWork.IsPot(s) || KitchenWork.IsMeal(s);
     private static bool RawJug(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("jug-") && c.Path.EndsWith("-raw");
     private static bool RawVessel(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("storagevessel-") && c.Path.EndsWith("-raw");
@@ -81,6 +84,10 @@ public class AiTaskTownPotter : AiTaskTownBase
         int rawPots = HunterWork.Stored(world, town, KitchenWork.IsRawPot) + bag.Where(s => KitchenWork.IsRawPot(s.Itemstack)).Sum(s => s.StackSize);
         bool canShapePot = new[] { "pot-blue", "pot-red", "pot-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
         bool canShapeJug = new[] { "jug-blue", "jug-red", "jug-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
+        var wares = Pottery.Wares(town.Npcs.Count);
+        var fired = wares.ToDictionary(w => w.Id, w => HunterWork.Stored(world, town, s => Is(w.Fired, s)));
+        var raw = wares.ToDictionary(w => w.Id, w => HunterWork.Stored(world, town, s => Is(w.Raw, s)) + bag.Where(s => Is(w.Raw, s.Itemstack)).Sum(s => s.StackSize));
+        var firing = wares.ToDictionary(w => w.Id, _ => 0);
         // What is in the kilns counts towards the stock, or it would be made twice
         foreach (var (at, state) in states)
             if (state is KilnWork.State.Unlit or KilnWork.State.Burning or KilnWork.State.Done
@@ -88,6 +95,7 @@ public class AiTaskTownPotter : AiTaskTownBase
                 for (int i = 0; i < 4 && i < held.Inventory.Count; i++)
                 {
                     var s = held.Inventory[i].Itemstack;
+                    if (wares.FirstOrDefault(w => Is(w.Raw, s) || Is(w.Fired, s)) is { } ware) { firing[ware.Id] += s!.StackSize; continue; }
                     if (KitchenWork.IsRawPot(s) || KitchenWork.IsPot(s)) pots += s!.StackSize;
                     else if (RawJug(s) || WaterWork.IsJug(s)) jugs += s!.StackSize;
                     else if (RawVessel(s) || Fired(s)) vessels += s!.StackSize;
@@ -109,7 +117,12 @@ public class AiTaskTownPotter : AiTaskTownBase
         string waiting = "no clay to shape";
         // A crucible or mould the smith waits on is fired before any more pots (decision 578)
         var smithware = town.Npcs.Any(n => n.Job == Jobs.Smith) ? RawSmithware(town, bag) : null;
-        if ((smithware != null ? Pottery.SmithLoad(smithware) : Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug, pots, rawPots, canShapePot)) is { } load)
+        bool CanShape(string id) => new[] { "blue", "red", "fire" }.Any(c => TownCrafting.Doable(world, town, tp, Recipes.Find(id + "-" + c)!) != null);
+        var next = smithware != null ? Pottery.SmithLoad(smithware) : Pottery.NextLoad(jugs, rawJugs, vessels, rawVessels, canShapeJug, pots, rawPots, canShapePot);
+        // A household ware goes in when the kiln would be full of it, or no more of it can be shaped
+        if (next == null && wares.FirstOrDefault(w => fired[w.Id] + firing[w.Id] < w.Keep && raw[w.Id] > 0 && (raw[w.Id] >= w.PerKiln || !CanShape(w.Id))) is { } due)
+            next = Pottery.WareLoad(due, System.Math.Min(raw[due.Id], due.PerKiln));
+        if (next is { } load)
         {
             var free = states.Where(s => s.state == KilnWork.State.Ready).Select(s => (BlockCoord?)s.at).FirstOrDefault();
             // Looking for a spot reads a lot of ground: not again for a while when there was none
@@ -145,7 +158,9 @@ public class AiTaskTownPotter : AiTaskTownBase
             }
         }
 
-        foreach (var id in SmithWork.PotterWants(world, town).Concat(Pottery.Wanted(jugs + rawJugs, vessels + rawVessels, pots + rawPots)))
+        var household = wares.Where(w => fired[w.Id] + firing[w.Id] + raw[w.Id] < w.Keep)
+            .SelectMany(w => new[] { "blue", "red", "fire" }.Select(c => w.Id + "-" + c));
+        foreach (var id in SmithWork.PotterWants(world, town).Concat(Pottery.Wanted(jugs + rawJugs, vessels + rawVessels, pots + rawPots)).Concat(household))
             if (Recipes.Find(id) is { } shape && Craft(town, tp, bag, shape) is { } shaping) return shaping;
 
         if (Deliver(town, bag, s => !s.Empty) is { } put) return put;
@@ -156,7 +171,7 @@ public class AiTaskTownPotter : AiTaskTownBase
     /// <summary>The code of a raw crucible or mould waiting to be fired, in the bag or in storage; null when there is none.</summary>
     private string? RawSmithware(TownData town, IInventory bag)
     {
-        static bool Raw(string p) => (p.StartsWith("crucible-") || p.StartsWith("toolmold-")) && p.Contains("-raw");
+        static bool Raw(string p) => (p.StartsWith("crucible-") || p.StartsWith("toolmold-") || p.StartsWith("ingotmold-")) && p.Contains("-raw");
         var found = bag.Select(s => s.Itemstack).FirstOrDefault(s => Raw(SmithWork.Path(s)))
             ?? town.Holdings.Select(at => TownStorage.Inventory(world, at)?.FirstOrDefault(s => Raw(SmithWork.Path(s.Itemstack)))?.Itemstack).FirstOrDefault(s => s != null);
         return found == null ? null : SmithWork.Path(found);

@@ -10,6 +10,23 @@ public static class Pottery
     /// <summary>Pots one pit kiln holds, and the fuel it takes, as the game has it.</summary>
     public const int JugsPerKiln = 4, KilnGrass = 10, KilnSticks = 8, JugFirewood = 4, VesselFirewood = 8, Kilns = 2;
 
+    /// <summary>A household thing of clay (decision 595): what the raw and fired ones are called, how many are kept and fired at once.</summary>
+    public record Ware(string Id, string Raw, string Fired, int Keep, int PerKiln);
+
+    public static Ware[] Wares(int people) => new[]
+    {
+        new Ware("bowl", "game:bowl-*-raw", "game:bowl-*-fired", people, 4),
+        new Ware("crock", "game:crock-*-raw", "game:crock-*-fired", 6, 4),
+        new Ware("can", "game:wateringcan-*-raw", "game:wateringcan-*-fired", 2, 1),
+        new Ware("lamp", "game:oillamp-genie-*-raw", "game:oillamp-genie-*-fired", 6, 4),
+    };
+
+    public static Crafting.Recipe WareLoad(Ware ware, int count) => new("kiln", $"kiln of {count} {ware.Id}(s)", "item:game:firewood", 1, new[]
+    {
+        Crafting.Ingredient.Of(count, ware.Raw), Crafting.Ingredient.Of(KilnGrass, "game:drygrass"),
+        Crafting.Ingredient.Of(KilnSticks, "game:stick"), Crafting.Ingredient.Of(JugFirewood, "game:firewood"),
+    });
+
     /// <summary>What goes into a kiln: the raw pots and their fuel, in the shape of a recipe so it is fetched the same way.</summary>
     public static Crafting.Recipe Load(bool vessel, int pots, bool cooking = false) => new("kiln",
         vessel ? "kiln of one storage vessel" : cooking ? $"kiln of {pots} cooking pot(s)" : $"kiln of {pots} jug(s)", "item:game:firewood", 1, new[]

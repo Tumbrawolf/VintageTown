@@ -37,6 +37,7 @@ public static class ClayDig
                 if (IsRawClay(ba.GetBlock(p)) && !taken.Any(r => x >= r.X && x < r.X + r.Width && z >= r.Z && z < r.Z + r.Depth)) clay.Add(p.Copy());
             }
         seen[town.Id] = (world.ElapsedMilliseconds, clay);
+        world.Logger.Notification("[VintageTowns] {0}: {1} block(s) of clay at the surface near home", town.Name, clay.Count);
         return clay;
     }
 

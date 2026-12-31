@@ -78,6 +78,8 @@ public static class Recipes
         new("mould-hoe-blue", "Raw hoe mould", "block:game:toolmold-blue-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-blue") }),
         new("mould-hoe-red", "Raw hoe mould", "block:game:toolmold-red-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-red") }),
         new("mould-hoe-fire", "Raw hoe mould", "block:game:toolmold-fire-raw-hoe", 1, new[] { Ingredient.Of(12, "game:clay-fire") }),
+        new("copper-prospectingpick", "Copper prospecting pick", "item:game:prospectingpick-copper", 1, new[] { Ingredient.Of(1, "game:prospectingpickhead-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
+        new("copper-blade-falx", "Copper falx", "item:game:blade-falx-copper", 1, new[] { Ingredient.Of(1, "game:bladehead-falx-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
         new("copper-pickaxe", "Copper pickaxe", "item:game:pickaxe-copper", 1, new[] { Ingredient.Of(1, "game:pickaxehead-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
         new("copper-hammer", "Copper hammer", "item:game:hammer-copper", 1, new[] { Ingredient.Of(1, "game:hammerhead-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
         new("copper-axe", "Copper axe", "item:game:axe-felling-copper", 1, new[] { Ingredient.Of(1, "game:axehead-copper"), Ingredient.Of(1, "game:stick") }, Tier: Tier.Metal),
@@ -138,7 +140,19 @@ public static class Recipes
             new[] { Ingredient.Of(2, "game:log-placed-*-ud"), Ingredient.Of(3, "game:stick") }, Tool: "axe"),
 
         // Sawing: one placed log makes 12 planks (the game's own recipe). Every saw is metal, so this waits for the town to hold a saw
-    }.Concat(Woods.Select(w =>
+    }.Concat(new[] { "blue", "red", "fire" }.SelectMany(c => new[]
+        {
+            // The household wares and the new moulds (decision 595)
+            new Recipe("bowl-" + c, "Raw clay bowl", "block:game:bowl-" + c + "-raw", 1, new[] { Ingredient.Of(2, "game:clay-" + c) }),
+            new Recipe("crock-" + c, "Raw crock", "block:game:crock-" + c + "-raw", 1, new[] { Ingredient.Of(4, "game:clay-" + c) }),
+            new Recipe("can-" + c, "Raw watering can", "block:game:wateringcan-" + c + "-raw", 1, new[] { Ingredient.Of(11, "game:clay-" + c) }),
+            new Recipe("lamp-" + c, "Raw clay lamp", "block:game:oillamp-genie-" + c + "-raw", 1, new[] { Ingredient.Of(2, "game:clay-" + c) }),
+            new Recipe("ingotmold-" + c, "Raw ingot mould", "block:game:ingotmold-" + c + "-raw", 1, new[] { Ingredient.Of(4, "game:clay-" + c) }),
+            new Recipe("mould-prospectingpick-" + c, "Raw prospecting pick mould", "block:game:toolmold-" + c + "-raw-prospectingpick", 1, new[] { Ingredient.Of(12, "game:clay-" + c) }),
+            new Recipe("mould-blade-falx-" + c, "Raw falx mould", "block:game:toolmold-" + c + "-raw-blade-falx", 1, new[] { Ingredient.Of(12, "game:clay-" + c) }),
+            new Recipe("mould-lamellae-" + c, "Raw armour plate mould", "block:game:toolmold-" + c + "-raw-lamellae", 1, new[] { Ingredient.Of(9, "game:clay-" + c) }),
+            new Recipe("mould-anvil-" + c, "Raw anvil mould", "block:game:toolmold-" + c + "-raw-anvil", 1, new[] { Ingredient.Of(25, "game:clay-" + c) }),
+        })).Concat(Woods.Select(w =>
         new Recipe("planks-" + w, "Planks (" + w + ")", "item:game:plank-" + w, 12, new[] { Ingredient.Of(1, "game:log-placed-" + w + "-ud") }, Tool: "saw", Tier: Tier.Metal)))
         // Crates, the game's own recipe, for what is dug: sixteen planks of one wood and a saw (decision 594)
         .Concat(Woods.Where(w => w != "aged").Select(w =>

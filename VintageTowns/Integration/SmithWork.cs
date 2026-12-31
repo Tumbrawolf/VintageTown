@@ -27,9 +27,13 @@ public static class SmithWork
     public static BlockEntityToolMold? Mould(IWorldAccessor world, TownData town) =>
         town.Mould is { } c ? world.BlockAccessor.GetBlockEntity(At(c)) as BlockEntityToolMold : null;
 
-    /// <summary>The kind of tool the set-down mould casts, from its block.</summary>
+    /// <summary>What the set-down mould casts, from its block.</summary>
     public static string? MouldKind(IWorldAccessor world, TownData town) =>
-        town.Mould is { } c && world.BlockAccessor.GetBlock(At(c)).Code?.Path is { } p && p.StartsWith("toolmold-") ? p.Split('-')[^1] : null;
+        town.Mould is { } c && world.BlockAccessor.GetBlock(At(c)).Code?.Path is { } p ? KindOf(p) : null;
+
+    /// <summary>What a mould block of this code casts; "toolmold-blue-fired-blade-falx" casts a "blade-falx".</summary>
+    private static string? KindOf(string path) => path.StartsWith("ingotmold-") ? "ingot"
+        : path.StartsWith("toolmold-") && path.IndexOf("-fired-", StringComparison.Ordinal) is var i and >= 0 ? path.Substring(i + 7) : null;
 
     /// <summary>Everything the town has: stored, in hands and bags, over the forge and in the kilns.</summary>
     private static IEnumerable<ItemStack> All(IWorldAccessor world, TownData town)
@@ -53,12 +57,14 @@ public static class SmithWork
 
     public static int Count(IWorldAccessor world, TownData town, System.Func<string, bool> path) => All(world, town).Where(s => path(Path(s))).Sum(s => s.StackSize);
 
-    public static string? NextTool(IWorldAccessor world, TownData town)
+    public static string? NextCast(IWorldAccessor world, TownData town)
     {
-        var have = All(world, town).Select(Path).ToHashSet();
-        // A head cooling in the mould counts as cast
-        if (Mould(world, town) is { MetalContent: not null } && MouldKind(world, town) is { } cooling) have.Add(cooling + "head-copper");
-        return Smithing.NextTool(kind => have.Any(p => p == kind || p == "axe-felling-copper" && kind == "axe-copper"));
+        var have = new Dictionary<string, int>();
+        foreach (var stack in All(world, town)) have[Path(stack)] = have.GetValueOrDefault(Path(stack)) + stack.StackSize;
+        // What is cooling in the mould counts as cast
+        if (Mould(world, town) is { MetalContent: not null } && MouldKind(world, town) is { } cooling)
+            have[Smithing.Product(cooling)] = have.GetValueOrDefault(Smithing.Product(cooling)) + 1;
+        return Smithing.NextCast(path => have.GetValueOrDefault(path));
     }
 
     /// <summary>What the smith is waiting on the potter for: a crucible, and the mould for the next tool.</summary>
@@ -67,8 +73,9 @@ public static class SmithWork
         if (!town.Npcs.Any(n => n.Job == Jobs.Smith)) yield break;
         var clays = new[] { "blue", "red", "fire" };
         if (!Has(world, town, p => p.StartsWith("crucible-"))) foreach (var c in clays) yield return "crucible-" + c;
-        if (NextTool(world, town) is { } kind && MouldKind(world, town) != kind && !Has(world, town, p => p.StartsWith("toolmold-") && p.EndsWith("-" + kind)))
-            foreach (var c in clays) yield return $"mould-{kind}-{c}";
+        if (NextCast(world, town) is { } kind && MouldKind(world, town) != kind
+            && !Has(world, town, p => kind == "ingot" ? p.StartsWith("ingotmold-") : p.StartsWith("toolmold-") && p.EndsWith("-" + kind)))
+            foreach (var c in clays) yield return kind == "ingot" ? "ingotmold-" + c : $"mould-{kind}-{c}";
     }
 
     /// <summary>Sets the forge's firepit down by the town's chests.</summary>
@@ -86,14 +93,15 @@ public static class SmithWork
         var slot = bag.FirstOrDefault(s => IsMould(s.Itemstack, kind));
         if (slot?.Itemstack?.Block is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
         world.BlockAccessor.SetBlock(block.BlockId, At(spot));
-        if (world.BlockAccessor.GetBlockEntity(At(spot)) is not BlockEntityToolMold) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }
+        if (world.BlockAccessor.GetBlockEntity(At(spot)) is not (BlockEntityToolMold or BlockEntityIngotMold)) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }
         slot.TakeOut(1);
         slot.MarkDirty();
         town.Mould = spot;
         return true;
     }
 
-    public static bool IsMould(ItemStack? s, string kind) => Path(s) is var p && p.StartsWith("toolmold-") && p.Contains("-fired-") && p.EndsWith("-" + kind);
+    public static bool IsMould(ItemStack? s, string kind) => Path(s) is var p && (kind == "ingot" ? p.StartsWith("ingotmold-") && p.EndsWith("-fired")
+        : p.StartsWith("toolmold-") && p.Contains("-fired-") && p.EndsWith("-" + kind));
     public static bool IsCrucible(ItemStack? s) => Path(s) is var p && p.StartsWith("crucible-") && p.EndsWith("-fired");
 
     /// <summary>Takes an empty mould up into the bag, to set another down.</summary>
@@ -101,7 +109,7 @@ public static class SmithWork
     {
         if (town.Mould is not { } c) return;
         var block = world.BlockAccessor.GetBlock(At(c));
-        if (block.Code?.Path.StartsWith("toolmold-") == true)
+        if (block.Code?.Path is { } placed && KindOf(placed) != null)
         {
             world.BlockAccessor.SetBlock(0, At(c));
             TownStorage.GiveOrDrop(world, bag, new ItemStack(block), feet);
@@ -132,14 +140,14 @@ public static class SmithWork
     }
 
     /// <summary>Puts a crucible of nuggets over charcoal and lights it.</summary>
-    public static bool LoadForge(IWorldAccessor world, TownData town, IInventory bag)
+    public static bool LoadForge(IWorldAccessor world, TownData town, IInventory bag, int metal = Smithing.Nuggets)
     {
         if (Forge(world, town) is not { } fire || !fire.inputSlot.Empty || !fire.outputSlot.Empty) return false;
-        if (bag.Where(s => Smithing.IsNugget(Path(s.Itemstack))).Sum(s => s.StackSize) < Smithing.Nuggets) return false;
+        if (bag.Where(s => Smithing.IsNugget(Path(s.Itemstack))).Sum(s => s.StackSize) < metal) return false;
         if (TakeOne(bag, IsCrucible, 1) is not { } crucible) return false;
         fire.inputSlot.Itemstack = crucible;
         fire.inputSlot.MarkDirty();
-        int left = Smithing.Nuggets;
+        int left = metal;
         foreach (var slot in fire.otherCookingSlots)
         {
             if (left <= 0) break;
@@ -172,14 +180,25 @@ public static class SmithWork
     /// <summary>Pours the melted crucible off the forge into the mould; the emptied crucible goes in the bag.</summary>
     public static string Pour(IWorldAccessor world, TownData town, IInventory bag, Vec3d feet)
     {
-        if (Forge(world, town) is not { } fire || Mould(world, town) is not { } mould) return "the forge or the mould was gone";
+        var mould = Mould(world, town);
+        bool ingots = MouldKind(world, town) == "ingot";
+        if (Forge(world, town) is not { } fire || mould == null && !ingots) return "the forge or the mould was gone";
         var stack = fire.outputSlot.Itemstack;
         if (stack?.Block is not BlockSmeltedContainer crucible) return "there was nothing melted to pour";
         var (metal, units) = crucible.GetContents(world, stack);
-        if (metal == null || !mould.CanReceive(metal)) return "the mould would not take it";
+        if (metal == null || mould != null && !mould.CanReceive(metal)) return "the mould would not take it";
         int left = units;
-        mould.ReceiveLiquidMetal(metal, ref left, metal.Collectible.GetTemperature(world, metal));
-        mould.MarkDirty(true);
+        if (mould != null)
+        {
+            mould.ReceiveLiquidMetal(metal, ref left, metal.Collectible.GetTemperature(world, metal));
+            mould.MarkDirty(true);
+        }
+        else if (world.GetItem(new AssetLocation("game:ingot-" + metal.Collectible.Code.Path.Split('-')[^1])) is { } ingot && units >= 100)
+        {
+            // The ingot mould's own filling needs a player: the ingots are turned out into the bag
+            Tally.Gained(world, "smith", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(ingot, units / 100), feet));
+            left = units % 100;
+        }
         if (world.GetBlock(crucible.CodeWithVariant("type", "fired")) is { } empty)
         {
             fire.outputSlot.Itemstack = null;
