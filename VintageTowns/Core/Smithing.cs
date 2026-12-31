@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace VintageTowns.Core;
 
@@ -14,10 +15,43 @@ public static class Smithing
     public static int NuggetsFor(string? cast) => cast == "anvil" ? AnvilNuggets : Nuggets;
 
     /// <summary>What is cast beyond the tools (decisions 595, 597): the ingots kept before and after there is an anvil, and the rest.</summary>
-    public const int IngotsFirst = 4, IngotsKept = 10, FalxKept = 2, LamellaeKept = 8;
+    public const int IngotsFirst = 4, IngotsKept = 10, FalxKept = 2, LamellaeKept = 11;
 
-    /// <summary>Cast heads that are hafted onto a stick.</summary>
-    public static readonly string[] Hafted = { "pickaxe", "hammer", "axe", "shovel", "hoe", "prospectingpick", "blade-falx" };
+    /// <summary>Cast and worked heads that are hafted onto a stick.</summary>
+    public static readonly string[] Hafted = { "pickaxe", "hammer", "axe", "shovel", "hoe", "prospectingpick", "blade-falx", "saw", "spear", "arrow", "knife", "scythe", "cleaver" };
+
+    /// <summary>Something worked by hand at the anvil (decision 597): what comes of it, how many, from how many ingots.</summary>
+    public record Forged(string Product, int Yield = 1, int Ingots = 1);
+
+    // One of each is kept, after the saw and the hunters' weapons: what counts as having it, and what is worked
+    private static readonly (string[] held, string made)[] OneEach =
+    {
+        (new[] { "knife-generic-copper", "knifeblade-copper" }, "knifeblade-copper"),
+        (new[] { "scythe-copper", "scythehead-copper" }, "scythehead-copper"),
+        (new[] { "shears-copper" }, "shears-copper"), (new[] { "chisel-copper" }, "chisel-copper"), (new[] { "wrench-copper" }, "wrench-copper"),
+        (new[] { "cleaver-copper", "cleaverhead-copper" }, "cleaverhead-copper"),
+        (new[] { "tongsmetal-standard-copper" }, "tongsmetal-standard-copper"), (new[] { "crowbar-copper" }, "crowbar-copper"),
+    };
+
+    public const int NailsKept = 8, ArrowsKept = 9;
+
+    /// <summary>The next thing to work at the anvil, by how many of each the town has; null when nothing is wanted.</summary>
+    public static Forged? NextWork(Func<string, int> count, int hunters, bool bows)
+    {
+        int Of(params string[] codes) => codes.Sum(count);
+        // Saw first, as planks and crates wait on it; then the hunters carry copper
+        if (Of("saw-copper", "sawblade-copper") == 0) return new("sawblade-copper");
+        if (Of("spear-generic-copper", "spearhead-copper") < hunters) return new("spearhead-copper");
+        if (bows && Of("arrow-copper", "arrowhead-copper") < ArrowsKept) return new("arrowhead-copper", 9);
+        foreach (var (held, made) in OneEach)
+            if (Of(held) == 0) return new(made);
+        if (count("metalnailsandstrips-copper") < NailsKept) return new("metalnailsandstrips-copper", 4);
+        // Metal for helmets, only out of a full stock of ingots
+        if (count("ingot-copper") < IngotsKept) return null;
+        if (count("metalchain-copper") < 3) return new("metalchain-copper", 1, 2);
+        if (count("metalplate-copper") < 3) return new("metalplate-copper", 1, 2);
+        return count("metalscale-copper") < 2 ? new("metalscale-copper", 2, 2) : null;
+    }
 
     /// <summary>The item a mould of this kind turns out.</summary>
     public static string Product(string cast) => cast switch

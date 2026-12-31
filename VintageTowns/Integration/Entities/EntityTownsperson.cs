@@ -55,6 +55,14 @@ public class EntityTownsperson : EntityVillager
         && kitchen.Inputs.Any(i => i.Matches(stack.Collectible.Code.ToString()));
 
     /// <summary>Townspeople carry on with no player near (decision 422): the game would otherwise stop their AI.</summary>
+    /// <summary>Armour takes the edge off what hurts (decision 597).</summary>
+    public override bool ReceiveDamage(Vintagestory.API.Common.DamageSource damageSource, float damage)
+    {
+        if (damageSource.Type != Vintagestory.API.Common.EnumDamageType.Heal && (damageSource.SourceEntity != null || damageSource.CauseEntity != null))
+            damage *= WatchedAttributes.GetFloat(ArmourWork.Attribute, 1f);
+        return base.ReceiveDamage(damageSource, damage);
+    }
+
     public override bool AlwaysActive
     {
         get => base.AlwaysActive || Api?.ModLoader.GetModSystem<VintageTownsModSystem>()?.Config?.KeepTownsLoaded == true;

@@ -539,7 +539,8 @@ public partial class AiTaskTownHunter : AiTaskTownBase
             // A bow where there are arrows for one, else a spear
             var slot = (HunterWork.Stored(world, Membership()!.Value.town, HunterWork.IsArrow) > 0 || arrowsHeld && !bowHeld
                            ? store.FirstOrDefault(s => TownCrafting.IsTool(s.Itemstack, "bow")) : null)
-                       ?? store.FirstOrDefault(s => TownCrafting.IsTool(s.Itemstack, "spear"));
+                       ?? store.Where(s => TownCrafting.IsTool(s.Itemstack, "spear"))
+                           .OrderByDescending(s => s.Itemstack!.Collectible.Code.Path.EndsWith("-copper")).FirstOrDefault();
             if (slot == null) { retryAfterMs = world.ElapsedMilliseconds + 30_000; return false; }
             if (!hand.Empty) TownStorage.GiveOrDrop(world, bag, hand.TakeOutWhole(), entity.Pos.XYZ);
             hand.Itemstack = slot.TakeOutWhole();

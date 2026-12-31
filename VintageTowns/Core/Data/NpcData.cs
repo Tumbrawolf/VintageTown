@@ -132,6 +132,8 @@ public class NpcData
     [ProtoMember(37)] public string Coat { get; set; } = "";
     /// <summary>They have taken a bowl of their own to eat from (decision 595).</summary>
     [ProtoMember(38)] public bool HasBowl { get; set; }
+    /// <summary>The armour they have put on, by item code path (decision 597).</summary>
+    [ProtoMember(39)] public List<string> Armour { get; set; } = new();
 
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;

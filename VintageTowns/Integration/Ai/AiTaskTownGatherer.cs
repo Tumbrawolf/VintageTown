@@ -343,6 +343,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         SpoilWork.EnsureCrateOrder(world, town, tp, orders);
         TorchWork.EnsureOrder(world, town, orders);
         HunterWork.EnsureOrder(world, town, orders);
+        ArmourWork.EnsureOrder(world, town, orders);
         // The building's parts are made ahead only while there is a crafter; without one the builder makes them as before
         if (npc.Job == Jobs.Crafter || CrafterAbout(town)) SiteParts.EnsureOrders(world, town, Mod?.SiteWork, orders);
         else SiteParts.Clear(town, orders);

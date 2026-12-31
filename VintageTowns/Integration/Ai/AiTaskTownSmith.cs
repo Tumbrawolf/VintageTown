@@ -20,7 +20,7 @@ public class AiTaskTownSmith : AiTaskTownBase
 {
     public const string Code = "vintagetowns-smith";
 
-    private enum Step { Deliver, Fetch, BuildForge, SetMould, LiftMould, Load, Stoke, Pour, TakeHead, Make, Crush, LoadPit, OpenPit }
+    private enum Step { Deliver, Fetch, BuildForge, SetMould, LiftMould, Load, Stoke, Pour, TakeHead, Make, Crush, LoadPit, OpenPit, PlaceAnvil, Hammer }
 
     private readonly double bedtimeHour, wakeHour;
     private readonly float workSeconds;
@@ -33,6 +33,7 @@ public class AiTaskTownSmith : AiTaskTownBase
     private int wantedCount;
     private Recipe? making;
     private string mouldKind = "";
+    private Smithing.Forged? forging;
     private int melt = Smithing.Nuggets;
     private bool working;
     private float workTime;
@@ -131,6 +132,8 @@ public class AiTaskTownSmith : AiTaskTownBase
                 return Go(Step.Fetch, part, $"fetching what a {haft.Name.ToLowerInvariant()} is made of");
             }
         }
+
+        if (AtTheAnvil(town, bag, tp) is { } smithing) return smithing;
 
         // The next tool: the forge, its mould, then a crucible of nuggets over charcoal
         string? next = SmithWork.NextCast(world, town);
@@ -235,6 +238,36 @@ public class AiTaskTownSmith : AiTaskTownBase
             : SmithWork.PitLit(town) ? "waiting on the charcoal pit" : "waiting for charcoal or the mould", Jobs.Smith), false);
     }
 
+    /// <summary>The anvil is set down once cast, and worked whenever there is metal for the next thing wanted (decision 597).</summary>
+    private bool? AtTheAnvil(TownData town, IInventory bag, EntityTownsperson tp)
+    {
+        if (town.Anvil is { } at)
+        {
+            var pos = new BlockPos(at.X, at.Y, at.Z);
+            if (world.BlockAccessor.GetChunkAtBlockPos(pos) == null) return null;
+            if (world.BlockAccessor.GetBlock(pos).Code?.Path.StartsWith("anvil-") != true) town.Anvil = null;
+        }
+        if (town.Anvil == null)
+        {
+            if (town.Forge == null) return null;
+            var (have, going) = Get(town, bag, SmithWork.IsAnvil, 1, "the anvil");
+            if (going) return true;
+            return have ? Go(Step.PlaceAnvil, town.Forge.Value, "going to set down the anvil") : null;
+        }
+        System.Func<ItemStack, bool> ingot = s => SmithWork.Path(s) == "ingot-copper", coal = s => SmithWork.Path(s) == "charcoal",
+            hammer = s => TownCrafting.IsTool(s, "hammer");
+        if (SmithWork.NextWork(world, town) is not { } work || !Can(town, bag, ingot, work.Ingots) || !Can(town, bag, coal, 1)) return null;
+        if (!hammer(tp.RightHandItemSlot?.Itemstack!) && Held(bag, hammer) == 0)
+            return Get(town, bag, hammer, 1, "a hammer").going ? true : null;
+        var (haveIngots, goingIngots) = Get(town, bag, ingot, work.Ingots, "copper ingots");
+        if (goingIngots) return true;
+        var (haveCoal, goingCoal) = Get(town, bag, coal, 1, "charcoal");
+        if (goingCoal) return true;
+        if (!haveIngots || !haveCoal) return null;
+        forging = work;
+        return Go(Step.Hammer, town.Anvil.Value, $"going to work {work.Product} at the anvil");
+    }
+
     public override void StartExecute()
     {
         base.StartExecute();
@@ -277,7 +310,7 @@ public class AiTaskTownSmith : AiTaskTownBase
             entity.Pos.Yaw = (float)Math.Atan2(target.X + 0.5 - entity.Pos.X, target.Z + 0.5 - entity.Pos.Z);
         }
         workTime += dt * pace;
-        if (workTime < workSeconds) return true;
+        if (workTime < (step == Step.Hammer ? workSeconds * 3 : workSeconds)) return true;
 
         string done;
         switch (step)
@@ -290,6 +323,8 @@ public class AiTaskTownSmith : AiTaskTownBase
             case Step.Pour: done = SmithWork.Pour(world, town, bag, feet); break;
             case Step.TakeHead: done = SmithWork.TakeHead(world, town, bag, feet); break;
             case Step.Make: done = making != null ? TownCrafting.Craft(world, tp, making).message : "had nothing to make"; break;
+            case Step.PlaceAnvil: done = SmithWork.PlaceAnvil(world, town, bag) ? "set down the anvil" : "found nowhere for the anvil"; break;
+            case Step.Hammer: done = forging != null ? SmithWork.WorkAnvil(world, town, bag, forging, feet) : "had nothing to work"; break;
             case Step.Crush: done = SmithWork.Crush(world, bag, feet); break;
             case Step.LoadPit: done = SmithWork.LoadPit(world, town, bag) ? "lit a charcoal pit" : "could not fill the pit"; break;
             default: done = SmithWork.OpenPit(world, town, bag, feet); break;

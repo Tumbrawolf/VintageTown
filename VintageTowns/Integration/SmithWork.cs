@@ -64,7 +64,47 @@ public static class SmithWork
         // What is cooling in the mould counts as cast
         if (Mould(world, town) is { MetalContent: not null } && MouldKind(world, town) is { } cooling)
             have[Smithing.Product(cooling)] = have.GetValueOrDefault(Smithing.Product(cooling)) + 1;
+        // The anvil set down is still the town's anvil
+        if (town.Anvil != null) have["anvil-copper"] = have.GetValueOrDefault("anvil-copper") + 1;
         return Smithing.NextCast(path => have.GetValueOrDefault(path));
+    }
+
+    public static Smithing.Forged? NextWork(IWorldAccessor world, TownData town)
+    {
+        var have = new Dictionary<string, int>();
+        foreach (var stack in All(world, town)) have[Path(stack)] = have.GetValueOrDefault(Path(stack)) + stack.StackSize;
+        return Smithing.NextWork(path => have.GetValueOrDefault(path), town.Npcs.Count(n => n.Job == Jobs.Hunter), have.Keys.Any(k => k.StartsWith("bow-")));
+    }
+
+    public static bool IsAnvil(ItemStack? s) => Path(s) == "anvil-copper";
+
+    /// <summary>Sets the anvil from the bag down by the town's chests.</summary>
+    public static bool PlaceAnvil(IWorldAccessor world, TownData town, IInventory bag)
+    {
+        var slot = bag.FirstOrDefault(s => IsAnvil(s.Itemstack));
+        if (slot?.Itemstack?.Block is not { } block || ChestMaker.Spot(world, town) is not { } spot) return false;
+        world.BlockAccessor.SetBlock(block.BlockId, At(spot));
+        if (world.BlockAccessor.GetBlockEntity(At(spot)) is not BlockEntityAnvil) { world.BlockAccessor.SetBlock(0, At(spot)); return false; }
+        slot.TakeOut(1);
+        slot.MarkDirty();
+        town.Anvil = spot;
+        return true;
+    }
+
+    /// <summary>
+    /// Works metal at the anvil. The game's own smithing is voxel by voxel under a player's hammer, so the ingots and the
+    /// charcoal that heats them are spent from the bag and the piece put in it.
+    /// </summary>
+    public static string WorkAnvil(IWorldAccessor world, TownData town, IInventory bag, Smithing.Forged work, Vec3d feet)
+    {
+        if (world.GetItem(new AssetLocation("game:" + work.Product)) is not { } product) return "could not tell what to work";
+        if (bag.Where(s => Path(s.Itemstack) == "ingot-copper").Sum(s => s.StackSize) < work.Ingots || !bag.Any(s => Path(s.Itemstack) == "charcoal"))
+            return "had no metal or charcoal for the anvil";
+        TakeOne(bag, s => Path(s) == "ingot-copper", work.Ingots);
+        TakeOne(bag, s => Path(s) == "charcoal", 1);
+        Tally.Gained(world, "smith", bag, () => TownStorage.GiveOrDrop(world, bag, new ItemStack(product, work.Yield), feet));
+        world.PlaySoundAt(new AssetLocation("game:sounds/effect/anvilhit1"), feet.X, feet.Y, feet.Z, null, true, 24, 1f);
+        return $"worked {work.Yield} {work.Product} at the anvil";
     }
 
     /// <summary>What the smith is waiting on the potter for: a crucible, and the mould for the next tool.</summary>
@@ -152,7 +192,8 @@ public static class SmithWork
         {
             if (left <= 0) break;
             if (!slot.Empty) continue;
-            if (TakeOne(bag, s => Smithing.IsNugget(Path(s)), left) is not { } nuggets) break;
+            // A slot holds no more than a stack, and an anvil's metal is more than that
+            if (TakeOne(bag, s => Smithing.IsNugget(Path(s)), Math.Min(left, 128)) is not { } nuggets) break;
             slot.Itemstack = nuggets;
             slot.MarkDirty();
             left -= nuggets.StackSize;

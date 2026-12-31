@@ -229,7 +229,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => LabelPeople(), 2_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Discards.Run(api, town); }, 3_000);
         // Coats stay on after a reload
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Wardrobe.Dress(api.World, town); }, 20_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Wardrobe.Dress(api.World, town); Integration.ArmourWork.Refresh(api.World, town); } }, 20_000);
         api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)

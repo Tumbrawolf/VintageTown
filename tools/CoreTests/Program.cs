@@ -1036,7 +1036,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     var woodSite = VintageTowns.Core.Layout.TownSite.Best(groveMap, 0, 0);
     Check("on open ground a new town sits where trees are in reach", woodSite is { } ws && ws.x >= 16 && ws.x <= 80);
 Check("goods in use: flint, stone and reed tops are kept", GoodsInUse.HasUse("flint", false) && GoodsInUse.HasUse("stone-bauxite", false) && GoodsInUse.HasUse("cattailtops", false));
-Check("goods in use: flowers and feathers are not", !GoodsInUse.HasUse("flower-woad-free", false) && !GoodsInUse.HasUse("feather", false));
+Check("goods in use: flowers are not, and feathers are kept for arrows", !GoodsInUse.HasUse("flower-woad-free", false) && GoodsInUse.HasUse("feather", false));
 Check("goods in use: roots only when there is water to plant", !GoodsInUse.HasUse("cattailroot", false) && GoodsInUse.HasUse("cattailroot", true));
 Check("goods in use: raw meat is kept for cooking", GoodsInUse.HasUse("redmeat-raw", false));
 Check("goods in use: a player's goods are not litter", !GoodsInUse.IsLitter("gear-rusty") && GoodsInUse.IsLitter("flower-woad-free"));
@@ -1374,6 +1374,24 @@ Check("everything a new town is given fits in its first chest, with room left fo
     Check("no fat is rendered once there is enough", Cooking.Render(6, Cooking.RenderedKept) == null && Cooking.Render(0, 0) == null);
     Check("fat is held back for the pot", Cooking.KeptForCooking("fat") && Cooking.KeptForCooking("fat-rendered"));
     Check("there are recipes for filled lamps", new[] { "lit-lamp-blue", "lit-lamp-fire", "lit-lamp-earthyorange" }.All(id => Recipes.Find(id) != null));
+}
+{
+    var had = new Dictionary<string, int>();
+    Func<string, int> count = p => had.GetValueOrDefault(p);
+    Check("the saw is the anvil's first work", Smithing.NextWork(count, 2, false)?.Product == "sawblade-copper");
+    had["saw-copper"] = 1;
+    Check("then a spear for each hunter", Smithing.NextWork(count, 2, false)?.Product == "spearhead-copper");
+    had["spear-generic-copper"] = 2;
+    Check("then arrowheads by the nine, where there are bows", Smithing.NextWork(count, 2, true) is { Product: "arrowhead-copper", Yield: 9 });
+    foreach (var tool in new[] { "knife-generic-copper", "scythe-copper", "shears-copper", "chisel-copper", "wrench-copper", "cleaver-copper", "tongsmetal-standard-copper", "crowbar-copper" }) had[tool] = 1;
+    had["metalnailsandstrips-copper"] = Smithing.NailsKept;
+    Check("armour metal waits for spare ingots", Smithing.NextWork(count, 2, false) == null);
+    had["ingot-copper"] = Smithing.IngotsKept;
+    Check("and then chain, two ingots a length", Smithing.NextWork(count, 2, false) is { Product: "metalchain-copper", Ingots: 2 });
+    Check("armour takes the edge off a hurt", Armour.Factor(Array.Empty<string>()) == 1f && Armour.Factor(new[] { "armor-body-lamellar-copper" }) == 0.75f
+        && Armour.Factor(new[] { "armor-head-plate-copper", "armor-body-lamellar-copper" }) < 0.65f);
+    Check("hunters and explorers wear it", Armour.Wears(Jobs.Hunter) && Armour.Wears(Jobs.Scout) && !Armour.Wears(Jobs.Farmer));
+    Check("there are recipes for the anvil's work", new[] { "copper-saw", "copper-spear", "copper-arrow", "lamellar-body", "plate-head", "pelt-small" }.All(id => Recipes.Find(id) != null));
 }
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;

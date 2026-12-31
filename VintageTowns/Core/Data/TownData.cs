@@ -199,6 +199,10 @@ public class TownData
     [ProtoMember(63)]
     public List<BlockCoord> Crates { get; set; } = new();
 
+    /// <summary>The smith's anvil, once set down (decision 597).</summary>
+    [ProtoMember(64)]
+    public BlockCoord? Anvil { get; set; }
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
