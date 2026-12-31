@@ -108,6 +108,45 @@ public static partial class DevTest
     /// For trying out what the town would take weeks to get to: a file <c>give.txt</c> in the run's data folder, a line of
     /// <c>code=count</c> for each, is put into the town's storage and then removed.
     /// </summary>
+    private static void Raise(ICoreServerAPI api, TownData town)
+    {
+        var mod = api.ModLoader.GetModSystem<VintageTownsModSystem>();
+        if (mod.Builds is not { } builds || mod.SiteWork is not { } work) return;
+        var ba = api.World.BlockAccessor;
+        builds.Run(town);
+        Block Of(string code) => api.World.GetBlock(new AssetLocation(code))!;
+        // A cellar just chosen is dug out whole
+        for (int i = 0; i < 200 && town.Cellar != null; i++)
+        {
+            var (stage, pos) = CellarWork.Next(ba, town);
+            if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
+            else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(Of("game:ladder-wood-north").BlockId, pos);
+            else if (stage == CellarWork.Stage.Trapdoor) ba.SetBlock(Of("game:hay-normal-ud").BlockId, pos);
+            else break;
+        }
+        if (town.Site is not { } site) return;
+        work.Invalidate(town);
+        if (!work.HasWork(town)) return;
+        foreach (var cell in work.Remaining(town).cells)
+        {
+            var p = cell.Pos.Copy();
+            for (p.Y = cell.Ground + 1; p.Y < cell.Pos.Y; p.Y++) ba.SetBlock(Of("game:packeddirt").BlockId, p);
+            ba.SetBlock(Of("game:packeddirt").BlockId, cell.Pos);
+            for (int up = 1; up <= 6; up++) ba.SetBlock(0, cell.Pos.UpCopy(up));
+        }
+        work.Invalidate(town);
+        foreach (var p in work.Shell(town).walls) work.PlaceWall(town, p, Of("game:rammed-light-plain"));
+        work.Invalidate(town);
+        foreach (var (p, outward) in work.Shell(town).doors) work.PlaceDoor(town, p, outward, new ItemStack(Of("game:door-crude")));
+        work.Invalidate(town);
+        foreach (var (p, cell) in work.Top(town).roof) work.PlaceRoof(town, p, cell);
+        work.Invalidate(town);
+        foreach (var (p, bed) in work.Top(town).beds) work.PlaceBed(town, p, bed);
+        work.Invalidate(town);
+        work.HasWork(town);
+        api.Logger.Notification(Soak + "Put up the {0} at {1}, {2} at once to try things out; work left: {3}", site.Building, site.Area.X - 512000, site.Area.Z - 512000, work.HasWork(town));
+    }
+
     private static void Give(ICoreServerAPI api, TownData town)
     {
         string file = Path.Combine(GamePaths.DataPath, "give.txt");
@@ -117,6 +156,12 @@ public static partial class DevTest
             if (line[0].Trim() == "oven")
             {
                 if (ChestMaker.Spot(api.World, town) is { } spot && BakeWork.Place(api.World, town, spot)) api.Logger.Notification(Soak + "Built an oven at {0} to try things out", spot);
+                continue;
+            }
+            // raise=3 stakes and puts up the town's next three buildings at once, to see what happens in them
+            if (line[0].Trim() == "raise" && int.TryParse(line[1], out int raise))
+            {
+                for (int i = 0; i < raise; i++) Raise(api, town);
                 continue;
             }
             // chest=2 sets down that many more chests to put things in

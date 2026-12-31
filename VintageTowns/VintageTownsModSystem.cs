@@ -53,6 +53,7 @@ public class VintageTownsModSystem : ModSystem
     public Piles? Piles { get; private set; }
     public Stakes? Stakes { get; private set; }
     public AreaWork? Areas { get; private set; }
+    internal AutoBuild? Builds { get; private set; }
     public SiteWork? SiteWork { get; private set; }
     public ICoreServerAPI? ServerApi => sapi;
     public VintageTowns.Integration.Crafting.CraftOrders CraftOrders { get; } = new();
@@ -248,7 +249,7 @@ public class VintageTownsModSystem : ModSystem
 
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) WatchSite(town); }, 30_000);
 
-        var builds = new AutoBuild(api, this);
+        var builds = Builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); } }, 30_000);
