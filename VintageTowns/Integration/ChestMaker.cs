@@ -183,10 +183,16 @@ public static class ChestMaker
         return true;
     }
 
+    /// <summary>A chest already on its way to where it goes: another is not made until it is down.</summary>
+    private static bool InSomebodysBag(IWorldAccessor world, TownData town) =>
+        town.Npcs.Select(n => (((IServerWorldAccessor)world).LoadedEntities.GetValueOrDefault(n.EntityId) as Entities.EntityTownsperson)?.Carry)
+            .Where(bag => bag != null).SelectMany(bag => bag!).Any(s => TierOf(s.Itemstack) > 0);
+
     /// <summary>Whether one more reed chest is wanted and none is already made and waiting.</summary>
     public static bool Wanted(IWorldAccessor world, TownData town) =>
         (StoreShort(world, town) || BedChests.Wanted(world, town) || CellarShort(world, town) || ShedWantsChest(world, town) && MoveDue(world, town) == null
             || HouseStores.Spot(world, town) != null)
+        && !InSomebodysBag(world, town)
         && TownStorage.FindNearest(world, town, new Vec3d(town.Center.X, town.Center.Y, town.Center.Z), s => TierOf(s) > 0) == null;
 
     public static void EnsureOrder(IWorldAccessor world, TownData town, EntityTownsperson tp, CraftOrders orders, bool noReeds = false)

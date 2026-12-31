@@ -310,9 +310,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 return Doing($"going to replace the chest at {target} with a better one", true);
             }
             // A work building without its chest first; else one more where the stores are short (otherwise it goes to storage)
-            var housed = HouseStores.Spot(world, town);
+            var housed = HouseStores.Spot(world, town, tp.NpcId);
             if (housed == null && !ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town)) return null;
             if ((housed ?? ChestMaker.Spot(world, town)) is not { } spot) return null;
+            if (housed != null) HouseStores.Claim(world, town, spot, tp.NpcId);
             deliverNext = false;
             step = Step.PlaceChest;
             target = spot;
@@ -329,8 +330,10 @@ public class AiTaskTownGatherer : AiTaskTownBase
                 target = better.storage;
                 return Doing($"fetching a better chest from storage at {target}", true);
             }
-        if (!ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town) && HouseStores.Spot(world, town) == null
+        var waiting = HouseStores.Spot(world, town, tp.NpcId);
+        if (!ChestMaker.StoreShort(world, town) && !ChestMaker.ShedWantsChest(world, town) && waiting == null
             || TownStorage.FindNearest(world, town, from, s => ChestMaker.TierOf(s) > 0) is not { } stored) return null;
+        if (waiting is { } house) HouseStores.Claim(world, town, house, tp.NpcId);
         wantTier = 0;
         step = Step.FetchChest;
         target = stored.storage;

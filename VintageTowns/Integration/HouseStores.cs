@@ -21,13 +21,21 @@ public static class HouseStores
     public static string HouseOf(TownData town, BlockCoord at) =>
         town.Built.FirstOrDefault(b => Design.Of(b.Building).IsWork && b.Building != "longhouse" && RectOf(b.Area).Contains(at.X, at.Z))?.Building ?? "";
 
-    /// <summary>Somewhere for a chest in a work building that stands without one.</summary>
-    public static BlockCoord? Spot(IWorldAccessor world, TownData town)
+    private static readonly System.Collections.Generic.Dictionary<string, (string who, long until)> claims = new();
+    private const long ClaimMs = 5 * 60_000;
+
+    /// <summary>One person at a time sees to a building's chest, or everybody sets out with one for the same spot.</summary>
+    public static void Claim(IWorldAccessor world, TownData town, BlockCoord spot, string who) =>
+        claims[$"{town.Id}:{HouseOf(town, spot)}"] = (who, world.ElapsedMilliseconds + ClaimMs);
+
+    /// <summary>Somewhere for a chest in a work building that stands without one, and that nobody else is seeing to.</summary>
+    public static BlockCoord? Spot(IWorldAccessor world, TownData town, string who = "")
     {
         var ba = world.BlockAccessor;
         foreach (var b in town.Built.Where(b => b.Level != 0 && Design.Of(b.Building).IsWork))
         {
             if (town.Storage.Any(c => HouseOf(town, c) == b.Building)) continue;
+            if (claims.TryGetValue($"{town.Id}:{b.Building}", out var claim) && claim.who != who && claim.until > world.ElapsedMilliseconds) continue;
             var design = Design.Of(b.Building);
             var area = RectOf(b.Area);
             var faces = (Facing)b.Faces;
