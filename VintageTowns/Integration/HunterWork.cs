@@ -45,7 +45,8 @@ public static class HunterWork
         if (parties.TryGetValue(town.Id, out var seen) && now - seen.at < 1000 && now >= seen.at) return seen.who;
         var who = new List<NpcData>();
         double hour = world.Calendar.HourOfDay;
-        if (hour >= Hunting.FromHour && hour < Hunting.ToHour && Danger(world, town) != null)
+        // With guards to see to it, hunters stick to game (decision 608)
+        if (hour >= Hunting.FromHour && hour < Hunting.ToHour && GuardWork.Guards(world, town).Count == 0 && Danger(world, town) != null)
         {
             who = Hunting.Party(town, n => !n.Away && !Morale.IsOff(n, (int)world.Calendar.TotalDays, town.Rallying)
                

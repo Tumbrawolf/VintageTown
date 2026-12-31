@@ -1455,6 +1455,25 @@ Console.WriteLine("-- founding survey --");
     Exploration.LearnSurveyed(known, new TownFind { Kind = "reeds", Pos = new BlockCoord(480, 100, 0), Count = 1 }, centre);
     Check("survey: each kind has its own few", known.Count(k => k.Kind == "reeds") == 1);
 }
+Console.WriteLine("-- guards --");
+{
+    Check("guards: none in a small town, one at eight, then one for every six more",
+        Guarding.Wanted(7) == 0 && Guarding.Wanted(8) == 1 && Guarding.Wanted(13) == 1 && Guarding.Wanted(14) == 2 && Guarding.Wanted(20) == 3);
+    Check("guards: one takes a lone creature, two take three", Guarding.CanTake(1, 1) && !Guarding.CanTake(1, 2) && Guarding.CanTake(2, 3) && !Guarding.CanTake(2, 4) && !Guarding.CanTake(0, 1));
+    Check("guards: two or more take turns on watch, a lone one sleeps",
+        Guarding.OnWatch(new[] { "a" }, 3) == null && Guarding.OnWatch(new[] { "b", "a" }, 0) == "a" && Guarding.OnWatch(new[] { "b", "a" }, 1) == "b");
+    Check("guards: a night runs from dawn to dawn", Guarding.Night(3.9) == 3 && Guarding.Night(4.1) == 3 && Guarding.Night(4.3) == 4);
+
+    var watched = new TownData { Center = new BlockCoord(0, 100, 0) };
+    watched.Threats.Add(new TownFind { Kind = "bear", Pos = new BlockCoord(30, 100, 0), Count = 1, Day = 5 });
+    watched.Threats.Add(new TownFind { Kind = "wolf", Pos = new BlockCoord(60, 100, 0), Count = 1, Day = 5 });
+    watched.Threats.Add(new TownFind { Kind = "wolf", Pos = new BlockCoord(400, 100, 0), Count = 1, Day = 5 });
+    Check("guards: one goes after the lone wolf, not the nearer bear", Guarding.Danger(watched, 6, 1, _ => false)?.Pos.X == 60);
+    Check("guards: two go after the bear", Guarding.Danger(watched, 6, 2, _ => false)?.Kind == "bear");
+    Check("guards: nothing too far off or long gone", Guarding.Danger(watched, 6, 1, f => f.Pos.X == 60) == null && Guarding.Danger(watched, 40, 2, _ => false) == null);
+    Check("guards: a town of nine keeps one", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "", "", "" })).Count(c => c.Job == Jobs.Guard) == 1);
+    Check("guards: a town of eight keeps none yet but its essentials", Adviser.JobChanges(Town(30, new[] { "", "", "", "", "", "", "", "" })).All(c => c.Job != Jobs.Guard));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

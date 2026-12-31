@@ -15,7 +15,7 @@ public static class Armour
     // Worst first
     private static readonly string[] Kinds = { "lamellar", "chain", "scale", "plate" };
 
-    public static bool Wears(string job) => job is Jobs.Hunter or Jobs.Scout or Jobs.Prospector;
+    public static bool Wears(string job) => job is Jobs.Hunter or Jobs.Scout or Jobs.Prospector or Jobs.Guard;
 
     /// <summary>The part and worth of a piece by its code path, "armor-head-plate-copper"; null when it is not town armour.</summary>
     public static (string part, int rank)? Of(string path)

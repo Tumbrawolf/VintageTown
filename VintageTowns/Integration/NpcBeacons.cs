@@ -41,6 +41,7 @@ public class NpcBeacons
             Jobs.Miner => ("maroon", 150, 40, 70),
             Jobs.Smith => ("black", 40, 40, 40),
             Jobs.Tailor => ("lime", 160, 240, 60),
+            Jobs.Guard => ("navy", 40, 50, 150),
             _ => ("white", 230, 230, 230),
         };
         return (name, ColorUtil.ColorFromRgba(r, g, b, 200));

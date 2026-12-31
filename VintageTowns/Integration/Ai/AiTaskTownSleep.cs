@@ -40,6 +40,7 @@ public class AiTaskTownSleep : AiTaskTownBase
         if (!PreconditionsSatisfied()) return Why("preconditions not met");
         var m = Membership();
         if (m == null) return Why("not linked to a town");
+        if (GuardWork.Up(world, m.Value.town, m.Value.npc)) return Why("on watch");
         camping = m.Value.npc.Camping;
         if (camping) return Why("bedtime, camping here", true);
         if (!m.Value.npc.HasBed) return Why("bedtime, but no bed assigned");
@@ -71,6 +72,8 @@ public class AiTaskTownSleep : AiTaskTownBase
     public override bool ContinueExecute(float dt)
     {
         if (!IsNight) return false;
+        // A guard is woken by what comes into the town
+        if (Membership() is { npc.Job: Jobs.Guard } g && GuardWork.Up(world, g.town, g.npc)) return false;
         if (asleep) return true;
         if (failed) return false;
 

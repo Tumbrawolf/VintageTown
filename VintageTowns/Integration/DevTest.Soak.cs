@@ -132,6 +132,19 @@ public static partial class DevTest
                 api.Logger.Notification(Soak + "Set down chests to try things out; the town has {0}", town.Storage.Count);
                 continue;
             }
+            // spawn:wolf-eurasian-adult-male=1 lets that creature loose 24 blocks east of the town's middle
+            if (line[0].Trim().StartsWith("spawn:") && int.TryParse(line[1], out int wild) && api.World.GetEntityType(new AssetLocation("game", line[0].Trim()[6..])) is { } type)
+            {
+                for (int i = 0; i < wild; i++)
+                {
+                    var beast = api.World.ClassRegistry.CreateEntity(type);
+                    int x = town.Center.X + 24 + i, z = town.Center.Z;
+                    beast.Pos.SetPos(x + 0.5, api.World.BlockAccessor.GetTerrainMapheightAt(new BlockPos(x, town.Center.Y, z)) + 1, z + 0.5);
+                    api.World.SpawnEntity(beast);
+                    api.Logger.Notification(Soak + "Let a {0} loose at {1}, {2}", type.Code.Path, x, z);
+                }
+                continue;
+            }
             // job:smith=1 brings in that many more people, fixed in that job
             if (line[0].Trim().StartsWith("job:") && int.TryParse(line[1], out int more) && Jobs.Parse(line[0].Trim()[4..]) is { Length: > 0 } job)
             {
