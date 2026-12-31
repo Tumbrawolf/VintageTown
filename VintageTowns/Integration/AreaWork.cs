@@ -133,7 +133,11 @@ public class AreaWork
         foreach (var district in Districts.For(layout).Values) taken.AddRange(district);
         foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
             if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
-        if (HeapWork.FindSite(api.World.BlockAccessor, town, taken) is not { } yard) return;
+        if (HeapWork.FindSite(api.World.BlockAccessor, town, taken, out string why) is not { } yard)
+        {
+            api.Logger.Notification("[VintageTowns] {0} found no ground for a spoil yard: {1}", town.Name, why);
+            return;
+        }
         town.Yards.Add(yard);
         HeapWork.Refresh(api.World, town);
         int y = yard.Y + 1;

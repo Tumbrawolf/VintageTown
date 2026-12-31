@@ -21,7 +21,7 @@ namespace VintageTowns.Integration.Walking;
 public class TownWalkers
 {
     private const int TickMs = 50, TrappedBelow = 60;
-    private const double ArriveXz = 0.6, ArriveY = 0.9;
+    private const double ArriveXz = 0.6, ArriveY = 0.9, LadderArriveY = 0.2;
     private const double ClimbPerTick = 0.11;
     private const int StuckMs = 3500, MaxReplans = 2, HopAfterMs = 1000;
     // Traffic (decision 319)
@@ -316,10 +316,12 @@ public class TownWalkers
             return;
         }
 
-        // Arrived at this step
+        // Arrived at this step. On a ladder, and getting on or off one, it has to be nearly exact: counted as there while
+        // still short of the top, someone steps off into the shaft and falls the whole of it
         bool last = w.Index == w.Path.Steps.Count - 1;
-        double tol = step.Move == Move.Climb ? 0.35 : ArriveXz;
-        if (flat < tol && Math.Abs(dy) < ArriveY)
+        bool climbing = step.Move == Move.Climb, carried = OverShaft(w, w.Index);
+        double tol = climbing ? 0.35 : carried ? 0.2 : ArriveXz;
+        if (flat < tol && Math.Abs(dy) < (climbing || carried ? LadderArriveY : ArriveY))
         {
             w.Index++;
             w.IssuedFor = -1;
@@ -334,6 +336,13 @@ public class TownWalkers
         if (TrafficHold(w, step, tx, ty, tz, now)) return;
 
         if (step.Move == Move.Climb) { StopWalkAnim(w); Climb(w, tx, ty, tz); return; }
+        // Up to the level first, then across: there is nothing to stand on over a shaft
+        if (OverShaft(w, w.Index))
+        {
+            StopWalkAnim(w);
+            if (pos.Y < ty - 0.05) Climb(w, pos.X, ty, pos.Z); else Climb(w, tx, ty, tz);
+            return;
+        }
         StartWalkAnim(w);
         if (e.Controls.IsClimbing) e.Controls.IsClimbing = false;   // off the ladder: stop the climbing pose
 
@@ -349,6 +358,15 @@ public class TownWalkers
             if (traverser == null) { Finish(w, false); return; }
             traverser.WalkTowards(new Vec3d(tx, ty, tz), w.Speed, 0.15f, () => { }, () => { }, EnumAICreatureType.Humanoid);
         }
+    }
+
+    /// <summary>Whether this step is off a ladder, or onto the top of one that is to be climbed down.</summary>
+    private static bool OverShaft(Walk w, int index)
+    {
+        var step = w.Path.Steps[index];
+        if (index == 0 || step.Move is Move.Climb or Move.Drop) return false;
+        return w.Path.Steps[index - 1].Move == Move.Climb
+            || index + 1 < w.Path.Steps.Count && w.Path.Steps[index + 1] is { Move: Move.Climb } next && next.Pos.Y < step.Pos.Y;
     }
 
     /// <summary>Climbing: we move the person up or down the ladder ourselves, a little each tick, with the game's physics held off.</summary>
