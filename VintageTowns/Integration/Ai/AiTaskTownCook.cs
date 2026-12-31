@@ -30,8 +30,6 @@ public class AiTaskTownCook : AiTaskTownBase
     private List<string> workAnims = new();
     private long lookAfterMs;
     private int relights, ovenRelights, loaves;
-    private bool forCrocks;
-    private int putUpDay = -1;
     private string? kind;
 
     public AiTaskTownCook(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
@@ -64,9 +62,9 @@ public class AiTaskTownCook : AiTaskTownBase
         pace = PaceOf(npc);
 
         // Porridge cooked to be put up goes into crocks, sealed with fat (decision 595)
-        if (forCrocks && bag.FirstOrDefault(s => KitchenWork.IsMeal(s.Itemstack)) is { } cooked)
+        if (town.PotForCrocks && bag.FirstOrDefault(s => KitchenWork.IsMeal(s.Itemstack)) is { } cooked)
         {
-            forCrocks = false;
+            town.PotForCrocks = false;
             int crocks = KitchenWork.PutUp(world, town, cooked, entity.Pos.XYZ);
             tp.SaveCarry();
             if (crocks > 0) entity.Api.Logger.Notification("[VintageTowns] {0} put porridge up in {1} crock(s)", entity.GetName(), crocks);
@@ -130,7 +128,7 @@ public class AiTaskTownCook : AiTaskTownBase
         var porridge = rendered < Cooking.RenderedShort && town.FoodDaysNow >= Cooking.FedEnoughToRender ? Cooking.Render(fat, rendered) : null;
         bool putUp = false;
         // One pot a day is put up, once there is something hot to eat now
-        if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && grain.Values.Sum() >= Cooking.GrainToPreserve && putUpDay != (int)world.Calendar.TotalDays)
+        if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && grain.Values.Sum() >= Cooking.GrainToPreserve && town.PutUpDay != (int)world.Calendar.TotalDays)
         {
             porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings);
             putUp = porridge != null;
@@ -164,8 +162,7 @@ public class AiTaskTownCook : AiTaskTownBase
             return Idle(npc, "nowhere to set down a cooking fire");
         }
         making = porridge;
-        forCrocks = putUp;
-        if (putUp) putUpDay = (int)world.Calendar.TotalDays;
+        town.PotForCrocks = putUp;   // the town remembers, as whoever takes the pot off may not be who put it on
         tp.HoldForKitchen(porridge);
         if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, atFire, atFire == Step.Render ? "going to render fat" : "going to put porridge on");
         if (Fetch(town, tp, bag, porridge) is { } fetch) return fetch;
@@ -366,7 +363,12 @@ public class AiTaskTownCook : AiTaskTownBase
                 break;
             case Step.Load when making != null && town.Firepit is { } fire:
                 if (!KitchenWork.Load(world, fire, bag, making, entity.Pos.XYZ)) retryAfterMs = world.ElapsedMilliseconds + 5 * 60_000;
-                else log.Notification("[VintageTowns] {0} put a {1} on the fire at {2}", entity.GetName(), making.Name, fire);
+                else
+                {
+                    // The day's putting up is spent only when its pot is on: fetching for it takes several looks
+                    if (town.PotForCrocks) town.PutUpDay = (int)world.Calendar.TotalDays;
+                    log.Notification("[VintageTowns] {0} put a {1} on the fire at {2}{3}", entity.GetName(), making.Name, fire, town.PotForCrocks ? ", for the crocks" : "");
+                }
                 break;
             case Step.Render when making != null:
                 int fat = KitchenWork.RenderFat(world, bag, making, entity.Pos.XYZ);

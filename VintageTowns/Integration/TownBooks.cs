@@ -89,7 +89,9 @@ public class TownBooks
                 double satiety = TownFood.Satiety(api.World, stack, null);
                 if (satiety > 0)
                 {
-                    string kind = KitchenWork.IsMeal(stack) ? "grain" : stack.Collectible.GetNutritionProperties(api.World, stack, null)!.FoodCategory.ToString().ToLowerInvariant();
+                    // Porridge, in its pot or put up in a crock, counts as grain: a filled crock has no food values of its own
+                    var own = KitchenWork.HasMeal(api.World, stack) ? null : stack.Collectible.GetNutritionProperties(api.World, stack, null);
+                    string kind = own?.FoodCategory.ToString().ToLowerInvariant() ?? "grain";
                     ledger.AddFood(kind, satiety * stack.StackSize);
                 }
                 else if (ToolCode(stack) is { } tool) ledger.Add(tool, stack.StackSize);

@@ -72,6 +72,7 @@ public class AiTaskTownTorches : AiTaskTownBase
         if (failed)
         {
             if (!fetching && spot != null) noWay[spot] = world.ElapsedMilliseconds + 600_000;
+            if (lamp) entity.Api.Logger.Notification("[VintageTowns] {0} found no way to {1} for the lamp", entity.GetName(), target);
             retryAfterMs = world.ElapsedMilliseconds + 60_000;
             return false;
         }
@@ -81,7 +82,13 @@ public class AiTaskTownTorches : AiTaskTownBase
             int want = lamp ? 1 : System.Math.Min(Load, TorchWork.Dark(world, m.town).Count);
             if (TownStorage.Take(world, target, bag, lamp ? TorchWork.IsLamp : TorchWork.IsTorch, want) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
         }
-        else if (spot != null && !(lamp ? TorchWork.PlaceLamp(world, spot, bag) : TorchWork.Place(world, m.town, spot, bag))) retryAfterMs = world.ElapsedMilliseconds + 10_000;
+        else if (spot != null)
+        {
+            bool stood = lamp ? TorchWork.PlaceLamp(world, spot, bag) : TorchWork.Place(world, m.town, spot, bag);
+            if (!stood) retryAfterMs = world.ElapsedMilliseconds + 10_000;
+            if (lamp) entity.Api.Logger.Notification(stood ? "[VintageTowns] {0} stood a lamp in a home at {1}" : "[VintageTowns] {0} could not stand a lamp at {1}: {2} is there",
+                entity.GetName(), target, world.BlockAccessor.GetBlock(spot).Code);
+        }
         Person.SaveCarry();
         return false;
     }

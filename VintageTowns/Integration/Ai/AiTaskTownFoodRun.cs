@@ -43,7 +43,9 @@ public class AiTaskTownFoodRun : AiTaskTownBase
         string job = JobToday(npc);
         bool cooks = Cooking.Cook(town)?.Id == npc.Id;
         var self = (EntityTownsperson)entity;
-        var food = bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks) && !self.KeptForKitchen(s.Itemstack!)).ToList();
+        // Porridge meant for the crocks stays with the cook until it is in them (decision 595)
+        var food = bag.Where(s => !s.Empty && IsSpareFood(s.Itemstack!, job, cooks) && !self.KeptForKitchen(s.Itemstack!)
+            && !(cooks && town.PotForCrocks && KitchenWork.IsMeal(s.Itemstack))).ToList();
         if (food.Sum(s => TownFood.Satiety(world, s.Itemstack, entity) * s.StackSize) < config.SatietyPerDay) return false;
         if (TownStorage.FindNearestWithRoomFor(world, town, entity.Pos.XYZ, food[0]) is not { } shelf) return false;
         target = shelf;

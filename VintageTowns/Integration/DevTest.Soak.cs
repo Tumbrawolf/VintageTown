@@ -145,6 +145,16 @@ public static partial class DevTest
                 }
                 continue;
             }
+            // water=30 digs a water source that many blocks west, for work that needs filling a bucket
+            if (line[0].Trim() == "water" && int.TryParse(line[1], out int west) && api.World.GetBlock(new AssetLocation("game:water-still-7")) is { } still)
+            {
+                var ba = api.World.BlockAccessor;
+                int x = town.Center.X - west, z = town.Center.Z + 20, y = ba.GetTerrainMapheightAt(new BlockPos(x, town.Center.Y, z));
+                ba.SetBlock(0, new BlockPos(x, y, z));
+                ba.SetBlock(still.BlockId, new BlockPos(x, y, z), BlockLayersAccess.Fluid);
+                api.Logger.Notification(Soak + "Made a water source at {0}, {1}, {2} to try things out", x, y, z);
+                continue;
+            }
             // threat=60 lets a wolf loose that many blocks east and marks it, to see a guard go after it
             if (line[0].Trim() == "threat" && int.TryParse(line[1], out int away) && api.World.GetEntityType(new AssetLocation("game:wolf-eurasian-adult-male")) is { } wolf)
             {
@@ -340,6 +350,14 @@ public static partial class DevTest
         var orders = mod.CraftOrders.For(town).Select(o => o.RecipeId).ToList();
         if (orders.Count > 0) api.Logger.Notification(Soak + "orders: {0}", string.Join(", ", orders));
         if (town.Yards.Count > 0) api.Logger.Notification(Soak + "spoil: {0}", SpoilWork.State(api.World, town));
+        if (town.Npcs.Any(n => n.Job == Jobs.Tailor))
+        {
+            var barrels = TanningWork.Read(api.World, town);
+            var stock = TanningWork.Stock(api.World, town, new Vintagestory.API.Common.InventoryGeneric(1, "soak", null, api));
+            var next = Core.Tanning.Next(barrels, stock, town.Quern != null);
+            api.Logger.Notification(Soak + "tanning: barrels {0} ({1}); next {2}; water at {3}",
+                town.Barrels.Count, string.Join(", ", barrels.Select(b => $"{b.Key}: {b.Value}")), next?.ToString() ?? "nothing", WaterWork.Source(api.World, town)?.ToString() ?? "none");
+        }
         api.Logger.Notification(Soak + "held: {0}", held.Count == 0 ? "nothing" : string.Join(", ", held.Select(h => $"{h.Value} {h.Key}")));
         if (mod.Piles != null && town.Pile != null) api.Logger.Notification(Soak + "pile: {0}", mod.Piles.Describe(town).Replace("\n", " / "));
         if (mod.SiteWork != null && town.Site != null) api.Logger.Notification(Soak + "site: {0}", mod.SiteWork.Describe(town).Replace("\n", " / "));

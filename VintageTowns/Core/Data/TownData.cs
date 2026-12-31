@@ -247,6 +247,13 @@ public class TownData
     [ProtoMember(70)]
     public string? Colony { get; set; }
 
+    /// <summary>The pot on the fire is for the crocks, and the last day one was put up (decision 595).</summary>
+    [ProtoMember(71)]
+    public bool PotForCrocks { get; set; }
+
+    [ProtoMember(72)]
+    public int PutUpDay { get; set; }
+
     /// <summary>The town's cooking fire.</summary>
     [ProtoMember(48)]
     public BlockCoord? Firepit { get; set; }
