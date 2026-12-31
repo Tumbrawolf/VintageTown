@@ -92,6 +92,7 @@ public static class CellarWork
     public static (Stage stage, BlockPos pos, BlockCoord? hatch) Job(ICoreServerAPI api, TownData town)
     {
         var ba = api.World.BlockAccessor;
+        GiveUpUnreachable(api, town);
         var food = Next(ba, town);
         if (food.stage != Stage.Done && Supplied(api, town, food.stage)) return (food.stage, food.pos, town.Cellar);
         var none = (Stage.Done, food.pos, (BlockCoord?)null);
@@ -208,6 +209,38 @@ public static class CellarWork
             if (slot.Empty) return true;
         }
         return false;
+    }
+
+    /// <summary>Whether somebody in the middle of town can walk to a side of this patch.</summary>
+    private static bool CanWalkTo(ICoreServerAPI api, TownData town, Rect area)
+    {
+        if (api.ModLoader.GetModSystem<VintageTownsModSystem>().Walkers is not { } walkers) return true;
+        var c = town.Center;
+        BlockCoord? from = null;
+        foreach (var (dx, dz) in new[] { (0, 0), (2, 0), (-2, 0), (0, 2), (0, -2), (3, 3) })
+            if (walkers.Standable(c.X + dx, c.Y, c.Z + dz)) { from = new BlockCoord(c.X + dx, c.Y, c.Z + dz); break; }
+        if (from is not { } start) return true;   // cannot be told from here
+        foreach (var (x, z) in new[] { (area.X - 1, area.MidZ), (area.MaxX + 1, area.MidZ), (area.MidX, area.Z - 1), (area.MidX, area.MaxZ + 1) })
+            if (PitWork.GroundAt(api.World.BlockAccessor, x, z) is { } y && walkers.Plan(start, new BlockCoord(x, y + 1, z), reach: 2).Found) return true;
+        return false;
+    }
+
+    private static readonly Dictionary<string, long> reachTried = new();
+
+    /// <summary>A cellar not yet begun that turns out to be out of reach is given up, and another place looked for.</summary>
+    private static void GiveUpUnreachable(ICoreServerAPI api, TownData town)
+    {
+        if (town.Cellar is not { } k || FoodBuilding(town) != null) return;
+        long now = api.World.ElapsedMilliseconds;
+        if (reachTried.TryGetValue(town.Id, out long at) && now - at < 600_000) return;
+        reachTried[town.Id] = now;
+        var ba = api.World.BlockAccessor;
+        if (ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null || DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - 1, k.Z)))
+            || DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - Cellar.Depth, k.Z)))) return;
+        if (CanWalkTo(api, town, new Rect(k.X - 1, k.Z - 1, Cellar.Outline, Cellar.Outline))) return;
+        api.Logger.Notification("[VintageTowns] {0}: gave up the cellar at {1}, which nobody can walk to", town.Name, k);
+        noRoom.Add((town.Id, k.X, k.Z));
+        town.Cellar = null;
     }
 
     /// <summary>Buildings whose ground won't take a cellar; looked at again after a restart.</summary>
@@ -545,7 +578,12 @@ public static class CellarWork
         var turnedDown = new Dictionary<string, int>();
         string? Take(Rect area, bool prepare, bool rock, List<Rect> keepOff)
         {
-            if (Survey(api, town, area, prepare, rock, turnedDown) is not { } found) return null;
+            if (noRoom.Contains((town.Id, area.X + 1, area.Z + 1)) || Survey(api, town, area, prepare, rock, turnedDown) is not { } found) return null;
+            if (!CanWalkTo(api, town, area))
+            {
+                if (prepare && rock) turnedDown["nobody can walk there"] = turnedDown.GetValueOrDefault("nobody can walk there") + 1;
+                return null;
+            }
             if (!RoomBeside(ba, area, found.level, keepOff))
             {
                 if (prepare && rock) turnedDown["no room for the food building"] = turnedDown.GetValueOrDefault("no room for the food building") + 1;
