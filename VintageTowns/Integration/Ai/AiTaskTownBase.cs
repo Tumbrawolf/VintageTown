@@ -130,6 +130,13 @@ public abstract class AiTaskTownBase : AiTaskBase
     protected float hurry = 1f;
 
     private string lastWhy = "";
+    private bool lastResult;
+
+    private void Failing(string reason)
+    {
+        if (Mod is { } mod && Membership() is { } m && mod.Stalls.Repeating(m.npc.Id, reason, entity.World.ElapsedMilliseconds / 1000.0))
+            mod.Repeated(m.town, $"{m.npc.Name} ({m.npc.Job}) keeps failing, at {entity.Pos.AsBlockPos}: {reason}");
+    }
 
     /// <summary>After a failed walk, don't retry until this time (ms), so a blocked NPC doesn't spin.</summary>
     protected long retryAfterMs;
@@ -141,6 +148,9 @@ public abstract class AiTaskTownBase : AiTaskBase
     protected bool Why(string reason, bool result = false)
     {
         if (!result && StallWatch.Worth(reason) && Mod is { } watch && Membership() is { } held) watch.Complaint(held.town, held.npc.Name, held.npc.Job, reason);
+        // Something started and then failing, over and over, is told once with what stopped it (decision 591)
+        if (!result && lastResult && StallWatch.Worth(reason)) Failing(reason);
+        lastResult = result;
         if (reason != lastWhy)
         {
             lastWhy = reason;
@@ -203,6 +213,7 @@ public abstract class AiTaskTownBase : AiTaskBase
             if (!ok)
             {
                 failed = true;
+                Failing($"cannot walk to {target}: {why}");
                 var at = new BlockPos(target.X, target.Y, target.Z);
                 if (TownStorage.Inventory(world, target) != null) TownStorage.CannotReach(world, target);
                 DebugLog($"no path to {target} ({world.BlockAccessor.GetBlock(at).Code?.Path}): {why}");

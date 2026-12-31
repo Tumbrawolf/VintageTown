@@ -264,6 +264,9 @@ public class VintageTownsModSystem : ModSystem
         }
     }
 
+    /// <summary>Someone trying the same thing over and over (decision 591), for the log and the town's history.</summary>
+    public void Repeated(Core.Data.TownData town, string what) => Stalled(town, what);
+
     /// <summary>A complaint from someone at work; a long-kept one goes in the town's history (decision 547).</summary>
     public void Complaint(Core.Data.TownData town, string who, string job, string reason)
     {

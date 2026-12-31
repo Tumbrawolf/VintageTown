@@ -1303,6 +1303,16 @@ Check("everything a new town is given fits in its first chest, with room left fo
     var up = VintageTowns.Core.Walking.Pathfinder.Find(short_, new BlockCoord(1, 0, 1), new BlockCoord(3, 7, 4));
     Check("a ladder that starts at head height can still be climbed", up.Found);
 }
+{
+    var again = new StallWatch();
+    bool said = false; int nth = 0;
+    for (int i = 1; i <= 12 && !said; i++) { said = again.Repeating("a", "could not hang a ladder", i * 3); nth = i; }
+    Check("the same failure over and over is said", said && nth == StallWatch.Tries);
+    Check("and only once while it goes on", !again.Repeating("a", "could not hang a ladder", 40));
+    bool slow = false;
+    for (int i = 0; i < 20; i++) slow |= again.Repeating("b", "cannot walk to 1, 2, 3", i * 200);
+    Check("failures far apart are not one loop", !slow);
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

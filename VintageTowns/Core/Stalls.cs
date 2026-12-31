@@ -50,6 +50,27 @@ public class StallWatch
         return m.Told = true;
     }
 
+    /// <summary>So many of the same failure, this close together (seconds), is something tried over and over.</summary>
+    public const int Tries = 8;
+    public const double Within = 600, Quiet = 1800;
+
+    private readonly Dictionary<(string who, string reason), (List<double> at, bool told)> tries = new();
+
+    /// <summary>
+    /// Counts one failed try; true the one time the same person has failed the same way again and again (decision 591). Told
+    /// once, until they have left it alone for a while.
+    /// </summary>
+    public bool Repeating(string who, string reason, double seconds)
+    {
+        var key = (who, Plain(reason));
+        if (!tries.TryGetValue(key, out var t) || seconds - t.at[^1] > Quiet) t = (new List<double>(), false);
+        t.at.Add(seconds);
+        t.at.RemoveAll(s => seconds - s > Within);
+        bool now = !t.told && t.at.Count >= Tries;
+        tries[key] = (t.at, t.told || now);
+        return now;
+    }
+
     /// <summary>How far a building has got; true the one time it has stayed exactly there for a day.</summary>
     public bool Progress(string town, string what, string signature, double hours)
     {

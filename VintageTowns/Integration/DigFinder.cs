@@ -138,10 +138,15 @@ public class DigFinder
     /// Hangs a ladder from the stack in the cell just dug, on the wall at the given side. The variant is picked from the ladder's own
     /// collision box, which lies against the wall it is on. Returns whether it was placed.
     /// </summary>
-    public bool PlaceLadder(BlockPos pos, int wallSide, ItemStack ladder)
+    public bool PlaceLadder(BlockPos pos, int wallSide, ItemStack ladder) => PlaceLadder(pos, wallSide, ladder, out _);
+
+    /// <summary>As above, saying what stood in the way.</summary>
+    public bool PlaceLadder(BlockPos pos, int wallSide, ItemStack ladder, out string why)
     {
         var ba = world.BlockAccessor;
-        if (ba.GetBlock(pos).Id != 0 || !WallHolds(pos, wallSide)) return false;
+        why = "";
+        if (ba.GetBlock(pos) is { Id: not 0 } there) { why = $"{there.Code.Path} is in the way"; return false; }
+        if (!WallHolds(pos, wallSide)) { why = $"the wall of {ba.GetBlock(pos.AddCopy(Sides[wallSide])).Code.Path} will not hold one"; return false; }
         foreach (var side in new[] { "north", "east", "south", "west" })
         {
             var variant = world.GetBlock(ladder.Block.CodeWithVariant("side", side));
@@ -152,6 +157,7 @@ public class DigFinder
             ba.SetBlock(variant!.BlockId, pos);
             return true;
         }
+        why = $"no {ladder.Collectible.Code.Path} faces that wall";
         return false;
     }
 
