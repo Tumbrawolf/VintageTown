@@ -25,3 +25,5 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 ## Long test towns
 
 Running side by side since 2027-01-01 to compare: `longterm` (founded earlier, seed not logged then), `long2` seed 424242, `long3` seed 90210777.
+
+`long2` lost its only digging pit on day 3 to the planner throwing away a far pit (fixed in 723ef69), and that land has no second one, so its shed cannot get walls. A fresh town on the same seed (`rough1`) keeps its pit, digs and builds walls.
