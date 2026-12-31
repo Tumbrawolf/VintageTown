@@ -806,6 +806,8 @@ public class TownWalkers
     {
         if (index < 1 || index >= w.Path.Steps.Count) return false;
         var step = w.Path.Steps[index];
+        // Off farmland onto full ground beside it is level going to the walker, but a sliver of a rise to the game
+        if (step.Move == Move.Walk) return step.Pos.Y - w.Entity.Pos.Y is > 0.02 and < 0.2;
         if (step.Move != Move.StepUp) return false;
         if (Clutter(step.Pos) > 0) return true;
         if (!w.Entity.OnGround && step.Pos.Y == (int)Math.Floor(w.Entity.Pos.Y + 0.05) + 1) return true;
