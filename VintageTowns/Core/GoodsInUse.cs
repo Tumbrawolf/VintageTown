@@ -38,6 +38,9 @@ public static class GoodsInUse
         return Recipes.All.Concat(Recipes.All.SelectMany(Bootstrap.InStone)).Any(r => r.Code == code || r.Inputs.Any(i => i.Matches(code)));
     }
 
-    /// <summary>Plant litter that may be thrown out of a full chest: only what townspeople themselves bring in, never a player's goods.</summary>
-    public static bool IsLitter(string path) => path.StartsWith("flower-") || path is "cattailroot" or "papyrusroot" or "rot";
+    /// <summary>
+    /// Plant litter that may be thrown out of a full chest: only what townspeople themselves bring in, never a player's goods.
+    /// A mushroom only goes when it is no use, which leaves the ones that can be eaten.
+    /// </summary>
+    public static bool IsLitter(string path) => path.StartsWith("flower-") || path.StartsWith("mushroom-") || path is "cattailroot" or "papyrusroot" or "rot";
 }

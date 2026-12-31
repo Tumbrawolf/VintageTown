@@ -148,7 +148,8 @@ public partial class GatherFinder
             if (path.StartsWith("tallplant-tule-land-normal")) return GatherKind.Tule;
             return path.StartsWith("tallplant-brownsedge-land-normal") ? GatherKind.Grass : null;
         }
-        if (ids.IsBlockIn("gatherMushrooms", b)) return GatherKind.Mushroom;
+        // Only ones townspeople will eat: a poisonous one would just take up a place in a chest
+        if (ids.IsBlockIn("gatherMushrooms", b)) return TownFood.Satiety(api.World, new ItemStack(b), null) > 0 ? GatherKind.Mushroom : null;
         if (ids.IsBlockIn("gatherLoose", b)) return GatherKind.Loose;
         if (ids.IsBlockIn("gatherGrass", b) && IsCuttableGrass(b)) return GatherKind.Grass;
         return null;

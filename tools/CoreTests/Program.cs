@@ -1039,6 +1039,7 @@ Check("goods in use: flint, stone and reed tops are kept", GoodsInUse.HasUse("fl
 Check("goods in use: flowers are not, and feathers are kept for arrows", !GoodsInUse.HasUse("flower-woad-free", false) && GoodsInUse.HasUse("feather", false));
 Check("goods in use: roots only when there is water to plant", !GoodsInUse.HasUse("cattailroot", false) && GoodsInUse.HasUse("cattailroot", true));
 Check("goods in use: raw meat is kept for cooking", GoodsInUse.HasUse("redmeat-raw", false));
+Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));
 Check("goods in use: a player's goods are not litter", !GoodsInUse.IsLitter("gear-rusty") && GoodsInUse.IsLitter("flower-woad-free"));
 
 var supplyTown = new TownData { Center = new BlockCoord(1000, 110, 1000) };
