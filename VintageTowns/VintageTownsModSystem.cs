@@ -129,7 +129,7 @@ public class VintageTownsModSystem : ModSystem
             Trees = new TreeFinder(api, GameIds, Reservations);
             Markers = new MarkerService(api, Towns, town => Trees.Invalidate(town));
             var areas = Areas = new AreaWork(api, town => Trees.Invalidate(town));
-            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) { areas.Run(town); areas.PlanQuarry(town); } }, 20_000);
+            api.Event.RegisterGameTickListener(_ => { if (Config.PlanWorkAreas) foreach (var town in Towns.Towns) { areas.Run(town); areas.PlanQuarry(town); areas.PlanSpoilYard(town); } }, 20_000);
             Fields = new FieldPlanner(api, Reservations, CropsFarmersSkip);
             if (Config.FreeFillDirt)
             {
@@ -233,7 +233,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); Integration.HeapWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
         var keeper = new TownKeeper(api);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town); }, 500);

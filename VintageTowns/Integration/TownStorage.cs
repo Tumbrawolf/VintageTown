@@ -13,7 +13,8 @@ namespace VintageTowns.Integration;
 public static class TownStorage
 {
     public static IInventory? Inventory(IWorldAccessor world, BlockCoord c) =>
-        (world.BlockAccessor.GetBlockEntity(new BlockPos(c.X, c.Y, c.Z)) as IBlockEntityContainer)?.Inventory;
+        (world.BlockAccessor.GetBlockEntity(new BlockPos(c.X, c.Y, c.Z)) as IBlockEntityContainer)?.Inventory
+        ?? (HeapWork.Is(c) ? HeapWork.Snapshot(world, c) : null);
 
     /// <summary>The nearest storage slot holding a stack that matches.</summary>
     /// <summary>Storage someone lately found no way to: left alone for a while, or the same walk is tried for ever.</summary>
@@ -101,6 +102,9 @@ public static class TownStorage
         if (keeps)
             foreach (var c in town.Storage.Where(c => CellarWork.Inside(town, c)).OrderBy(c => c.DistanceSq(from.X, from.Y, from.Z)))
                 if (Inventory(world, c) is { } below && !Refused(world, c, source) && Takes(below, source)) return c;
+        // Whole blocks out of the ground go on a heap (decision 593)
+        if (source.Itemstack is { Class: EnumItemClass.Block } spoil && Core.Heaps.Heapable(spoil.Collectible.Code.Path)
+            && HeapWork.Room(world, town, from) is { } heap && !Refused(world, heap, source)) return heap;
         // Goods with a storage area of their own go there first (decision 418); the chests take what does not fit
         if (source.Itemstack is { } goods && StorageStacks.FindRoom(world, town, from, goods) is { } stack && !Refused(world, stack, source)) return stack;
         var code = source.Itemstack?.Collectible?.Code;
@@ -129,6 +133,12 @@ public static class TownStorage
     {
         var list = slots.Where(s => !s.Empty).ToList();
         int moved = 0;
+        if (HeapWork.InYard(town, here))
+        {
+            foreach (var slot in list) moved += HeapWork.Put(world, town, here, slot);
+            if (moved == 0 && list.Count > 0) Refuse(world, here, list);
+            return moved;
+        }
         var there = world.BlockAccessor.GetBlockEntity(new BlockPos(here.X, here.Y, here.Z));
         if (there is not IBlockEntityContainer || there is BlockEntityGroundStorage)   // a storage-area stack: only its own goods go on it
         {
@@ -152,6 +162,12 @@ public static class TownStorage
         if (inv == null) return 0;
 
         int moved = 0;
+        // Addressed to a spoil yard: what heaps is heaped, and the rest stays in the bag for a store that takes it
+        if (HeapWork.Is(storage))
+        {
+            foreach (var source in from) moved += HeapWork.Put(world, storage, source);
+            return moved;
+        }
         foreach (var source in from)
         {
             while (!source.Empty)
@@ -181,6 +197,7 @@ public static class TownStorage
 
     private static int Put(IWorldAccessor world, BlockCoord storage, ItemSlot source)
     {
+        if (HeapWork.Is(storage)) return HeapWork.Put(world, storage, source);
         var inv = Inventory(world, storage);
         if (inv == null) return 0;
         int moved = 0;
@@ -205,6 +222,7 @@ public static class TownStorage
     /// <summary>Takes up to <paramref name="max"/> matching items from one storage into the bag. Returns how many.</summary>
     public static int Take(IWorldAccessor world, BlockCoord storage, IInventory into, System.Func<ItemStack, bool> match, int max)
     {
+        if (HeapWork.Is(storage)) return HeapWork.Take(world, storage, into, match, max);
         var inv = Inventory(world, storage);
         if (inv == null) return 0;
         int taken = 0;

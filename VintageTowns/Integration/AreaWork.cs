@@ -77,6 +77,7 @@ public class AreaWork
         var keepOff = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
         keepOff.AddRange(town.PitStores.Concat(town.PitFields).Concat(town.PitReeds).Select(p => new Rect(p.MinX - 2, p.MinZ - 2, p.MaxX - p.MinX + 5, p.MaxZ - p.MinZ + 5)));
         keepOff.AddRange(town.Quarries.Select(q => new Rect(q.MinX - 3, q.MinZ - 3, q.Size + 6, q.Size + 6)));
+        keepOff.AddRange(town.Yards.Select(y => new Rect(y.MinX - 2, y.MinZ - 2, Heaps.Width + 4, Heaps.YardDeep + 4)));
         foreach (var job in WorkAreas.AllJobs)
             keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
         if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
@@ -109,6 +110,38 @@ public class AreaWork
                         if (ba.GetBlock(new BlockPos(x, y, z)) is Vintagestory.GameContent.BlockFarmland) return false;
             }
         return true;
+    }
+
+    private readonly System.Collections.Generic.Dictionary<string, long> yardSought = new();
+
+    /// <summary>A town that digs sets aside a yard for what comes out, and another when that one is full (decision 593).</summary>
+    public void PlanSpoilYard(TownData town)
+    {
+        if (town.Layout is not { Valid: true } data || town.Yards.Count >= Heaps.Most || town.Npcs.All(n => n.Job != Jobs.Miner && n.Job != Jobs.Digger)) return;
+        var home = new Vintagestory.API.MathTools.Vec3d(town.Center.X, town.Center.Y, town.Center.Z);
+        if (HeapWork.Room(api.World, town, home) != null) return;
+        long now = api.World.ElapsedMilliseconds;
+        if (yardSought.TryGetValue(town.Id, out var at) && now - at < 300_000) return;
+        yardSought[town.Id] = now;
+        var layout = TownLayout.FromData(data);
+        var taken = KeepOff(town);
+        taken.Add(layout.Square);
+        taken.AddRange(layout.RoadArms);
+        taken.AddRange(layout.Lots.Select(l => l.Area));
+        if (layout.Civic is { } civic) taken.Add(civic);
+        taken.Add(Districts.KilnYard(layout));
+        foreach (var district in Districts.For(layout).Values) taken.AddRange(district);
+        foreach (var spot in new[] { town.CharPit, town.Forge, town.Mould, town.Mine?.Entry, town.Mine?.Ore })
+            if (spot is { } b) taken.Add(new Rect(b.X - 4, b.Z - 4, 9, 9));
+        if (HeapWork.FindSite(api.World.BlockAccessor, town, taken) is not { } yard) return;
+        town.Yards.Add(yard);
+        HeapWork.Refresh(api.World, town);
+        int y = yard.Y + 1;
+        ShedWork.MarkStore(town, new BlockCoord(yard.MinX, y, yard.MinZ + Heaps.StonesFrom), new BlockCoord(yard.MinX + Heaps.Width - 1, y, yard.MinZ + Heaps.StonesFrom + Heaps.StonesDeep - 1), "stones");
+        ShedWork.MarkStore(town, new BlockCoord(yard.MinX, y, yard.MinZ + Heaps.OreFrom), new BlockCoord(yard.MinX + Heaps.Width - 1, y, yard.MinZ + Heaps.OreFrom + Heaps.OreDeep - 1), "ore");
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, "The town set aside a yard for what it digs.");
+        api.Logger.Notification("[VintageTowns] {0} set aside a spoil yard at {1}, {2}, {3}", town.Name, yard.MinX, yard.Y, yard.MinZ);
+        onChanged(town);
     }
 
     private readonly System.Collections.Generic.Dictionary<string, long> quarrySought = new();

@@ -56,7 +56,8 @@ public static class Discards
         foreach (var (at, inv) in chests)
             foreach (var slot in inv!.Where(s => !s.Empty).ToList())
             {
-                if (slot.Itemstack!.Collectible.Code is not { Domain: "game" } code) continue;
+                // What was dug is kept however much there is (decision 593)
+                if (slot.Itemstack!.Collectible.Code is not { Domain: "game" } code || Core.Heaps.Dug(code.Path)) continue;
                 int over = Math.Min(Stockpile.Over(held, code.Path), slot.StackSize);
                 if (over <= 0) continue;
                 var stack = slot.TakeOut(over);

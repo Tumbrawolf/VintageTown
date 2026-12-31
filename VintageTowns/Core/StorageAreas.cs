@@ -22,6 +22,7 @@ public static class StorageAreas
         new("sticks", "Sticks", "game:stick", true),
         new("stones", "Stones", "game:stone-", false),
         new("planks", "Planks", "game:plank-", false),
+        new("ore", "Ore", "game:ore-", false),
     };
 
     public static StorageKind? Kind(string key) => Kinds.FirstOrDefault(k => k.Key == key);

@@ -192,6 +192,13 @@ public class TownData
     [ProtoMember(60)]
     public List<QuarryData> Quarries { get; set; } = new();
 
+    [ProtoMember(61)]
+    public List<SpoilYard> Yards { get; set; } = new();
+
+    /// <summary>Cells of the spoil yards with a block heaped on them.</summary>
+    [ProtoMember(62)]
+    public List<BlockCoord> Heaps { get; set; } = new();
+
     /// <summary>Old dig pits now flooded for cattails (decision 518).</summary>
     [ProtoMember(41)]
     public List<PitStoreData> PitReeds { get; set; } = new();
@@ -231,7 +238,7 @@ public class TownData
     /// <summary>Where people are bound for supplies, so that land is loaded until they have been. Not saved.</summary>
     public Dictionary<string, (int x, int z, long untilMs)> Heading { get; } = new();
 
-    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(Storage, Stacks);
+    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Storage, Stacks), Heaps);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
     [ProtoMember(27)]
@@ -265,6 +272,15 @@ public class TownData
 }
 
 /// <summary>What was in a town's stores on one day.</summary>
+/// <summary>Where a town heaps what it digs (decision 593): the corner of the yard and the ground it lies on.</summary>
+[ProtoContract]
+public class SpoilYard
+{
+    [ProtoMember(1)] public int MinX { get; set; }
+    [ProtoMember(2)] public int MinZ { get; set; }
+    [ProtoMember(3)] public int Y { get; set; }
+}
+
 [ProtoContract]
 public class QuarryData
 {
