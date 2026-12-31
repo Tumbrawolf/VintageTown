@@ -124,6 +124,9 @@ public partial class AiTaskTownHunter : AiTaskTownBase
             rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "bow"))?.storage;
         if (rack == null && !TownCrafting.IsTool(held, "weapon"))
             rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear"))?.storage;
+        // A copper spear in store is taken in place of a stone one (decision 600)
+        if (rack == null && !far && woundedId == 0 && TownCrafting.IsTool(held, "spear") && !held!.Collectible.Code.Path.EndsWith("-copper"))
+            rack = TownStorage.FindNearest(world, town, from, s => TownCrafting.IsTool(s, "spear") && s.Collectible.Code.Path.EndsWith("-copper"))?.storage;
         if (rack is { } weapons)
         {
             if (far) return HeadHome(town, npc, "for what they hunt with");
