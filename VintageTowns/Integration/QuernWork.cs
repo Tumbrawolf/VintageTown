@@ -37,6 +37,8 @@ public static class QuernWork
         if (TownStorage.FindNearest(world, town, from, IsQuern) is not { } found
             || TownStorage.Inventory(world, found.storage)?.FirstOrDefault(s => IsQuern(s.Itemstack)) is not { } slot
             || slot.Itemstack!.Block is not { } block || (KitchenHouse.Spot(world, town) ?? ChestMaker.Spot(world, town)) is not { } spot) return;
+        // Never under somebody's feet: tried again shortly
+        if (world.GetEntitiesAround(new Vec3d(spot.X + 0.5, spot.Y + 0.5, spot.Z + 0.5), 1f, 1.5f, e => e is EntityAgent { Alive: true }).Length > 0) return;
         world.BlockAccessor.SetBlock(block.BlockId, new BlockPos(spot.X, spot.Y, spot.Z));
         slot.TakeOut(1);
         slot.MarkDirty();
