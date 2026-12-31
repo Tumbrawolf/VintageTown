@@ -16,6 +16,11 @@ public static class Mining
     /// <summary>The shortest and longest a dead end is driven, and how many a mine has.</summary>
     public const int GalleryLeast = 3, GalleryMost = 8, DeadEnds = 4;
 
+    /// <summary>With nobody near enough to see, a dead end goes this much quicker: it is only there for the look of the place.</summary>
+    public const float Unwatched = 0.2f;
+    /// <summary>A player within this many blocks can see the miner at work.</summary>
+    public const int SeenWithin = 128;
+
     /// <summary>How many dead ends a mine of a depth has: more, the further down it goes.</summary>
     public static int DeadEndsFor(int depth) => DeadEnds + depth / 16;
     /// <summary>The deepest a mine winds down: as far as the world goes (decision 588).</summary>

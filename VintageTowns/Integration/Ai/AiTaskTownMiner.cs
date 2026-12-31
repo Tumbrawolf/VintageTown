@@ -36,7 +36,7 @@ public class AiTaskTownMiner : AiTaskTownBase
     private readonly Dictionary<(int, int), long> noWay = new();
     private BlockCoord loose;
     private bool working;
-    private float workTime;
+    private float workTime, needed;
     private int misses;
     private long lookAfterMs;
     private List<string> workAnims = new();
@@ -235,6 +235,7 @@ public class AiTaskTownMiner : AiTaskTownBase
         base.StartExecute();
         working = false;
         workTime = 0;
+        needed = workSeconds * (step == Step.Dig && DeadEndRock() && Unwatched() ? Mining.Unwatched : 1);
         WalkTo(target, step is Step.Dig or Step.Quarry ? 0.3f : 1.6f);
     }
 
@@ -329,6 +330,13 @@ public class AiTaskTownMiner : AiTaskTownBase
         }
     }
 
+    /// <summary>Whether what is about to be dug is the plain rock of a dead end.</summary>
+    private bool DeadEndRock() => digging is { Ore: false } at && Membership()?.town.Mine is { } mine
+        && at.Column > mine.Run && at.Column - mine.Run - 1 < mine.Side.Count && mine.Wandered.Contains(mine.Side[at.Column - mine.Run - 1]);
+
+    private bool Unwatched() => world.AllOnlinePlayers.All(p => p.Entity == null
+        || System.Math.Max(System.Math.Abs(p.Entity.Pos.X - entity.Pos.X), System.Math.Abs(p.Entity.Pos.Z - entity.Pos.Z)) > Mining.SeenWithin);
+
     /// <summary>Walks up to a block and swings at it; true once it has had long enough.</summary>
     private bool Worked(float dt, BlockCoord at, double within)
     {
@@ -342,7 +350,7 @@ public class AiTaskTownMiner : AiTaskTownBase
             entity.Pos.Yaw = (float)Math.Atan2(at.X + 0.5 - entity.Pos.X, at.Z + 0.5 - entity.Pos.Z);
         }
         workTime += dt * pace;
-        return workTime >= workSeconds;
+        return workTime >= needed;
     }
 
     private string Cut(EntityTownsperson tp, TownData town, QuarryTarget at)

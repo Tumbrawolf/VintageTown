@@ -310,6 +310,8 @@ public class MineData
     [ProtoMember(9)] public bool Spiral { get; set; }
     /// <summary>Tunnels driven that lead nowhere in particular.</summary>
     [ProtoMember(10)] public int DeadEnds { get; set; }
+    /// <summary>The standing places among the side tunnels that belong to those.</summary>
+    [ProtoMember(11)] public List<BlockCoord> Wandered { get; set; } = new();
 }
 
 [ProtoContract]

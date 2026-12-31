@@ -299,6 +299,7 @@ public static class MineWork
                     && Unsafe(ba, At(c), planned, c.Equals(feet), !c.Equals(feet)) != null)).ToList();
             if (sound.Count < 2) continue;
             mine.Side.AddRange(sound);
+            mine.Wandered.AddRange(sound);
             mine.DeadEnds++;
             return true;
         }
