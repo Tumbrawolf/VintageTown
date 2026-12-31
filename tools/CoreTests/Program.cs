@@ -1644,6 +1644,25 @@ Check("scout map: the map reaches far enough for every spot", VintageTowns.Core.
     var underSquare = great!.Dig.Where(d => square.Contains(d.x, d.z) && d.z <= house.Z - 4).ToList();
     Check("great cellar: the room is under the square, below the other cellars", underSquare.Count >= 243 && underSquare.All(d => d.y <= 110 - 4) && great.Spots.Count >= 8 && great.Doors.Count >= 2);
 }
+// The longhouse off one corner of the square: the passage turns to reach under it
+{
+    var house = new VintageTowns.Core.Layout.Rect(100, 200, 13, 7);
+    bool Reaches(VintageTowns.Core.Layout.Rect square)
+    {
+        if (VintageTowns.Core.Building.GreatCellar.For(house, VintageTowns.Core.Layout.Facing.North, square, 110) is not { } plan) return false;
+        var open = plan.Dig.ToHashSet();
+        var seen = new HashSet<(int x, int y, int z)> { plan.Dig[0] };
+        var next = new Queue<(int x, int y, int z)>(seen);
+        while (next.TryDequeue(out var c))
+            foreach (var n in new[] { (c.x + 1, c.y, c.z), (c.x - 1, c.y, c.z), (c.x, c.y + 1, c.z), (c.x, c.y - 1, c.z), (c.x, c.y, c.z + 1), (c.x, c.y, c.z - 1) })
+                if (open.Contains(n) && seen.Add(n)) next.Enqueue(n);
+        var room = plan.Spots.ToList();
+        return seen.Count == open.Count && room.Count >= 6 && room.All(s => square.Contains(s.x, s.z) && open.Contains(s));
+    }
+    Check("great cellar: the passage turns to a square off to either side", Reaches(new VintageTowns.Core.Layout.Rect(112, 172, 25, 25))
+        && Reaches(new VintageTowns.Core.Layout.Rect(70, 172, 25, 25)) && Reaches(new VintageTowns.Core.Layout.Rect(94, 172, 25, 25))
+        && !Reaches(new VintageTowns.Core.Layout.Rect(94, 230, 25, 25)));
+}
 // ---- tiled roofs (decision 628) ----
 Check("tiles: a tile takes the place of the same piece of thatch", VintageTowns.Core.Tiles.Instead("slantedroofing-thatch-north-free", "slantedroofing-redclay-east-free") == "slantedroofing-redclay-north-free"
     && VintageTowns.Core.Tiles.Instead("slantedroofingridge-thatch-we-free", "slantedroofing-redclay-east-free") == null

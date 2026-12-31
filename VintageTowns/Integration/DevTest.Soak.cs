@@ -113,7 +113,17 @@ public static partial class DevTest
         for (int i = 0, idle = 0; i < 4000 && town.Cellar != null; i++)
         {
             var (stage, pos, hatch) = CellarWork.Job(api, town);
-            if (hatch == null) { if (++idle > 3) break; continue; }   // a turn or two for the next cellar to be picked
+            if (i == 3999) api.Logger.Notification(Soak + "cellar digging ends at step {0}: {1} at {2}, block there {3}, hatch {4}", i, stage, pos, ba.GetBlock(pos).Code, hatch);
+            if (hatch == null)
+            {
+                if (++idle <= 3) continue;   // a turn or two for the next cellar to be picked
+                api.Logger.Notification(Soak + "cellar digging stops at step {0}: staked {1}, small cellars wait on {2}", i, town.Site?.Building ?? "nothing",
+                    string.Join(", ", CellarWork.Waiting(ba, town).Select(s => s + (CellarWork.Supplied(api, town, s) ? "" : " (not supplied)"))));
+                if (town.Layout is { } l && town.Built.FirstOrDefault(b => b.Building == Core.Building.Design.Longhouse.Key) is { } h)
+                    api.Logger.Notification(Soak + "great cellar: chosen {0}, plan {1}, square {2}, longhouse {3} {4}x{5} at {6}, {7} facing {8}, level {9}", town.GreatCellar,
+                        CellarWork.Great(town) != null, Core.Layout.TownLayout.FromData(l).Square, h.Building, h.Area.Width, h.Area.Depth, h.Area.X, h.Area.Z, (Core.Layout.Facing)h.Faces, h.Level);
+                break;
+            }
             idle = 0;
             if (stage == CellarWork.Stage.Dig) ba.SetBlock(0, pos);
             else if (stage == CellarWork.Stage.Ladder) ba.SetBlock(api.World.SearchBlocks(new AssetLocation("game:ladder-*-north"))[0].BlockId, pos);
@@ -164,7 +174,10 @@ public static partial class DevTest
             if (line[0].Trim() == "raise" && int.TryParse(line[1], out int raise))
             {
                 for (int i = 0; i < raise; i++) Raise(api, town);
-                DigCellars(api, town);   // with nothing staked, the home and great cellars come next
+                var staked = town.Site;
+                town.Site = null;   // the small and great cellars wait while anything is staked
+                DigCellars(api, town);
+                town.Site ??= staked;
                 api.Logger.Notification(Soak + "cellars after raising: staked {0}, work left {1}, small cellars {2}, great {3}", town.Site?.Building ?? "nothing",
                     mod.SiteWork?.HasWork(town), town.HomeCellars.Count, town.GreatCellar);
                 continue;
