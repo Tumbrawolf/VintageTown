@@ -20,6 +20,7 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 | 90210777 | At founding a storage vessel was set down where a person stood, leaving two briefly stuck | 2027-01-01 | Fixed; replayed six times, nobody stuck at founding |
 | 424242 | Cellar chosen on a mound 88 blocks out that nobody could walk to; the digger retried it 94 times and the food building never came | 2027-01-01 | Fixed; replayed on `long2`: the diggers reach the mound and dig it |
 | 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
+| 314159 (start climate icy) | Founded in steep rocky mountains: nowhere to dig and nowhere for a field, even with the small pit fallback, so no soil for walls | 2027-01-01 | Open: needs a choice (another wall material, digging scattered soil, or refusing such ground) |
 
 ## Long test towns
 
