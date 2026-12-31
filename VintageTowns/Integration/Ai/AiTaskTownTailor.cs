@@ -143,8 +143,8 @@ public class AiTaskTownTailor : AiTaskTownBase
                 if (!WaterWork.Enough(bag))
                     return TownStorage.FindNearest(world, town, entity.Pos.XYZ, WaterWork.IsBucket) != null ? Get(town, bag, WaterWork.IsBucket, 1, "a bucket")
                         : Get(town, bag, WaterWork.IsJug, WaterWork.JugsForASource - WaterWork.Jugs(bag), "jugs");
-                if (WaterWork.Source(world, town) is not { } water) return null;
-                return Go(Step.Water, new BlockCoord(water.X, water.Y, water.Z), "going to fill up with water for the tanning");
+                if (WaterBasins.WaterFor(world, town, Core.Building.Design.CraftHouse.Key) is not { } water) return null;
+                return Go(Step.Water, water, "going to fill up with water for the tanning");
             }
             return Go(Step.Barrel, town.Barrels[next.Barrel].At, "going to see to a tanning barrel");
         }

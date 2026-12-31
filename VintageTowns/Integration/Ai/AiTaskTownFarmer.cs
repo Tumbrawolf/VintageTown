@@ -192,13 +192,14 @@ public class AiTaskTownFarmer : AiTaskTownBase
             if (stored == null) return null;
         }
         if (WaterWork.Source(world, town) is not { } source) return null;
+        // Claimed before a bucket is fetched, or a second farmer takes one out only to put it back, over and over
+        if (Mod?.Reservations.TryReserve($"water:{spot.X},{spot.Z}", npcId, world.ElapsedMilliseconds, 2 * 60_000) != true) return null;
         if (stored != null)
         {
             step = Step.FetchBucket;
             target = stored.Value.storage;
             return Doing($"fetching something to carry water in from storage at {target}", true);
         }
-        if (Mod?.Reservations.TryReserve($"water:{spot.X},{spot.Z}", npcId, world.ElapsedMilliseconds, 2 * 60_000) != true) return null;
         pourAt = spot;
         step = Step.FillBucket;
         target = new BlockCoord(source.X, source.Y, source.Z);

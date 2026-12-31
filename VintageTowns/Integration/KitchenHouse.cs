@@ -28,7 +28,9 @@ public static class KitchenHouse
             for (int along = long0 + 1; along <= long0 + longSize - 2; along++)
             {
                 if (along >= cellar0 && along < cellar0 + Core.Building.Cellar.Size) continue;
-                yield return alongX ? new BlockCoord(along, b.Level + 1, across) : new BlockCoord(across, b.Level + 1, along);
+                var cell = alongX ? new BlockCoord(along, b.Level + 1, across) : new BlockCoord(across, b.Level + 1, along);
+                if (WaterBasins.Cell(town, b) is { } basin && basin.X == cell.X && basin.Z == cell.Z) continue;
+                yield return cell;
             }
     }
 

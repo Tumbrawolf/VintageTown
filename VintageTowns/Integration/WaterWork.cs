@@ -89,6 +89,8 @@ public static class WaterWork
         }
         foreach (var c in FarmHoles(town))
             if (ba.GetChunkAtBlockPos(At(c)) != null && !Watered(ba, c.X, c.Y, c.Z) && CanPour(ba, At(c))) return c;
+        foreach (var c in WaterBasins.Dry(ba, town))
+            if (CanPour(ba, At(c))) return c;
         return null;
     }
 

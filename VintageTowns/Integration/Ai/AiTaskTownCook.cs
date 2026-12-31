@@ -229,10 +229,10 @@ public class AiTaskTownCook : AiTaskTownBase
                 string meal = Most(flour);
                 var mix = Want(Ingredient.Of(System.Math.Min(many, flour[meal]), meal), Ingredient.Of(1, "game:jug-*-fired"));
                 if (!TownCrafting.Ready(tp, mix)) return Fetch(town, tp, bag, mix);
-                if (WaterWork.Source(world, town) is not { } water) return null;
+                if (WaterBasins.WaterFor(world, town, Core.Building.Design.Food.Key) is not { } water) return null;
                 kind = meal;
                 loaves = mix.Inputs[0].Quantity;
-                return GoBeside(new BlockCoord(water.X, water.Y, water.Z), Step.Knead, "going to the water to knead dough");
+                return GoBeside(water, Step.Knead, "going to the water to knead dough");
             case Cooking.BreadStep.Grind:
                 string corn = Most(grain);
                 var sack = Want(Ingredient.Of(System.Math.Min(many, grain[corn]), corn));

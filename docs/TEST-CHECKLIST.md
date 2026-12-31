@@ -474,3 +474,4 @@ Farmers sleep in the farmhouse, miners in the miners' hut, guards in the guardho
 Each work building gets one chest of its own goods; the lumberyard stacks firewood and sticks (decision 615).
 The farmhouse's yard holds the skeps and their flowers (decision 615).
 With a craft workshop built, the crafter and tailor walk in to make things, and the tanning barrels stand inside (decision 616).
+With the food building and craft workshop roofed, someone pours water into a hole in each floor, and the cook and tailor use it (decision 617).
