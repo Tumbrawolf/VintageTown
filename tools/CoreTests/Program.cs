@@ -1559,6 +1559,23 @@ Console.WriteLine("-- bees --");
     var drowned = new LandMap(0, 0, 40); drowned.Build(open);
     Check("work plot: none on water", WorkPlots.Find(drowned, VintageTowns.Core.Building.Design.Smithy, (0, 14), (0, 0), taken, (x, z) => road.Contains(x, z)) == null);
 }
+// ---- beds in work houses (decision 615) ----
+{
+    var lodge = new TownData();
+    lodge.Built.Add(new BuildSiteData { Building = "longhouse", Area = new RectData { X = 0, Z = 0, Width = 7, Depth = 13 } });
+    lodge.Built.Add(new BuildSiteData { Building = "farmhouse", Area = new RectData { X = 20, Z = 0, Width = 11, Depth = 7 } });
+    BlockCoord common = new(1, 100, 1), farm = new(21, 100, 1);
+    lodge.Beds.Add(common); lodge.Beds.Add(farm);
+    var smith = new NpcData { Name = "s", Job = "smith", Bed = farm, HasBed = true };
+    var farmer = new NpcData { Name = "f", Job = "farmer", Bed = common, HasBed = true };
+    lodge.Npcs.Add(smith); lodge.Npcs.Add(farmer);
+    TownRegistry.AssignBeds(lodge);
+    Check("beds: the farmer takes the farmhouse bed, the borrower moves", farmer.Bed.Equals(farm) && smith.HasBed && smith.Bed.Equals(common));
+    lodge.Npcs.Remove(farmer);
+    smith.HasBed = false;
+    TownRegistry.AssignBeds(lodge);
+    Check("beds: others still use the longhouse before a work house", smith.Bed.Equals(common));
+}
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -104,37 +104,68 @@ public class TownRegistry
         if (town.History.Count(h => !h.Lasting) > HistoryLimit) town.History.Remove(town.History.First(h => !h.Lasting));
     }
 
+    /// <summary>The job whose people sleep in this building (decision 615); none for a home anyone may have.</summary>
+    public static string LodgersOf(string building) =>
+        building == "farmhouse" ? Jobs.Farmer : building == "minershut" ? Jobs.Miner : building == "guardhouse" ? Jobs.Guard : "";
+
+    /// <summary>The job the house round this bed is for, "" in a hut or longhouse.</summary>
+    public static string LodgersAt(TownData town, BlockCoord bed) => town.Built.Append(town.Site)
+        .Where(b => b != null && LodgersOf(b.Building) != "" && bed.X >= b.Area.X && bed.X < b.Area.X + b.Area.Width && bed.Z >= b.Area.Z && bed.Z < b.Area.Z + b.Area.Depth)
+        .Select(b => LodgersOf(b!.Building)).FirstOrDefault() ?? "";
+
     /// <summary>
-    /// Gives each NPC without a bed a free one; drops assignments to beds that no longer exist.
+    /// Gives each NPC without a bed a free one; drops assignments to beds that no longer exist. A farmer, miner or guard has first
+    /// claim on a bed in their own building; anyone else sleeps in one only when there is no other.
     /// </summary>
     public static void AssignBeds(TownData town)
     {
-        var free = new HashSet<(int, int, int)>(town.Beds.Select(b => (b.X, b.Y, b.Z)));
+        var free = new HashSet<BlockCoord>(town.Beds);
 
         // The longhouse is the overflow (decision 435): anyone who can have a bed elsewhere moves out of it
         var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == "longhouse").Select(b => b!.Area).ToList();
-        bool Overflow((int x, int y, int z) bed) => longhouses.Any(a => bed.x >= a.X && bed.x < a.X + a.Width && bed.z >= a.Z && bed.z < a.Z + a.Depth);
+        bool Overflow(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
+        // Lower is better: their own job's house, a home, the longhouse, somebody else's work house
+        int Rank(NpcData n, BlockCoord bed) => LodgersAt(town, bed) is { Length: > 0 } job ? job == n.Job ? 0 : 3 : Overflow(bed) ? 2 : 1;
 
         foreach (var npc in town.Npcs.Where(n => n.HasBed))
+            if (!free.Remove(npc.Bed)) npc.HasBed = false;
+
+        // Those a house is for take its beds, from whoever is only borrowing one if need be
+        foreach (var npc in town.Npcs.Where(n => !(n.HasBed && Rank(n, n.Bed) == 0)).ToList())
         {
-            if (!free.Remove((npc.Bed.X, npc.Bed.Y, npc.Bed.Z))) npc.HasBed = false;
+            var mine = town.Beds.Where(b => LodgersAt(town, b) == npc.Job && npc.Job != "").ToList();
+            if (mine.Count == 0) continue;
+            var open = mine.Where(free.Contains).ToList();
+            if (open.Count > 0)
+            {
+                if (npc.HasBed) free.Add(npc.Bed);
+                free.Remove(open[0]);
+                npc.Bed = open[0];
+                npc.HasBed = true;
+                continue;
+            }
+            if (town.Npcs.FirstOrDefault(o => o != npc && o.HasBed && mine.Contains(o.Bed) && o.Job != npc.Job) is not { } borrower) continue;
+            var theirs = borrower.Bed;
+            if (npc.HasBed) borrower.Bed = npc.Bed; else borrower.HasBed = false;
+            npc.Bed = theirs;
+            npc.HasBed = true;
         }
 
-        foreach (var npc in town.Npcs.Where(n => n.HasBed && Overflow((n.Bed.X, n.Bed.Y, n.Bed.Z))))
+        foreach (var npc in town.Npcs.Where(n => n.HasBed).ToList())
         {
-            var better = free.Where(b => !Overflow(b)).Take(1).ToList();
-            if (better.Count == 0) break;
+            var better = free.Where(b => Rank(npc, b) < Rank(npc, npc.Bed)).OrderBy(b => Rank(npc, b)).Take(1).ToList();
+            if (better.Count == 0) continue;
             free.Remove(better[0]);
-            free.Add((npc.Bed.X, npc.Bed.Y, npc.Bed.Z));
-            npc.Bed = new BlockCoord(better[0].Item1, better[0].Item2, better[0].Item3);
+            free.Add(npc.Bed);
+            npc.Bed = better[0];
         }
 
         foreach (var npc in town.Npcs.Where(n => !n.HasBed))
         {
             if (free.Count == 0) break;
-            var bed = free.OrderBy(b => Overflow(b) ? 1 : 0).First();
+            var bed = free.OrderBy(b => Rank(npc, b)).First();
             free.Remove(bed);
-            npc.Bed = new BlockCoord(bed.Item1, bed.Item2, bed.Item3);
+            npc.Bed = bed;
             npc.HasBed = true;
         }
     }

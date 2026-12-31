@@ -48,8 +48,10 @@ public static class BuildOrder
         if (town.Built.Append(town.Site).Any(b => b?.Building == Design.Hut.Key && !Lived(b.Area))) return false;
         var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == Design.Longhouse.Key).Select(b => b!.Area).ToList();
         bool Shared(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
-        int without = town.Npcs.Count(n => !n.HasBed || Shared(n.Bed));
-        int free = town.Beds.Count(b => !Shared(b) && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)));
+        // A bed in a work house is only a home to those it is for (decision 615)
+        bool Homeless(NpcData n) => !n.HasBed || Shared(n.Bed) || TownRegistry.LodgersAt(town, n.Bed) is { Length: > 0 } job && job != n.Job;
+        int without = town.Npcs.Count(Homeless);
+        int free = town.Beds.Count(b => !Shared(b) && TownRegistry.LodgersAt(town, b) == "" && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)));
         return without > free && huts < (town.Npcs.Count + HutBeds - 1) / HutBeds;
     }
 }
