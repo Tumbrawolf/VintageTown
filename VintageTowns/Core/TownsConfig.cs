@@ -37,6 +37,12 @@ public class TownsConfig
     /// <summary>Keep each town's land loaded and its people at work with no player near (decision 422).</summary>
     public bool KeepTownsLoaded { get; set; } = true;
 
+    /// <summary>
+    /// A town with no player within this many blocks falls asleep (decision 663): it is lived through day by day as sums, and the
+    /// chests, fields and trees are made to match when someone comes near. 0 keeps every town awake.
+    /// </summary>
+    public int SleepDistance { get; set; } = 600;
+
     /// <summary>A planned town picks its own farm, digging and forestry areas (decision 428).</summary>
     public bool PlanWorkAreas { get; set; } = true;
 

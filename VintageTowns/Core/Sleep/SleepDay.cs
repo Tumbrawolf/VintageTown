@@ -1,15 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ProtoBuf;
 using VintageTowns.Core.Crafting;
 
 namespace VintageTowns.Core.Sleep;
 
 /// <summary>What a sleeping town is asked to have made: so many goes at one recipe.</summary>
+[ProtoContract]
 public sealed class SleepOrder
 {
-    public string Recipe = "";
-    public int Left;
+    [ProtoMember(1)] public string Recipe = "";
+    [ProtoMember(2)] public int Left;
 }
 
 /// <summary>What a day needs to know of a sleeping town.</summary>
@@ -30,6 +32,9 @@ public sealed class SleepTown
     public Func<int, float> NightLow = _ => 10;
     public Func<int, bool> Winter = _ => false;
     // How much one pair of hands gets through in a day, and how long a sapling takes: to be measured against awake towns
+    /// <summary>Plots of food and of other crops the town wants standing.</summary>
+    public int FoodWanted { get; set; } = int.MaxValue;
+    public int OtherWanted { get; set; } = int.MaxValue;
     public int PlotsAFarmerADay = 20, TreesAWoodcutterADay = 2, TreeGrowDays = 60, SeedsPerTree = 2;
 }
 

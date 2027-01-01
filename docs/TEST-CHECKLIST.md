@@ -509,3 +509,4 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - [ ] Towns in a new world are at least 2,500 blocks apart and list each other; some far ones are already built, with people, roads and stocked chests.
 - A cooking fire out of doors gets two posts and a beam over it, and stays lit in the rain.
 - A big stew cooks through on one lot of firewood.
+- Walk far from a town, sleep some days, walk back: chests, crops and trees show the days that passed.

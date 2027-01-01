@@ -29,6 +29,8 @@ public static partial class DevTest
     private static void StartSoak(ICoreServerAPI api, VintageTownsModSystem mod)
     {
         api.Logger.Notification(Soak + "World seed {0}", api.WorldManager.Seed);   // to replay a town that failed
+        // Nobody is ever near, and it is the awake town that is being watched: a file named "sleep" in the data folder lets it sleep
+        if (!File.Exists(Path.Combine(GamePaths.DataPath, "sleep"))) mod.Config.SleepDistance = 0;
         // A world from an earlier run: nothing is loaded for it, so the town has to fetch its own land again
         if (mod.Towns.Towns.FirstOrDefault(t => t.Name == "Soak") is { } kept)
         {

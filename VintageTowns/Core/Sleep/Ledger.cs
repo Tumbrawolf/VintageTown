@@ -15,11 +15,23 @@ public sealed class Ledger
     public Dictionary<string, int> Stock { get; }
     public Dictionary<string, int> Made { get; } = new();
     public Dictionary<string, int> Used { get; } = new();
+    public IReadOnlyDictionary<string, int> Start => start;
 
     public Ledger(IReadOnlyDictionary<string, int> counted)
     {
         start = counted.ToDictionary(e => e.Key, e => e.Value);
         Stock = counted.ToDictionary(e => e.Key, e => e.Value);
+    }
+
+    /// <summary>The account as it was saved.</summary>
+    public Ledger(IReadOnlyDictionary<string, int> counted, IReadOnlyDictionary<string, int> made, IReadOnlyDictionary<string, int> used) : this(counted)
+    {
+        foreach (var e in made) Add(e.Key, e.Value);
+        foreach (var e in used)
+        {
+            Used[e.Key] = e.Value;
+            Stock[e.Key] = Stock.GetValueOrDefault(e.Key) - e.Value;
+        }
     }
 
     public int Count(Ingredient what) => Stock.Where(e => what.Matches(e.Key)).Sum(e => e.Value);

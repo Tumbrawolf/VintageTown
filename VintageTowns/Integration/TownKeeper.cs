@@ -102,7 +102,7 @@ public class TownKeeper
                 Box(area.MinX, area.MinZ, area.MaxX, area.MaxZ, 1);
                 Way((area.MinX + area.MaxX) / 2, (area.MinZ + area.MaxZ) / 2);
             }
-        var places = town.Storage.Concat(town.Beds).Concat(town.Markers.Select(m => m.Pos)).ToList();
+        var places = town.Holdings.Concat(town.Beds).Concat(town.Markers.Select(m => m.Pos)).ToList();
         if (town.Pile != null) places.Add(town.Pile.Chest);
         foreach (var at in places) { Box(at.X, at.Z, at.X, at.Z, 0); Way(at.X, at.Z); }
         if (town.Site is { } site) Box(site.Area.X, site.Area.Z, site.Area.X + site.Area.Width, site.Area.Z + site.Area.Depth, 1);
@@ -110,6 +110,11 @@ public class TownKeeper
         {
             Box(b.Area.X, b.Area.Z, b.Area.X + b.Area.Width, b.Area.Z + b.Area.Depth, 1);
             Way(b.Area.X + b.Area.Width / 2, b.Area.Z + b.Area.Depth / 2);
+        }
+        if (town.Sleep is { Waking: true } sleep)   // what is to be made to match as it wakes (decision 663)
+        {
+            foreach (var tree in sleep.Trees) Box(tree.X, tree.Z, tree.X, tree.Z, 0);
+            foreach (var plot in sleep.Plots) Box(plot.X, plot.Z, plot.X, plot.Z, 0);
         }
         foreach (var npc in town.Npcs.Where(n => n.Away))   // under those away exploring, and ahead of them
         {

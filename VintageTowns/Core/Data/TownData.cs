@@ -312,6 +312,10 @@ public class TownData
 
     /// <summary>The other towns it knows of.</summary>
     /// <summary>The cooking fire that has a cover over it (decision 659), and which way its beam lies.</summary>
+    /// <summary>Set while the town is asleep with no player near (decision 663).</summary>
+    [ProtoMember(97)]
+    public Sleep.SleepState? Sleep { get; set; }
+
     [ProtoMember(95)]
     public BlockCoord? FireShelter { get; set; }
 

@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using ProtoBuf;
+
+namespace VintageTowns.Core.Sleep;
+
+/// <summary>A tree the woodcutters could reach, noted as the town fell asleep.</summary>
+[ProtoContract]
+public sealed class SleepTree
+{
+    [ProtoMember(1)] public int X;
+    [ProtoMember(2)] public int Y;
+    [ProtoMember(3)] public int Z;
+    [ProtoMember(4)] public string Wood = "";
+}
+
+/// <summary>Everything kept of a sleeping town (decision 663), saved with it: what was counted as it fell asleep, and what has happened since.</summary>
+[ProtoContract]
+public sealed class SleepState
+{
+    /// <summary>The last calendar day that has been lived through.</summary>
+    [ProtoMember(1)] public int Day;
+    [ProtoMember(2)] public Dictionary<string, int> Start = new();
+    [ProtoMember(3)] public Dictionary<string, int> Made = new();
+    [ProtoMember(4)] public Dictionary<string, int> Used = new();
+    [ProtoMember(5)] public Dictionary<string, double> FoodDays = new();
+    [ProtoMember(6)] public List<SleepOrder> Orders = new();
+    [ProtoMember(7)] public List<SleepPlot> Plots = new();
+    [ProtoMember(8)] public List<CropFacts> Crops = new();
+    [ProtoMember(9)] public SleepWoodland Woodland = new();
+    [ProtoMember(10)] public List<SleepTree> Trees = new();
+    /// <summary>The coldest night of each day of the year, and which days are winter, as the game has them for the town.</summary>
+    [ProtoMember(11)] public float[] NightLow = Array.Empty<float>();
+    [ProtoMember(12)] public bool[] Winter = Array.Empty<bool>();
+    [ProtoMember(13)] public int Farmers;
+    [ProtoMember(14)] public int Woodcutters;
+    [ProtoMember(15)] public int Mouths;
+    [ProtoMember(16)] public double Hungry;
+    [ProtoMember(17)] public int Harvested;
+    [ProtoMember(18)] public int Felled;
+    [ProtoMember(19)] public int SeedsPerTree = 2;
+    [ProtoMember(21)] public int FoodWanted = int.MaxValue;
+    [ProtoMember(22)] public int OtherWanted = int.MaxValue;
+    /// <summary>The town is being made to match, and what is left of that.</summary>
+    [ProtoMember(20)] public bool Waking;
+
+    /// <summary>No more than a year is lived through at once, however long it has been.</summary>
+    public const int MostDays = 400;
+
+    public Ledger Account() => new(Start, Made, Used);
+
+    /// <summary>Lives through each day up to <paramref name="today"/>. Returns how many.</summary>
+    public int Advance(int today)
+    {
+        if (today <= Day) return 0;
+        var ledger = Account();
+        var town = new SleepTown
+        {
+            Mouths = Mouths, FoodWanted = FoodWanted, OtherWanted = OtherWanted, Farmers = Farmers, Woodcutters = Woodcutters, Orders = Orders, Plots = Plots, Woodland = Woodland, SeedsPerTree = SeedsPerTree,
+            FoodDays = code => FoodDays.GetValueOrDefault(code),
+            NightLow = d => NightLow.Length == 0 ? 10 : NightLow[d % NightLow.Length],
+            Winter = d => Winter.Length > 0 && Winter[d % Winter.Length],
+        };
+        foreach (var crop in Crops) town.Crops[crop.Type] = crop;
+        int lived = 0;
+        for (int day = Math.Max(Day + 1, today - MostDays + 1); day <= today; day++, lived++)
+        {
+            var report = SleepDay.Run(ledger, town, day);
+            Hungry = report.Hungry;
+            Harvested += report.Harvested;
+            Felled += report.Felled;
+        }
+        Day = today;
+        Made = ledger.Made;
+        Used = ledger.Used;
+        return lived;
+    }
+}

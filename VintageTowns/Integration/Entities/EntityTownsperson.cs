@@ -89,7 +89,7 @@ public class EntityTownsperson : EntityVillager
 
     public override bool AlwaysActive
     {
-        get => base.AlwaysActive || Api?.ModLoader.GetModSystem<VintageTownsModSystem>()?.Config?.KeepTownsLoaded == true;
+        get => base.AlwaysActive || Api?.ModLoader.GetModSystem<VintageTownsModSystem>() is { Config.KeepTownsLoaded: true } mod && !mod.Asleep(TownId);
         set => base.AlwaysActive = value;
     }
 

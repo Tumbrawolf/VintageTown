@@ -1,22 +1,25 @@
 using System.Collections.Generic;
 using System.Linq;
+using ProtoBuf;
 using VintageTowns.Core.Crafting;
 
 namespace VintageTowns.Core.Sleep;
 
+[ProtoContract]
 public sealed class SleepSapling
 {
-    public string Wood = "";
-    public int DaysLeft;
+    [ProtoMember(1)] public string Wood = "";
+    [ProtoMember(2)] public int DaysLeft;
 }
 
 /// <summary>The trees a town's woodcutters can reach, counted as it falls asleep.</summary>
+[ProtoContract]
 public sealed class SleepWoodland
 {
-    public Dictionary<string, int> Standing = new();
-    public List<SleepSapling> Saplings = new();
+    [ProtoMember(1)] public Dictionary<string, int> Standing = new();
+    [ProtoMember(2)] public List<SleepSapling> Saplings = new();
     /// <summary>Empty places in the town's forestry, where a seed may be planted.</summary>
-    public int FreeSpots;
+    [ProtoMember(3)] public int FreeSpots;
 }
 
 /// <summary>

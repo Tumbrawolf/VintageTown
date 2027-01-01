@@ -239,33 +239,35 @@ public class VintageTownsModSystem : ModSystem
 
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
         api.Event.RegisterGameTickListener(_ => LabelPeople(), 2_000);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Discards.Run(api, town); }, 3_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Discards.Run(api, town); }, 3_000);
         // Coats stay on after a reload
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Wardrobe.Dress(api.World, town); Integration.ArmourWork.Refresh(api.World, town); } }, 20_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Wardrobe.Dress(api.World, town); Integration.ArmourWork.Refresh(api.World, town); } }, 20_000);
         api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.CraftHouse.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.CraftHouse.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
         Wounds = new Integration.WoundWork(api, this);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Wounds.Tick(town); }, 1_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Wounds.Tick(town); }, 1_000);
         api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);
         var keeper = new TownKeeper(api);
         Founding = new Integration.FoundingSearch(api, this, keeper);
         _ = new Integration.WorldTowns(api, this);
-        api.Event.RegisterGameTickListener(_ => { Core.Neighbours.Share(Towns.Towns); foreach (var town in Towns.Towns) Integration.BuiltUp.Run(api, this, town); }, 5_000);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
+        var sleeping = new Integration.SleepWork(api, this);
+        api.Event.RegisterGameTickListener(_ => sleeping.Run(), 5_000);
+        api.Event.RegisterGameTickListener(_ => { Core.Neighbours.Share(Towns.Towns); foreach (var town in Awake) Integration.BuiltUp.Run(api, this, town); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns.Where(t => t.Sleep is null or { Waking: true })); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) WatchSite(town); }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) WatchSite(town); }, 30_000);
 
         var builds = Builds = new AutoBuild(api, this);
-        api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
+        api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Awake) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.FireShelter.Run(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.FireShelter.Run(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.TileWork.Run(api, this, town); }, 60_000);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.MasonryWork.Run(api, this, town); }, 60_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.TileWork.Run(api, this, town); }, 60_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.MasonryWork.Run(api, this, town); }, 60_000);
 
         Commands.Register(api, this);
     }
@@ -274,6 +276,9 @@ public class VintageTownsModSystem : ModSystem
     /// The game only moves creatures that are near a player: farther off they still decide to walk but their bodies stay put, and
     /// they were taken for stuck. Towns run with nobody near (decision 422), so those people are moved here instead.
     /// </summary>
+    /// <summary>The towns living for real just now: the sleeping ones are only sums (decision 663).</summary>
+    private System.Collections.Generic.IEnumerable<Core.Data.TownData> Awake => Towns.Towns.Where(t => t.Sleep == null);
+
     private void MoveUnwatched(float dt)
     {
         if (sapi == null || !Config.KeepTownsLoaded) return;
@@ -281,12 +286,14 @@ public class VintageTownsModSystem : ModSystem
         int steps = System.Math.Clamp((int)System.Math.Round(dt / Step), 1, 4);
         foreach (var entity in sapi.World.LoadedEntities.Values.ToArray())
         {
-            if (entity is not EntityTownsperson { Alive: true, IsTracked: 0 } person) continue;
+            if (entity is not EntityTownsperson { Alive: true, IsTracked: 0 } person || Asleep(person.TownId)) continue;
             if (person.SidedProperties.Behaviors.OfType<Vintagestory.API.Common.Entities.IPhysicsTickable>().FirstOrDefault() is not { } body) continue;
             for (int i = 0; i < steps; i++) body.OnPhysicsTick(Step);
             body.AfterPhysicsTick(steps * Step);
         }
     }
+
+    public bool Asleep(string townId) => Towns.Towns.FirstOrDefault(t => t.Id == townId)?.Sleep != null;
 
     /// <summary>Someone trying the same thing over and over (decision 591), for the log and the town's history.</summary>
     public void Repeated(Core.Data.TownData town, string what) => Stalled(town, what);
@@ -438,7 +445,7 @@ public class VintageTownsModSystem : ModSystem
         double now = sapi.World.Calendar.TotalHours;
         foreach (var town in Towns.Towns)
         {
-            if (!Scanner.IsLoaded(town) || !(Config.KeepTownsLoaded || PlayerNear(town))) continue;   // a town held loaded is awake
+            if (town.Sleep != null || !Scanner.IsLoaded(town) || !(Config.KeepTownsLoaded || PlayerNear(town))) continue;   // a town held loaded is awake
             double away = now - town.LastAwakeTotalHours;
             if (town.LastAwakeTotalHours > 0 && away > AwayAfterHours
                 && !TownFood.CatchUp(sapi.World, town, away / 24, Config)) continue;     // try again once its storage has loaded

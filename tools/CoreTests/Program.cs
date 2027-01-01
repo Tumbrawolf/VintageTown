@@ -1955,6 +1955,29 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleep woodland: no felling without an axe", VintageTowns.Core.Sleep.SleepDay.Run(new VintageTowns.Core.Sleep.Ledger(new Dictionary<string, int>()), full, 0).Felled == 0);
 }
 
+{
+    var state = new VintageTowns.Core.Sleep.SleepState { Day = 10, Mouths = 2, Farmers = 1, Woodcutters = 1,
+        Start = new() { ["game:axe-flint"] = 1, ["game:seeds-spelt"] = 2, ["game:vegetable-carrot"] = 30 }, FoodDays = new() { ["game:vegetable-carrot"] = 0.5 } };
+    state.Crops.Add(new VintageTowns.Core.Sleep.CropFacts("spelt", 3, "game:grain-spelt", 5, "game:seeds-spelt", 2, -5, 0, 20));
+    state.Plots.Add(new VintageTowns.Core.Sleep.SleepPlot { X = 4, Y = 5, Z = 6 });
+    state.Woodland.Standing["oak"] = 2;
+    Check("sleep state: days are lived up to today", state.Advance(14) == 4 && state.Day == 14 && state.Advance(14) == 0);
+    state.Advance(20);
+    Check("sleep state: carries on from what it kept", state.Account().Balances() && state.Harvested >= 1 && state.Felled >= 2);
+}
+
+{
+    var capped = new VintageTowns.Core.Sleep.SleepTown { Farmers = 2, FoodWanted = 3, OtherWanted = 1, NightLow = _ => 10, Winter = _ => false, FoodDays = _ => 0.5 };
+    capped.Crops["spelt"] = new VintageTowns.Core.Sleep.CropFacts("spelt", 5, "game:grain-spelt", 5, "game:seeds-spelt", 2, -5, 0, 20);
+    capped.Crops["flax"] = new VintageTowns.Core.Sleep.CropFacts("flax", 5, "game:flaxfibers", 3, "game:seeds-flax", 2, -5, 0, 20) { Other = true };
+    for (int i = 0; i < 10; i++) capped.Plots.Add(new VintageTowns.Core.Sleep.SleepPlot { X = i, Spare = i >= 7 });
+    var seeds = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:seeds-spelt"] = 20, ["game:seeds-flax"] = 20 });
+    VintageTowns.Core.Sleep.SleepFields.Run(seeds, capped, 1);
+    VintageTowns.Core.Sleep.SleepFields.Run(seeds, capped, 2);
+    Check("sleeping fields sow only what is wanted", capped.Plots.Count(p => p.Crop == "spelt") == 3 && capped.Plots.Count(p => p.Crop == "flax") == 1);
+    Check("sleeping fields keep other crops to their rows", capped.Plots.Where(p => p.Crop == "flax").All(p => p.Spare) && capped.Plots.Where(p => p.Crop == "spelt").All(p => !p.Spare));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
