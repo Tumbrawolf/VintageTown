@@ -250,6 +250,13 @@ public static class Recipes
         return all;
     }
 
+    /// <summary>
+    /// Cobblestone from stones alone (decision 644). Not one of <see cref="All"/>: only a builder makes it, and only for a town
+    /// with no clay near home.
+    /// </summary>
+    public static Recipe DryCobble(string rock) => new("drycobble-" + rock, "Cobblestone", "block:game:cobblestone-" + rock, Masonry.BlocksEach,
+        new[] { Ingredient.Of(Masonry.StonesEach, "game:stone-" + rock) });
+
     public static Recipe? Find(string id) => All.FirstOrDefault(r => r.Id == id);
 
     /// <summary>

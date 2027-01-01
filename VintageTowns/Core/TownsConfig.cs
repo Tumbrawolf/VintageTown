@@ -94,4 +94,7 @@ public class TownsConfig
 
     /// <summary>Builders put up their own scaffolding (it costs nothing and is removed afterwards).</summary>
     public bool FreeScaffolding { get; set; } = true;
+
+    /// <summary>A town with no clay near home builds its cobblestone walls from stones alone.</summary>
+    public bool FreeMortar { get; set; } = true;
 }

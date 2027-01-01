@@ -308,7 +308,12 @@ public class AreaWork
         // An area of the town's own that lies away from the plan is given up and picked again
         var far = AreaPlanner.Planned.SelectMany(j => WorkAreas.Pair(town.Markers, j).areas)
             .Where(a => a.Planned && !InAYard(a) && AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan) > (a.Job == WorkAreas.Digging ? AreaPlanner.FarGap : AreaPlanner.MaxGap)).ToList();
-        foreach (var a in far) town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
+        foreach (var a in far)
+        {
+            town.Markers.RemoveAll(m => m.Planned && m.Job == a.Job && (m.Pos.Equals(a.CornerA) || m.Pos.Equals(a.CornerB)));
+            api.Logger.Notification("[VintageTowns] {0} gave up its {1} area at {2}: {3} blocks from the plan", town.Name, a.Job, a,
+                AreaPlanner.Gap(new Rect(a.MinX, a.MinZ, a.Width, a.Depth), plan));
+        }
         if (far.Count > 0) onChanged(town);
         var have = AreaPlanner.Planned.ToDictionary(j => j, j => town.Markers.Where(m => m.Planned && m.Job == j).Select(m => m.Area).Distinct().Count());
         int marked = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Where(a => !a.Planned).Sum(a => a.Width * a.Depth);
@@ -340,6 +345,7 @@ public class AreaWork
             taken.Remove(new Rect(a.MinX, a.MinZ, a.Width, a.Depth));
             have[a.Job]--;
             onChanged(town);
+            api.Logger.Notification("[VintageTowns] {0} is moving its {1} area at {2} into a yard", town.Name, a.Job, a);
         }
         var found = AreaPlanner.Plan(map, (town.Center.X, town.Center.Z), taken, have, people, refused, plan, marked, yards);
         foreach (var area in found)

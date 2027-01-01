@@ -1800,6 +1800,10 @@ var crafts = VintageTowns.Core.Planning.Adviser.JobChanges(new VintageTowns.Core
 Check("growing up: a grown child's first job leans to a parent's craft", crafts.First(c => c.Person.Id == "lad").Job == Jobs.Gatherer
     && crafts.First(c => c.Person.Id == "n0").Job != Jobs.Gatherer);
 
+Check("stone walls: with no clay the stones alone make the same blocks, and nobody else is offered it",
+    VintageTowns.Core.Crafting.Recipes.DryCobble("granite").Inputs.Length == 1 && VintageTowns.Core.Crafting.Recipes.Find("drycobble-granite") == null
+    && VintageTowns.Core.Crafting.Recipes.DryCobble("granite").Code == VintageTowns.Core.Crafting.Recipes.Find("cobble-granite")!.Code);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

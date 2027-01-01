@@ -499,3 +499,4 @@ Couples (decision 640): people show a first and family name; after some game day
 Family houses (decision 641): a couple gets a hut, both move into it, and nobody else sleeps there. The people list says whether a couple has a house yet.
 Children (decision 642): a child appears beside a parent, wears clothes, is smaller, walks and sleeps with the right animations, sleeps in the family hut, and never works.
 Growing up (decision 643): a child of age becomes an adult with the same name, moves out to the longhouse and starts working; nobody is left with two bodies.
+Stone walls without clay (decision 644): on rocky ground with no clay near home, the walls still go up in cobblestone from stored stones.

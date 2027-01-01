@@ -189,6 +189,13 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (Held(tp, stone) < Masonry.StonesEach)
             return Source(town, from, stone) is { } heap ? Fetch(heap, stone, 32, $"{rock} stones for the walls") : null;
         if (Source(town, from, clay) is { } lump) return Fetch(lump, clay, 4, "clay to bed the stones in");
+        // None stored and none to dig near home: the town is let off the mortar (decision 644)
+        if (Mod is { Config.FreeMortar: true, Areas: { } areas } && !ClayDig.AnyForTown(world, areas, town)
+            && Recipes.DryCobble(rock) is var dry && TownCrafting.Ready(tp, dry))
+        {
+            making = dry;
+            return Go(Step.Make, Here(), "laying up cobblestone without clay");
+        }
         ClayDig.AskForWalls(world, town);
         return null;
     }
