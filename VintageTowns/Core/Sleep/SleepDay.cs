@@ -1,0 +1,115 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using VintageTowns.Core.Crafting;
+
+namespace VintageTowns.Core.Sleep;
+
+/// <summary>What a sleeping town is asked to have made: so many goes at one recipe.</summary>
+public sealed class SleepOrder
+{
+    public string Recipe = "";
+    public int Left;
+}
+
+/// <summary>What a day needs to know of a sleeping town.</summary>
+public sealed class SleepTown
+{
+    public int Mouths;
+    /// <summary>Goes at a recipe the town's crafters get through in a day.</summary>
+    public int CraftsADay = 12;
+    public List<SleepOrder> Orders = new();
+    /// <summary>Days one person can live on one of a thing; nothing for what is not eaten.</summary>
+    public Func<string, double> FoodDays = _ => 0;
+}
+
+/// <summary>What came of a day.</summary>
+public record SleepReport(int Cooked, int Crafted, double Hungry);
+
+/// <summary>
+/// One day of a sleeping town, done step by step with the same recipes the awake town uses (decision 662): the pot is cooked,
+/// people eat, and the workshop orders are worked. Field, woodland and mine work are still to come.
+/// </summary>
+public static class SleepDay
+{
+    /// <summary>A serving of cooked food, whatever went in the pot.</summary>
+    public const string Meal = "meal";
+
+    public static SleepReport Run(Ledger ledger, SleepTown town, int day)
+    {
+        int cooked = Cook(ledger, town, day);
+        double hungry = Eat(ledger, town);
+        return new SleepReport(cooked, Craft(ledger, town), hungry);
+    }
+
+    private static Dictionary<string, int> Of(Ledger ledger, Func<string, bool> which) =>
+        ledger.Stock.Where(e => e.Value > 0 && which(e.Key)).ToDictionary(e => e.Key, e => e.Value);
+
+    private static int Cook(Ledger ledger, SleepTown town, int day)
+    {
+        int cooked = 0;
+        for (int pot = 0; pot < Cooking.PotsWanted && ledger.Stock.GetValueOrDefault(Meal) < town.Mouths; pot++)
+        {
+            if (!ledger.Has("game:claypot-*-fired")) break;
+            var recipe = Cooking.Meal(Of(ledger, k => k.StartsWith("game:grain-")), Of(ledger, k => k.StartsWith("game:vegetable-") || k.StartsWith("game:mushroom-")),
+                Of(ledger, k => k.StartsWith("game:fruit-")), Of(ledger, Cooking.IsRawMeat), ledger.Stock.GetValueOrDefault(Meal), town.Mouths,
+                ledger.Stock.GetValueOrDefault(Cooking.Comb), ledger.Has(Cooking.Jug), day + pot);
+            if (recipe == null) break;
+            // The pot and the jug are used, not used up
+            var spent = recipe.Inputs.Where(i => !i.Patterns[0].Contains("claypot") && i.Patterns[0] != Cooking.Jug).ToList();
+            foreach (var wood in spent.Where(i => i.Patterns[0] == "game:firewood")) Split(ledger, wood);
+            if (spent.Any(i => ledger.Count(i) < i.Quantity)) break;
+            foreach (var i in spent) ledger.Take(i);
+            ledger.Add(Meal, Cooking.ServingsOf(recipe));
+            cooked += Cooking.ServingsOf(recipe);
+        }
+        return cooked;
+    }
+
+    /// <summary>Logs split until there is firewood enough, if there is an axe to do it with.</summary>
+    private static void Split(Ledger ledger, Ingredient wanted)
+    {
+        if (Recipes.Find("firewood") is not { } split) return;
+        while (ledger.Count(wanted) < wanted.Quantity && Make(ledger, split)) { }
+    }
+
+    /// <summary>Everyone eats a day's food: cooked servings first, then what can be eaten as it is. Returns the share of mouths unfed.</summary>
+    private static double Eat(Ledger ledger, SleepTown town)
+    {
+        double wanted = town.Mouths;
+        foreach (var code in ledger.Stock.Keys.Where(k => town.FoodDays(k) > 0).OrderBy(k => k != Meal).ThenBy(k => k, StringComparer.Ordinal).ToList())
+        {
+            double each = town.FoodDays(code);
+            int n = Math.Min(ledger.Stock[code], (int)Math.Ceiling(wanted / each - 1e-9));
+            if (n <= 0) continue;
+            ledger.Take(Ingredient.Of(n, code));
+            wanted -= n * each;
+            if (wanted <= 1e-9) return 0;
+        }
+        return town.Mouths == 0 ? 0 : Math.Max(0, wanted) / town.Mouths;
+    }
+
+    private static int Craft(Ledger ledger, SleepTown town)
+    {
+        int done = 0;
+        foreach (var order in town.Orders)
+            while (order.Left > 0 && done < town.CraftsADay && Recipes.Find(order.Recipe) is { } recipe && Make(ledger, Recipes.Way(recipe, ledger.Stock)))
+            {
+                order.Left--;
+                done++;
+            }
+        town.Orders.RemoveAll(o => o.Left <= 0);
+        return done;
+    }
+
+    /// <summary>One go at a recipe: its goods used and its product added. False, with nothing taken, if anything is lacking.</summary>
+    public static bool Make(Ledger ledger, Recipe recipe)
+    {
+        if (recipe.Tool is { } tool && !ledger.Has("game:" + tool + "-*")) return false;
+        if (Recipes.Missing(recipe, ledger.Stock).Count > 0) return false;
+        foreach (var input in recipe.Inputs)
+            if (!ledger.Take(input)) return false;
+        ledger.Add(recipe.Code, recipe.Quantity);
+        return true;
+    }
+}

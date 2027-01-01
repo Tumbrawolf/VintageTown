@@ -41,6 +41,9 @@ across ticks rather than all updating at midnight.
 stop too. If its time keeps running, they keep living. Days are counted from the in-game calendar, never
 from real time.
 
+**[Jess] Every job is followed step by step** (decision 662): the same recipes and materials as awake, not
+an average of them. How much work fits in a day is still measured from awake towns.
+
 ## 3. Which towns are simulated
 
 **A default world is far too big to simulate in full.** At about 1 million blocks across, with a town
@@ -51,6 +54,8 @@ every 3,000, it could hold around 100,000 towns. So towns go in three rings:
 | **Unknown** | Beyond about 15,000 blocks | Nothing. Sites can be worked out from the world seed |
 | **Living** | Within it | Simulated daily, for good once started |
 | **Awake** | Close by | Real people and blocks |
+
+**[Jess] A town is awake only while a player is near it** (decision 661), at a distance set on the server.
 
 One player's living ring holds roughly 60 to 80 towns at that spacing. Once a town is living it stays
 living, so a server needs a limit (**[Jess] a server setting, default 300**), after which the longest-unvisited towns update
@@ -122,6 +127,8 @@ awake at once, people farthest from players think less often.
 written, run and balanced on any machine.
 
 **Progress:** step 1 is built (2026-12-19) in `Core/Simulation/`, with a runner in `tools/TownSim`.
+Started (2027-01-01): `Core/Sleep/` keeps a sleeping town's goods and works its kitchen, meals and workshop
+orders. Fields, woodland, mines and the handover to real chests are still to come.
 
 Messengers need standing and membership, so section 5's member rules arrive with 0.3.
 

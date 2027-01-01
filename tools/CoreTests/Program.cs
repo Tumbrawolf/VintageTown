@@ -1900,6 +1900,24 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("cooking: a small pot takes less", VintageTowns.Core.Cooking.WoodFor(40) < VintageTowns.Core.Cooking.WoodFor(150));
 }
 
+{
+    var sleepStock = new Dictionary<string, int> { ["game:log-placed-oak-ud"] = 20, ["game:axe-flint"] = 1, ["game:claypot-blue-fired"] = 1, ["game:redmeat-raw"] = 40,
+        ["game:vegetable-carrot"] = 60, ["game:flint"] = 8, ["game:stick"] = 8 };
+    var sleepLedger = new VintageTowns.Core.Sleep.Ledger(sleepStock);
+    var sleepTown = new VintageTowns.Core.Sleep.SleepTown { Mouths = 5, FoodDays = c => c == VintageTowns.Core.Sleep.SleepDay.Meal ? 1 : c == "game:vegetable-carrot" ? 0.2 : 0 };
+    sleepTown.Orders.Add(new VintageTowns.Core.Sleep.SleepOrder { Recipe = "spear", Left = 3 });
+    var firstDay = VintageTowns.Core.Sleep.SleepDay.Run(sleepLedger, sleepTown, 0);
+    Check("sleep: a pot is cooked and everyone eats", firstDay.Cooked >= 5 && firstDay.Hungry == 0);
+    Check("sleep: logs are split for the fire", sleepLedger.Used.GetValueOrDefault("game:log-placed-oak-ud") > 0);
+    Check("sleep: the pot is not used up", sleepLedger.Stock["game:claypot-blue-fired"] == 1);
+    Check("sleep: an order is made with its recipe", firstDay.Crafted == 3 && sleepLedger.Stock["game:spear-generic-flint"] == 3 && sleepLedger.Stock["game:flint"] == 5 && sleepTown.Orders.Count == 0);
+    var lastDay = firstDay;
+    for (int day = 1; day < 50; day++) lastDay = VintageTowns.Core.Sleep.SleepDay.Run(sleepLedger, sleepTown, day);
+    Check("sleep: goods balance after fifty days", sleepLedger.Balances());
+    Check("sleep: a sleepTown with its stores gone goes hungry", lastDay.Hungry > 0.9);
+    Check("sleep: what changed is what the chests are to be made to match", sleepLedger.Changes()["game:redmeat-raw"] < 0 && sleepLedger.Changes()["game:spear-generic-flint"] == 3);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
