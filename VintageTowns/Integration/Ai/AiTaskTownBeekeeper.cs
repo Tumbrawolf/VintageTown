@@ -193,7 +193,7 @@ public class AiTaskTownBeekeeper : AiTaskTownBase
             ba.WalkBlocks(new BlockPos(cx - radius, Math.Max(1, town.Center.Y - 8), cz - radius), new BlockPos(cx + radius, town.Center.Y + 12, cz + radius), (block, x, y, z) =>
             {
                 if (BeeWork.IsBeeFlower(block) && (Math.Abs(x - apiary.X) > 8 || Math.Abs(z - apiary.Z) > 9)
-                    && !town.Built.Any(b => x >= b.Area.X && x < b.Area.X + b.Area.Width && z >= b.Area.Z && z < b.Area.Z + b.Area.Depth))
+                    && !town.Standing().Any(b => x >= b.Area.X && x < b.Area.X + b.Area.Width && z >= b.Area.Z && z < b.Area.Z + b.Area.Depth))
                     found.Add(new BlockCoord(x, y, z));
             });
         }

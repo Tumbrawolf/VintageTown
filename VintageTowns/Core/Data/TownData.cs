@@ -366,6 +366,17 @@ public class TownData
     [ProtoMember(111)]
     public int PastFall { get; set; }
 
+    /// <summary>
+    /// Every building that stands: those built, and the latest one once its stakes are up, which is still the current site until
+    /// another is begun.
+    /// </summary>
+    public System.Collections.Generic.List<BuildSiteData> Standing()
+    {
+        var all = new System.Collections.Generic.List<BuildSiteData>(Built);
+        if (Site is { Level: not 0 } site && site.Stakes.Count == 0) all.Add(site);
+        return all;
+    }
+
     [ProtoMember(97)]
     public Sleep.SleepState? Sleep { get; set; }
 

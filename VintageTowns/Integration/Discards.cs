@@ -29,7 +29,7 @@ public static class Discards
     /// <summary>Whether a built storehouse has free slots to keep odds and ends in.</summary>
     public static bool StorehouseRoom(IWorldAccessor world, TownData town)
     {
-        if (town.Built.FirstOrDefault(s => s.Building == Core.Building.Design.Shed.Key) is not { } shed) return false;
+        if (town.Standing().FirstOrDefault(s => s.Building == Core.Building.Design.Shed.Key) is not { } shed) return false;
         var area = shed.Area;
         return town.Storage.Where(c => c.X >= area.X && c.X < area.X + area.Width && c.Z >= area.Z && c.Z < area.Z + area.Depth)
             .Sum(c => TownStorage.Inventory(world, c)?.Count(s => s.Empty) ?? 0) >= StorehouseSpare;

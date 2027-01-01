@@ -28,12 +28,12 @@ public static class TileWork
     {
         var world = api.World;
         var ba = world.BlockAccessor;
-        if (town.Built.Count == 0) { wanted[town.Id] = false; return; }
+        if (town.Standing().Count == 0) { wanted[town.Id] = false; return; }
         thatched.Remove(town.Id);
         var slots = town.Holdings.Select(at => TownStorage.Inventory(world, at)).Where(i => i != null).SelectMany(i => i!).Where(s => !s.Empty).ToList();
         var tiles = slots.Where(s => s.Itemstack?.Collectible?.Code is { Domain: "game" } c && Tiles.IsTile(c.Path)).ToList();
         bool? needRidge = null;
-        foreach (var b in town.Built.Where(b => b.Level != 0))
+        foreach (var b in town.Standing().Where(b => b.Level != 0))
             for (int x = b.Area.X - 1; x <= b.Area.X + b.Area.Width; x++)
                 for (int z = b.Area.Z - 1; z <= b.Area.Z + b.Area.Depth; z++)
                 {

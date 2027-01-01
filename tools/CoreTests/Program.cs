@@ -2341,6 +2341,14 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && home.Outcasts.People[0].Name == "Wen Ash");
 }
 
+{
+    var stand = new VintageTowns.Core.Data.TownData();
+    stand.Site = new VintageTowns.Core.Data.BuildSiteData { Building = "library", Level = 100 };
+    bool finished = stand.Standing().Count == 1;
+    stand.Site.Stakes.Add(new VintageTowns.Core.Data.BlockCoord(0, 101, 0));
+    Check("the latest building counts once its stakes are up, not before", finished && stand.Standing().Count == 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -40,7 +40,7 @@ public static class TorchWork
     {
         var spots = new List<BlockPos>();
         var ba = world.BlockAccessor;
-        foreach (var site in town.Built.Where(b => b.Level != 0 && Design.Of(b.Building).Beds > 0))
+        foreach (var site in town.Standing().Where(b => b.Level != 0 && Design.Of(b.Building).Beds > 0))
         {
             var area = new Rect(site.Area.X, site.Area.Z, site.Area.Width, site.Area.Depth);
             var corners = Corners(area, site.Level).Where(p => ba.GetChunkAtBlockPos(p) != null).ToList();
@@ -110,7 +110,7 @@ public static class TorchWork
             var ba = world.BlockAccessor;
             var buildings = town.Built.Append(town.Site).Where(b => b is { Level: not 0 })
                 .Select(b => (site: b!, area: new Rect(b!.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth))).ToList();
-            var finished = buildings.Where(b => town.Built.Contains(b.site)).ToList();
+            var finished = buildings.Where(b => town.Standing().Contains(b.site)).ToList();
 
             void Want(BlockPos p)
             {

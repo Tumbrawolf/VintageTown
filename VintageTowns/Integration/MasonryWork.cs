@@ -44,7 +44,7 @@ public static class MasonryWork
         BlockPos? first = null;
         string where = "";
         int left = 0;
-        foreach (var b in town.Built.Where(b => b.Level != 0))
+        foreach (var b in town.Standing().Where(b => b.Level != 0))
         {
             var area = new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth);
             foreach (var (x, up, z) in WallPlan.Walls(area, (Facing)b.Faces, Design.Of(b.Building).Doors))

@@ -86,7 +86,7 @@ public static class FamilyWork
             string news = $"The {family.First().Family} family has a house of their own.";
             TownRegistry.Record(town, api.World.Calendar.TotalDays, news);
             var home = family.Key;
-            bool standing = town.Built.Any(b => b.Area.X == home.X && b.Area.Z == home.Z);
+            bool standing = town.Standing().Any(b => b.Area.X == home.X && b.Area.Z == home.Z);
             api.Logger.Notification("[VintageTowns] {0}: {1} The hut at {2}, {3} is {4}; {5} of {6} have a bed in it.", town.Name, news, home.X, home.Z,
                 standing ? "standing" : "being built", family.Count(n => n.HasBed && Households.OwnBed(town, n, n.Bed)), family.Count());
         }

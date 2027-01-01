@@ -29,7 +29,7 @@ public static class Births
     public static bool Could(TownData town, NpcData a, NpcData b, int day, double growDays)
     {
         if (!a.HasHome || !b.HasHome || !a.Home.Equals(b.Home)) return false;
-        if (town.Built.FirstOrDefault(s => s.Building == Design.Hut.Key && s.Area.X == a.Home.X && s.Area.Z == a.Home.Z) is not { } hut)
+        if (town.Standing().FirstOrDefault(s => s.Building == Design.Hut.Key && s.Area.X == a.Home.X && s.Area.Z == a.Home.Z) is not { } hut)
             return false;
         var r = hut.Area;
         int beds = town.Beds.Count(bed => bed.X >= r.X && bed.X < r.X + r.Width && bed.Z >= r.Z && bed.Z < r.Z + r.Depth);

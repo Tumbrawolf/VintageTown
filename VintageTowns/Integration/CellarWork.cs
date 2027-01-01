@@ -185,7 +185,7 @@ public static class CellarWork
         if (Great(town) is not { } plan) return none;
         if (!town.GreatCellar) { town.GreatCellar = ChooseGreat(api, town, plan); return none; }
         var great = GreatStep(ba, plan);
-        return great.stage != Stage.Done && Supplied(api, town, great.stage) ? (great.stage, great.pos, new BlockCoord(plan.Stand.x, town.Built.First(b => b.Building == Design.Longhouse.Key).Level, plan.Stand.z)) : none;
+        return great.stage != Stage.Done && Supplied(api, town, great.stage) ? (great.stage, great.pos, new BlockCoord(plan.Stand.x, town.Standing().First(b => b.Building == Design.Longhouse.Key).Level, plan.Stand.z)) : none;
     }
 
     /// <summary>What the small cellars and the great one are each waiting to do next, so that it can be ordered.</summary>
@@ -204,7 +204,7 @@ public static class CellarWork
     /// <summary>Where the great cellar goes for this town; null when it has no longhouse in front of its square.</summary>
     public static GreatCellar.Plan? Great(TownData town)
     {
-        if (town.Layout is not { Valid: true } data || town.Built.FirstOrDefault(b => b.Building == Design.Longhouse.Key && b.Level != 0) is not { } house) return null;
+        if (town.Layout is not { Valid: true } data || town.Standing().FirstOrDefault(b => b.Building == Design.Longhouse.Key && b.Level != 0) is not { } house) return null;
         var area = new Rect(house.Area.X, house.Area.Z, house.Area.Width, house.Area.Depth);
         return GreatCellar.For(area, (Facing)house.Faces, TownLayout.FromData(data).Square, house.Level);
     }
@@ -214,7 +214,7 @@ public static class CellarWork
     {
         var ba = api.World.BlockAccessor;
         if (noRoom.Contains((town.Id, plan.Stand.x, plan.Stand.z))) return false;
-        int level = town.Built.First(b => b.Building == Design.Longhouse.Key).Level;
+        int level = town.Standing().First(b => b.Building == Design.Longhouse.Key).Level;
         bool rock = false;
         foreach (var c in plan.Dig)
         {
@@ -324,7 +324,7 @@ public static class CellarWork
     private static BlockCoord? PickHome(ICoreServerAPI api, TownData town)
     {
         var ba = api.World.BlockAccessor;
-        var buildings = town.Built.Where(b => b.Level != 0 && b.Building != Design.Longhouse.Key && b.Building != Design.Food.Key)
+        var buildings = town.Standing().Where(b => b.Level != 0 && b.Building != Design.Longhouse.Key && b.Building != Design.Food.Key)
             .OrderBy(b => b.Building == Design.Hut.Key ? 0 : 1).ToList();
         bool? pick = null;
         foreach (var b in buildings)

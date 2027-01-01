@@ -19,7 +19,7 @@ public static class HouseStores
 
     /// <summary>The work building this spot is in, or "".</summary>
     public static string HouseOf(TownData town, BlockCoord at) =>
-        town.Built.FirstOrDefault(b => Design.Of(b.Building).IsWork && b.Building != "longhouse" && RectOf(b.Area).Contains(at.X, at.Z))?.Building ?? "";
+        town.Standing().FirstOrDefault(b => Design.Of(b.Building).IsWork && b.Building != "longhouse" && RectOf(b.Area).Contains(at.X, at.Z))?.Building ?? "";
 
     private static readonly System.Collections.Generic.Dictionary<string, (string who, long until)> claims = new();
     private const long ClaimMs = 5 * 60_000;
@@ -32,7 +32,7 @@ public static class HouseStores
     public static BlockCoord? Spot(IWorldAccessor world, TownData town, string who = "")
     {
         var ba = world.BlockAccessor;
-        foreach (var b in town.Built.Where(b => b.Level != 0 && Design.Of(b.Building).IsWork))
+        foreach (var b in town.Standing().Where(b => b.Level != 0 && Design.Of(b.Building).IsWork))
         {
             if (town.Storage.Any(c => HouseOf(town, c) == b.Building)) continue;
             if (claims.TryGetValue($"{town.Id}:{b.Building}", out var claim) && claim.who != who && claim.until > world.ElapsedMilliseconds) continue;
@@ -59,7 +59,7 @@ public static class HouseStores
     /// <summary>The lumberyard's places for firewood and sticks, along the wall away from its door.</summary>
     public static void Furnish(ICoreServerAPI api, TownData town)
     {
-        if (town.Built.FirstOrDefault(b => b.Building == Design.Lumberyard.Key && b.Level != 0) is not { } b) return;
+        if (town.Standing().FirstOrDefault(b => b.Building == Design.Lumberyard.Key && b.Level != 0) is not { } b) return;
         var area = RectOf(b.Area);
         if (api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(area.MidX, b.Level, area.MidZ)) == null) return;
         var faces = (Facing)b.Faces;

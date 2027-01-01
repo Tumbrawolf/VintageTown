@@ -144,7 +144,7 @@ public class AiTaskTownGuard : AiTaskTownBase
     private static List<BlockCoord> Posts(TownData town)
     {
         var posts = new List<BlockCoord> { town.Center };
-        foreach (var b in town.Built)
+        foreach (var b in town.Standing())
             posts.Add(new BlockCoord(b.Area.X - 2, town.Center.Y, b.Area.Z - 2));
         posts.AddRange(town.Storage);
         foreach (var p in town.PitStores.Concat(town.PitFields).Concat(town.PitReeds))

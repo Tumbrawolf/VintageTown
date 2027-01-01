@@ -11,7 +11,7 @@ namespace VintageTowns.Integration;
 /// <summary>One kind of goods to a chest in the storage shed (decision 417).</summary>
 public static class ShedSort
 {
-    public static bool InShed(TownData town, BlockCoord c) => town.Built.Any(b => b.Building == Design.Shed.Key
+    public static bool InShed(TownData town, BlockCoord c) => town.Standing().Any(b => b.Building == Design.Shed.Key
         && c.X >= b.Area.X && c.X < b.Area.X + b.Area.Width && c.Z >= b.Area.Z && c.Z < b.Area.Z + b.Area.Depth);
 
     public static string KindOf(ItemStack s) => GoodsKind.Of(s.Collectible.Code.Path, s.Collectible.Tool != null);

@@ -40,13 +40,13 @@ public static class RackWork
 
     /// <summary>The building a spot is in, or "".</summary>
     private static string At(TownData town, BlockCoord c) =>
-        town.Built.FirstOrDefault(b => IsRoofed(b) && new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth).Contains(c.X, c.Z))?.Building ?? "";
+        town.Standing().FirstOrDefault(b => IsRoofed(b) && new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth).Contains(c.X, c.Z))?.Building ?? "";
 
     /// <summary>Every place a rack is wanted and not there yet.</summary>
     private static IEnumerable<(BlockCoord at, string wall, string building)> Wanted(ICoreServerAPI api, TownData town)
     {
         foreach (var (at, wall) in ShedWork.RackSpots(api, town)) yield return (at, wall, Design.Shed.Key);
-        foreach (var b in town.Built.Where(b => IsRoofed(b) && (b.Building == Design.Longhouse.Key || Design.Of(b.Building).IsWork)).ToList())
+        foreach (var b in town.Standing().Where(b => IsRoofed(b) && (b.Building == Design.Longhouse.Key || Design.Of(b.Building).IsWork)).ToList())
         {
             // A work building has the one
             bool one = b.Building != Design.Longhouse.Key;
@@ -94,7 +94,7 @@ public static class RackWork
     private static bool MoveOne(IWorldAccessor world, TownData town, string building, BlockCoord chest, ItemSlot hook)
     {
         if (TownStorage.Inventory(world, chest) is not { } inv) return false;
-        bool Built(string key) => town.Built.Any(b => b.Building == key && IsRoofed(b));
+        bool Built(string key) => town.Standing().Any(b => b.Building == key && IsRoofed(b));
         var tool = inv.FirstOrDefault(s => Rackable(s) && WorkStores.Hangs(building, s.Itemstack!.Collectible.Code.Path, Built));
         if (tool == null || tool.TryPutInto(world, hook, 1) == 0) return false;
         world.Logger.Notification("[VintageTowns] {0} hung a {1} on a rack in the {2}", town.Name, hook.Itemstack!.Collectible.Code.Path, Design.Of(building).Name);

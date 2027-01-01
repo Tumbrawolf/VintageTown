@@ -33,8 +33,8 @@ public static class LibraryWork
     /// <summary>The shelf stands in the longhouse until there is a library (decision 697).</summary>
     internal static void Shelf(ICoreServerAPI api, TownData town)
     {
-        var building = town.Built.FirstOrDefault(b => b.Building == Design.Library.Key && b.Level > 0)
-            ?? town.Built.FirstOrDefault(b => b.Building == Design.Longhouse.Key && b.Level > 0);
+        var building = town.Standing().FirstOrDefault(b => b.Building == Design.Library.Key && b.Level > 0)
+            ?? town.Standing().FirstOrDefault(b => b.Building == Design.Longhouse.Key && b.Level > 0);
         if (building == null) return;
         var ba = api.World.BlockAccessor;
         var area = new Rect(building.Area.X, building.Area.Z, building.Area.Width, building.Area.Depth);
@@ -108,7 +108,7 @@ public static class LibraryWork
         var towns = api.ModLoader.GetModSystem<VintageTownsModSystem>().Towns.Towns;
         // Any shelf in a library opens its town's books
         var town = towns.FirstOrDefault(t => t.Bookshelf is { } s && s.X == pos.X && s.Y == pos.Y && s.Z == pos.Z)
-            ?? towns.FirstOrDefault(t => t.Built.Any(b => b.Building == Design.Library.Key && b.Level + 1 == pos.Y
+            ?? towns.FirstOrDefault(t => t.Standing().Any(b => b.Building == Design.Library.Key && b.Level + 1 == pos.Y
                 && pos.X >= b.Area.X && pos.X < b.Area.X + b.Area.Width && pos.Z >= b.Area.Z && pos.Z < b.Area.Z + b.Area.Depth));
         if (town == null) return;
         var pages = new List<Page>();

@@ -14,7 +14,7 @@ public static class YardWork
 {
     /// <summary>The yard of a building that stands, or null.</summary>
     public static (RectData yard, int level)? Of(TownData town, Core.Building.Design design) =>
-        town.Built.FirstOrDefault(b => b.Building == design.Key && b.Level != 0 && b.Yard != null) is { } b ? (b.Yard!, b.Level) : null;
+        town.Standing().FirstOrDefault(b => b.Building == design.Key && b.Level != 0 && b.Yard != null) is { } b ? (b.Yard!, b.Level) : null;
 
     public static bool In(RectData r, BlockCoord c) => c.X >= r.X && c.X < r.X + r.Width && c.Z >= r.Z && c.Z < r.Z + r.Depth;
 
