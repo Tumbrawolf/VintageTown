@@ -1068,6 +1068,8 @@ Check("tool racks: a work building hangs its own tools, the longhouse what has n
 Check("tool grades: flint is stone, metals rank above it, and the rest are left alone",
     ToolGrade.Stone("axe-flint") && ToolGrade.Stone("spear-generic-chert") && ToolGrade.Of("knife-generic-copper") == 1 && ToolGrade.Of("axe-felling-tinbronze") == 2
     && ToolGrade.Of("shovel-iron") == 3 && !ToolGrade.Metal("bow-crude") && !ToolGrade.Stone("bow-crude"));
+Check("tool quota: one of each is not enough for two who use a shovel", Smithing.Lacking(p => p.EndsWith("-copper") && !p.Contains("head") && !p.Contains("felling") ? 1 : 0, k => k == "shovel" ? 2 : 1) == "shovel");
+Check("tool quota: heads and felling axes count, and enough is enough", Smithing.Lacking(p => p == "axe-felling-copper" || p == "axehead-copper" ? 1 : p.StartsWith("axe") ? 0 : 5, k => 2) == null);
 Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
     Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));

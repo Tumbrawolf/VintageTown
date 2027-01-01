@@ -49,7 +49,7 @@ public static class Smithing
     /// The next thing to work at the anvil in a metal, by how many of each the town has; null when nothing is wanted. A bronze one
     /// stands for a copper one, never the other way round.
     /// </summary>
-    public static Forged? NextWork(Func<string, int> count, int hunters, bool bows, string metal = "copper", bool lantern = false)
+    public static Forged? NextWork(Func<string, int> count, int hunters, bool bows, string metal = "copper", bool lantern = false, Func<string, int>? users = null)
     {
         var counted = metal == "copper" ? AnyMetal : Metals.Bronzes;
         int Of(params string[] codes) => codes.Sum(c => counted.Sum(m => count(string.Format(c, m))));
@@ -60,6 +60,12 @@ public static class Smithing
         if (bows && Of("arrow-{0}", "arrowhead-{0}") < ArrowsKept) return Make("arrowhead-{0}", 9);
         foreach (var (held, made) in OneEach)
             if (Of(held) == 0) return Make(made);
+        // Then knives and shears for everyone who works with one (decision 637)
+        if (users != null)
+        {
+            if (Of("knife-generic-{0}", "knifeblade-{0}") < users("knife")) return Make("knifeblade-{0}");
+            if (Of("shears-{0}") < users("shears")) return Make("shears-{0}");
+        }
         // Nails and armour stay copper
         if (metal != "copper") return null;
         if (count("metalnailsandstrips-copper") < NailsKept + (lantern ? Lanterns.Nails : 0)) return Make("metalnailsandstrips-{0}", 4);
@@ -93,8 +99,9 @@ public static class Smithing
     /// is saved up. With an anvil and the metal for a bronze, the tools and falx again in bronze and ingots to work; then copper
     /// ingots, falx blades and armour plates. Null when there is nothing wanted.
     /// </summary>
-    public static Cast? NextCast(Func<string, int> count, Func<string, int>? metalHeld = null, int hunters = 0, bool bows = false)
+    public static Cast? NextCast(Func<string, int> count, Func<string, int>? metalHeld = null, int hunters = 0, bool bows = false, Func<string, int>? users = null)
     {
+        users ??= _ => 1;
         int Any(string code) => AnyMetal.Sum(m => count(string.Format(code, m)));
         if (NextTool(p => count(p) > 0) is { } tool) return new(tool);
         if (Any("prospectingpick-{0}") + Any("prospectingpickhead-{0}") == 0) return new("prospectingpick");
@@ -102,9 +109,12 @@ public static class Smithing
         if (metalHeld != null && Bronze(metalHeld) is { } bronze)
         {
             if (NextTool(p => count(p) > 0, Metals.Bronzes) is { } better) return new(better, bronze);
+            if (Lacking(count, users, Metals.Bronzes) is { } another) return new(another, bronze);
             if (Metals.Bronzes.Sum(m => count("blade-falx-" + m) + count("bladehead-falx-" + m)) < FalxKept) return new("blade-falx", bronze);
-            if (Metals.Bronzes.Sum(m => count("ingot-" + m)) < BronzeIngots && NextWork(count, hunters, bows, bronze) != null) return new("ingot", bronze);
+            if (Metals.Bronzes.Sum(m => count("ingot-" + m)) < BronzeIngots && NextWork(count, hunters, bows, bronze, users: users) != null) return new("ingot", bronze);
         }
+        // A cast tool for each person who uses that kind, once the first of each and the anvil are had (decision 637)
+        if (Lacking(count, users) is { } short_) return new(short_);
         if (count("ingot-copper") < IngotsKept) return new("ingot");
         if (Any("blade-falx-{0}") + Any("bladehead-falx-{0}") < FalxKept) return new("blade-falx");
         return count("metallamellae-copper") < LamellaeKept ? new("lamellae") : null;
@@ -125,6 +135,10 @@ public static class Smithing
     /// <summary>A nugget of a metal the town works, or of the one asked for.</summary>
     public static bool IsNugget(string path, string? metal = null) =>
         path.StartsWith("nugget-") && Metals.Of(path) is { } of && (metal == null || of == metal);
+
+    /// <summary>The first cast tool there are fewer of, made or still a head, than people who use it; null when there are enough.</summary>
+    public static string? Lacking(Func<string, int> count, Func<string, int> users, string[]? metals = null) =>
+        Kinds.FirstOrDefault(kind => (metals ?? AnyMetal).Sum(m => count(kind + "-" + m) + count(kind + "head-" + m) + (kind == "axe" ? count("axe-felling-" + m) : 0)) < users(kind));
 
     /// <summary>The first tool the town has none of in any of these metals, neither made nor cast; null when it has them all.</summary>
     public static string? NextTool(Func<string, bool> has, string[]? metals = null)

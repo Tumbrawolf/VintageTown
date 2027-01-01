@@ -112,6 +112,24 @@ public static class SmithWork
     private static bool Bows(Dictionary<string, int> have) => have.Keys.Any(k => k.StartsWith("bow-"));
     private static int Hunters(TownData town) => town.Npcs.Count(n => n.Job == Jobs.Hunter);
 
+    /// <summary>How many people use a kind of tool (decision 637): those whose work takes it, or those holding one if more.</summary>
+    private static int Users(IWorldAccessor world, TownData town, string kind)
+    {
+        var (tool, job) = kind switch
+        {
+            "pickaxe" => (EnumTool.Pickaxe, Jobs.Miner),
+            "hammer" => (EnumTool.Hammer, Jobs.Smith),
+            "axe" => (EnumTool.Axe, Jobs.Woodcutter),
+            "shovel" => (EnumTool.Shovel, Jobs.Digger),
+            "hoe" => (EnumTool.Hoe, Jobs.Farmer),
+            "knife" => (EnumTool.Knife, Jobs.Gatherer),
+            _ => (EnumTool.Shears, Jobs.Woodcutter),
+        };
+        int holding = ((IServerWorldAccessor)world).LoadedEntities.Values.OfType<EntityTownsperson>().Count(e => e.TownId == town.Id && e.Alive
+            && (e.RightHandItemSlot?.Itemstack?.Collectible.Tool == tool || e.Carry?.Any(s => s.Itemstack?.Collectible.Tool == tool) == true));
+        return Math.Max(1, Math.Max(holding, town.Npcs.Count(n => n.Job == job)));
+    }
+
     public static Smithing.Cast? NextCast(IWorldAccessor world, TownData town)
     {
         var have = Tallied(world, town);
@@ -123,7 +141,7 @@ public static class SmithWork
         }
         // The anvil set down is still the town's anvil
         if (town.Anvil != null) have["anvil-copper"] = have.GetValueOrDefault("anvil-copper") + 1;
-        return Smithing.NextCast(path => have.GetValueOrDefault(path), metal => MetalHeld(world, town, metal), Hunters(town), Bows(have));
+        return Smithing.NextCast(path => have.GetValueOrDefault(path), metal => MetalHeld(world, town, metal), Hunters(town), Bows(have), kind => Users(world, town, kind));
     }
 
     public static Smithing.Forged? NextWork(IWorldAccessor world, TownData town)
@@ -132,8 +150,8 @@ public static class SmithWork
         System.Func<string, int> count = path => have.GetValueOrDefault(path);
         // Bronze ingots are worked first, into whatever the town has no bronze one of
         foreach (var bronze in Metals.Bronzes)
-            if (count("ingot-" + bronze) > 0 && Smithing.NextWork(count, Hunters(town), Bows(have), bronze) is { } better) return better;
-        return Smithing.NextWork(count, Hunters(town), Bows(have), lantern: LanternWanted(world, town, count));
+            if (count("ingot-" + bronze) > 0 && Smithing.NextWork(count, Hunters(town), Bows(have), bronze, users: kind => Users(world, town, kind)) is { } better) return better;
+        return Smithing.NextWork(count, Hunters(town), Bows(have), lantern: LanternWanted(world, town, count), users: kind => Users(world, town, kind));
     }
 
     public static bool IsTongs(ItemStack? s) => Path(s) is var p && (p == "tongs" || p.StartsWith("tongsmetal-"));
