@@ -1861,6 +1861,14 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && VintageTowns.Core.Cooking.PieFill(new Dictionary<string, int> { ["game:fruit-redcurrant"] = 7 }, none) == null);
 }
 
+{
+    var towns = VintageTowns.Core.WorldTownPlan.Plan(1000, 2000, 42, true, 4, 1500);
+    var again = VintageTowns.Core.WorldTownPlan.Plan(1000, 2000, 42, true, 4, 1500);
+    Check("new world: one town by spawn and the rest well out", towns.Count == 5 && towns[0].X == 1080 && towns.Skip(1).All(t => Math.Abs(t.X - 1000) + Math.Abs(t.Z - 2000) >= 1400));
+    Check("new world: each town has its own name, the same every time", towns.Select(t => t.Name).Distinct().Count() == 5 && towns.SequenceEqual(again));
+    Check("new world: no towns when none are wanted", VintageTowns.Core.WorldTownPlan.Plan(0, 0, 1, false, 0, 1500).Count == 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

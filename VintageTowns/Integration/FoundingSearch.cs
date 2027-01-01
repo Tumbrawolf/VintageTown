@@ -55,9 +55,9 @@ public class FoundingSearch
     /// Founds the town at once where the land in memory will do, and returns what came of it. Otherwise starts looking further
     /// out and returns null; <paramref name="done"/> is told when that is over.
     /// </summary>
-    public (TownData? town, string note)? Found(string name, BlockPos near, Action<TownData?, string> done)
+    public (TownData? town, string note)? Found(string name, BlockPos near, Action<TownData?, string> done, int atLeast = 0)
     {
-        int furthest = Math.Clamp(mod.Config.FoundingSearch, 0, 2000);
+        int furthest = Math.Max(atLeast, Math.Clamp(mod.Config.FoundingSearch, 0, 2000));
         if (furthest == 0) return Commands.Found(api, mod, mod.Towns, name, near);
         var live = new GameLandSource(api.World.BlockAccessor);
         var wide = new LandMap(near.X, near.Z, TownSite.Reach + TownSite.Timber);

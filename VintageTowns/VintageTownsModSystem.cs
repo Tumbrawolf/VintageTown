@@ -251,6 +251,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);
         var keeper = new TownKeeper(api);
         Founding = new Integration.FoundingSearch(api, this, keeper);
+        _ = new Integration.WorldTowns(api, this);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
 

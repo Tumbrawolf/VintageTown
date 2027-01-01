@@ -15,6 +15,7 @@ param(
     [switch]$Rebuild,
     [int]$Port = 42999,
     [string]$Seed = "",     # a new town on this world seed, to replay one that failed (docs\FAILED-SEEDS.md)
+    [switch]$Natural,
     [string]$Climate = ""   # a new world starting in: hot, warm, temperate, cool or icy
 )
 
@@ -49,7 +50,7 @@ if ($Rebuild -or -not (Test-Path $target)) {
 $stop = Join-Path $data "stop"
 if (Test-Path $stop) { Remove-Item $stop }
 
-$env:VINTAGETOWNS_DEVTEST = "town"
+$env:VINTAGETOWNS_DEVTEST = if ($Natural) { "" } else { "town" }   # natural: the world founds its own towns
 $parts = @()
 if ($Seed) { $parts += "Seed: '$Seed'" }
 if ($Climate) { $parts += "WorldConfiguration: { startingClimate: '$Climate' }" }

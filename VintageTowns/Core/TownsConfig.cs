@@ -80,6 +80,13 @@ public class TownsConfig
     /// <summary>Further free wells go up where streets meet, once the road there is paved (decision 652).</summary>
     public bool JunctionWells { get; set; } = true;
 
+    /// <summary>A new world starts with a town near spawn (decision 655).</summary>
+    public bool SpawnTown { get; set; } = true;
+
+    /// <summary>How many more towns a new world has, scattered round spawn, and about how far out.</summary>
+    public int ScatteredTowns { get; set; } = 0;
+    public int ScatterDistance { get; set; } = 1500;
+
     /// <summary>Camps of outcasts appear out in the world near new towns (decision 629).</summary>
     public bool OutcastCamps { get; set; } = true;
 
