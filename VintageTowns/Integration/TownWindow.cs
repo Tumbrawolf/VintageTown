@@ -31,7 +31,7 @@ public static class TownWindow
     /// <summary>Both sides register the packet type.</summary>
     public static void Register(ICoreAPI api) =>
         api.Network.RegisterChannel(Channel).RegisterMessageType<TownWindowPacket>().RegisterMessageType<StorageWindowPacket>().RegisterMessageType<MapWindowPacket>()
-            .RegisterMessageType<MarketPacket>().RegisterMessageType<TradePacket>();
+            .RegisterMessageType<MarketPacket>().RegisterMessageType<TradePacket>().RegisterMessageType<BooksPacket>().RegisterMessageType<TakeBookPacket>();
 
     public static void StartClient(ICoreClientAPI capi)
     {
@@ -42,6 +42,8 @@ public static class TownWindow
         capi.Network.GetChannel(Channel).SetMessageHandler<StorageWindowPacket>(p => storage.Show(p));
         var market = new GuiDialogMarket(capi);
         capi.Network.GetChannel(Channel).SetMessageHandler<MarketPacket>(p => market.Show(p));
+        var books = new GuiDialogBooks(capi);
+        capi.Network.GetChannel(Channel).SetMessageHandler<BooksPacket>(p => books.Show(p));
         var map = new GuiDialogMap(capi);
         capi.Network.GetChannel(Channel).SetMessageHandler<MapWindowPacket>(p => map.Show(p));
     }

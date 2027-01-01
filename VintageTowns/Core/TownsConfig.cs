@@ -43,6 +43,15 @@ public class TownsConfig
     /// </summary>
     public int SleepDistance { get; set; } = 600;
 
+    /// <summary>No more towns are made or resettled once this many have people in them.</summary>
+    public int TownLimit { get; set; } = 300;
+
+    /// <summary>How far, in blocks, someone leaving a starving town will walk to another.</summary>
+    public int LeaverWalk { get; set; } = 3000;
+
+    /// <summary>The share of townspeople who will never leave a town, however hungry it goes.</summary>
+    public double StayerShare { get; set; } = 0.25;
+
     /// <summary>A planned town picks its own farm, digging and forestry areas (decision 428).</summary>
     public bool PlanWorkAreas { get; set; } = true;
 

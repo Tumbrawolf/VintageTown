@@ -58,6 +58,7 @@ public class WorldTowns
             else
             {
                 town.BuildUp = spot.Built;
+                town.Unseen = true;
                 api.Logger.Notification("[VintageTowns] {0} founded at {1}, to start {2}.{3}", spot.Name, town.Center,
                     spot.Built == WorldTownPlan.Full ? "fully built" : spot.Built == WorldTownPlan.Partly ? "partly built" : "new", note);
             }
@@ -65,6 +66,8 @@ public class WorldTowns
             if (town == null && spot.Tries < WorldTownPlan.MostTries) Elsewhere(spot);
             else Done(spot);
         }
+        // Enough towns are living already
+        if (mod.Towns.Towns.Count(t => t.Npcs.Count > 0) >= mod.Config.TownLimit) { busy = false; return; }
         // Land away from spawn is not loaded, so there is always a search, which loads it
         bool FarEnough(int x, int z) => mod.Towns.Towns.All(t => WorldTownPlan.Apart(t.Center.X, t.Center.Z, x, z) >= mod.Config.TownSpacing);
         if (mod.Founding.Found(spot.Name, near, Ended, WorldSearch, FarEnough) is { } now) Ended(now.town, now.note);

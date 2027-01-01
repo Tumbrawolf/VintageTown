@@ -41,7 +41,7 @@ public static class RuinWork
             town.ResettleDay = Ruins.GoodSite(WaterNear(ba, town), WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas.Any(),
                 town.Mine != null || town.Finds.Any(f => f.Kind.EndsWith(" ore", StringComparison.Ordinal) || f.Kind.Contains("copper") || f.Kind.Contains("tin")))
                 ? Ruins.ResettleDay(town.Fallen, year, api.World.Rand) : -1;
-        if (town.ResettleDay > 0 && today >= town.ResettleDay && !PlayerUses(ba, town, buildings)) Settle(api, mod, town);
+        if (town.ResettleDay > 0 && today >= town.ResettleDay && mod.Towns.Towns.Count(t => t.Npcs.Count > 0) < mod.Config.TownLimit && !PlayerUses(ba, town, buildings)) Settle(api, mod, town);
     }
 
     /// <summary>Most of what was stored has gone; a little is left to be found.</summary>

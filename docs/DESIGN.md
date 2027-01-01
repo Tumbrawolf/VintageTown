@@ -1188,5 +1188,5 @@ Noted, not yet designed in detail or built.
 | 713 | A ruin wears once as the town falls and once more each year, up to five times: roof parts go 40% a time, walls 12%, doors 70%, lights all at once; grass comes indoors from the second year, crops run wild, and about a fifth of stored goods are left (picks). |
 | 714 | Settlers move into a good ruin 1 to 3 years after it fell, whenever its land is next loaded, unless a player has put a bed or a container in it. One in five may be a former resident (picks). |
 | 715 | /towns, for any player, lists the towns they have come within 200 blocks of, each as it was when they last saw it. |
-| 716 | The bookshelf is the town's own block and books cannot be taken from it. Right-clicking the leader with an empty hand gives a copy of one book the player has not had, histories first (pick for 702). |
+| 716 | The bookshelf is the town's own block and books cannot be taken from it. Right-clicking the leader with an empty hand opens a window listing the shelf's books, each free to copy, laid out like the market (702). |
 | 717 | A town with a written history builds a library, 7 by 7, after its other buildings, and the shelf moves there. A new shelf starts with three other books beside the histories (picks). |

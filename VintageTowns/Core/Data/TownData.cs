@@ -355,6 +355,10 @@ public class TownData
     [ProtoMember(108)]
     public BlockCoord? Bookshelf { get; set; }
 
+    /// <summary>A town made out in the world that nobody has come near: no time passes for it (decision 677).</summary>
+    [ProtoMember(109)]
+    public bool Unseen { get; set; }
+
     [ProtoMember(97)]
     public Sleep.SleepState? Sleep { get; set; }
 

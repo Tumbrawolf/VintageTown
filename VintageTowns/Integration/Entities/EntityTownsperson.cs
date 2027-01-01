@@ -171,7 +171,7 @@ public class EntityTownsperson : EntityVillager
         if (mode == EnumInteractMode.Interact && itemslot.Empty && Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer asking }
             && Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Towns.FindNpc(TownId, NpcId) is { } me && me.town.LeaderId == me.npc.Id)
         {
-            LibraryWork.Ask((Vintagestory.API.Server.ICoreServerAPI)Api, asking, me.town);
+            LibraryWork.Offer((Vintagestory.API.Server.ICoreServerAPI)Api, asking, me.town);
             return;
         }
         base.OnInteract(byEntity, itemslot, hitPosition, mode);

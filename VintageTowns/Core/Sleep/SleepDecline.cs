@@ -15,11 +15,14 @@ public static class SleepDecline
     public const double LeaveChance = 0.2, DeathChance = 0.05;
 
     /// <summary>About one in four never leaves (decision 686): the same answer for a person every time.</summary>
+    /// <summary>The server's setting for how many never leave.</summary>
+    public static double StayShare = 0.25;
+
     public static bool Stays(NpcData n)
     {
         uint hash = 2166136261;
         foreach (char c in n.Id) hash = (hash ^ c) * 16777619;
-        return (hash >> 7) % 4 == 0;
+        return (hash >> 7) % 100 < StayShare * 100;
     }
 
     private static bool BringsFood(string job) => job == Jobs.Farmer || job == Jobs.Gatherer || job == Jobs.Hunter || job == Jobs.Cook;

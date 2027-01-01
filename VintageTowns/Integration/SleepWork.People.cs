@@ -18,7 +18,7 @@ public sealed partial class SleepWork
 {
     private double GrowDaysOfChild => mod.Config.ChildGrowsUpInYears * api.World.Calendar.DaysPerYear;
 
-    private const int WalkTo = 3000;
+    private int WalkTo => mod.Config.LeaverWalk;
 
     private System.Func<int, Ledger, SleepTown, bool>? People(TownData town, SleepState sleep)
     {
@@ -98,9 +98,11 @@ public sealed partial class SleepWork
     }
 
     /// <summary>A body still standing for someone who has left or died while the town slept is taken away.</summary>
-    private void Strays(TownData town)
+    private void Strays()
     {
-        foreach (var person in api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>().Where(e => e.TownId == town.Id && town.Npcs.All(n => n.Id != e.NpcId)).ToList())
+        var known = mod.Towns.Towns.ToDictionary(t => t.Id, t => t.Npcs.Select(n => n.Id).ToHashSet());
+        foreach (var person in api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
+            .Where(e => known.TryGetValue(e.TownId, out var ids) && !ids.Contains(e.NpcId)).ToList())
             api.World.DespawnEntity(person, new EntityDespawnData { Reason = EnumDespawnReason.Removed });
     }
 

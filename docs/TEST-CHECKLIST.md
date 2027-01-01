@@ -514,7 +514,7 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 ## 0.2: ruins, found towns, leader and books
 
 - The bookshelf in the longhouse looks right (back to the wall, textured) and opens a window of books.
-- The leader's name tag says "leader"; right-click them with an empty hand and a written book arrives, readable, with the leader's name.
+- The leader's name tag says "leader"; right-click them with an empty hand: a window lists the books; taking one gives a written book, readable, with its author's name.
 - `/towns` lists a town you have been to, with distance and direction.
 - A graveyard has a fence with a gate and a sign on each grave.
 - A ruin looks worn, not broken apart: gaps in roofs and walls, grass indoors in later years.

@@ -29,6 +29,31 @@ public sealed partial class SleepWork
 
     public SleepWork(ICoreServerAPI api, VintageTownsModSystem mod) { this.api = api; this.mod = mod; }
 
+    /// <summary>The most time one pass spends living through the days of far towns, in milliseconds.</summary>
+    private const double Budget = 20;
+    /// <summary>Past this many sleeping towns their daily lines go to the debug log only.</summary>
+    private const int Chatty = 10;
+    private readonly Dictionary<string, int> livedNow = new();
+    private double slowedUntil;
+
+    /// <summary>Lives through days for the towns nobody is near, as many as fit in the budget.</summary>
+    private void LiveDays(int today)
+    {
+        livedNow.Clear();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var calendar = api.World.Calendar;
+        var due = SleepQueue.Due(mod.Towns.Towns.Where(t => t.Sleep != null && !t.Unseen), t => today - t.Sleep!.Day,
+            t => (calendar.TotalHours - t.LastAwakeTotalHours) / calendar.HoursPerDay, calendar.TotalDays < slowedUntil);
+        int done = 0;
+        foreach (var town in due)
+        {
+            if (done > 0 && clock.Elapsed.TotalMilliseconds > Budget) break;
+            livedNow[town.Id] = town.Sleep!.Advance(today, People(town, town.Sleep));
+            done++;
+        }
+        if (done < due.Count) slowedUntil = calendar.TotalDays + 1;
+    }
+
     private bool PlayerWithin(TownData town, double range) => api.World.AllOnlinePlayers.Any(p => p.Entity?.Pos is { } at
         && (at.X - town.Center.X) * (at.X - town.Center.X) + (at.Z - town.Center.Z) * (at.Z - town.Center.Z) <= range * range);
 
@@ -37,10 +62,14 @@ public sealed partial class SleepWork
     public void Run()
     {
         int distance = mod.Config.SleepDistance, today = (int)api.World.Calendar.TotalDays;
+        LiveDays(today);
+        Strays();
+        bool chatty = mod.Towns.Towns.Count(t => t.Sleep != null) <= Chatty;
+        System.Action<string, object[]> log = chatty ? api.Logger.Notification : api.Logger.Debug;
         foreach (var town in mod.Towns.Towns)
         {
-            Strays(town);
             bool wanted = distance > 0 && !PlayerWithin(town, town.Sleep == null ? distance + Further : distance);
+            if (!wanted) town.Unseen = false;
             if (town.Sleep is not { } sleep)
             {
                 // A town still being founded or built up is left to finish
@@ -58,14 +87,17 @@ public sealed partial class SleepWork
                 }
                 continue;
             }
-            int lived = sleep.Advance(today, today > sleep.Day ? People(town, sleep) : null);
+            if (town.Unseen) { sleep.Day = today; continue; }
+            // A town someone is coming to is caught up at once
+            int lived = livedNow.GetValueOrDefault(town.Id);
+            if (!wanted && today > sleep.Day) lived += sleep.Advance(today, People(town, sleep));
             if (lived > 0)
-                api.Logger.Notification("[VintageTowns] {0} sleeps on: {1} day(s), so far {2} harvested, {3} felled, {4} gathered, {5} raw meat, {6} dug, {7} mined and {8} built; {9:0}% unfed",
-                    town.Name, lived, sleep.Harvested, sleep.Felled, sleep.Picked, sleep.Meat, sleep.Dug, sleep.Mined, sleep.Built, sleep.Hungry * 100);
+                log("[VintageTowns] {0} sleeps on: {1} day(s), so far {2} harvested, {3} felled, {4} gathered, {5} raw meat, {6} dug, {7} mined and {8} built; {9:0}% unfed",
+                    new object[] { town.Name, lived, sleep.Harvested, sleep.Felled, sleep.Picked, sleep.Meat, sleep.Dug, sleep.Mined, sleep.Built, sleep.Hungry * 100 });
             if (lived > 0)
-                api.Logger.Notification("[VintageTowns] {0}: so far {1} pot(s) and brick(s) worked, {2} piece(s) of metalwork, {3} coat(s) and {4} honeycomb",
-                    town.Name, sleep.Potted, sleep.Smithed, sleep.Coats.Count, sleep.Comb);
-            if (lived > 0 && sleep.Paved > 0) api.Logger.Notification("[VintageTowns] {0}: so far {1} road cell(s)", town.Name, sleep.Paved);
+                log("[VintageTowns] {0}: so far {1} pot(s) and brick(s) worked, {2} piece(s) of metalwork, {3} coat(s) and {4} honeycomb",
+                    new object[] { town.Name, sleep.Potted, sleep.Smithed, sleep.Coats.Count, sleep.Comb });
+            if (lived > 0 && sleep.Paved > 0) log("[VintageTowns] {0}: so far {1} road cell(s)", new object[] { town.Name, sleep.Paved });
             if (wanted)
             {
                 sleep.Waking = false;

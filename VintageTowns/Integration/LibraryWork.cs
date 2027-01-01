@@ -96,7 +96,7 @@ public static class LibraryWork
             if (kind == Chronicle.History)
             {
                 if (books.Count == 0) text = "No year has been written yet.";
-                if (Leaders.Of(town) is { } leader) text = $"{Couples.FullName(leader)} leads the town: ask for a copy with an empty hand.\n\n\n{text}";
+                if (Leaders.Of(town) is { } leader) text = $"{Couples.FullName(leader)} leads the town: right-click them with an empty hand to take copies.\n\n\n{text}";
             }
             else if (books.Count == 0) continue;
             pages.Add(new Page(tab, text));
@@ -104,15 +104,33 @@ public static class LibraryWork
         TownWindow.Show(api, player, $"{town.Name}: the shelf", pages);
     }
 
-    /// <summary>The leader hands over a copy of one book not given to this player before (decision 702), histories first.</summary>
-    public static void Ask(ICoreServerAPI api, IServerPlayer player, TownData town)
+    public static void StartServer(ICoreServerAPI api) =>
+        api.Network.GetChannel(TownWindow.Channel).SetMessageHandler<TakeBookPacket>((player, p) => Take(api, player, p));
+
+    /// <summary>How near the leader a player must stay to be handed books.</summary>
+    private const double Near = 8;
+
+    /// <summary>The leader's offer (decision 702): everything on the shelf, histories first, newest first.</summary>
+    public static void Offer(ICoreServerAPI api, IServerPlayer player, TownData town, string said = "")
     {
-        void Say(string text) => player.SendMessage(GlobalConstants.GeneralChatGroup, text, EnumChatType.Notification);
-        var book = town.Books.Where(b => !b.Copied.Contains(player.PlayerUID))
-            .OrderByDescending(b => b.Kind == Chronicle.History).ThenByDescending(b => b.Year).FirstOrDefault();
-        if (book == null)
+        var books = town.Books.OrderByDescending(b => b.Kind == Chronicle.History).ThenByDescending(b => b.Year).ToList();
+        api.Network.GetChannel(TownWindow.Channel).SendPacket(new BooksPacket
         {
-            Say(town.Books.Count == 0 ? "We have nothing written yet." : "You have a copy of everything on our shelf.");
+            Title = $"{town.Name}: books", TownId = town.Id, Said = said,
+            Books = books.Select(b => b.Title).ToList(), Authors = books.Select(b => b.Author).ToList(),
+            Had = books.Select(b => b.Copied.Contains(player.PlayerUID)).ToList(),
+        }, player);
+    }
+
+    private static void Take(ICoreServerAPI api, IServerPlayer player, TakeBookPacket p)
+    {
+        var town = api.ModLoader.GetModSystem<VintageTownsModSystem>().Towns.Towns.FirstOrDefault(t => t.Id == p.TownId);
+        if (town == null || town.Books.FirstOrDefault(b => b.Title == p.Book) is not { } book) return;
+        // The leader has to be there to hand it over
+        if (Leaders.Of(town) is not { } leader || !api.World.GetEntitiesAround(player.Entity.Pos.XYZ, (float)Near, (float)Near,
+                e => e is Entities.EntityTownsperson t && t.TownId == town.Id && t.NpcId == leader.Id).Any())
+        {
+            Offer(api, player, town, "Come back to the town's leader for that.");
             return;
         }
         if (api.World.GetItem(new AssetLocation("game", "book-normal-brickred")) is not { } item) return;
@@ -121,7 +139,7 @@ public static class LibraryWork
         copy.Attributes.SetString("text", book.Text);
         copy.Attributes.SetString("signedby", book.Author);
         if (!player.InventoryManager.TryGiveItemstack(copy, true)) api.World.SpawnItemEntity(copy, player.Entity.Pos.XYZ);
-        book.Copied.Add(player.PlayerUID);
-        Say($"Here is a copy of {book.Title}.");
+        if (!book.Copied.Contains(player.PlayerUID)) book.Copied.Add(player.PlayerUID);
+        Offer(api, player, town, $"Here is a copy of {book.Title}.");
     }
 }

@@ -2236,6 +2236,12 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("other books join it on the shelf, none twice", quill.Books.Count == 4 && quill.Books.Select(b => b.Title).Distinct().Count() == 4);
 }
 
+{
+    var waiting = new[] { (id: "a", behind: 1, away: 2.0), (id: "b", behind: 3, away: 30.0), (id: "c", behind: 9, away: 30.0), (id: "d", behind: 0, away: 0.0) };
+    string Order(bool slow) => string.Join("", VintageTowns.Core.Sleep.SleepQueue.Due(waiting, t => t.behind, t => t.away, slow).Select(t => t.id));
+    Check("far towns are caught up furthest behind first, and weekly when the server is slowed", Order(false) == "cba" && Order(true) == "ca");
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

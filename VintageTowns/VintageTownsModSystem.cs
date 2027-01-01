@@ -238,6 +238,7 @@ public class VintageTownsModSystem : ModSystem
             DevTest.StartIfRequested(api, this);
         });
 
+        Core.Sleep.SleepDecline.StayShare = System.Math.Clamp(Config.StayerShare, 0, 1);
         api.Event.RegisterGameTickListener(_ => RescanLoadedTowns(), 10_000);
         api.Event.RegisterGameTickListener(_ => LabelPeople(), 2_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Discards.Run(api, town); }, 3_000);
@@ -288,6 +289,7 @@ public class VintageTownsModSystem : ModSystem
 
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.FireShelter.Run(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
+        Integration.LibraryWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.TileWork.Run(api, this, town); }, 60_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.MasonryWork.Run(api, this, town); }, 60_000);
