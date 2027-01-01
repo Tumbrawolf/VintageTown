@@ -39,7 +39,7 @@ public sealed class SleepPiece
 public static class SleepBuilding
 {
     /// <summary>Measured from awake towns on days they had materials: what one builder puts up in a day.</summary>
-    public const int PiecesABuilderADay = 100;
+    public const int PiecesABuilderADay = 35;
     /// <summary>The most dry grass gathered ahead for a roof and beds.</summary>
     public const int MostGrass = 400;
 

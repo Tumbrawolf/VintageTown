@@ -13,8 +13,10 @@ public sealed partial class SleepWork
         int At(params string[] jobs) => town.Npcs.Count(n => !n.Child && jobs.Contains(n.Job));
         state.Farmers = At(Jobs.Farmer);
         state.Woodcutters = At(Jobs.Woodcutter);
-        state.Builders = At(Jobs.Builder);
-        state.Diggers = At(Jobs.Digger);
+        // With nobody to build or dig, somebody spare stands in, as they do when the town is awake
+        int standIn = town.Npcs.Any(n => !n.Child) ? 1 : 0;
+        state.Builders = System.Math.Max(At(Jobs.Builder), standIn);
+        state.Diggers = System.Math.Max(At(Jobs.Digger), standIn);
         state.Miners = At(Jobs.Miner);
         state.Gatherers = At(Jobs.Gatherer);
         state.Hunters = At(Jobs.Hunter);
