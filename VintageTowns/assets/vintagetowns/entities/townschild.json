@@ -91,6 +91,7 @@
 					{ code: "vintagetowns-sleep", priority: 1.6, movespeed: 0.01, animation: "Walk", sleepAnimation: "sleep", bedtimeHour: 19, wakeHour: 7 },
 					{ code: "vintagetowns-eat", priority: 1.5, movespeed: 0.01, animation: "Walk", hungerThreshold: 0.6, mincooldown: 5000, maxcooldown: 10000 },
 					{ code: "vintagetowns-recover", priority: 1.45, movespeed: 0.012, animation: "Walk", mincooldown: 500, maxcooldown: 1500 },
+					{ code: "vintagetowns-farmer", priority: 1.31, movespeed: 0.011, animation: "Walk", bedtimeHour: 19, wakeHour: 7, workSeconds: 1.5, workAnimation: "squattinker", mincooldown: 500, maxcooldown: 1500 },
 					{ code: "vintagetowns-gatherer", priority: 1.3, movespeed: 0.011, animation: "Walk", bedtimeHour: 19, wakeHour: 7, workSeconds: 1.2, workAnimation: "squattinker", mincooldown: 500, maxcooldown: 1500 },
 					{ code: "vintagetowns-play", priority: 1.25, movespeed: 0.018 },
 					{ code: "idle", priority: 1.2, minduration: 2500, maxduration: 2500, mincooldown: 5000, maxcooldown: 20000, animation: "idlelook" },

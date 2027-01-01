@@ -501,5 +501,5 @@ Children (decision 642): a child appears beside a parent, wears clothes, is smal
 Growing up (decision 643): a child of age becomes an adult with the same name, moves out to the longhouse and starts working; nobody is left with two bodies.
 Stone walls without clay (decision 644): on rocky ground with no clay near home, the walls still go up in cobblestone from stored stones.
 Founding on rocky or mountain ground (decision 645): the town moves to nearby ground with somewhere to farm and dig, and says how far and which way.\n
-- [ ] A small child is seen playing; a half grown one gathers or carries in the daytime and plays in the afternoon.
+- [ ] A small child is seen playing; a half grown one picks crops, weeds, gathers or carries in the daytime and plays in the afternoon.
 - [ ] Where people keep falling off a ledge two or more blocks high, ladders appear on it and the town history says so.

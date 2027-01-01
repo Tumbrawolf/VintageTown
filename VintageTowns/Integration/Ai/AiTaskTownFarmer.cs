@@ -93,6 +93,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         var m = Membership();
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
+        if (npc.Child) return FieldChores(town, npc);
         if (JobToday(npc) != Jobs.Farmer) return Why("not a farmer");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
         pace = PaceOf(npc);
@@ -174,6 +175,28 @@ public class AiTaskTownFarmer : AiTaskTownBase
         step = Step.Work;
         target = new BlockCoord(job.Pos.X, job.Pos.Y, job.Pos.Z);
         return Doing("going to " + job, true);
+    }
+
+    /// <summary>
+    /// A half grown child's turn in the fields (decision 651): ripe crops picked and plots weeded, close to town. What they
+    /// pick is taken to storage with the rest of their chores.
+    /// </summary>
+    private bool FieldChores(TownData town, NpcData npc)
+    {
+        var mod = Mod;
+        var tp = Person;
+        if (!Childhood.Helps(npc, (int)world.Calendar.TotalDays, (mod?.Config.ChildGrowsUpInYears ?? 0) * world.Calendar.DaysPerYear))
+            return Why("too small for chores");
+        if (mod?.Fields == null || tp?.Carry == null) return Why("not ready");
+        if (WindingDown || !Childhood.WorkHours(world.Calendar.HourOfDay)) return Why("not working hours");
+        if (tp.Carry.Sum(s => s.StackSize) >= Childhood.ArmLoad || !tp.Carry.Any(s => s.Empty)) return Why("arms full");
+        pace = Childhood.Pace;
+        job = mod.Fields.FindWork(town, npc.Id, entity.Pos.XYZ, Supplies(town, tp), out _,
+            j => j.Task is FieldTask.Harvest or FieldTask.Weed && Childhood.Near(town.Center, j.Pos.X, j.Pos.Z));
+        if (job == null) return Why("nothing to pick or weed just now");
+        step = Step.Work;
+        target = new BlockCoord(job.Pos.X, job.Pos.Y, job.Pos.Z);
+        return Doing("helping: going to " + job, true);
     }
 
     private BlockCoord pourAt;

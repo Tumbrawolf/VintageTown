@@ -84,7 +84,7 @@ public class FieldPlanner
     public void Release(BlockPos pos, string owner) => reservations.Release(KeyOf(pos), owner);
 
     /// <summary>The most urgent job nearest to <paramref name="from"/>, reserved for <paramref name="owner"/>.</summary>
-    public FieldJob? FindWork(TownData town, string owner, Vec3d from, FarmSupplies supplies, out string reason)
+    public FieldJob? FindWork(TownData town, string owner, Vec3d from, FarmSupplies supplies, out string reason, System.Func<FieldJob, bool>? only = null)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas;
         if (areas.Count == 0)
@@ -127,7 +127,8 @@ public class FieldPlanner
                     if (holes.Contains((x, z)) || api.World.BlockAccessor.GetBlock(pos, BlockLayersAccess.Fluid).LiquidCode == "water") continue;
                     bool spare = Farming.IsOtherPlot(z, area.MaxZ, area.Depth);
                     var job = ColumnJob(town, pos, spare, supplies, blocked, ref obstacles);
-                    if (job == null) continue;
+                    if (job == null) continue;
+                    if (only != null && !only(job)) continue;
                     // With enough growing, nothing more is sown; holes are still filled and ground tilled, so the field stays whole (decision 490)
                     if (job.Task == FieldTask.Plant && (spare ? enoughOther : enough)) continue;
                     double d = from.SquareDistanceTo(job.Pos.X + 0.5, job.Pos.Y, job.Pos.Z + 0.5);
