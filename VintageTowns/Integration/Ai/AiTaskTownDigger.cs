@@ -272,7 +272,11 @@ public class AiTaskTownDigger : AiTaskTownBase
     {
         var ba = world.BlockAccessor;
         var there = ba.GetBlock(pos);
-        if (there.Id != 0 && there.Replaceable < 6000 || Mod?.SiteWork?.Occupied(pos) == true) return "that place on the plot is not free; moving on";
+        if (there.Id != 0 && there.Replaceable < 6000 || Mod?.SiteWork?.Occupied(pos) == true)
+        {
+            SoilPlotWork.Shun(world, pos);   // or the same place is picked again at once
+            return "that place on the plot is not free; moving on";
+        }
         if (tp.Carry!.FirstOrDefault(s => IsTopsoil(s.Itemstack)) is not { } load) return "had no soil left";
         ba.SetBlock(load.Itemstack!.Block.BlockId, pos);
         ba.TriggerNeighbourBlockUpdate(pos);
