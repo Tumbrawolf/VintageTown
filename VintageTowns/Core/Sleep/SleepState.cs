@@ -41,6 +41,16 @@ public sealed class SleepState
     [ProtoMember(19)] public int SeedsPerTree = 2;
     [ProtoMember(21)] public int FoodWanted = int.MaxValue;
     [ProtoMember(22)] public int OtherWanted = int.MaxValue;
+    [ProtoMember(23)] public int Gatherers;
+    [ProtoMember(24)] public int Hunters;
+    [ProtoMember(25)] public int Helpers;
+    [ProtoMember(26)] public List<SleepSpot> Spots = new();
+    [ProtoMember(27)] public int Traps;
+    [ProtoMember(28)] public int Seed;
+    [ProtoMember(29)] public Dictionary<string, int> TrapCatch = new();
+    [ProtoMember(30)] public List<string> Bait = new();
+    [ProtoMember(31)] public int Picked;
+    [ProtoMember(32)] public int Meat;
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -57,6 +67,7 @@ public sealed class SleepState
         var town = new SleepTown
         {
             Mouths = Mouths, FoodWanted = FoodWanted, OtherWanted = OtherWanted, Farmers = Farmers, Woodcutters = Woodcutters, Orders = Orders, Plots = Plots, Woodland = Woodland, SeedsPerTree = SeedsPerTree,
+            Gatherers = Gatherers, Hunters = Hunters, Helpers = Helpers, Spots = Spots, Traps = Traps, Seed = Seed, TrapCatch = TrapCatch, Bait = Bait,
             FoodDays = code => FoodDays.GetValueOrDefault(code),
             NightLow = d => NightLow.Length == 0 ? 10 : NightLow[d % NightLow.Length],
             Winter = d => Winter.Length > 0 && Winter[d % Winter.Length],
@@ -69,6 +80,8 @@ public sealed class SleepState
             Hungry = report.Hungry;
             Harvested += report.Harvested;
             Felled += report.Felled;
+            Picked += report.Picked;
+            Meat += report.Meat;
         }
         Day = today;
         Made = ledger.Made;

@@ -25,6 +25,15 @@ public sealed class SleepTown
     public Func<string, double> FoodDays = _ => 0;
 
     public int Farmers, Woodcutters;
+    /// <summary>Gatherers, hunters, and those who leave their own work to gather when food is short.</summary>
+    public int Gatherers, Hunters, Helpers;
+    /// <summary>Hunters feed themselves out in the country (decision 572), so they are not counted at the table.</summary>
+    public int Eaters => Math.Max(0, Mouths - Hunters);
+    public List<SleepSpot> Spots = new();
+    public int Traps, Seed;
+    /// <summary>What comes out of a trap that has caught something, and what can bait one.</summary>
+    public Dictionary<string, int> TrapCatch = new();
+    public List<string> Bait = new();
     public List<SleepPlot> Plots = new();
     public Dictionary<string, CropFacts> Crops = new();
     public SleepWoodland Woodland = new();
@@ -39,12 +48,12 @@ public sealed class SleepTown
 }
 
 /// <summary>What came of a day.</summary>
-public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0);
+public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0, int Picked = 0, int Meat = 0);
 
 /// <summary>
 /// One day of a sleeping town, done step by step with the same recipes the awake town uses (decision 662): the pot is cooked,
-/// trees are felled, the fields worked, the pot is cooked, people eat and the workshop orders are done. Gathering, digging and mine
-/// work are still to come.
+/// trees are felled, the fields worked, the country gathered and hunted, the pot is cooked, people eat and the workshop orders
+/// are done. Digging and mine work are still to come.
 /// </summary>
 public static class SleepDay
 {
@@ -55,9 +64,11 @@ public static class SleepDay
     {
         int felled = SleepForestry.Run(ledger, town);
         var (harvested, sown) = SleepFields.Run(ledger, town, day);
+        int picked = SleepForage.Gather(ledger, town, day), meat = SleepForage.Hunt(ledger, town, day);
         int cooked = Cook(ledger, town, day);
+        SleepForage.Roast(ledger, town);
         double hungry = Eat(ledger, town);
-        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled);
+        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled, picked, meat);
     }
 
     private static Dictionary<string, int> Of(Ledger ledger, Func<string, bool> which) =>
@@ -94,7 +105,7 @@ public static class SleepDay
     /// <summary>Everyone eats a day's food: cooked servings first, then what can be eaten as it is. Returns the share of mouths unfed.</summary>
     private static double Eat(Ledger ledger, SleepTown town)
     {
-        double wanted = town.Mouths;
+        double wanted = town.Eaters;
         foreach (var code in ledger.Stock.Keys.Where(k => town.FoodDays(k) > 0).OrderBy(k => k != Meal).ThenBy(k => k, StringComparer.Ordinal).ToList())
         {
             double each = town.FoodDays(code);
@@ -104,7 +115,7 @@ public static class SleepDay
             wanted -= n * each;
             if (wanted <= 1e-9) return 0;
         }
-        return town.Mouths == 0 ? 0 : Math.Max(0, wanted) / town.Mouths;
+        return town.Eaters == 0 ? 0 : Math.Max(0, wanted) / town.Eaters;
     }
 
     private static int Craft(Ledger ledger, SleepTown town)

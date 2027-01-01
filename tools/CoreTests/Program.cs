@@ -1978,6 +1978,28 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleeping fields keep other crops to their rows", capped.Plots.Where(p => p.Crop == "flax").All(p => p.Spare) && capped.Plots.Where(p => p.Crop == "spelt").All(p => !p.Spare));
 }
 
+{
+    var foraging = new VintageTowns.Core.Sleep.SleepTown { Mouths = 3, Gatherers = 1, Hunters = 1, Traps = 2, Seed = 5, Winter = d => d >= 100,
+        FoodDays = c => c is "game:fruit-blueberry" or "game:redmeat-cooked" ? 0.2 : 0 };
+    for (int i = 0; i < 14; i++) foraging.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { X = i, Kind = "berries", Item = "game:fruit-blueberry", Amount = 4, Regrow = 3 });
+    foraging.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { Kind = "loose", Item = "game:stick", Amount = 1 });
+    foraging.TrapCatch["game:redmeat-raw"] = 2;
+    foraging.Bait.Add("game:fruit-blueberry");
+    var basket = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:spear-generic-flint"] = 1 });
+    int picks1 = VintageTowns.Core.Sleep.SleepForage.Gather(basket, foraging, 1);
+    Check("sleeping gatherers pick so many spots a day, food first", picks1 == VintageTowns.Core.Sleep.SleepForage.PicksAGathererADay
+        && basket.Stock["game:fruit-blueberry"] == 4 * picks1 && basket.Stock.GetValueOrDefault("game:stick") == 0);
+    int picks2 = VintageTowns.Core.Sleep.SleepForage.Gather(basket, foraging, 2);
+    Check("sleeping gatherers leave a picked bush to bear again", picks2 == 5 && basket.Stock["game:stick"] == 1);
+    Check("sleeping gatherers find nothing growing in winter", VintageTowns.Core.Sleep.SleepForage.Gather(basket, foraging, 100) == 0);
+    int caught = 0;
+    for (int d = 1; d <= 10; d++) caught += VintageTowns.Core.Sleep.SleepForage.Hunt(basket, foraging, d);
+    Check("sleeping hunters and traps bring in meat", caught > 10 && basket.Stock["game:redmeat-raw"] == caught);
+    basket.Add("game:stick", 100);
+    VintageTowns.Core.Sleep.SleepForage.Roast(basket, foraging);
+    Check("sleeping hunters cook what will not keep", basket.Stock.GetValueOrDefault("game:redmeat-cooked") == 20 && basket.Balances());
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

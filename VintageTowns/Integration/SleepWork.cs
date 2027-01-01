@@ -17,7 +17,7 @@ namespace VintageTowns.Integration;
 /// Puts a town to sleep when no player is near and wakes it when one comes (decision 663). Falling asleep, its stores, fields and
 /// trees are noted; asleep, it is lived through a day at a time; waking, the chests, crops and trees are made to match.
 /// </summary>
-public sealed class SleepWork
+public sealed partial class SleepWork
 {
     /// <summary>A town falls asleep only once it has been left this long, and this much further off than where it wakes.</summary>
     private const long LeftForMs = 60_000;
@@ -50,14 +50,15 @@ public sealed class SleepWork
                 {
                     town.Sleep = state;
                     leftSince.Remove(town.Id);
-                    api.Logger.Notification("[VintageTowns] {0} falls asleep: {1} kinds of goods, {2} plots, {3} trees", town.Name, state.Start.Count, state.Plots.Count, state.Trees.Count);
+                    api.Logger.Notification("[VintageTowns] {0} falls asleep: {1} kinds of goods, {2} plots, {3} trees, {4} gathering spots, {5} traps", town.Name, state.Start.Count,
+                        state.Plots.Count, state.Trees.Count, state.Spots.Count, state.Traps);
                 }
                 continue;
             }
             int lived = sleep.Advance(today);
             if (lived > 0)
-                api.Logger.Notification("[VintageTowns] {0} sleeps on: {1} day(s), {2} harvested and {3} felled so far, {4:0}% unfed", town.Name, lived, sleep.Harvested, sleep.Felled,
-                    sleep.Hungry * 100);
+                api.Logger.Notification("[VintageTowns] {0} sleeps on: {1} day(s), so far {2} harvested, {3} felled, {4} gathered and {5} raw meat; {6:0}% unfed", town.Name, lived,
+                    sleep.Harvested, sleep.Felled, sleep.Picked, sleep.Meat, sleep.Hungry * 100);
             if (wanted) { sleep.Waking = false; continue; }
             if (!sleep.Waking)
             {
@@ -164,6 +165,7 @@ public sealed class SleepWork
             }
         }
 
+        CaptureForage(town, state, seen);
         foreach (var order in mod.CraftOrders.For(town)) state.Orders.Add(new SleepOrder { Recipe = order.RecipeId, Left = order.Remaining });
         Climate(town, state);
         return state;
@@ -232,6 +234,7 @@ public sealed class SleepWork
         Chests(town, sleep);
         Fields(town, sleep);
         Woods(town, sleep);
+        Forage(town, sleep);
         Orders(town, sleep);
         return true;
     }

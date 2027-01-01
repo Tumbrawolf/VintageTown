@@ -161,7 +161,7 @@ public static class HunterWork
         return got;
     }
 
-    private static List<ItemStack> Drops(IWorldAccessor world, EntityProperties type, float weight)
+    public static List<ItemStack> Drops(IWorldAccessor world, EntityProperties type, float weight)
     {
         var got = new List<ItemStack>();
         var harvest = type.Server?.BehaviorsAsJsonObj?.FirstOrDefault(b => b["code"].AsString("") == "harvestable");

@@ -375,6 +375,13 @@ public partial class GatherFinder
 
     private const int ReedRadius = 64;
 
+    /// <summary>Everything the town knows can be gathered: in its gathering areas, or in the ring round it.</summary>
+    public IReadOnlyList<(GatherKind kind, BlockPos pos)> Known(TownData town)
+    {
+        var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
+        return areas.Count > 0 ? Spots(town, areas) : RingSpots(town);
+    }
+
     private List<(GatherKind, BlockPos)> Spots(TownData town, List<WorkArea> areas)
     {
         long now = api.World.ElapsedMilliseconds;
