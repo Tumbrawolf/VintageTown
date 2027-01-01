@@ -110,6 +110,8 @@ public class DigFinder
     {
         var p = new BlockPos(x, 1, z);
         p.Y = ba.GetRainMapHeightAt(x, z);
+        // Rain falls past a ladder, so the height starts under any that hang here: up to the top one first
+        while (IsLadderBlock(ba.GetBlock(p.UpCopy()))) p.Y++;
         int? ladderY = null;
         while (p.Y > 1)
         {
