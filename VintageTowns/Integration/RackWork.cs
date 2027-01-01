@@ -97,7 +97,7 @@ public static class RackWork
         bool Built(string key) => town.Built.Any(b => b.Building == key && IsRoofed(b));
         var tool = inv.FirstOrDefault(s => Rackable(s) && WorkStores.Hangs(building, s.Itemstack!.Collectible.Code.Path, Built));
         if (tool == null || tool.TryPutInto(world, hook, 1) == 0) return false;
-        world.Logger.Notification("[VintageTowns] {0} hung a {1} on a rack in the {2}", town.Name, hook.Itemstack.Collectible.Code.Path, Design.Of(building).Name);
+        world.Logger.Notification("[VintageTowns] {0} hung a {1} on a rack in the {2}", town.Name, hook.Itemstack!.Collectible.Code.Path, Design.Of(building).Name);
         hook.MarkDirty();
         tool.MarkDirty();
         return true;
