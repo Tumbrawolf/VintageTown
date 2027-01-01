@@ -215,6 +215,45 @@ public static class MineWork
     }
 
     /// <summary>
+    /// The blocks the miner would take from here on, in order, as far as the mine is laid out and stays safe (decision 666): the
+    /// plan a column at a time, then the ore in its walls and roof. Nothing is dug.
+    /// </summary>
+    public static List<MineTarget> Ahead(IBlockAccessor ba, MineData mine, int most, System.Func<BlockCoord, bool> wanted, out string? stopped)
+    {
+        stopped = null;
+        var list = new List<MineTarget>();
+        var listed = new HashSet<BlockCoord>();
+        var planned = Planned(mine);
+        var floors = Floors(mine);
+        foreach (var (feet, from, step, column) in Columns(mine))
+        {
+            var cells = Mining.CellsAt(mine, column, feet, step).ToList();
+            foreach (var cell in cells)
+            {
+                var there = ba.GetBlock(At(cell));
+                if (DigFinder.IsLadderBlock(there)) continue;
+                if (Mining.Rung(mine, column) && !LadderWall(ba, mine, cell)) { stopped = "there is no wall to hang the ladder on"; return list; }
+                if (!Fills(there) || !listed.Add(cell)) continue;
+                if (!IsOre(there) && (stopped = Unsafe(ba, At(cell), planned, cell.Equals(cells[^1]), cell.Equals(cells[0]))) != null) return list;
+                list.Add(new MineTarget(cell, from, IsOre(there), column));
+                if (list.Count >= most) { stopped = "that is enough"; return list; }
+            }
+            foreach (var cell in cells)
+                foreach (var face in BlockFacing.ALLFACES)
+                {
+                    if (face == BlockFacing.DOWN) continue;
+                    var at = At(cell).AddCopy(face);
+                    if (!IsOre(ba.GetBlock(at)) || floors.Contains(Of(at)) || listed.Contains(Of(at)) || !wanted(Of(at))) continue;
+                    if (Unsafe(ba, at, planned, false, false) is { } why && why != "something built or growing is in the way") continue;
+                    listed.Add(Of(at));
+                    list.Add(new MineTarget(Of(at), feet, true, column));
+                    if (list.Count >= most) { stopped = "that is enough"; return list; }
+                }
+        }
+        return list;
+    }
+
+    /// <summary>
     /// What to dig next: ore showing beside the tunnel first, then the next block of the plan. Null when the plan is dug out, with
     /// <paramref name="danger"/> set when it is instead no longer safe to go on.
     /// </summary>

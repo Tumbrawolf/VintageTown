@@ -51,6 +51,12 @@ public sealed class SleepState
     [ProtoMember(30)] public List<string> Bait = new();
     [ProtoMember(31)] public int Picked;
     [ProtoMember(32)] public int Meat;
+    [ProtoMember(33)] public int Diggers;
+    [ProtoMember(34)] public int Miners;
+    [ProtoMember(35)] public List<SleepDig> Digs = new();
+    [ProtoMember(36)] public List<SleepDig> Mines = new();
+    [ProtoMember(37)] public int Dug;
+    [ProtoMember(38)] public int Mined;
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -68,6 +74,7 @@ public sealed class SleepState
         {
             Mouths = Mouths, FoodWanted = FoodWanted, OtherWanted = OtherWanted, Farmers = Farmers, Woodcutters = Woodcutters, Orders = Orders, Plots = Plots, Woodland = Woodland, SeedsPerTree = SeedsPerTree,
             Gatherers = Gatherers, Hunters = Hunters, Helpers = Helpers, Spots = Spots, Traps = Traps, Seed = Seed, TrapCatch = TrapCatch, Bait = Bait,
+            Diggers = Diggers, Miners = Miners, Digs = Digs, Mines = Mines,
             FoodDays = code => FoodDays.GetValueOrDefault(code),
             NightLow = d => NightLow.Length == 0 ? 10 : NightLow[d % NightLow.Length],
             Winter = d => Winter.Length > 0 && Winter[d % Winter.Length],
@@ -82,6 +89,8 @@ public sealed class SleepState
             Felled += report.Felled;
             Picked += report.Picked;
             Meat += report.Meat;
+            Dug += report.Dug;
+            Mined += report.Mined;
         }
         Day = today;
         Made = ledger.Made;

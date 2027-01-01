@@ -115,6 +115,7 @@ public class TownKeeper
         {
             foreach (var tree in sleep.Trees) Box(tree.X, tree.Z, tree.X, tree.Z, 0);
             foreach (var plot in sleep.Plots) Box(plot.X, plot.Z, plot.X, plot.Z, 0);
+            foreach (var dig in sleep.Digs.Concat(sleep.Mines)) Box(dig.X, dig.Z, dig.X, dig.Z, 0);
         }
         foreach (var npc in town.Npcs.Where(n => n.Away))   // under those away exploring, and ahead of them
         {

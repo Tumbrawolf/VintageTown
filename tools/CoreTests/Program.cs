@@ -2000,6 +2000,36 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleeping hunters cook what will not keep", basket.Stock.GetValueOrDefault("game:redmeat-cooked") == 20 && basket.Balances());
 }
 
+{
+    var pit = new VintageTowns.Core.Sleep.SleepTown { Mouths = 2, Diggers = 1, Miners = 1, FoodDays = c => c == "game:fruit-blueberry" ? 1 : 0 };
+    for (int i = 0; i < 70; i++) pit.Digs.Add(new VintageTowns.Core.Sleep.SleepDig { X = i, Item = "game:soil-low-none", Amount = 1 });
+    pit.Mines.Add(new VintageTowns.Core.Sleep.SleepDig { Item = "game:stone-granite", Amount = 40, Whole = "game:rock-granite" });
+    pit.Mines.Add(new VintageTowns.Core.Sleep.SleepDig { Item = "game:stone-granite", Amount = 2, Whole = "game:rock-granite" });
+    pit.Mines.Add(new VintageTowns.Core.Sleep.SleepDig { Item = "game:nugget-nativecopper", Amount = 6, Ore = true, Ladder = true, Deep = true });
+    var shed = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:shovel-flint"] = 1, ["game:pickaxe-copper"] = 1, ["game:fruit-blueberry"] = 100 });
+    var day1 = VintageTowns.Core.Sleep.SleepDigging.Run(shed, pit, 1);
+    Check("sleeping diggers clear so many blocks a day", day1.dug == VintageTowns.Core.Sleep.SleepDigging.BlocksADiggerADay && shed.Stock["game:soil-low-none"] == day1.dug);
+    Check("sleeping miners take whole rock once stones are enough", day1.mined == 2 && shed.Stock["game:stone-granite"] == 40 && shed.Stock["game:rock-granite"] == 1);
+    Check("sleeping miners go no deeper without a ladder", !pit.Mines[2].Done);
+    shed.Add("game:ladder-wood-north", 1);
+    shed.Add("game:torch-basic-extinct-up", 2);
+    pit.Mines[2].Torch = true;
+    var day2 = VintageTowns.Core.Sleep.SleepDigging.Run(shed, pit, 2);
+    Check("sleeping miners hang a ladder and reach the ore", day2.mined == 1 && day2.dug == 20 && pit.Mines[2].Hung == "game:ladder-wood-north" && pit.Mines[2].Lit == "game:torch-basic-extinct-up" && shed.Stock["game:torch-basic-extinct-up"] == 1 && shed.Stock["game:nugget-nativecopper"] == 6 && shed.Balances());
+}
+
+{
+    var yard = new VintageTowns.Core.Sleep.SleepTown { Mouths = 1, Miners = 1, FoodDays = c => 0 };
+    yard.Mines.Add(new VintageTowns.Core.Sleep.SleepDig { Item = "game:stone-granite", Amount = 2, Ladder = true, Deep = true });
+    yard.Mines.Add(new VintageTowns.Core.Sleep.SleepDig { Item = "game:stone-granite", Amount = 2, Quarry = true });
+    var cart = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:pickaxe-copper"] = 1 });
+    Check("sleeping miners quarry when the mine wants a ladder", VintageTowns.Core.Sleep.SleepDigging.Run(cart, yard, 1).mined == 1 && yard.Mines[1].Done && !yard.Mines[0].Done);
+    yard.Mines.Add(new VintageTowns.Core.Sleep.SleepDig { Item = "game:stone-granite", Amount = 2, Quarry = true });
+    cart.Add("game:stone-granite", 5000);
+    cart.Add("game:rock-granite", 5000);
+    Check("sleeping miners leave the quarry once stone is full", VintageTowns.Core.Sleep.SleepDigging.Run(cart, yard, 2).mined == 0 && !yard.Mines[2].Done);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
