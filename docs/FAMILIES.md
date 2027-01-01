@@ -1,6 +1,6 @@
 # Families and children
 
-The plan for the first families (PLANNER.md section 7), with Jess's later choices. Steps 1, 2, 3 and 5 are built; childhood (step 4) is not.
+The plan for the first families (PLANNER.md section 7), with Jess's later choices. All five steps are built.
 
 ## Decided
 - **Couples.** Any two adults who aren't related can pair up over time. A child comes only to a couple, and every couple can have

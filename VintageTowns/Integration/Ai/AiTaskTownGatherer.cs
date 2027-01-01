@@ -73,6 +73,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var m = Membership();
         if (m == null) return Why("not linked to a town");
         var (town, npc) = m.Value;
+        if (npc.Child) return Chores(town, npc);
         string today = JobToday(npc);
         if (today != Jobs.Gatherer && today != Jobs.Crafter) return Why("not a gatherer or crafter");
         if (TakingDayOff(town, npc)) return Doing("taking the day off (low spirits)", false);
@@ -266,6 +267,52 @@ public class AiTaskTownGatherer : AiTaskTownBase
         var walk = goal.Kind == GatherKind.Branch ? GatherFinder.StandUnder(world.BlockAccessor, goal.Pos) ?? goal.Pos : goal.Pos;
         target = new BlockCoord(walk.X, walk.Y, walk.Z);
         return Doing("going to gather " + goal, true);
+    }
+
+    /// <summary>
+    /// A half grown child's light work (decision 648): sticks, stones and wild food from close to town taken to storage, and
+    /// goods carried to the building pile. No tools, no making things and no trips out.
+    /// </summary>
+    private bool Chores(TownData town, NpcData npc)
+    {
+        var mod = Mod;
+        var tp = Person;
+        if (!Childhood.Helps(npc, (int)world.Calendar.TotalDays, (mod?.Config.ChildGrowsUpInYears ?? 0) * world.Calendar.DaysPerYear))
+            return Why("too small for chores");
+        if (mod?.Gathering == null || tp?.Carry == null) return Why("not ready");
+        pace = Childhood.Pace;
+        var from = entity.Pos.XYZ;
+        if (mod.Piles != null && mod.Piles.Carrying(npc.Id, tp) && town.Pile != null)
+        {
+            step = Step.ToPile;
+            target = town.Pile.Chest;
+            return Doing($"carrying goods to the building pile at {target}", true);
+        }
+        bool working = !WindingDown && Childhood.WorkHours(world.Calendar.HourOfDay);
+        int carried = tp.Carry.Sum(s => s.StackSize);
+        goal = null;
+        string none = "not working hours";
+        if (working && carried < Childhood.ArmLoad && tp.Carry.Any(s => s.Empty))
+            goal = mod.Gathering.Find(town, npc.Id, entity, HandOrDummy, out none, false, null, mod.FoodStock,
+                only: t => t.Kind is GatherKind.Loose or GatherKind.Item or GatherKind.Berries or GatherKind.Mushroom
+                    && Childhood.Near(town.Center, t.Pos.X, t.Pos.Z));
+        if (goal != null)
+        {
+            step = Step.Gather;
+            mod.Gathering.Bound(town, npc.Id, goal.Pos);
+            target = new BlockCoord(goal.Pos.X, goal.Pos.Y, goal.Pos.Z);
+            return Doing("helping: going to gather " + goal, true);
+        }
+        var load = tp.Carry.FirstOrDefault(s => !s.Empty);
+        if (load != null && TownStorage.FindNearestWithRoomFor(world, town, from, load) is { } shelf)
+        {
+            step = Step.Deliver;
+            target = shelf;
+            return Doing($"helping: taking what it found to storage at {target}", true);
+        }
+        if (working && load == null && PlanHaul(town, npc, tp, from) is { } hauling) return hauling;
+        if (working && load == null && PlanTidy(town, tp, from) is { } tidying) return tidying;
+        return Why($"no chores just now: {none}");
     }
 
     private BlockCoord moveTo;

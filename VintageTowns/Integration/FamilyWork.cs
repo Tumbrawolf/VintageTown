@@ -41,8 +41,15 @@ public static class FamilyWork
             npc.Child = false;
             npc.Job = Jobs.None;
             mod.Reservations.ReleaseAll(npc.Id);
+            var goods = small.Carry?.Where(s => !s.Empty).Select(s => s.Itemstack!).ToList() ?? new();
+            mod.Piles?.Unclaim(npc.Id);
             api.World.DespawnEntity(small, new EntityDespawnData { Reason = EnumDespawnReason.Removed });
-            spawner.Spawn(town, npc, pos);
+            // What they were carrying goes with them
+            if (spawner.Spawn(town, npc, pos) is Entities.EntityTownsperson { Carry: { } bag } grown)
+            {
+                for (int i = 0; i < goods.Count && i < bag.Count; i++) bag[i].Itemstack = goods[i];
+                grown.SaveCarry();
+            }
             string news = $"{npc.Name} {npc.Family} is grown.";
             TownRegistry.Record(town, api.World.Calendar.TotalDays, news, lasting: true);
             api.Logger.Notification("[VintageTowns] {0}: {1}", town.Name, news);

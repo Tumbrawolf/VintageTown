@@ -19,7 +19,7 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 | 1699404680 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 90210777 | At founding a storage vessel was set down where a person stood, leaving two briefly stuck | 2027-01-01 | Fixed; replayed six times, nobody stuck at founding |
 | 424242 | Cellar chosen on a mound 88 blocks out that nobody could walk to; the digger retried it 94 times and the food building never came | 2027-01-01 | Fixed; replayed on `long2`: the diggers reach the mound and dig it |
-| 424242 | Rocky ground: the storage shed is never walled. The small digging spot is written off as used up while it is nearly all bare rock | 2027-01-01 | New towns now found 223 blocks away on good ground, and walls need no clay. The pit fault itself is still open |
+| 424242 | Rocky ground: the storage shed is never walled, with no clay near home and no soil | 2027-01-01 | New towns now found 223 blocks away on good ground, and walls need no clay. A replay showed the small digging spot really is dug out (32 of 36 columns) and rightly becomes a store; that ground has nowhere else to dig |
 | 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 314159 (start climate icy) | Founded in steep rocky mountains: nowhere to dig and nowhere for a field, so no soil for walls | 2027-01-01 | Fixed: snow-covered grass and snow blocks were read as ground that is not soil. Replayed: two fields and a digging area planned |
 

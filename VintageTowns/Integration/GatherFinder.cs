@@ -233,7 +233,7 @@ public partial class GatherFinder
     }
 
     /// <summary>The nearest thing to gather, reserved for <paramref name="owner"/>.</summary>
-    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false, System.Func<GatherTarget, bool>? first = null)
+    public GatherTarget? Find(TownData town, string owner, Entity gatherer, ItemSlot hand, out string reason, bool foodOnly = false, Func<bool>? allowGrass = null, TownFoodStock? stock = null, bool wantReeds = false, System.Func<GatherTarget, bool>? first = null, System.Func<GatherTarget, bool>? only = null)
     {
         var areas = WorkAreas.Pair(town.Markers, WorkAreas.Gathering).areas;
         long now = api.World.ElapsedMilliseconds;
@@ -322,6 +322,7 @@ public partial class GatherFinder
         foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -2 : hungry && Edible(t) ? -1 : t.Kind is GatherKind.Grass or GatherKind.Tule ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }
+            if (only != null && !only(t)) continue;
             if (Enough(t)) continue;
             if (t.Kind == GatherKind.Grass)
             {

@@ -1815,6 +1815,14 @@ Check("founding: land is looked over nearest first, out to the furthest", stretc
 Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPlan.Barely(30, 36, 1) && !PitPlan.Barely(30, 36, 40)
     && !PitPlan.Barely(30, 36, null) && PitPlan.Barely(10, 36, null));
 
+{
+    var kid = new NpcData { Child = true, BornDay = 10 };
+    Check("childhood: small children are not put to work, half grown ones are, adults are not children",
+        !Childhood.Helps(kid, 20, 27) && Childhood.Helps(kid, 24, 27) && !Childhood.Helps(new NpcData { BornDay = 0 }, 50, 27));
+    Check("childhood: chores by day only, and close to town", Childhood.WorkHours(10) && !Childhood.WorkHours(16) && Childhood.PlayHours(16)
+        && !Childhood.PlayHours(21) && Childhood.Near(new BlockCoord(0, 100, 0), 40, -40) && !Childhood.Near(new BlockCoord(0, 100, 0), 41, 0));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
