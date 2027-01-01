@@ -95,11 +95,13 @@ public class DigFinder
                     bool ladder = ladderSpots.Contains((x, z));
                     if (ladder && !ladders) continue;
                     int y = Surface(ba, x, z).y;
-                    if (y < floor) continue;
+                    // A ladder spot on ground a block lower than the floor still counts: with no ladder there yet, the floor would never move
+                    int lowestAllowed = ladder ? floor - 1 : floor;
+                    if (y < lowestAllowed) continue;
                     var pos = new BlockPos(x, y, z);
                     if (!CanDig(pos)) continue;
                     if (ladder && !WallHolds(pos, wall)) continue;   // nothing to hang a ladder on here
-                    result.Add((new DigColumn(x, z, y, floor, ladder, ladder ? wall : -1), floor));
+                    result.Add((new DigColumn(x, z, y, lowestAllowed, ladder, ladder ? wall : -1), floor));
                 }
         }
         return result;
