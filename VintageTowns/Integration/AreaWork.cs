@@ -269,6 +269,27 @@ public class AreaWork
         onChanged(town);
     }
 
+    private void RaisePlot(TownData town, LandMap map, List<Rect> taken)
+    {
+        if (town.SoilPlots.Count >= SoilPlots.Most || SoilPlots.Spot(map, town.Center.X, town.Center.Z, taken) is not { } bare) return;
+        var spot = bare.area;
+        town.SoilPlots.Add(new PitStoreData { MinX = spot.X, MinZ = spot.Z, MaxX = spot.MaxX, MaxZ = spot.MaxZ, FloorY = bare.level, RimY = bare.level + 1 });
+        int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
+        town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = new BlockCoord(spot.X, bare.level + 2, spot.Z), Area = id });
+        town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = new BlockCoord(spot.MaxX, bare.level + 2, spot.MaxZ), Area = id });
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, $"With no ground for a field, the town raised a plot on the rock at {spot}; soil is to be carried to it.");
+        api.Logger.Notification("[VintageTowns] {0} planned a raised plot: {1}, {2} blocks of soil", town.Name, spot, bare.soil);
+        onChanged(town);
+    }
+
+    /// <summary>A raised plot whatever the ground is like, to try the carrying of soil (the test runs).</summary>
+    public void TryPlot(TownData town)
+    {
+        var map = new LandMap(town.Center.X, town.Center.Z, Radius);
+        map.Build(new GameLandSource(api.World.BlockAccessor));
+        RaisePlot(town, map, Planned(town));
+    }
+
     public void Run(TownData town)
     {
         if (town.Layout is not { Valid: true }) return;
@@ -334,18 +355,8 @@ public class AreaWork
             && unfielded.Add(town.Id))
             api.Logger.Notification("[VintageTowns] {0} has nowhere for a field. {1}", town.Name, AreaPlanner.WhyNot(map, yards[WorkAreas.Farm], taken));
         // Rocky ground: a plot raised on it, that soil is carried to (decision 633)
-        if (have[WorkAreas.Farm] == 0 && AreaPlanner.Quota(WorkAreas.Farm, people, marked) > 0 && found.All(a => a.Job != WorkAreas.Farm)
-            && town.SoilPlots.Count < SoilPlots.Most && SoilPlots.Spot(map, town.Center.X, town.Center.Z, taken) is { } bare)
-        {
-            var spot = bare.area;
-            town.SoilPlots.Add(new PitStoreData { MinX = spot.X, MinZ = spot.Z, MaxX = spot.MaxX, MaxZ = spot.MaxZ, FloorY = bare.level, RimY = bare.level + 1 });
-            int id = town.Markers.Count == 0 ? 1 : town.Markers.Max(m => m.Area) + 1;
-            town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = new BlockCoord(spot.X, bare.level + 2, spot.Z), Area = id });
-            town.Markers.Add(new WorkMarker { Job = WorkAreas.Farm, Pos = new BlockCoord(spot.MaxX, bare.level + 2, spot.MaxZ), Area = id });
-            TownRegistry.Record(town, api.World.Calendar.TotalDays, $"With no ground for a field, the town raised a plot on the rock at {spot}; soil is to be carried to it.");
-            api.Logger.Notification("[VintageTowns] {0} planned a raised plot: {1}, {2} blocks of soil", town.Name, spot, bare.soil);
-            onChanged(town);
-        }
+        if (have[WorkAreas.Farm] == 0 && AreaPlanner.Quota(WorkAreas.Farm, people, marked) > 0 && found.All(a => a.Job != WorkAreas.Farm))
+            RaisePlot(town, map, taken);
         if (have[WorkAreas.Digging] == 0 && AreaPlanner.Quota(WorkAreas.Digging, people) > 0 && found.All(a => a.Job != WorkAreas.Digging)
             && unpitted.Add(town.Id))
             api.Logger.Notification("[VintageTowns] {0} has nowhere to dig. {1}", town.Name, AreaPlanner.WhyNot(map, yards[WorkAreas.Digging], taken));

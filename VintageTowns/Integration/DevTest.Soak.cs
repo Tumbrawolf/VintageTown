@@ -196,6 +196,8 @@ public static partial class DevTest
                 api.Logger.Notification(Soak + "Set down chests to try things out; the town has {0}", town.Storage.Count);
                 continue;
             }
+            // plot=1 raises a soil plot, as on rocky ground
+            if (line[0].Trim() == "plot") { mod.Areas?.TryPlot(town); continue; }
             // pen=N claims an animal yard at once, if there is no pen, and puts N young animals in it
             if (line[0].Trim() == "pen" && int.TryParse(line[1], out int young)) { PenWork.TryOut(api, mod, town, young); continue; }
             // camp=N puts the town's outcast camp N blocks east, to see it set up
