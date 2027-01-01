@@ -568,6 +568,16 @@ public class RoadWork
 
     public bool HasWork(TownData town) => Remaining(town).cells.Count > 0;
 
+    /// <summary>Whether a cell is still to be done: someone else may have done it while this one walked there (decision 650).</summary>
+    public bool StillWanted(TownData town, BlockPos cell) => Remaining(town).cells.Any(c => c.X == cell.X && c.Y == cell.Y && c.Z == cell.Z);
+
+    /// <summary>Keeps a cell this person's while they are still walking to it.</summary>
+    public void Hold(BlockPos cell, string owner)
+    {
+        long now = api.World.ElapsedMilliseconds;
+        if (reservations.TryReserve(KeyOf(cell), owner, now, ReserveMs)) claimed[owner] = (cell, now + ReserveMs);
+    }
+
     /// <summary>Null when no fencing is queued; true while it is gates, false for fence posts.</summary>
     /// <summary>Whether the cells left want a door through a tall bank.</summary>
     private bool Hanging(TownData town) => Remaining(town).cells.Any(c => fences.TryGetValue(KeyOf(c), out var post) && post.Door);

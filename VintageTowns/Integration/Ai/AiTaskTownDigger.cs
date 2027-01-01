@@ -416,6 +416,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         {
             if (!working)
             {
+                if (npcId != null) Mod?.Roads?.Hold(paveCell, npcId);
                 if (!Beside(paveCell)) return true;
                 pathTraverser.Stop();
                 if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
@@ -427,6 +428,15 @@ public class AiTaskTownDigger : AiTaskTownBase
             var paving = Membership()?.town is { } of && Mod?.Roads is { } r ? r.Material(of) : RoadWork.IsEarth;
             var earthSlots = tp.Carry.Where(s => paving(s.Itemstack)).ToList();
             var dug = new List<ItemStack>();
+            // Done by someone else meanwhile, or wanting more than is carried: neither is a fault in the cell (decision 650)
+            if (Membership()?.town is { } still && Mod?.Roads is { } roads
+                && (!roads.StillWanted(still, paveCell) ? "that road was laid already; moving on"
+                    : earthSlots.Sum(s => s.StackSize) < roads.NeedOf(paveCell) ? "that road cell takes more than they carry; moving on" : null) is { } skip)
+            {
+                if (npcId != null) roads.Release(paveCell, npcId);
+                Doing(skip, false);
+                return false;
+            }
             bool laid = Membership()?.town is { } own && Mod?.Roads?.Pave(own, paveCell, earthSlots, dug, Mod.Digging!.DropsOf) == true;
             foreach (var d in dug) TownStorage.GiveOrDrop(world, tp.Carry, d, entity.Pos.XYZ);
             if (npcId != null) Mod?.Roads?.Release(paveCell, npcId);
