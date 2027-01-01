@@ -64,6 +64,7 @@ public class VintageTownsModSystem : ModSystem
     /// <summary>Logs AI task decisions. On during dev tests; toggle with /vt debug ai.</summary>
     public bool DebugAi { get; set; } = true;   // on by default so logs are there without toggling (toggle with the debug command)
     public NpcSpawner? Spawner { get; private set; }
+    public Integration.FoundingSearch? Founding { get; private set; }
 
     // Entity and AI task classes must be known on both sides.
     public override void Start(ICoreAPI api)
@@ -247,6 +248,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Wounds.Tick(town); }, 1_000);
         api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);
         var keeper = new TownKeeper(api);
+        Founding = new Integration.FoundingSearch(api, this, keeper);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
 

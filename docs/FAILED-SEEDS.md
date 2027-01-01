@@ -19,9 +19,9 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 | 1699404680 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
 | 90210777 | At founding a storage vessel was set down where a person stood, leaving two briefly stuck | 2027-01-01 | Fixed; replayed six times, nobody stuck at founding |
 | 424242 | Cellar chosen on a mound 88 blocks out that nobody could walk to; the digger retried it 94 times and the food building never came | 2027-01-01 | Fixed; replayed on `long2`: the diggers reach the mound and dig it |
-| 424242 | Rocky ground: the storage shed is never walled. The small digging spot planned at -15, 58 is dropped without a log line and planned again every five minutes, then is no longer fit; no soil for rammed earth, no clay for cobblestone | 2027-01-01 | Open; replaying on `pit1` |
+| 424242 | Rocky ground: the storage shed is never walled. The small digging spot is written off as used up while it is nearly all bare rock | 2027-01-01 | New towns now found 223 blocks away on good ground, and walls need no clay. The pit fault itself is still open |
 | 215600372 | No cellar ground (before decision 618) | 2027-01-01 | Not retried |
-| 314159 (start climate icy) | Founded in steep rocky mountains: nowhere to dig and nowhere for a field, even with the small pit fallback, so no soil for walls | 2027-01-01 | Open: needs a choice (another wall material, digging scattered soil, or refusing such ground) |
+| 314159 (start climate icy) | Founded in steep rocky mountains: nowhere to dig and nowhere for a field, so no soil for walls | 2027-01-01 | Fixed: snow-covered grass and snow blocks were read as ground that is not soil. Replayed: two fields and a digging area planned |
 
 ## Long test towns
 

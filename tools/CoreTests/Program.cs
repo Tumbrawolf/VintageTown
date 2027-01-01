@@ -1804,6 +1804,14 @@ Check("stone walls: with no clay the stones alone make the same blocks, and nobo
     VintageTowns.Core.Crafting.Recipes.DryCobble("granite").Inputs.Length == 1 && VintageTowns.Core.Crafting.Recipes.Find("drycobble-granite") == null
     && VintageTowns.Core.Crafting.Recipes.DryCobble("granite").Code == VintageTowns.Core.Crafting.Recipes.Find("cobble-granite")!.Code);
 
+var tame = new TestLand(); var crag = new TestLand();
+for (int x = -110; x <= 110; x++) for (int z = -110; z <= 110; z++) { tame.Raise(x, z, 100, 4); crag.Raise(x, z, 100 + Math.Abs(x * 7 + z * 11) % 9, 4); }
+Check("founding: flat soil has somewhere to farm and dig", VintageTowns.Core.Layout.TownSite.Viable(tame, 0, 0, 5, out var tameWhy) && tameWhy.Contains("field at"));
+Check("founding: broken ground will not do, and says why", !VintageTowns.Core.Layout.TownSite.Viable(crag, 0, 0, 5, out var cragWhy) && cragWhy != "");
+var stretches = VintageTowns.Core.Layout.TownSite.Stretches(0, 0, 576);
+Check("founding: land is looked over nearest first, out to the furthest", stretches[0] == (0, 0) && Math.Abs(stretches[1].x) + Math.Abs(stretches[1].z) == 192
+    && stretches.All(s => (long)s.x * s.x + (long)s.z * s.z <= 576L * 576L) && stretches.Count > 20);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

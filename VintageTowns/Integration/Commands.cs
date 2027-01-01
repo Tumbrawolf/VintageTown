@@ -71,7 +71,8 @@ public static class Commands
     /// A new town on the best ground near <paramref name="near"/> (decision 532): its layout planned there and its first people
     /// standing in the square (decision 530).
     /// </summary>
-    internal static (TownData? town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near)
+    internal static (TownData? town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near,
+        (int x, int z)? chosen = null)
     {
         var centre = new BlockCoord(near.X, near.Y, near.Z);
         Core.Layout.TownLayout? layout = null;
@@ -80,7 +81,7 @@ public static class Commands
         {
             var wide = new Core.Layout.LandMap(near.X, near.Z, Core.Layout.TownSite.Reach + Core.Layout.TownSite.Timber);
             wide.Build(new GameLandSource(api.World.BlockAccessor));
-            var spot = Core.Layout.TownSite.Best(wide, near.X, near.Z) ?? (near.X, near.Z);
+            var spot = chosen ?? Core.Layout.TownSite.Best(wide, near.X, near.Z) ?? (near.X, near.Z);
             // Too little soil even for raised plots: no town (decision 633)
             int soil = Core.Layout.SoilPlots.SoilColumns(wide, spot.x, spot.z);
             if (soil < Core.Layout.SoilPlots.FewestSoil)
@@ -121,7 +122,7 @@ public static class Commands
             if (mod.Spawner.CreateAndSpawn(town, i < places.Count ? places[i] : near.ToVec3d().Add(0.5, 0, 0.5)).Item2 != null) founders++;
 
         string note = layout == null ? " No ground near was fit to plan on, so it stands where you are."
-            : $" Planned on the best ground near you: square at {new BlockCoord(layout.Square.MidX, centre.Y, layout.Square.MidZ)}, {layout.Lots.Count} lots.";
+            : $" Square at {new BlockCoord(layout.Square.MidX, centre.Y, layout.Square.MidZ)}, {layout.Lots.Count} lots.";
         note += founders == wanted ? $" {founders} people came with it." : $" Only {founders} of {wanted} people could be spawned; see the server log.";
         return (town, note);
     }
@@ -267,15 +268,20 @@ public static class Commands
                     .HandleWith(args =>
                     {
                         string name = (string)args[0];
-                        if (towns.FindByName(name) != null)
+                        if (towns.FindByName(name) != null || mod.Founding?.Looking(name) == true)
                         {
                             return TextCommandResult.Error($"A town named '{name}' already exists.");
                         }
-                        var (town, note) = Found(api, mod, towns, name, args.Caller.Entity.Pos.AsBlockPos);
-                        if (town == null) return TextCommandResult.Error(note);
-                        return TextCommandResult.Success(
-                            $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
-                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + note);
+                        string Created(TownData town, string note) => $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
+                            $"in enclosed rooms and {town.Storage.Count} storage container(s)." + note;
+                        var player = args.Caller.Player as IServerPlayer;
+                        var now = mod.Founding!.Found(name, args.Caller.Entity.Pos.AsBlockPos, (town, note) =>
+                            player?.SendMessage(Vintagestory.API.Config.GlobalConstants.GeneralChatGroup,
+                                town == null ? note : Created(town, note), EnumChatType.Notification));
+                        if (now is not { } founded)
+                            return TextCommandResult.Success($"The ground here could not feed a town. Looking for better ground up to "
+                                + $"{mod.Config.FoundingSearch} blocks away; this can take a few minutes. You will be told when it is founded.");
+                        return founded.town == null ? TextCommandResult.Error(founded.note) : TextCommandResult.Success(Created(founded.town, founded.note));
                     })
                 .EndSubCommand()
 

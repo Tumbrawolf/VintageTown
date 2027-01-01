@@ -43,6 +43,12 @@ public class TownKeeper
         held = wanted;
     }
 
+    /// <summary>Lets go a column someone else had held for a while, unless a town wants it.</summary>
+    public void LetGoUnlessHeld(int x, int z)
+    {
+        if (!held.Contains((x, z))) LetGo(x, z);
+    }
+
     private bool warned;
 
     /// <summary>

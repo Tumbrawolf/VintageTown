@@ -97,4 +97,10 @@ public class TownsConfig
 
     /// <summary>A town with no clay near home builds its cobblestone walls from stones alone.</summary>
     public bool FreeMortar { get; set; } = true;
+
+    /// <summary>
+    /// How far, in blocks, a new town looks for ground it can live on when the place asked for has nowhere to farm or dig.
+    /// 0 founds it where asked regardless.
+    /// </summary>
+    public int FoundingSearch { get; set; } = 576;
 }

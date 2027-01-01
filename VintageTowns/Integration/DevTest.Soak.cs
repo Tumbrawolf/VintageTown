@@ -60,17 +60,20 @@ public static partial class DevTest
         float hour = api.World.Calendar.HourOfDay;
         api.World.Calendar.Add(((6 - hour) % 24 + 24) % 24);
 
-        var (town, note) = Commands.Found(api, mod, mod.Towns, "Soak", near);
-        if (town == null) { api.Logger.Notification(Soak + "Not founded. {0}", note); return; }
-        api.Logger.Notification(Soak + "Founded at {0}.{1}", town.Center, note);
+        void Founded(TownData? town, string note)
+        {
+            if (town == null) { api.Logger.Notification(Soak + "Not founded. {0}", note); return; }
+            api.Logger.Notification(Soak + "Founded at {0}.{1}", town.Center, note);
 
-        // From here only the town itself keeps its land loaded, as when a player walks away
-        var release = api.World.GetType().GetMethod("RemoveChunkColumnFromForceLoadedList");
-        for (int x = x1; x <= x2; x++)
-            for (int z = z1; z <= z2; z++)
-                release?.Invoke(api.World, new object[] { api.WorldManager.MapChunkIndex2D(x, z) });
+            // From here only the town itself keeps its land loaded, as when a player walks away
+            var release = api.World.GetType().GetMethod("RemoveChunkColumnFromForceLoadedList");
+            for (int x = x1; x <= x2; x++)
+                for (int z = z1; z <= z2; z++)
+                    release?.Invoke(api.World, new object[] { api.WorldManager.MapChunkIndex2D(x, z) });
 
-        Watch(api, mod, town);
+            Watch(api, mod, town);
+        }
+        if (mod.Founding!.Found("Soak", near, Founded) is { } now) Founded(now.town, now.note);
     }
 
     private static void Watch(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)

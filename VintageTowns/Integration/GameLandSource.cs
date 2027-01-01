@@ -36,8 +36,10 @@ public class GameLandSource : ILandSource
             if (block.BlockMaterial == EnumBlockMaterial.Leaves || path.StartsWith("leaves")) { col.Cover |= Cover.Tree; continue; }
             if (path.StartsWith("log-grown") || path.StartsWith("log-resin") || path.StartsWith("logsection-grown")) { col.Cover |= Cover.Tree; continue; }
             if (path.StartsWith("loose")) { col.Cover |= Cover.Rubble; continue; }
-            if (path.StartsWith("snowlayer")) continue;
-            if (block.BlockMaterial == EnumBlockMaterial.Plant) { col.Cover |= Cover.Plant; continue; }
+            // Snow lies on the land and is not part of it; grass under snow is still grass (decision 646)
+            if (path.StartsWith("snowlayer") || path.StartsWith("snowblock")) continue;
+            if (block.BlockMaterial == EnumBlockMaterial.Plant || block is Vintagestory.GameContent.BlockPlant || path.StartsWith("tallgrass"))
+            { col.Cover |= Cover.Plant; continue; }
 
             var boxes = block.GetCollisionBoxes(blocks, pos);
             if (boxes == null || boxes.Length == 0) continue;     // flowers, torches, open doors: nothing to stand on
