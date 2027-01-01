@@ -1823,6 +1823,16 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && !Childhood.PlayHours(21) && Childhood.Near(new BlockCoord(0, 100, 0), 40, -40) && !Childhood.Near(new BlockCoord(0, 100, 0), 41, 0));
 }
 
+{
+    var falls = new System.Collections.Generic.Dictionary<string, int>();
+    string ledge = Ledges.Key(new BlockCoord(5, 112, 5), new BlockCoord(4, 110, 5));
+    bool one = Ledges.Count(falls, ledge), two = Ledges.Count(falls, ledge), three = Ledges.Count(falls, ledge);
+    Ledges.Done(falls, ledge);
+    Check("ledges: the third fall at a place is acted on, and only once", !one && !two && three && !Ledges.Count(falls, ledge));
+    Check("ledges: a ladder hangs on the side they fell from", Ledges.Sides(new BlockCoord(4, 110, 5), new BlockCoord(5, 112, 5)).SequenceEqual(new[] { 1 })
+        && Ledges.Sides(new BlockCoord(0, 0, 0), new BlockCoord(-1, 2, 2)).SequenceEqual(new[] { 2, 3 }));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -294,6 +294,10 @@ public class TownData
     [ProtoMember(89)]
     public Dictionary<string, int> PitDigs { get; set; } = new();
 
+    /// <summary>Falls counted by ledge; -1 once the town has dealt with one (decision 649).</summary>
+    [ProtoMember(90)]
+    public Dictionary<string, int> Falls { get; set; } = new();
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

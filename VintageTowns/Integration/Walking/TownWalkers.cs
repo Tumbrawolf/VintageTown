@@ -303,6 +303,7 @@ public class TownWalkers
         if (step.Move != Move.Climb && step.Move != Move.Drop && prev.Move != Move.Climb && dy > 1.3)
         {
             Log($"#{e.EntityId} FELL: at {pos.X:0.0},{pos.Y:0.0},{pos.Z:0.0}, heading for {step.Pos} ({step.Move}), came from {prev.Pos} ({prev.Move}), narrow: {(w.Index < NarrowFlags(w).Length && NarrowFlags(w)[w.Index])}");
+            NoteFall(e, prev.Pos, pos, now);
             Stuck(w, step);
             return;
         }
@@ -783,6 +784,24 @@ public class TownWalkers
         Log($"#{w.Entity.EntityId} steps round {blockers.Count} in the way: new route of {path.Steps.Count} steps");
         w.Path = path; w.Index = 1; w.IssuedFor = -1;
         return true;
+    }
+
+    /// <summary>Told of a fall of two blocks or more: who, the place they fell from and where they land (decision 649).</summary>
+    public Action<EntityAgent, BlockCoord, BlockCoord>? Fell;
+
+    private const long SameFallMs = 30_000;
+    private readonly Dictionary<long, long> fellAt = new();
+
+    private void NoteFall(EntityAgent e, BlockCoord from, EntityPos pos, long now)
+    {
+        if (Fell == null || fellAt.TryGetValue(e.EntityId, out long last) && now - last < SameFallMs) return;
+        int x = (int)Math.Floor(pos.X), z = (int)Math.Floor(pos.Z), y = (int)Math.Floor(pos.Y + 0.05);
+        world.Clear();
+        // Still on the way down perhaps: the first place to stand under them is where they end up
+        for (int down = 0; down < 12 && !Pathfinder.Standable(world, x, y, z, profile); down++) y--;
+        if (from.Y - y < VintageTowns.Core.Ledges.Drop || !Pathfinder.Standable(world, x, y, z, profile)) return;
+        fellAt[e.EntityId] = now;
+        Fell(e, from, new BlockCoord(x, y, z));
     }
 
     // ---- Stuck: retry, reroute, rescue (decision 315)
