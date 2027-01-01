@@ -432,7 +432,7 @@ public class RoadWork
         }
         // The cellar goes first while the town has what its next step takes: one job, done from the hatch (decision 427)
         cellars.Remove(town.Id);
-        var (stage, spot, door) = CellarWork.Job(api, town);
+        var (stage, spot, door) = noCellar ? default : CellarWork.Job(api, town);
         if (door is { } hatch)
         {
             // While ground above the hatch is still being cleared, the hatch itself is buried: the digger goes to the block being dug
@@ -459,6 +459,51 @@ public class RoadWork
     private static bool IsFloorBlock(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
 
     private static bool IsRammedBlock(Block b) => b.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
+
+    private bool noCellar;   // the cellar is listed apart for a sleeping town
+
+    /// <summary>
+    /// The road cells a sleeping town can have done (decision 671): paving, clearing, stone and bridges, with what each takes. Walls,
+    /// fences, ladders and covering over pits wait for the town to wake.
+    /// </summary>
+    public List<(BlockPos cell, string kind, int need)> SleepCells(TownData town)
+    {
+        noCellar = true;
+        Invalidate(town);
+        var list = new List<(BlockPos, string, int)>();
+        foreach (var c in Remaining(town).cells)
+        {
+            string key = KeyOf(c);
+            if (wallPhase.Contains(key) || ladders.ContainsKey(key) || fences.ContainsKey(key) || covering.Contains(key) || lidding.Contains(key)
+                || uncovering.Contains(key) || banked.Contains(key) || thresholds.Contains(key)) continue;
+            string kind = bridges.ContainsKey(key) ? "bridge" : tidy.Contains(key) ? "tidy" : stone.Contains(key) ? "road-stone" : "road";
+            list.Add((c.Copy(), kind, kind == "tidy" ? 0 : NeedOf(c)));
+        }
+        noCellar = false;
+        Invalidate(town);
+        return list;
+    }
+
+    /// <summary>Does the listed cells a sleeping town got to, as far as they are still wanted. Returns those that would not be done.</summary>
+    public List<BlockPos> PaveAsleep(TownData town, IReadOnlyList<(BlockPos cell, ItemStack? goods)> cells, System.Func<BlockPos, ItemStack[]> dropsOf)
+    {
+        var left = cells.ToDictionary(c => KeyOf(c.cell), c => c);
+        noCellar = true;
+        // Twice over: stone goes down only once the plain paving is all done
+        for (int pass = 0; pass < 2 && left.Count > 0; pass++)
+        {
+            Invalidate(town);
+            foreach (var c in Remaining(town).cells.ToList())
+            {
+                if (!left.TryGetValue(KeyOf(c), out var wanted)) continue;
+                var slot = new DummySlot(wanted.goods?.Clone());
+                if (Pave(town, c, new ItemSlot[] { slot }, new List<ItemStack>(), dropsOf)) left.Remove(KeyOf(c));
+            }
+        }
+        noCellar = false;
+        Invalidate(town);
+        return left.Values.Select(c => c.cell).ToList();
+    }
 
     public static bool IsRammed(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
 

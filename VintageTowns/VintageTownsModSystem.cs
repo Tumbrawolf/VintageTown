@@ -255,7 +255,7 @@ public class VintageTownsModSystem : ModSystem
         var sleeping = new Integration.SleepWork(api, this);
         api.Event.RegisterGameTickListener(_ => sleeping.Run(), 5_000);
         api.Event.RegisterGameTickListener(_ => { Core.Neighbours.Share(Towns.Towns); foreach (var town in Awake) Integration.BuiltUp.Run(api, this, town); }, 5_000);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns.Where(t => t.Sleep is null or { Waking: true })); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns.Where(t => t.Sleep is null or { Waking: true } or { Staking: true })); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
 
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) WatchSite(town); }, 30_000);

@@ -53,7 +53,10 @@ public static class SleepDigging
         var luck = new Random(unchecked(town.Seed * 131 ^ day * 104729));
         // The cellar comes first, and needs no shovel to start
         int cellar = hungry ? 0 : SleepCellar.Run(ledger, town, town.Diggers * BlocksADiggerADay);
-        int dug = cellar + (hungry || !ledger.Has("game:shovel-*") ? 0 : Work(ledger, town.Digs, town.Diggers * BlocksADiggerADay - cellar, luck, true));
+        // Then the roads, and the pits with what is left of the day
+        int roads = hungry ? 0 : SleepRoads.Run(ledger, town, town.Diggers * BlocksADiggerADay - cellar);
+        town.Paved = roads;
+        int dug = cellar + (hungry || !ledger.Has("game:shovel-*") ? 0 : Work(ledger, town.Digs, town.Diggers * BlocksADiggerADay - cellar - roads, luck, true));
         int mined = !ledger.Has("game:pickaxe-*") ? 0 : Work(ledger, town.Mines, town.Miners * BlocksAMinerADay, luck, false);
         return (dug, mined);
     }

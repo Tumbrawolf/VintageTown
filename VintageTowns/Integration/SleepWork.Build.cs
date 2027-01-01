@@ -20,9 +20,18 @@ public sealed partial class SleepWork
         state.FreeMortar = mod.Config.FreeMortar;
         if (state.Builders == 0 || mod.SiteWork is not { } site || town.Site == null) return;
         site.Invalidate(town);
-        // Trees on the site are felled by hand: the building waits until the town is awake
-        if (site.TreesInTheWay(town).Count > 0) return;
         var ba = api.World.BlockAccessor;
+        // Trees on the site are felled first
+        var felling = new HashSet<BlockPos>();
+        foreach (var at in site.TreesInTheWay(town))
+        {
+            if (felling.Contains(at) || mod.Trees is not { } trees || !SiteWork.IsTrunk(ba.GetBlock(at)) || trees.GetTree(town, at, false, out _) is not { } parts) continue;
+            var tree = new SleepPiece { Kind = "tree", X = at.X, Y = at.Y, Z = at.Z, Block = ba.GetBlock(at).Code.ToString() };
+            foreach (var part in parts)
+                if (felling.Add(part) && mod.Digging is { } cutting)
+                    foreach (var drop in cutting.DropsOf(part)) Count(tree.Yield, drop.Collectible.Code.ToString(), drop.StackSize);
+            state.Pieces.Add(tree);
+        }
         var floor = site.Remaining(town).cells;
         foreach (var cell in floor.OrderBy(c => (c.Pos.X - town.Center.X) * (c.Pos.X - town.Center.X) + (c.Pos.Z - town.Center.Z) * (c.Pos.Z - town.Center.Z)))
         {
@@ -65,6 +74,13 @@ public sealed partial class SleepWork
         var side = (Facing)piece.Side;
         switch (piece.Kind)
         {
+            case "tree":
+            {
+                if (world.BlockAccessor.GetBlock(p).Code.ToString() != piece.Block || mod.Trees is not { } trees || trees.GetTree(town, p, false, out _) is not { } parts) return false;
+                foreach (var part in parts) world.BlockAccessor.SetBlock(0, part);
+                trees.Invalidate(town);
+                return true;
+            }
             case "floor":
             {
                 var earth = new List<ItemSlot>();

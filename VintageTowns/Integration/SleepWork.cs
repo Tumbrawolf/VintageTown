@@ -64,7 +64,19 @@ public sealed partial class SleepWork
             if (lived > 0)
                 api.Logger.Notification("[VintageTowns] {0}: so far {1} pot(s) and brick(s) worked, {2} piece(s) of metalwork, {3} coat(s) and {4} honeycomb",
                     town.Name, sleep.Potted, sleep.Smithed, sleep.Coats.Count, sleep.Comb);
-            if (wanted) { sleep.Waking = false; continue; }
+            if (lived > 0 && sleep.Paved > 0) api.Logger.Notification("[VintageTowns] {0}: so far {1} road cell(s)", town.Name, sleep.Paved);
+            if (wanted)
+            {
+                sleep.Waking = false;
+                Scouting(town, sleep);
+                if (sleep.Staking) sleep.Staking = !Stake(town, sleep);
+                else if (lived > 0) sleep.Staking = TimeToStake(sleep, today);
+                continue;
+            }
+            sleep.Staking = false;
+            stakingSince.Remove(town.Id);
+            ahead.Remove(town.Id);
+            looking.Remove(town.Id);
             if (!sleep.Waking)
             {
                 sleep.Waking = true;
@@ -174,6 +186,10 @@ public sealed partial class SleepWork
         CaptureForage(town, state, seen);
         CaptureDigging(town, state);
         CaptureCellars(town, state);
+        CaptureRoads(town, state);
+        state.Scouts = town.Npcs.Count(n => n.Job == Jobs.Scout);
+        state.Prospectors = town.Npcs.Count(n => n.Job == Jobs.Prospector);
+        state.NextTrip = state.Day + 1;
         CaptureTrades(town, state, seen);
         foreach (var order in mod.CraftOrders.For(town)) state.Orders.Add(new SleepOrder { Recipe = order.RecipeId, Left = order.Remaining });
         Climate(town, state);
@@ -240,6 +256,7 @@ public sealed partial class SleepWork
     {
         if (!town.Holdings.All(Loaded) || sleep.Digs.Concat(sleep.Mines).Any(d => d.Done && !Loaded(new BlockCoord(d.X, d.Y, d.Z)))
             || sleep.Pieces.Concat(sleep.Cellar).Any(p => p.Done && !Loaded(new BlockCoord(p.X, p.Y, p.Z)))
+            || sleep.Roads.Any(p => p.Done && !Loaded(new BlockCoord(p.X, p.Y, p.Z)))
             || sleep.Barrels.Any(b => b.Changed && !Loaded(new BlockCoord(b.X, b.Y, b.Z))) || sleep.Hives.Any(h => h.Taken && !Loaded(new BlockCoord(h.X, h.Y, h.Z))) || sleep.Plots.Any(p => !Loaded(new BlockCoord(p.X, p.Y, p.Z))) || sleep.Trees.Any(t => !Loaded(new BlockCoord(t.X, t.Y, t.Z))))
             return false;
         Chests(town, sleep);
@@ -249,6 +266,7 @@ public sealed partial class SleepWork
         Dug(town, sleep);
         Cellars(town, sleep);
         Built(town, sleep);
+        Paved(town, sleep);
         Crafts(town, sleep);
         Orders(town, sleep);
         return true;

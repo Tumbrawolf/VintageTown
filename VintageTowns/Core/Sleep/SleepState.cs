@@ -86,6 +86,15 @@ public sealed class SleepState
     [ProtoMember(65)] public int Potted;
     [ProtoMember(66)] public int Smithed;
     [ProtoMember(67)] public int Comb;
+    [ProtoMember(68)] public List<SleepPiece> Roads = new();
+    [ProtoMember(69)] public int Paved;
+    /// <summary>The town's land is being loaded to stake its next building; not before this day.</summary>
+    [ProtoMember(70)] public bool Staking;
+    [ProtoMember(71)] public int StakeAfter;
+    [ProtoMember(72)] public int Scouts;
+    [ProtoMember(73)] public int Prospectors;
+    /// <summary>The day each is next due out.</summary>
+    [ProtoMember(74)] public int NextTrip;
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -105,7 +114,7 @@ public sealed class SleepState
             Gatherers = Gatherers, Hunters = Hunters, Helpers = Helpers, Spots = Spots, Traps = Traps, Seed = Seed, TrapCatch = TrapCatch, Bait = Bait,
             Diggers = Diggers, Miners = Miners, Digs = Digs, Mines = Mines,
             Builders = Builders, Pieces = Pieces, FreeMortar = FreeMortar,
-            Cellar = Cellar, Potters = Potters, Smiths = Smiths, Tailors = Tailors, Beekeeper = Beekeeper, Kilns = Kilns, Fired = Fired, InKiln = InKiln,
+            Cellar = Cellar, Roads = Roads, Potters = Potters, Smiths = Smiths, Tailors = Tailors, Beekeeper = Beekeeper, Kilns = Kilns, Fired = Fired, InKiln = InKiln,
             Tiles = Tiles, Bricks = Bricks, Forge = Forge, AnvilDown = AnvilDown, Lantern = Lantern, Quern = Quern, Water = Water, Mould = Mould,
             Chunks = Chunks, Users = Users, Barrels = Barrels, Coatless = Coatless, Coats = Coats, Hives = Hives,
             FoodDays = code => FoodDays.GetValueOrDefault(code),
@@ -128,6 +137,7 @@ public sealed class SleepState
             Potted += report.Potted;
             Smithed += report.Smithed;
             Comb += report.Comb;
+            Paved += report.Paved;
         }
         Day = today;
         Made = ledger.Made;

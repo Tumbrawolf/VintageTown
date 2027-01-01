@@ -66,6 +66,8 @@ public static class SleepBuilding
     {
         switch (piece.Kind)
         {
+            case "tree":   // felled before anything goes down where it stands
+                return ledger.Has("game:axe-*");
             case "floor":
                 if (piece.Earth == 0) return true;
                 while (Held(ledger, "game:packeddirt") < piece.Earth && Craft(ledger, "packeddirt")) { }
@@ -108,7 +110,7 @@ public static class SleepBuilding
     private static int Held(Ledger ledger, string pattern) => ledger.Stock.Where(e => e.Value > 0 && Recipes.Match(pattern, e.Key)).Sum(e => e.Value);
 
     /// <summary>All of it from one kind, as one wall is of one wood.</summary>
-    private static bool Take(Ledger ledger, SleepPiece piece, string pattern, int count)
+    internal static bool Take(Ledger ledger, SleepPiece piece, string pattern, int count)
     {
         var code = ledger.Stock.Where(e => e.Value >= count && Recipes.Match(pattern, e.Key)).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal)
             .Select(e => e.Key).FirstOrDefault();

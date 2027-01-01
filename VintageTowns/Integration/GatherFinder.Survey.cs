@@ -110,6 +110,44 @@ public partial class GatherFinder
         });
     }
 
+    /// <summary>
+    /// Loads one column for a sleeping town's scout or prospector (decision 672) and writes down what is there: a scout what can be
+    /// seen, a prospector the ores in the rock and, with a pick, a reading of the ground. Gives the count of places new to the town.
+    /// </summary>
+    public void Scout(TownData town, int x, int z, bool prospecting, bool pick, Action<List<TownFind>, int> done)
+    {
+        void See()
+        {
+            var seen = new List<TownFind>();
+            var ba = api.World.BlockAccessor;
+            var notes = new LandNotes();
+            double day = api.World.Calendar.TotalDays;
+            if (Look(x, z, town.Center.Y, api.World.ElapsedMilliseconds, notes) is not { } column) { done(seen, 0); return; }
+            columns[(x, z)] = column;
+            if (!prospecting) seen.AddRange(notes.Finds(town.Center, day));
+            else
+            {
+                var here = new Dictionary<string, (BlockCoord pos, int count)>();
+                int mid = ba.GetTerrainMapheightAt(new BlockPos(x * Chunk + 16, 1, z * Chunk + 16));
+                MineWork.OresIn(ba, new BlockPos(x * Chunk, 1, z * Chunk), new BlockPos(x * Chunk + Chunk - 1, mid + 8, z * Chunk + Chunk - 1), (block, bx, by, bz) =>
+                {
+                    if (Exploration.ProspectorNotes(block.Code.Path) is not { } kind) return;
+                    var pos = new BlockCoord(bx, by, bz);
+                    here[kind] = !here.TryGetValue(kind, out var old) ? (pos, 1) : (by > old.pos.Y ? pos : old.pos, old.count + 1);
+                });
+                seen.AddRange(here.Select(h => new TownFind { Kind = h.Key, Pos = h.Value.pos, Count = h.Value.count, Day = day }));
+                var at = new BlockPos(x * Chunk + 16, mid, z * Chunk + 16);
+                if (pick)
+                    foreach (var (ore, factor) in ProspectWork.Read(api.World, at))
+                        seen.Add(new TownFind { Kind = ore + Prospecting.Reading, Pos = new BlockCoord(at.X, at.Y, at.Z), Count = Prospecting.Level(factor), Rock = ProspectWork.Rock(ba, at.X, at.Z), Day = day });
+            }
+            int fresh = seen.Count(f => Exploration.Learn(town.Finds, f));
+            done(seen, fresh);
+        }
+        if (Loaded(x, z, town.Center.Y)) { See(); return; }
+        api.WorldManager.LoadChunkColumnPriority(x, z, new Vintagestory.API.Server.ChunkLoadOptions { OnLoaded = See });
+    }
+
     /// <summary>Looks over a column that is in memory and writes down what it holds. False when it isn't.</summary>
     private bool LookAt(TownData town, int x, int z, bool noteAll = false)
     {

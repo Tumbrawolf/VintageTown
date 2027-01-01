@@ -2112,6 +2112,19 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && VintageTowns.Core.Sleep.SleepTrades.Bees(bees, works) == 0 && bees.Stock["game:skep-reed-empty-east"] == 1 && !works.Hives[0].Taken);
 }
 
+{
+    // Sleeping roads and felling on a site
+    var lanes = new VintageTowns.Core.Sleep.SleepTown { Mouths = 1, Diggers = 1, Builders = 1, FoodDays = c => c == "game:fruit-blueberry" ? 1 : 0 };
+    lanes.Roads.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "road-stone" });
+    lanes.Roads.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "road", Earth = 1 });
+    lanes.Roads.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "tidy" });
+    var goods = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:packeddirt"] = 2, ["game:fruit-blueberry"] = 100, ["game:axe-flint"] = 1 });
+    Check("sleeping diggers pave and clear, passing over what they lack the goods for", VintageTowns.Core.Sleep.SleepRoads.Run(goods, lanes, 50) == 2
+        && !lanes.Roads[0].Done && lanes.Roads[1].Used == "game:packeddirt" && goods.Stock["game:packeddirt"] == 1);
+    lanes.Pieces.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "tree", Yield = new() { ["game:log-placed-oak-ud"] = 5 } });
+    Check("sleeping builders fell a tree on the site and keep the logs", VintageTowns.Core.Sleep.SleepBuilding.Run(goods, lanes) == 1 && goods.Stock["game:log-placed-oak-ud"] == 5);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

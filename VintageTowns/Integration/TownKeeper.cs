@@ -111,12 +111,12 @@ public class TownKeeper
             Box(b.Area.X, b.Area.Z, b.Area.X + b.Area.Width, b.Area.Z + b.Area.Depth, 1);
             Way(b.Area.X + b.Area.Width / 2, b.Area.Z + b.Area.Depth / 2);
         }
-        if (town.Sleep is { Waking: true } sleep)   // what is to be made to match as it wakes (decision 663)
+        if (town.Sleep is { } sleep && (sleep.Waking || sleep.Staking))   // what is to be made to match as it wakes (decision 663)
         {
             foreach (var tree in sleep.Trees) Box(tree.X, tree.Z, tree.X, tree.Z, 0);
             foreach (var plot in sleep.Plots) Box(plot.X, plot.Z, plot.X, plot.Z, 0);
             foreach (var dig in sleep.Digs.Concat(sleep.Mines)) Box(dig.X, dig.Z, dig.X, dig.Z, 0);
-            foreach (var piece in sleep.Pieces.Concat(sleep.Cellar)) Box(piece.X, piece.Z, piece.X, piece.Z, 0);
+            foreach (var piece in sleep.Pieces.Concat(sleep.Cellar).Concat(sleep.Roads)) Box(piece.X, piece.Z, piece.X, piece.Z, 0);
             foreach (var barrel in sleep.Barrels) Box(barrel.X, barrel.Z, barrel.X, barrel.Z, 0);
             foreach (var hive in sleep.Hives) Box(hive.X, hive.Z, hive.X, hive.Z, 0);
         }
