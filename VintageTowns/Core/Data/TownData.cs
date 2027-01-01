@@ -306,6 +306,14 @@ public class TownData
     [ProtoMember(92)]
     public int PieDay { get; set; }
 
+    /// <summary>How built the town is still to be made, as a new world gave it (decision 657); 0 once done or never wanted.</summary>
+    [ProtoMember(93)]
+    public int BuildUp { get; set; }
+
+    /// <summary>The other towns it knows of.</summary>
+    [ProtoMember(94)]
+    public List<NeighbourData> Neighbours { get; set; } = new();
+
     /// <summary>Every well the town has, the square's first.</summary>
     public System.Collections.Generic.IEnumerable<BlockCoord> Wells() => Well is { } square
         ? System.Linq.Enumerable.Prepend(JunctionWells, square) : JunctionWells;
@@ -564,4 +572,11 @@ public class PitStoreData
     [ProtoMember(8)] public double IdleSince { get; set; }
     /// <summary>Some of the lid has been laid, so there is dirt to dig off when it is wanted again.</summary>
     [ProtoMember(9)] public bool Lidded { get; set; }
+}
+
+[ProtoContract]
+public class NeighbourData
+{
+    [ProtoMember(1)] public string Name { get; set; } = "";
+    [ProtoMember(2)] public BlockCoord At { get; set; }
 }

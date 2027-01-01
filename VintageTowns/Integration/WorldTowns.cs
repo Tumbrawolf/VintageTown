@@ -28,17 +28,18 @@ public class WorldTowns
         api.Event.RegisterGameTickListener(_ => Run(), 10_000);
     }
 
-    private void Save() => api.WorldManager.SaveGame.StoreData(Key, SerializerUtil.Serialize(string.Join(";", waiting!.Select(s => $"{s.Name},{s.X},{s.Z}"))));
+    private void Save() => api.WorldManager.SaveGame.StoreData(Key, SerializerUtil.Serialize(string.Join(";", waiting!.Select(s => $"{s.Name},{s.X},{s.Z},{s.Built},{s.Tries}"))));
 
     private List<WorldTownPlan.Spot> Load()
     {
         if (api.WorldManager.SaveGame.GetData(Key) is { } saved)
             return SerializerUtil.Deserialize<string>(saved).Split(';', StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.Split(',')).Select(p => new WorldTownPlan.Spot(p[0], int.Parse(p[1]), int.Parse(p[2]))).ToList();
+                .Select(s => s.Split(',')).Select(p => new WorldTownPlan.Spot(p[0], int.Parse(p[1]), int.Parse(p[2]), p.Length > 3 ? int.Parse(p[3]) : 0, p.Length > 4 ? int.Parse(p[4]) : 0)).ToList();
         // Only a world just made: one that has been played in already is left as it is
         if (!api.WorldManager.SaveGame.IsNew) return new();
         var spawn = api.World.DefaultSpawnPosition.AsBlockPos;
-        return WorldTownPlan.Plan(spawn.X, spawn.Z, api.World.Seed, mod.Config.SpawnTown, mod.Config.ScatteredTowns, mod.Config.ScatterDistance);
+        return WorldTownPlan.Plan(spawn.X, spawn.Z, api.World.Seed, mod.Config.SpawnTown, mod.Config.ScatteredTowns, mod.Config.TownSpacing,
+            mod.Config.BuiltTownChance, mod.Config.BuiltTownDistance);
     }
 
     private void Run()
@@ -54,15 +55,32 @@ public class WorldTowns
         void Ended(Core.Data.TownData? town, string note)
         {
             if (town == null) api.Logger.Warning("[VintageTowns] {0} was not founded: {1}", spot.Name, note);
-            else api.Logger.Notification("[VintageTowns] {0} founded at {1}.{2}", spot.Name, town.Center, note);
+            else
+            {
+                town.BuildUp = spot.Built;
+                api.Logger.Notification("[VintageTowns] {0} founded at {1}, to start {2}.{3}", spot.Name, town.Center,
+                    spot.Built == WorldTownPlan.Full ? "fully built" : spot.Built == WorldTownPlan.Partly ? "partly built" : "new", note);
+            }
             busy = false;
-            Done(spot);
+            if (town == null && spot.Tries < WorldTownPlan.MostTries) Elsewhere(spot);
+            else Done(spot);
         }
         // Land away from spawn is not loaded, so there is always a search, which loads it
-        if (mod.Founding.Found(spot.Name, near, Ended, WorldSearch) is { } now) Ended(now.town, now.note);
+        bool FarEnough(int x, int z) => mod.Towns.Towns.All(t => WorldTownPlan.Apart(t.Center.X, t.Center.Z, x, z) >= mod.Config.TownSpacing);
+        if (mod.Founding.Found(spot.Name, near, Ended, WorldSearch, FarEnough) is { } now) Ended(now.town, now.note);
     }
 
     private const int WorldSearch = 576;
+
+    /// <summary>Puts a town that found no land further out, to be tried in its turn.</summary>
+    private void Elsewhere(WorldTownPlan.Spot spot)
+    {
+        var spawn = api.World.DefaultSpawnPosition.AsBlockPos;
+        waiting!.Remove(spot);
+        var others = mod.Towns.Towns.Select(t => (t.Center.X, t.Center.Z)).Concat(waiting.Select(s => (s.X, s.Z))).ToList();
+        waiting.Add(WorldTownPlan.Again(spot, spawn.X, spawn.Z, others, mod.Config.TownSpacing));
+        Save();
+    }
 
     private void Done(WorldTownPlan.Spot spot)
     {

@@ -252,6 +252,7 @@ public class VintageTownsModSystem : ModSystem
         var keeper = new TownKeeper(api);
         Founding = new Integration.FoundingSearch(api, this, keeper);
         _ = new Integration.WorldTowns(api, this);
+        api.Event.RegisterGameTickListener(_ => { Core.Neighbours.Share(Towns.Towns); foreach (var town in Towns.Towns) Integration.BuiltUp.Run(api, this, town); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
 
@@ -260,7 +261,7 @@ public class VintageTownsModSystem : ModSystem
         var builds = Builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.TileWork.Run(api, this, town); }, 60_000);

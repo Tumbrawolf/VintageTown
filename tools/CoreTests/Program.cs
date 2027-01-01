@@ -941,7 +941,7 @@ foreach (var type in typeof(TownData).Assembly.GetTypes().Where(x => x.GetCustom
     knows.Finds.Add(new TownFind { Kind = "galena ore", Pos = new BlockCoord(60, 100, 0), Count = 1 });
     knows.Finds.Add(new TownFind { Kind = Exploration.TimberSite, Pos = new BlockCoord(200, 100, 0), Count = 30 });
     var tabs = Exploration.Tabs(knows);
-    Check("what is known is sorted into tabs", tabs.Count == 4 && tabs[0].Text.Contains("Clay") && !tabs[0].Text.Contains("Galena")
+    Check("what is known is sorted into tabs", tabs.Count == 5 && tabs[0].Text.Contains("Clay") && !tabs[0].Text.Contains("Galena")
         && tabs[1].Text.Contains("Galena") && tabs[2].Text.Contains("timber camp") && tabs[3].Text == "No dangers marked.");
     var plans = new TownData { Name = "T" };
     for (int i = 0; i < 6; i++) plans.Npcs.Add(new NpcData { Name = "n" + i });
@@ -1862,11 +1862,28 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
 }
 
 {
-    var towns = VintageTowns.Core.WorldTownPlan.Plan(1000, 2000, 42, true, 4, 1500);
-    var again = VintageTowns.Core.WorldTownPlan.Plan(1000, 2000, 42, true, 4, 1500);
-    Check("new world: one town by spawn and the rest well out", towns.Count == 5 && towns[0].X == 1080 && towns.Skip(1).All(t => Math.Abs(t.X - 1000) + Math.Abs(t.Z - 2000) >= 1400));
+    var towns = VintageTowns.Core.WorldTownPlan.Plan(1000, 2000, 42, true, 4, 2500);
+    var again = VintageTowns.Core.WorldTownPlan.Plan(1000, 2000, 42, true, 4, 2500);
+    Check("new world: one town by spawn and the rest well out", towns.Count == 5 && towns[0].X == 1080 && towns.All(a => towns.All(b => a == b || VintageTowns.Core.WorldTownPlan.Apart(a.X, a.Z, b.X, b.Z) >= 2500)));
     Check("new world: each town has its own name, the same every time", towns.Select(t => t.Name).Distinct().Count() == 5 && towns.SequenceEqual(again));
-    Check("new world: no towns when none are wanted", VintageTowns.Core.WorldTownPlan.Plan(0, 0, 1, false, 0, 1500).Count == 0);
+    Check("new world: no towns when none are wanted", VintageTowns.Core.WorldTownPlan.Plan(0, 0, 1, false, 0, 2500).Count == 0);
+}
+
+{
+    var near = VintageTowns.Core.WorldTownPlan.Level(900, 1, 8000, 0, 0);
+    var far = VintageTowns.Core.WorldTownPlan.Level(9000, 0.9, 8000, 0.5, 0.2);
+    var half = VintageTowns.Core.WorldTownPlan.Level(4500, 0.9, 8000, 0.3, 0.9);
+    Check("new world: towns by spawn start new, far ones may start built", near == 0 && far == 2 && half == 1 && VintageTowns.Core.WorldTownPlan.Level(9000, 0, 8000, 0, 0) == 0);
+    var alder = new VintageTowns.Core.Data.TownData { Name = "A" };
+    var brack = new VintageTowns.Core.Data.TownData { Name = "B" };
+    VintageTowns.Core.Neighbours.Share(new[] { alder, brack });
+    Check("towns: each knows where the others are", alder.Neighbours.Count == 1 && alder.Neighbours[0].Name == "B" && brack.Neighbours[0].Name == "A");
+}
+
+{
+    var spot = new VintageTowns.Core.WorldTownPlan.Spot("Marlpit", 0, 4000);
+    var next = VintageTowns.Core.WorldTownPlan.Again(spot, 0, 0, new[] { (0, 0) }, 2500);
+    Check("new world: a town with no land is tried further out", next.Tries == 1 && next.Name == "Marlpit" && VintageTowns.Core.WorldTownPlan.Apart(0, 0, next.X, next.Z) > 4700);
 }
 
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");

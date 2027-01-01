@@ -404,6 +404,7 @@ public class AiTaskTownCook : AiTaskTownBase
                 if (!KitchenWork.Light(world, fire, bag)) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 break;
             case Step.Collect when town.Firepit is { } fire:
+                if (relights >= 3) lookAfterMs = world.ElapsedMilliseconds + 5 * 60_000;   // not straight back onto a fire that will not burn
                 int taken = KitchenWork.Unload(world, fire, bag, entity.Pos.XYZ);
                 if (taken == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
                 else log.Notification("[VintageTowns] {0} took {1} thing(s) off the fire", entity.GetName(), taken);

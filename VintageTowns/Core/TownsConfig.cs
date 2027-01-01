@@ -84,8 +84,14 @@ public class TownsConfig
     public bool SpawnTown { get; set; } = true;
 
     /// <summary>How many more towns a new world has, scattered round spawn, and about how far out.</summary>
-    public int ScatteredTowns { get; set; } = 0;
-    public int ScatterDistance { get; set; } = 1500;
+    public int ScatteredTowns { get; set; } = 8;
+
+    /// <summary>The fewest blocks between one town of a new world and another (decision 656).</summary>
+    public int TownSpacing { get; set; } = 2500;
+
+    /// <summary>Further from spawn, more scattered towns start partly or fully built (decision 657): the odds at their highest, 0 for none, and how far out that is.</summary>
+    public double BuiltTownChance { get; set; } = 0.9;
+    public int BuiltTownDistance { get; set; } = 8000;
 
     /// <summary>Camps of outcasts appear out in the world near new towns (decision 629).</summary>
     public bool OutcastCamps { get; set; } = true;

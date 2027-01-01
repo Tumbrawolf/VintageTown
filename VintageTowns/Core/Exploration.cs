@@ -175,7 +175,7 @@ public static class Exploration
     /// <summary>What the town knows of the land, sorted into tabs.</summary>
     public static List<Page> Tabs(TownData town, double today = 0)
     {
-        if (town.Finds.Count == 0 && town.Threats.Count == 0)
+        if (town.Finds.Count == 0 && town.Threats.Count == 0 && town.Neighbours.Count == 0)
             return new() { new Page("Land", $"{town.Name} knows of nothing yet. Give someone the job of scout or prospector; the town learns what they saw when they get back.") };
 
         string Where(BlockCoord p)
@@ -202,6 +202,8 @@ public static class Exploration
             Pages.Of("Ores", Grouped(finds.Where(Ore), Line), "No ore or traces noted yet."),
             Pages.Of("Camp sites", Grouped(finds.Where(Camp), Line), "No camp sites found yet."),
             Pages.Of("Dangers", Grouped(town.Threats, f => $"  at {Where(f.Pos)}, seen day {(int)f.Day}"), "No dangers marked."),
+            Pages.Of("Towns", town.Neighbours.OrderBy(n => Math.Pow(n.At.X - town.Center.X, 2) + Math.Pow(n.At.Z - town.Center.Z, 2))
+                .Select(n => $"{n.Name} at {Where(n.At)}"), "No other town is known."),
         };
     }
 }

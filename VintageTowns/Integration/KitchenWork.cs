@@ -108,7 +108,8 @@ public static class KitchenWork
         if (Fire(world, c) is not { } fire) return State.None;
         if (!fire.outputSlot.Empty || IsMeal(fire.inputSlot.Itemstack)) return State.Done;
         if (fire.inputSlot.Empty) return State.Idle;
-        return fire.IsBurning || !fire.fuelSlot.Empty ? State.Cooking : State.Stalled;
+        // Wood left on a fire that has been put out cooks nothing: rain leaves it so, and it wants lighting again (decision 658)
+        return fire.IsBurning || !fire.fuelSlot.Empty && fire.canIgniteFuel ? State.Cooking : State.Stalled;
     }
 
     /// <summary>Sets a fire down by the town's chests, if it has none.</summary>

@@ -26,7 +26,7 @@ public class AutoBuild
     {
         if (mod.Stakes == null || mod.SiteWork is not { } siteWork || town.Layout is not { Valid: true } || town.Npcs.Count == 0) return;
         double today = api.World.Calendar.TotalDays;
-        if (town.Rallying || today < town.BuildHoldUntil) return;
+        if (town.Rallying || today < town.BuildHoldUntil || town.BuildUp != 0) return;   // a town still being given built is left to that
         var ba = api.World.BlockAccessor;
         // Mending, and anything set aside half built, comes before anything new
         siteWork.CheckRepairs(town, true);

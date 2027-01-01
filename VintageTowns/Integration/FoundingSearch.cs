@@ -32,6 +32,7 @@ public class FoundingSearch
         public readonly List<(int x, int z)> Forced = new();
         public readonly HashSet<(int x, int z)> Noted = new();
         public readonly SampledLand Land = new();
+        public Func<int, int, bool> Allowed = (_, _) => true;
     }
 
     private readonly ICoreServerAPI api;
@@ -55,21 +56,22 @@ public class FoundingSearch
     /// Founds the town at once where the land in memory will do, and returns what came of it. Otherwise starts looking further
     /// out and returns null; <paramref name="done"/> is told when that is over.
     /// </summary>
-    public (TownData? town, string note)? Found(string name, BlockPos near, Action<TownData?, string> done, int atLeast = 0)
+    public (TownData? town, string note)? Found(string name, BlockPos near, Action<TownData?, string> done, int atLeast = 0, Func<int, int, bool>? allowed = null)
     {
+        allowed ??= (_, _) => true;
         int furthest = Math.Max(atLeast, Math.Clamp(mod.Config.FoundingSearch, 0, 2000));
         if (furthest == 0) return Commands.Found(api, mod, mod.Towns, name, near);
         var live = new GameLandSource(api.World.BlockAccessor);
         var wide = new LandMap(near.X, near.Z, TownSite.Reach + TownSite.Timber);
         wide.Build(live);
         foreach (var (x, z) in TownSite.Ranked(wide, near.X, near.Z, Tries))
-            if (TownSite.Viable(live, x, z, People, out var fit))
+            if (allowed(x, z) && TownSite.Viable(live, x, z, People, out var fit))
             {
                 api.Logger.Notification("[VintageTowns] Founding {0}: {1} will do ({2})", name, new BlockCoord(x, 0, z), fit);
                 return Commands.Found(api, mod, mod.Towns, name, near, (x, z));
             }
 
-        var search = new Search { Name = name, Near = near.Copy(), Done = done, Furthest = furthest };
+        var search = new Search { Name = name, Near = near.Copy(), Done = done, Furthest = furthest, Allowed = allowed };
         foreach (var stretch in TownSite.Stretches(near.X, near.Z, furthest)) search.Stretches.Enqueue(stretch);
         searches.Add(search);
         api.Logger.Notification("[VintageTowns] Founding {0}: the ground here will not do; looking up to {1} blocks away", name, furthest);
@@ -148,7 +150,7 @@ public class FoundingSearch
         var (sx, sz) = search.Stretch;
         var wide = new LandMap(sx, sz, TownSite.Reach + TownSite.Timber);
         wide.Build(search.Land);
-        var spots = TownSite.Ranked(wide, sx, sz, Tries);
+        var spots = TownSite.Ranked(wide, sx, sz, Tries).Where(s => search.Allowed(s.x, s.z)).ToList();
         search.Fallback ??= spots.Count > 0 ? spots[0] : (search.Near.X, search.Near.Z);
         string why = "nowhere flat and dry";
         foreach (var (x, z) in spots)
