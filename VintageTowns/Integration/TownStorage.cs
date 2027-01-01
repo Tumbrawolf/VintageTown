@@ -13,7 +13,12 @@ namespace VintageTowns.Integration;
 public static class TownStorage
 {
     public static IInventory? Inventory(IWorldAccessor world, BlockCoord c) =>
-        (world.BlockAccessor.GetBlockEntity(new BlockPos(c.X, c.Y, c.Z)) as IBlockEntityContainer)?.Inventory;
+        world.BlockAccessor.GetBlockEntity(new BlockPos(c.X, c.Y, c.Z)) switch
+        {
+            IBlockEntityContainer held => held.Inventory,
+            BlockEntityToolrack rack => RackWork.Of(rack),
+            _ => null
+        };
 
     /// <summary>The nearest storage slot holding a stack that matches.</summary>
     /// <summary>Storage someone lately found no way to: left alone for a while, or the same walk is tried for ever.</summary>

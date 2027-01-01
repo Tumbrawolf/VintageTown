@@ -1056,6 +1056,8 @@ Check("rocky ground: flat soil counts toward founding, and enough of it", SoilPl
 Check("bags: leather to spare makes a backpack, else flax to spare a linen sack",
     Bags.Upgrade(3, 16, 0, false) == "backpack" && Bags.Upgrade(3, 15, 32, false) == "linensack" && Bags.Upgrade(3, 15, 31, false) == null);
 Check("bags: coats come first, and nobody trades a backpack for a sack", Bags.Upgrade(0, 99, 99, true) == null && Bags.Upgrade(6, 99, 99, false) == null && Bags.Upgrade(5, 0, 99, false) == null);
+Check("tool racks: one on each end wall of the shed, none across the door",
+    VintageTowns.Core.Building.ShedPlan.RackSpots(Facing.West).Count() == 2 && VintageTowns.Core.Building.ShedPlan.RackSpots(Facing.North).Single().wall == "south" && VintageTowns.Core.Building.ShedPlan.RackSpots(Facing.South).Single().wall == "north");
 Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
     Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));

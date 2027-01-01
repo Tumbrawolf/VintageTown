@@ -274,6 +274,10 @@ public class TownData
     [ProtoMember(84)]
     public List<PitStoreData> SoilPlots { get; set; } = new();
 
+    /// <summary>Tool racks in the storage shed (decision 635).</summary>
+    [ProtoMember(85)]
+    public List<BlockCoord> Racks { get; set; } = new();
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }
@@ -312,7 +316,7 @@ public class TownData
     /// <summary>Where people are bound for supplies, so that land is loaded until they have been. Not saved.</summary>
     public Dictionary<string, (int x, int z, long untilMs)> Heading { get; } = new();
 
-    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Storage, Stacks), Crates);
+    public IEnumerable<BlockCoord> Holdings => System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(System.Linq.Enumerable.Concat(Storage, Stacks), Crates), Racks);
 
     /// <summary>Buildings already put up, kept when the next one is staked out.</summary>
     [ProtoMember(27)]

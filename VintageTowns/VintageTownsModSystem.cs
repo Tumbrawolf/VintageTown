@@ -253,7 +253,7 @@ public class VintageTownsModSystem : ModSystem
         var builds = Builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.TileWork.Run(api, this, town); }, 60_000);

@@ -31,6 +31,14 @@ public static class ShedWork
             yield return new BlockCoord(b.Area.X + x, b.Level + 1, b.Area.Z + z);
     }
 
+    /// <summary>Where tool racks hang, and which wall each is on.</summary>
+    public static IEnumerable<(BlockCoord at, string wall)> RackSpots(ICoreServerAPI api, TownData town)
+    {
+        if (Shed(api, town) is not { } b) yield break;
+        foreach (var (x, z, wall) in ShedPlan.RackSpots((Facing)b.Faces))
+            yield return (new BlockCoord(b.Area.X + x, b.Level + 1, b.Area.Z + z), wall);
+    }
+
     /// <summary>A storage area the town marks itself, unless it is there already or a player took it away.</summary>
     public static bool MarkStore(TownData town, BlockCoord first, BlockCoord last, string goods)
     {

@@ -9,6 +9,13 @@ namespace VintageTowns.Core.Building;
 /// </summary>
 public static class ShedPlan
 {
+    /// <summary>Where tool racks hang (decision 635): the middle of the two end walls, but not across the door.</summary>
+    public static IEnumerable<(int x, int z, string wall)> RackSpots(Facing door)
+    {
+        if (door != Facing.North) yield return (3, 1, "north");
+        if (door != Facing.South) yield return (3, 5, "south");
+    }
+
     public static IEnumerable<(int x, int z)> ChestSpots(Facing door)
     {
         foreach (int z in new[] { 2, 4 }) { yield return (1, z); yield return (5, z); }

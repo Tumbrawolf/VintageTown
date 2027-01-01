@@ -489,3 +489,8 @@ Home cellars (decision 627): when nothing is being built, diggers dig a 3 by 3 c
 Great cellar (decision 627): after every house and work building has a cellar, stairs go down from inside the longhouse to a room under the square, with doors on the way; unused goods are kept there.
 Tiled roofs (decision 628): with a potter and clay, shingles are fired and thatch roofs turn to tile piece by piece.
 Outcast camp (decision 629): most new towns have one 600 to 4500 blocks off (the server log says where); lean-tos, a fire, a basket and two outcasts.
+Stone walls (decision 631): on ground with no soil and no planks, builders wall with cobblestone made from loose stones and clay.
+Brick walls (decision 632): with a potter and the roofs off thatch, walls turn to brick a block at a time; watch for bricks, lime and mortar being made first.
+Raised plots (decision 633): a town with no ground for a field plans small plots on the rock and diggers carry soil to them. Founding where there is hardly any soil is refused.
+Bags (decision 634): with coats done and spare leather or flax, the town makes a backpack or a linen sack and somebody puts it on.
+Tool racks (decision 635): a rack goes up on each end wall of the storage shed without a door, and spare tools are hung on it. Check the tools show on the rack.
