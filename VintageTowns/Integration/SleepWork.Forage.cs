@@ -13,7 +13,7 @@ namespace VintageTowns.Integration;
 /// <summary>What a town's gatherers and hunters had to work with as it fell asleep, and what is gone from it on waking (decision 665).</summary>
 public sealed partial class SleepWork
 {
-    private const int SpotsKept = 600, BerriesABush = 4, BushDays = 8, MushroomDays = 10;
+    private const int SpotsKept = 600, PatchesKept = 120, BerriesABush = 4, BushDays = 8, MushroomDays = 10;
 
     private void CaptureForage(TownData town, SleepState state, Dictionary<string, ItemStack> seen)
     {
@@ -28,10 +28,25 @@ public sealed partial class SleepWork
         if (mod.Gathering is { } finder)
         {
             double Far(BlockPos p) => (double)(p.X - town.Center.X) * (p.X - town.Center.X) + (double)(p.Z - town.Center.Z) * (p.Z - town.Center.Z);
+            bool roofing = state.Pieces.Any(p => p.Kind is "roof" or "ridge" or "bed"), thatched = state.Pieces.Any(p => p.Kind is "roof" or "ridge");
+            int stands = 0;   // of tule
+            var counted = new HashSet<BlockPos>();   // patches overlap: no tuft is counted twice
+            int patches = 0;
             foreach (var (kind, pos) in finder.Known(town).OrderBy(s => Far(s.pos)))
             {
-                if (state.Spots.Count >= SpotsKept) break;
-                if (Spot(kind, pos) is { } spot) state.Spots.Add(spot);
+                if (kind == GatherKind.Grass)
+                {
+                    if (!roofing || patches >= PatchesKept || ba.GetChunkAtBlockPos(pos) == null) continue;
+                    int dry = (int)Math.Round(GatherFinder.Patch(world, ba, pos, counted, false));
+                    if (dry == 0) continue;
+                    state.Spots.Add(new SleepSpot { X = pos.X, Y = pos.Y, Z = pos.Z, Kind = "grass", Item = "game:drygrass", Amount = dry });
+                    patches++;
+                }
+                else if (kind == GatherKind.Tule)
+                {
+                    if (thatched && stands < PatchesKept && ba.GetChunkAtBlockPos(pos) != null && Thatch(pos) is { } tule) { state.Spots.Add(tule); stands++; }
+                }
+                else if (state.Spots.Count - patches - stands < SpotsKept && Spot(kind, pos) is { } spot) state.Spots.Add(spot);
             }
         }
 
@@ -51,6 +66,13 @@ public sealed partial class SleepWork
             double satiety = TownFood.Satiety(world, stack, null);
             if (satiety > 0) state.FoodDays[code] = satiety / Math.Max(1, mod.Config.SatietyPerDay);
         }
+    }
+
+    /// <summary>A stand of tule and the thatch a knife gets from it.</summary>
+    private SleepSpot? Thatch(BlockPos pos)
+    {
+        var drop = api.World.BlockAccessor.GetBlock(pos).Drops?.FirstOrDefault(d => d.ResolvedItemstack?.Collectible.Code.ToString() == "game:thatch");
+        return drop == null ? null : new SleepSpot { X = pos.X, Y = pos.Y, Z = pos.Z, Kind = "tule", Item = "game:thatch", Amount = Math.Max(1, (int)Math.Round(drop.Quantity.avg)) };
     }
 
     private SleepSpot? Spot(GatherKind kind, BlockPos pos)
@@ -99,6 +121,14 @@ public sealed partial class SleepWork
             {
                 if (!GatherFinder.BushIsRipe(ba, pos)) continue;
                 GatherFinder.PickBerries(world, ba, pos);   // the fruit is in the chests already
+            }
+            else if (spot.Kind == "grass") { if (GatherFinder.Patch(world, ba, pos, null, true) == 0) continue; }
+            else if (spot.Kind == "tule")
+            {
+                // Cut with a knife the roots stay
+                var plant = ba.GetBlock(pos);
+                if (plant.Code?.Path.StartsWith("tallplant-tule-land-normal") != true || world.GetBlock(plant.CodeWithVariant("state", "harvested")) is not { } stubble) continue;
+                ba.SetBlock(stubble.BlockId, pos);
             }
             else if (ba.GetBlock(pos).Drops?.Any(d => d.ResolvedItemstack?.Collectible.Code.ToString() == spot.Item) == true) ba.SetBlock(0, pos);
             else continue;

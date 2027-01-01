@@ -2030,6 +2030,37 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleeping miners leave the quarry once stone is full", VintageTowns.Core.Sleep.SleepDigging.Run(cart, yard, 2).mined == 0 && !yard.Mines[2].Done);
 }
 
+{
+    var lot = new VintageTowns.Core.Sleep.SleepTown { Mouths = 1, Builders = 1, FoodDays = c => c == "game:fruit-blueberry" ? 1 : 0 };
+    void Want(string kind, int earth = 0) => lot.Pieces.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = kind, Earth = earth });
+    Want("floor", 2); Want("wall"); Want("door"); Want("roof"); Want("bed");
+    var yardStock = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int>
+    {
+        ["game:soil-low-none"] = 12, ["game:plank-oak"] = 4, ["game:log-placed-maple-ud"] = 2, ["game:stick"] = 3, ["game:axe-flint"] = 1, ["game:drygrass"] = 40, ["game:fruit-blueberry"] = 100,
+    });
+    Check("a sleeping town knows the grass its roof and beds want", VintageTowns.Core.Sleep.SleepBuilding.GrassFor(yardStock, lot) == 40);
+    Check("sleeping builders floor, wall, hang a door, thatch and make a bed", VintageTowns.Core.Sleep.SleepBuilding.Run(yardStock, lot) == 5 && yardStock.Balances());
+    var reedy = new VintageTowns.Core.Sleep.SleepTown { Mouths = 1, Builders = 1, FoodDays = c => c == "game:fruit-blueberry" ? 1 : 0 };
+    reedy.Pieces.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "roof" });
+    reedy.Pieces.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "bed" });
+    var rushes = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:thatch"] = 16, ["game:drygrass"] = 24, ["game:fruit-blueberry"] = 100 });
+    Check("sleeping builders roof with thatch and keep the grass for beds", VintageTowns.Core.Sleep.SleepBuilding.GrassFor(rushes, reedy) == 24
+        && VintageTowns.Core.Sleep.SleepBuilding.Run(rushes, reedy) == 2 && rushes.Stock["game:thatch"] == 0 && rushes.Stock["game:drygrass"] == 0);
+    Check("sleeping builders use what the piece takes", lot.Pieces[1].Used == "game:plank-oak" && lot.Pieces[1].Amount == 4 && yardStock.Stock["game:drygrass"] == 0 && yardStock.Stock["game:packeddirt"] == 4);
+    lot.Pieces.Clear();
+    Want("wall"); Want("wall"); Want("wall"); Want("bed");
+    var stones = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int>
+    { ["game:stone-granite"] = 8, ["game:clay-blue"] = 1, ["game:fruit-blueberry"] = 100 });
+    Check("sleeping builders wait on the walls before the beds", VintageTowns.Core.Sleep.SleepBuilding.Run(stones, lot) == 2 && stones.Stock["game:cobblestone-granite"] == 0 && !lot.Pieces[3].Done);
+}
+{
+    var field = new VintageTowns.Core.Sleep.SleepTown { Mouths = 1, Gatherers = 1, FoodDays = c => c == "game:fruit-blueberry" ? 1 : 0 };
+    for (int i = 0; i < 4; i++) field.Pieces.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "bed" });
+    for (int i = 0; i < 12; i++) field.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { Kind = "grass", Item = "game:drygrass", Amount = 10 });
+    var blade = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:knife-generic-flint"] = 1, ["game:fruit-blueberry"] = 100 });
+    Check("sleeping gatherers cut only the grass the building wants", VintageTowns.Core.Sleep.SleepForage.Gather(blade, field, 1) == 10 && blade.Stock["game:drygrass"] == 100);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

@@ -211,6 +211,36 @@ public partial class SiteWork
 
     private readonly Dictionary<string, (long at, List<BlockPos> walls, List<(BlockPos pos, Facing outward)> doors, int built, int blocked)> shells = new();
 
+    /// <summary>
+    /// Everything of the site's walls, doors, roof and beds not yet standing, whether or not ground is still in the way of it: the
+    /// floor takes that out first. For a town falling asleep (decision 667).
+    /// </summary>
+    public (List<BlockPos> walls, List<(BlockPos pos, Facing outward)> doors, List<(BlockPos pos, RoofCell cell)> roof, List<(BlockPos pos, BedSpot bed)> beds) Unbuilt(TownData town)
+    {
+        var walls = new List<BlockPos>();
+        var doors = new List<(BlockPos, Facing)>();
+        var roof = new List<(BlockPos, RoofCell)>();
+        var beds = new List<(BlockPos, BedSpot)>();
+        if (town.Site is not { } site || LevelOf(site) is not (var level and not 0)) return (walls, doors, roof, beds);
+        var ba = api.World.BlockAccessor;
+        bool Wants(BlockPos p) => ba.GetChunkAtBlockPos(p) != null && !IsBuilt(ba.GetBlock(p)) && ba.GetBlock(p, BlockLayersAccess.Fluid).Id == 0;
+        var area = AreaOf(site);
+        var design = Design.Of(site.Building);
+        var walling = WallPlan.Walls(area, (Facing)site.Faces, design.Doors);
+        if (CoveredYard(site) is { } yard) walling = walling.Concat(WallPlan.Posts(yard)).OrderBy(c => c.up);
+        foreach (var (x, up, z) in walling)
+            if (new BlockPos(x, level + up, z) is var p && Wants(p)) walls.Add(p);
+        foreach (var (x, z, outward) in WallPlan.DoorsOf(area, (Facing)site.Faces)[..design.Doors])
+            if (new BlockPos(x, level + 1, z) is var p && Wants(p)) doors.Add((p, outward));
+        var roofing = RoofPlan.Roof(area, (Facing)site.Faces);
+        if (CoveredYard(site) is { } under) roofing = roofing.Concat(RoofPlan.Roof(under, (Facing)site.Faces)).OrderBy(c => c.Up);
+        foreach (var cell in roofing)
+            if (new BlockPos(cell.X, level + cell.Up, cell.Z) is var p && Wants(p)) roof.Add((p, cell));
+        foreach (var bed in RoofPlan.BedsIn(area, (Facing)site.Faces, design))
+            if (new BlockPos(bed.X, level + 1, bed.Z) is var p && Wants(p)) beds.Add((p, bed));
+        return (walls, doors, roof, beds);
+    }
+
     /// <summary>The wall blocks (lowest first) and doors still to be put up, from what is really standing.</summary>
     public (List<BlockPos> walls, List<(BlockPos pos, Facing outward)> doors, int built, int blocked) Shell(TownData town)
     {

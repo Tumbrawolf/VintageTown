@@ -57,6 +57,10 @@ public sealed class SleepState
     [ProtoMember(36)] public List<SleepDig> Mines = new();
     [ProtoMember(37)] public int Dug;
     [ProtoMember(38)] public int Mined;
+    [ProtoMember(39)] public int Builders;
+    [ProtoMember(40)] public List<SleepPiece> Pieces = new();
+    [ProtoMember(41)] public int Built;
+    [ProtoMember(42)] public bool FreeMortar;
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -75,6 +79,7 @@ public sealed class SleepState
             Mouths = Mouths, FoodWanted = FoodWanted, OtherWanted = OtherWanted, Farmers = Farmers, Woodcutters = Woodcutters, Orders = Orders, Plots = Plots, Woodland = Woodland, SeedsPerTree = SeedsPerTree,
             Gatherers = Gatherers, Hunters = Hunters, Helpers = Helpers, Spots = Spots, Traps = Traps, Seed = Seed, TrapCatch = TrapCatch, Bait = Bait,
             Diggers = Diggers, Miners = Miners, Digs = Digs, Mines = Mines,
+            Builders = Builders, Pieces = Pieces, FreeMortar = FreeMortar,
             FoodDays = code => FoodDays.GetValueOrDefault(code),
             NightLow = d => NightLow.Length == 0 ? 10 : NightLow[d % NightLow.Length],
             Winter = d => Winter.Length > 0 && Winter[d % Winter.Length],
@@ -91,6 +96,7 @@ public sealed class SleepState
             Meat += report.Meat;
             Dug += report.Dug;
             Mined += report.Mined;
+            Built += report.Built;
         }
         Day = today;
         Made = ledger.Made;

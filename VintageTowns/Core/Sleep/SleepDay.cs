@@ -33,6 +33,10 @@ public sealed class SleepTown
     public int Traps, Seed;
     public int Diggers, Miners;
     public List<SleepDig> Digs = new(), Mines = new();
+    public int Builders;
+    public List<SleepPiece> Pieces = new();
+    /// <summary>Whether cobblestone may be laid up without clay, as the server has it.</summary>
+    public bool FreeMortar;
     /// <summary>What comes out of a trap that has caught something, and what can bait one.</summary>
     public Dictionary<string, int> TrapCatch = new();
     public List<string> Bait = new();
@@ -50,12 +54,12 @@ public sealed class SleepTown
 }
 
 /// <summary>What came of a day.</summary>
-public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0, int Picked = 0, int Meat = 0, int Dug = 0, int Mined = 0);
+public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0, int Picked = 0, int Meat = 0, int Dug = 0, int Mined = 0, int Built = 0);
 
 /// <summary>
 /// One day of a sleeping town, done step by step with the same recipes the awake town uses (decision 662): the pot is cooked,
-/// trees are felled, the fields worked, the country gathered and hunted, the pits and mine dug, the pot is cooked, people eat and
-/// the workshop orders are done. Building is still to come.
+/// trees are felled, the fields worked, the country gathered and hunted, the pits and mine dug, the site built on, the pot is
+/// cooked, people eat and the workshop orders are done.
 /// </summary>
 public static class SleepDay
 {
@@ -68,10 +72,11 @@ public static class SleepDay
         var (harvested, sown) = SleepFields.Run(ledger, town, day);
         int picked = SleepForage.Gather(ledger, town, day), meat = SleepForage.Hunt(ledger, town, day);
         var (dug, mined) = SleepDigging.Run(ledger, town, day);
+        int built = SleepBuilding.Run(ledger, town);
         int cooked = Cook(ledger, town, day);
         SleepForage.Roast(ledger, town);
         double hungry = Eat(ledger, town);
-        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled, picked, meat, dug, mined);
+        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled, picked, meat, dug, mined, built);
     }
 
     private static Dictionary<string, int> Of(Ledger ledger, Func<string, bool> which) =>

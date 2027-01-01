@@ -54,17 +54,28 @@ public static class SleepForage
         int left = hands * PicksAGathererADay, picked = 0;
         var held = ledger.Stock.ToDictionary(s => s.Key.Substring(s.Key.IndexOf(':') + 1), s => s.Value);
         bool winter = town.Winter(day);
-        foreach (var spot in town.Spots.OrderBy(s => town.FoodDays(s.Item) > 0 ? 0 : 1))
+        // Grass and tule for the roof and beds being built: one pair of hands, before anything else unless food is short; it takes a blade
+        bool blade = ledger.Has("game:knife-*") || ledger.Has("game:scythe-*");
+        int grass = blade ? SleepBuilding.GrassFor(ledger, town) : 0, thatch = blade ? SleepBuilding.ThatchFor(ledger, town) : 0, cut = 0;
+        bool grassFirst = food >= UrgentDays;
+        foreach (var spot in town.Spots.OrderBy(s => s.Kind is "grass" or "tule" && grassFirst ? 0 : town.FoodDays(s.Item) > 0 ? 1 : 2))
         {
             if (left <= 0) break;
             if (!spot.Ready || winter && spot.Kind != "loose") continue;
-            if (town.FoodDays(spot.Item) > 0)
+            bool roofing = spot.Kind is "grass" or "tule";
+            if (roofing)
+            {
+                if (cut >= PicksAGathererADay || ledger.Stock.GetValueOrDefault(spot.Item) >= (spot.Kind == "tule" ? thatch : grass)) continue;
+                cut++;
+            }
+            else if (town.FoodDays(spot.Item) > 0)
             {
                 if (food >= Hunting.PlentyDays) continue;
                 food += spot.Amount * town.FoodDays(spot.Item) / Math.Max(1, town.Eaters);
             }
             else if (ledger.Stock.GetValueOrDefault(spot.Item) >= Wanted(spot.Item)) continue;
-            if (Stockpile.Full(held, spot.Item.Substring(spot.Item.IndexOf(':') + 1))) continue;
+            // Grass for a roof is cut past the usual store of it, as awake: what the roof wants is its own limit
+            if (!roofing && Stockpile.Full(held, spot.Item.Substring(spot.Item.IndexOf(':') + 1))) continue;
             ledger.Add(spot.Item, spot.Amount);
             if (spot.Also != "") ledger.Add(spot.Also, spot.AlsoAmount);
             spot.Picked = true;

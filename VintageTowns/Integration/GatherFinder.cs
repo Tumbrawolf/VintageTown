@@ -211,6 +211,29 @@ public partial class GatherFinder
         return cut;
     }
 
+    /// <summary>
+    /// The dry grass a patch is likely to give, counting no tuft already in <paramref name="counted"/>, and with
+    /// <paramref name="trim"/> cut short with nothing dropped: for a sleeping town, whose grass is in the chests already.
+    /// </summary>
+    public static double Patch(IWorldAccessor world, IBlockAccessor ba, BlockPos centre, HashSet<BlockPos>? counted, bool trim)
+    {
+        double dry = 0;
+        var short1 = world.GetBlock(new AssetLocation("game:tallgrass-veryshort-free"));
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    if (Math.Abs(dx) + Math.Abs(dz) > 3) continue;
+                    var at = centre.AddCopy(dx, dy, dz);
+                    var block = ba.GetBlock(at);
+                    if (!IsCuttableGrass(block) || counted?.Add(at) == false) continue;
+                    string height = block.Code.Path.Split('-')[1];
+                    dry += DryGrassChance(height) * (height == "verytall" ? 1.5 : 1);
+                    if (trim && short1 != null) ba.SetBlock(short1.BlockId, at);
+                }
+        return dry;
+    }
+
     private long lastDiagnosed;
 
     /// <summary>Why a berry bush was passed over (logged at most every 10 seconds, so the log stays readable).</summary>

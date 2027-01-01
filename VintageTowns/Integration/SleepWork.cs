@@ -50,15 +50,15 @@ public sealed partial class SleepWork
                 {
                     town.Sleep = state;
                     leftSince.Remove(town.Id);
-                    api.Logger.Notification("[VintageTowns] {0} falls asleep: {1} kinds of goods, {2} plots, {3} trees, {4} gathering spots, {5} traps, {6} to dig, {7} to mine", town.Name,
-                        state.Start.Count, state.Plots.Count, state.Trees.Count, state.Spots.Count, state.Traps, state.Digs.Count, state.Mines.Count);
+                    api.Logger.Notification("[VintageTowns] {0} falls asleep: {1} kinds of goods, {2} plots, {3} trees, {4} gathering spots, {5} traps, {6} to dig, {7} to mine, {8} to build", town.Name,
+                        state.Start.Count, state.Plots.Count, state.Trees.Count, state.Spots.Count, state.Traps, state.Digs.Count, state.Mines.Count, state.Pieces.Count);
                 }
                 continue;
             }
             int lived = sleep.Advance(today);
             if (lived > 0)
-                api.Logger.Notification("[VintageTowns] {0} sleeps on: {1} day(s), so far {2} harvested, {3} felled, {4} gathered, {5} raw meat, {6} dug and {7} mined; {8:0}% unfed",
-                    town.Name, lived, sleep.Harvested, sleep.Felled, sleep.Picked, sleep.Meat, sleep.Dug, sleep.Mined, sleep.Hungry * 100);
+                api.Logger.Notification("[VintageTowns] {0} sleeps on: {1} day(s), so far {2} harvested, {3} felled, {4} gathered, {5} raw meat, {6} dug, {7} mined and {8} built; {9:0}% unfed",
+                    town.Name, lived, sleep.Harvested, sleep.Felled, sleep.Picked, sleep.Meat, sleep.Dug, sleep.Mined, sleep.Built, sleep.Hungry * 100);
             if (wanted) { sleep.Waking = false; continue; }
             if (!sleep.Waking)
             {
@@ -165,6 +165,7 @@ public sealed partial class SleepWork
             }
         }
 
+        CaptureBuilding(town, state);   // first: the gatherers cut grass only if the site wants it
         CaptureForage(town, state, seen);
         CaptureDigging(town, state);
         foreach (var order in mod.CraftOrders.For(town)) state.Orders.Add(new SleepOrder { Recipe = order.RecipeId, Left = order.Remaining });
@@ -230,13 +231,15 @@ public sealed partial class SleepWork
     /// <summary>Makes chests, fields and trees match what happened. False until all the land it needs has loaded.</summary>
     private bool Match(TownData town, SleepState sleep)
     {
-        if (!town.Holdings.All(Loaded) || sleep.Digs.Concat(sleep.Mines).Any(d => d.Done && !Loaded(new BlockCoord(d.X, d.Y, d.Z))) || sleep.Plots.Any(p => !Loaded(new BlockCoord(p.X, p.Y, p.Z))) || sleep.Trees.Any(t => !Loaded(new BlockCoord(t.X, t.Y, t.Z))))
+        if (!town.Holdings.All(Loaded) || sleep.Digs.Concat(sleep.Mines).Any(d => d.Done && !Loaded(new BlockCoord(d.X, d.Y, d.Z)))
+            || sleep.Pieces.Any(p => p.Done && !Loaded(new BlockCoord(p.X, p.Y, p.Z))) || sleep.Plots.Any(p => !Loaded(new BlockCoord(p.X, p.Y, p.Z))) || sleep.Trees.Any(t => !Loaded(new BlockCoord(t.X, t.Y, t.Z))))
             return false;
         Chests(town, sleep);
         Fields(town, sleep);
         Woods(town, sleep);
         Forage(town, sleep);
         Dug(town, sleep);
+        Built(town, sleep);
         Orders(town, sleep);
         return true;
     }
