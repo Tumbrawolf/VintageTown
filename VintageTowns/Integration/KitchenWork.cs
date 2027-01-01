@@ -161,7 +161,7 @@ public static class KitchenWork
 
         var pot = porridge.Inputs[0];
         var wood = porridge.Inputs[1];
-        var food = porridge.Inputs.Skip(2).ToList();
+        var food = porridge.Inputs.Skip(2).Where(i => i.Patterns[0] != Core.Cooking.Jug).ToList();
         int servings = Core.Cooking.ServingsOf(porridge);
         fire.inputSlot.Itemstack = Take(bag, pot);
         fire.inputSlot.MarkDirty();
@@ -169,6 +169,13 @@ public static class KitchenWork
         // Each cooking slot holds one kind, one item of it to a serving
         var slots = fire.otherCookingSlots;
         int next = 0;
+        if (porridge.Id == "soup" && world.GetItem(new AssetLocation("game:waterportion")) is { } water)   // a litre a serving, drawn for it
+        {
+            var stock = new ItemStack(water);
+            stock.StackSize = (int)(servings * (BlockLiquidContainerBase.GetContainableProps(stock)?.ItemsPerLitre ?? 100));
+            slots[next].Itemstack = stock;
+            slots[next++].MarkDirty();
+        }
         foreach (var i in food)
             for (int lots = i.Quantity / servings; lots > 0 && next < slots.Length; lots--)
             {

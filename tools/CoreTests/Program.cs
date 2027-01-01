@@ -1843,6 +1843,24 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && !(beside.x + WellPlan.Keep >= 25 && beside.x - WellPlan.Keep <= 36 && beside.z + WellPlan.Keep >= 2 && beside.z - WellPlan.Keep <= 13));
 }
 
+{
+    var none = new Dictionary<string, int>();
+    var meat = new Dictionary<string, int> { ["game:redmeat-raw"] = 20 };
+    var veg = new Dictionary<string, int> { ["game:vegetable-carrot"] = 20, ["game:vegetable-cattailroot"] = 40 };
+    var oats = new Dictionary<string, int> { ["game:grain-rye"] = 30 };
+    var currants = new Dictionary<string, int> { ["game:fruit-redcurrant"] = 14 };
+    var meaty = VintageTowns.Core.Cooking.Meal(oats, veg, none, meat, 0, 8, 0, true, 3)!;
+    Check("cooking: raw meat is stewed first, two to a serving", meaty.Id == "meatystew" && meaty.Servings == 6 && meaty.Inputs[2].Quantity == 12);
+    var days = Enumerable.Range(0, 3).Select(d => VintageTowns.Core.Cooking.Meal(oats, veg, none, none, 0, 8, 0, true, d)!).ToList();
+    Check("cooking: porridge, stew and soup take turns", days.Select(d => d.Id).Distinct().Count() == 3);
+    Check("cooking: only vegetables the game stews go in the pot", days.Where(d => d.Id != "porridge").All(d => d.Inputs.All(i => i.Patterns[0] != "game:vegetable-cattailroot")));
+    Check("cooking: soup wants a jug and water", Enumerable.Range(0, 3).All(d => VintageTowns.Core.Cooking.Meal(oats, veg, none, none, 0, 8, 0, false, d)!.Id != "soup"));
+    var jam = VintageTowns.Core.Cooking.Jam(currants, 9)!;
+    Check("cooking: jam takes two fruit and two combs a serving", jam.Servings == 4 && jam.Inputs[2].Quantity == 8 && jam.Inputs[3].Quantity == 8 && VintageTowns.Core.Cooking.Jam(currants, 3) == null);
+    Check("cooking: a pie takes fruit before meat, eight of it", VintageTowns.Core.Cooking.PieFill(currants, meat) == "game:fruit-redcurrant" && VintageTowns.Core.Cooking.PieFill(none, meat) == "game:redmeat-raw"
+        && VintageTowns.Core.Cooking.PieFill(new Dictionary<string, int> { ["game:fruit-redcurrant"] = 7 }, none) == null);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

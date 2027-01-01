@@ -19,7 +19,8 @@ public class AiTaskTownCook : AiTaskTownBase
 {
     public const string Code = "vintagetowns-cook";
 
-    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread, Tend, Clear, Render }
+    private enum Step { Deliver, Fetch, Make, Load, Light, Collect, Swap, Grind, Knead, Heat, Fill, TakeBread, Tend, Clear, Render, Pie }
+    private string pieCrust = "", pieFilling = "";
 
     private readonly double bedtimeHour, wakeHour;
     private Step step;
@@ -67,19 +68,19 @@ public class AiTaskTownCook : AiTaskTownBase
             town.PotForCrocks = false;
             int crocks = KitchenWork.PutUp(world, town, cooked, entity.Pos.XYZ);
             tp.SaveCarry();
-            if (crocks > 0) entity.Api.Logger.Notification("[VintageTowns] {0} put porridge up in {1} crock(s)", entity.GetName(), crocks);
+            if (crocks > 0) entity.Api.Logger.Notification("[VintageTowns] {0} put a pot up in {1} crock(s)", entity.GetName(), crocks);
         }
 
         if (bag.Any(s => KitchenWork.IsMeal(s.Itemstack)))
         {
-            if (Deliver(town, bag, s => KitchenWork.IsMeal(s.Itemstack), "taking the porridge to storage") is { } put) return put;
+            if (Deliver(town, bag, s => KitchenWork.IsMeal(s.Itemstack), "taking the pot to storage") is { } put) return put;
             // Full stores: food goes in all the same, and something that keeps comes out (decision 557)
             if (town.Storage.Where(c => TownStorage.Inventory(world, c)?.Any(s => Spare(s.Itemstack)) == true)
                     .OrderBy(c => entity.Pos.SquareDistanceTo(c.X + 0.5, c.Y, c.Z + 0.5)).Cast<BlockCoord?>().FirstOrDefault() is { } full)
             {
                 step = Step.Swap;
                 target = full;
-                return Doing($"making room for the porridge at {target}", true);
+                return Doing($"making room for the pot at {target}", true);
             }
         }
 
@@ -93,8 +94,8 @@ public class AiTaskTownCook : AiTaskTownBase
         {
             case KitchenWork.State.Unloaded: return Why("the fire is not loaded");
             case KitchenWork.State.Done:
-                if (bag.Any(s => s.Empty)) return GoToFire(town, Step.Collect, "going to take the porridge off the fire");
-                return Deliver(town, bag, s => !s.Empty, "making room in their bag") ?? Idle(npc, "no room to take the porridge off");
+                if (bag.Any(s => s.Empty)) return GoToFire(town, Step.Collect, "going to take the pot off the fire");
+                return Deliver(town, bag, s => !s.Empty, "making room in their bag") ?? Idle(npc, "no room to take the pot off");
             case KitchenWork.State.Stalled:
                 // Rain can put a fire out; after three goes the pot comes off instead
                 if (relights >= 3) return GoToFire(town, Step.Collect, "taking the pot off a fire that will not stay lit");
@@ -106,7 +107,7 @@ public class AiTaskTownCook : AiTaskTownBase
         // Looking over every store is not for every moment
         if (world.ElapsedMilliseconds < lookAfterMs) return false;
         if (CanBake(town, bag)) return Bake(town, npc, tp, bag) ?? Idle(npc, "nothing to do for the bread just now");
-        if (onFire == KitchenWork.State.Cooking) return Idle(npc, "the porridge is on the fire");
+        if (onFire == KitchenWork.State.Cooking) return Idle(npc, "the pot is on the fire");
         relights = 0;
         KitchenWork.Rinse(world, town);
 
@@ -114,6 +115,7 @@ public class AiTaskTownCook : AiTaskTownBase
         int Liked(string code) => tastes.Count(t => t.Contains(Tastes.Ingredient(new AssetLocation(code).Path)));
         var grain = new Dictionary<string, int>();
         var vegetables = new Dictionary<string, int>();
+        var meat = new Dictionary<string, int>();
         var fruit = new Dictionary<string, int>();
         double meals = 0;
         int fat = 0, rendered = 0, emptyCrocks = 0, comb = 0;
@@ -126,6 +128,7 @@ public class AiTaskTownCook : AiTaskTownBase
             string path = stack.Collectible.Code.Path, code = stack.Collectible.Code.ToString();
             if (KitchenWork.IsMeal(stack)) meals += KitchenWork.Servings(world, stack);
             else if (path.StartsWith("grain-")) Add(grain, code, stack.StackSize);
+            else if (Cooking.IsRawMeat(code)) Add(meat, code, stack.StackSize);
             else if ((path.StartsWith("vegetable-") || path.StartsWith("mushroom-")) && TownFood.Satiety(world, stack, null) > 0) Add(vegetables, code, stack.StackSize);
             else if (path.StartsWith("fruit-") && TownFood.Satiety(world, stack, null) > 0) Add(fruit, code, stack.StackSize);
         }
@@ -133,18 +136,19 @@ public class AiTaskTownCook : AiTaskTownBase
         // With none rendered and food in store, the fat comes first, or porridge would always be in its way
         var porridge = rendered < Cooking.RenderedShort && town.FoodDaysNow >= Cooking.FedEnoughToRender ? Cooking.Render(fat, rendered) : null;
         bool putUp = false;
-        // One pot a day is put up, once there is something hot to eat now
-        if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && grain.Values.Sum() >= Cooking.GrainToPreserve && town.PutUpDay != (int)world.Calendar.TotalDays)
+        // One pot a day is put up, once there is something hot to eat now: jam where there is fruit and honey, else porridge
+        if (porridge == null && emptyCrocks > 0 && rendered > 0 && meals >= 2 && town.PutUpDay != (int)world.Calendar.TotalDays)
         {
-            porridge = Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings, comb, Liked);
+            porridge = Cooking.Jam(fruit, comb) ?? (grain.Values.Sum() >= Cooking.GrainToPreserve ? Cooking.Porridge(grain, vegetables, fruit, 0, Cooking.PotServings, comb, Liked) : null);
             putUp = porridge != null;
         }
         // What more of the town likes goes in first (decision 625)
-        porridge ??= Cooking.Porridge(grain, vegetables, fruit, meals, town.Mouths, comb, Liked) ?? Cooking.Render(fat, rendered);
+        bool water = Held(town, bag).Any(WaterWork.IsJug) && WaterWork.Source(world, town) != null;
+        porridge ??= Cooking.Meal(grain, vegetables, fruit, meat, meals, town.Mouths, comb, water, (int)world.Calendar.TotalDays, Liked) ?? Cooking.Render(fat, rendered);
         if (porridge == null)
         {
             lookAfterMs = world.ElapsedMilliseconds + 60_000;
-            return Idle(npc, meals >= town.Mouths - 1 ? "there is cooked food enough" : "not enough grain to cook");
+            return Idle(npc, meals >= town.Mouths - 1 ? "there is cooked food enough" : "not enough to cook a pot with");
         }
 
         var missing = Recipes.Missing(porridge, TownCrafting.Held(world, town, tp));
@@ -171,7 +175,7 @@ public class AiTaskTownCook : AiTaskTownBase
         making = porridge;
         town.PotForCrocks = putUp;   // the town remembers, as whoever takes the pot off may not be who put it on
         tp.HoldForKitchen(porridge);
-        if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, atFire, atFire == Step.Render ? "going to render fat" : "going to put porridge on");
+        if (TownCrafting.Ready(tp, porridge)) return GoToFire(town, atFire, atFire == Step.Render ? "going to render fat" : $"going to put {porridge.Name} on");
         if (Fetch(town, tp, bag, porridge) is { } fetch) return fetch;
         lookAfterMs = world.ElapsedMilliseconds + 60_000;
         return Idle(npc, "cannot fetch what the pot takes");
@@ -201,6 +205,8 @@ public class AiTaskTownCook : AiTaskTownBase
         var grain = new Dictionary<string, int>();
         var flour = new Dictionary<string, int>();
         var dough = new Dictionary<string, int>();
+        var fruit = new Dictionary<string, int>();
+        var meat = new Dictionary<string, int>();
         int stored = oven == BakeWork.State.Baking ? Cooking.Loaves : 0;
         foreach (var stack in Held(town, bag))
         {
@@ -209,6 +215,17 @@ public class AiTaskTownCook : AiTaskTownBase
             else if (path.StartsWith("flour-")) Add(flour, code, stack.StackSize);
             else if (path.StartsWith("dough-")) Add(dough, code, stack.StackSize);
             else if (path.StartsWith("bread-")) stored += stack.StackSize;
+            else if (Cooking.IsRawMeat(code)) Add(meat, code, stack.StackSize);
+            else if (path.StartsWith("fruit-") && TownFood.Satiety(world, stack, null) > 0) Add(fruit, code, stack.StackSize);
+        }
+        // A pie a day, out of dough that is waiting anyway (decision 654)
+        if (oven == BakeWork.State.Hot && town.PieDay != (int)world.Calendar.TotalDays && dough.Values.DefaultIfEmpty(0).Max() >= Cooking.PieDough
+            && Cooking.PieFill(fruit, meat) is { } filling)
+        {
+            string crust = dough.OrderByDescending(x => x.Value).ThenBy(x => x.Key, System.StringComparer.Ordinal).First().Key;
+            var pie = Want(Ingredient.Of(Cooking.PieDough, crust), Ingredient.Of(Cooking.PieFilling, filling));
+            if (TownCrafting.Ready(tp, pie)) { pieCrust = crust; pieFilling = filling; return GoBeside(at, Step.Pie, "going to put a pie in the oven"); }
+            if (Fetch(town, tp, bag, pie) is { } forPie) return forPie;
         }
         var (next, many) = Cooking.Bread(grain.Values.DefaultIfEmpty(0).Max(), flour.Values.Sum(), dough.Values.Sum(), stored, town.Mouths);
         bool doughInBag = bag.Any(s => s.Itemstack?.Collectible.Code.Path.StartsWith("dough-") == true);
@@ -416,6 +433,13 @@ public class AiTaskTownCook : AiTaskTownBase
                 tp.SaveCarry();
                 StartTending(tp);
                 return true;
+            case Step.Pie when town.Oven is { } stove:
+                if (!BakeWork.Pie(world, stove, bag, pieCrust, pieFilling, entity.Pos.XYZ)) { retryAfterMs = world.ElapsedMilliseconds + 60_000; break; }
+                if (Membership()?.town is { } baked) baked.PieDay = (int)world.Calendar.TotalDays;
+                log.Notification("[VintageTowns] {0} put a pie in the oven at {1:0} degrees", entity.GetName(), BakeWork.Heat(world, stove));
+                tp.SaveCarry();
+                StartTending(tp);
+                return true;
             case Step.TakeBread when town.Oven is { } stove:
                 ovenRelights = 0;
                 if (BakeWork.Empty(world, stove, bag, entity.Pos.XYZ) == 0) retryAfterMs = world.ElapsedMilliseconds + 60_000;
@@ -434,7 +458,7 @@ public class AiTaskTownCook : AiTaskTownBase
                 (out_.Itemstack, pot.Itemstack) = (pot.Itemstack, out_.Itemstack);
                 out_.MarkDirty();
                 pot.MarkDirty();
-                log.Notification("[VintageTowns] {0} put the porridge in a full store at {1}, taking out {2}", entity.GetName(), target, pot.Itemstack!.Collectible.Code.Path);
+                log.Notification("[VintageTowns] {0} put the pot in a full store at {1}, taking out {2}", entity.GetName(), target, pot.Itemstack!.Collectible.Code.Path);
                 break;
             default:
                 int moved = TownStorage.DepositWhereItBelongs(world, town, target, bag, entity.Pos.XYZ);

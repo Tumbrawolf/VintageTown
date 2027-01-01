@@ -20,6 +20,7 @@ public static class TownFood
     {
         // A cooked pot counts for all the servings in it (decision 556)
         if (KitchenWork.HasMeal(world, stack)) return Serving(world, stack!) * KitchenWork.Servings(world, stack);
+        if (stack != null && IsPie(stack)) return Slice(world, stack) * Slices(stack);
         if (stack == null || stack.Collectible is BlockContainer) return 0;
         var food = stack.Collectible.GetNutritionProperties(world, stack, eater);
         return food == null || food.Health < 0 ? 0 : Math.Max(0, food.Satiety);
@@ -33,9 +34,22 @@ public static class TownFood
             return food == null ? 0 : Math.Max(0, food.Satiety) * Math.Max(1, c.StackSize);
         });
 
+    /// <summary>A baked pie (decision 654): eaten a slice at a time, four to a pie.</summary>
+    private static bool IsPie(ItemStack s) => s.Collectible is BlockContainer && s.Collectible.Code is { Domain: "game" } c && c.Path.StartsWith("pie-") && c.Path != "pie-raw";
+
+    private static int Slices(ItemStack pie) => pie.Attributes.GetInt("pieSize", 4);
+
+    private static double Slice(IWorldAccessor world, ItemStack pie) =>
+        ((BlockContainer)pie.Collectible).GetNonEmptyContents(world, pie).Sum(c =>
+        {
+            var food = c.ItemAttributes?["nutritionPropsWhenInMeal"].AsObject<FoodNutritionProperties>() ?? c.Collectible.GetNutritionProperties(world, c, null);
+            return food == null ? 0 : Math.Max(0, food.Satiety) * Math.Max(1, c.StackSize);
+        }) / 4;
+
     /// <summary>What one mouthful of this is worth: an item, or a serving from a pot.</summary>
     private static double Portion(IWorldAccessor world, ItemStack? stack, Entity? eater) =>
-        KitchenWork.HasMeal(world, stack) ? (KitchenWork.Servings(world, stack) > 0 ? Serving(world, stack!) : 0) : Satiety(world, stack, eater);
+        KitchenWork.HasMeal(world, stack) ? (KitchenWork.Servings(world, stack) > 0 ? Serving(world, stack!) : 0)
+        : stack != null && IsPie(stack) ? Slice(world, stack) : Satiety(world, stack, eater);
 
     /// <summary>Takes one mouthful out of a slot; an eaten-up pot is left empty. Returns what it was worth.</summary>
     private static double Consume(IWorldAccessor world, ItemSlot slot, Entity? eater)
@@ -43,6 +57,7 @@ public static class TownFood
         var stack = slot.Itemstack;
         double worth = Portion(world, stack, eater);
         if (worth <= 0) return 0;
+        if (IsPie(stack!)) return Cut(slot, worth);
         if (!KitchenWork.HasMeal(world, stack)) { slot.TakeOut(1); slot.MarkDirty(); return worth; }
         float servings = KitchenWork.Servings(world, stack), left = servings - 1;
         if (left < 0.25f) slot.Itemstack = KitchenWork.EmptyPot(world, stack!);
@@ -51,9 +66,24 @@ public static class TownFood
         return worth * Math.Min(1, servings);
     }
 
+    /// <summary>
+    /// Takes a slice. A pie cut from a pile is set apart from the whole ones; with no room for that, the whole pie goes at once.
+    /// </summary>
+    private static double Cut(ItemSlot slot, double slice)
+    {
+        var stack = slot.Itemstack!;
+        int left = Slices(stack) - 1;
+        var apart = slot.StackSize > 1 ? slot.Inventory?.FirstOrDefault(s => s.Empty) : slot;
+        if (left <= 0 || apart == null) { slot.TakeOut(1); slot.MarkDirty(); return slice * (left + 1); }
+        if (apart != slot) { apart.Itemstack = slot.TakeOut(1); slot.MarkDirty(); }
+        apart.Itemstack!.Attributes.SetInt("pieSize", left);
+        apart.MarkDirty();
+        return slice;
+    }
+
     /// <summary>The things a mouthful is made of: what is in the pot, or the item itself.</summary>
-    private static IEnumerable<string> Parts(IWorldAccessor world, ItemStack stack) => KitchenWork.HasMeal(world, stack)
-        ? ((BlockCookedContainerBase)stack.Collectible).GetNonEmptyContents(world, stack).Select(c => c.Collectible.Code.Path).ToList()
+    private static IEnumerable<string> Parts(IWorldAccessor world, ItemStack stack) => KitchenWork.HasMeal(world, stack) || IsPie(stack)
+        ? ((BlockContainer)stack.Collectible).GetNonEmptyContents(world, stack).Select(c => c.Collectible.Code.Path).ToList()
         : new List<string> { stack.Collectible.Code.Path };
 
     /// <summary>All the food in one storage, as satiety.</summary>

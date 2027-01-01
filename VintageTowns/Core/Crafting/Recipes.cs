@@ -19,7 +19,7 @@ public enum Tier { Basic, Metal }
 /// One thing a townsperson can make. The numbers come from the game's own recipes (knapping, then the tool grid), so the
 /// mini-games are skipped but the real goods are spent. <see cref="Tool"/> is something held and worn, not used up.
 /// </summary>
-public record Recipe(string Id, string Name, string Output, int Quantity, Ingredient[] Inputs, string? Tool = null, Tier Tier = Tier.Basic, string? Type = null)
+public record Recipe(string Id, string Name, string Output, int Quantity, Ingredient[] Inputs, string? Tool = null, Tier Tier = Tier.Basic, string? Type = null, int Servings = 0)
 {
     public bool IsItem => Output.StartsWith("item:");
 

@@ -32,9 +32,9 @@ public static class BakeWork
 
     /// <summary>What is baking. The game shares the first place with the fuel, so it is told apart by what lies there.</summary>
     private static IEnumerable<ItemSlot> Floor(BlockEntityOven oven) =>
-        oven.Inventory.Where(s => s.Itemstack?.Collectible.Code.Path is { } p && (p.StartsWith("dough-") || p.StartsWith("bread-")));
+        oven.Inventory.Where(s => s.Itemstack?.Collectible.Code.Path is { } p && (p.StartsWith("dough-") || p.StartsWith("bread-") || p.StartsWith("pie-")));
 
-    private static bool Done(ItemStack s) => s.Collectible.Code.Path is var p && !p.StartsWith("dough-") && !p.EndsWith("-partbaked");
+    private static bool Done(ItemStack s) => s.Collectible.Code.Path is var p && !p.StartsWith("dough-") && !p.EndsWith("-partbaked") && p != "pie-raw";
 
     public static State Of(IWorldAccessor world, BlockCoord? at)
     {
@@ -78,6 +78,42 @@ public static class BakeWork
             while (put < Core.Cooking.Loaves && slot.Itemstack?.Collectible.Code.Path.StartsWith("dough-") == true && Call(putIn, oven, slot)) put++;
         oven.MarkDirty(true);
         return put;
+    }
+
+    /// <summary>
+    /// Makes a pie up out of the bag and puts it in (decision 654): a crust of two dough under and over four lots of two of one
+    /// filling, as the game's own pies are. False, with nothing spent, if the oven would not take it.
+    /// </summary>
+    public static bool Pie(IWorldAccessor world, BlockCoord c, IInventory bag, string crust, string filling, Vec3d feet)
+    {
+        if (Oven(world, c) is not { } oven || world.GetBlock(new AssetLocation("game:pie-raw")) is not BlockContainer block) return false;
+        int Have(string code) => bag.Where(s => s.Itemstack?.Collectible.Code.ToString() == code).Sum(s => s.StackSize);
+        if (Have(crust) < Core.Cooking.PieDough || Have(filling) < Core.Cooking.PieFilling) return false;
+        ItemStack One(string code)
+        {
+            ItemStack? got = null;
+            int left = 2;
+            foreach (var slot in bag)
+            {
+                if (left <= 0 || slot.Itemstack?.Collectible.Code.ToString() != code) continue;
+                var part = slot.TakeOut(System.Math.Min(left, slot.StackSize));
+                slot.MarkDirty();
+                left -= part.StackSize;
+                if (got == null) got = part; else got.StackSize += part.StackSize;
+            }
+            return got!;
+        }
+        var contents = new[] { One(crust), One(filling), One(filling), One(filling), One(filling), One(crust) };
+        var pie = new ItemStack(block);
+        block.SetContents(pie, contents);
+        pie.Attributes.SetInt("pieSize", 4);
+        pie.Attributes.SetInt("topCrustType", 1);
+        pie.Attributes.SetBool("bakeable", true);
+        var held = new DummySlot(pie);
+        if (Call(putIn, oven, held)) { oven.MarkDirty(true); return true; }
+        world.Logger.Notification("[VintageTowns] The oven at {0} would not take a pie", c);
+        foreach (var stack in contents) TownStorage.GiveOrDrop(world, bag, stack, feet);
+        return false;
     }
 
     /// <summary>Whether anything is still on the oven floor.</summary>

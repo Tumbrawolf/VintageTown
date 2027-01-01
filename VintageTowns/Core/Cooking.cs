@@ -59,8 +59,83 @@ public static class Cooking
         foreach (var extra in new[] { vegetables, fruit })
             if (extra.Where(e => e.Value >= servings).OrderByDescending(e => liked?.Invoke(e.Key) ?? 0).ThenByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).FirstOrDefault() is { Key: { } code })
                 inputs.Add(Ingredient.Of(servings, code));
-        return new Recipe("porridge", $"pot of porridge ({servings} servings)", "item:game:firewood", 1, inputs.ToArray());
+        return new Recipe("porridge", $"pot of porridge ({servings} servings)", "item:game:firewood", 1, inputs.ToArray(), Servings: servings);
     }
+
+    /// <summary>What the game takes in a stew or a soup, of what is grown or gathered (decision 653).</summary>
+    public static bool InStew(string code) => code.StartsWith("game:mushroom-") || code.StartsWith("game:vegetable-") && code.Substring("game:vegetable-".Length)
+        is "cabbage" or "carrot" or "onion" or "parsnip" or "turnip" or "pumpkin" or "cassava" or "bellpepper" or "olive" or "fennel";
+
+    public static bool IsRawMeat(string code) => code is "game:redmeat-raw" or "game:poultry-raw" or "game:fish-raw";
+
+    public const string Jug = "game:jug-*-fired";
+
+    private static List<KeyValuePair<string, int>> Most(IReadOnlyDictionary<string, int> of, Func<string, int>? liked) =>
+        of.OrderByDescending(e => liked?.Invoke(e.Key) ?? 0).ThenByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).ToList();
+
+    private static int Wanted(double mealsStored, int people, int most) => Math.Min(Math.Min(PotServings, most), people - (int)Math.Ceiling(mealsStored));
+
+    private static Recipe Pot(string id, string name, int servings, IEnumerable<Ingredient> food) => new(id, $"pot of {name} ({servings} servings)", "item:game:firewood", 1,
+        new[] { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood") }.Concat(food).ToArray(), Servings: servings);
+
+    /// <summary>A stew of two lots to a serving: of two kinds where there is enough of each, else both of one.</summary>
+    private static Recipe? Stew(string id, string name, IReadOnlyDictionary<string, int> main, double mealsStored, int people, IReadOnlyDictionary<string, int>? extra, Func<string, int>? liked)
+    {
+        var kinds = main.OrderByDescending(g => g.Value).ThenBy(g => g.Key, StringComparer.Ordinal).Take(2).ToList();
+        if (kinds.Count == 0) return null;
+        int second = kinds.Count > 1 ? kinds[1].Value : 0;
+        int servings = Wanted(mealsStored, people, Math.Max(kinds[0].Value / 2, second));
+        if (servings < FewestServings) return null;
+        var food = second >= servings ? new List<Ingredient> { Ingredient.Of(servings, kinds[0].Key), Ingredient.Of(servings, kinds[1].Key) }
+            : new List<Ingredient> { Ingredient.Of(servings * 2, kinds[0].Key) };
+        if (extra != null && Most(extra, liked).FirstOrDefault(e => e.Value >= servings) is { Key: { } also }) food.Add(Ingredient.Of(servings, also));
+        return Pot(id, name, servings, food);
+    }
+
+    /// <summary>Soup: water and one vegetable to a serving, and a second vegetable when there is enough of one.</summary>
+    private static Recipe? Soup(IReadOnlyDictionary<string, int> vegetables, double mealsStored, int people, Func<string, int>? liked)
+    {
+        var kinds = Most(vegetables, liked);
+        int servings = Wanted(mealsStored, people, vegetables.Values.DefaultIfEmpty(0).Max());
+        if (servings < FewestServings) return null;
+        var first = kinds.First(k => k.Value >= servings).Key;
+        var food = new List<Ingredient> { Ingredient.Of(1, Jug), Ingredient.Of(servings, first) };
+        if (kinds.FirstOrDefault(k => k.Key != first && k.Value >= servings) is { Key: { } also }) food.Add(Ingredient.Of(servings, also));
+        return Pot("soup", "soup", servings, food);
+    }
+
+    /// <summary>
+    /// The pot worth cooking for today (decision 653), or null: meat stew while there is raw meat, as that spoils first; else
+    /// porridge, vegetable stew and soup by turns, of those that can be made. The vegetables and meat are ones the game takes.
+    /// </summary>
+    public static Recipe? Meal(IReadOnlyDictionary<string, int> grain, IReadOnlyDictionary<string, int> vegetables, IReadOnlyDictionary<string, int> fruit,
+        IReadOnlyDictionary<string, int> meat, double mealsStored, int people, int comb, bool water, int day, Func<string, int>? liked = null)
+    {
+        var stewing = vegetables.Where(v => InStew(v.Key)).ToDictionary(v => v.Key, v => v.Value);
+        if (Stew("meatystew", "meat stew", meat, mealsStored, people, stewing, liked) is { } meaty) return meaty;
+        var can = new[]
+        {
+            Porridge(grain, vegetables, fruit, mealsStored, people, comb, liked),
+            Stew("vegetablestew", "vegetable stew", stewing, mealsStored, people, null, liked),
+            water ? Soup(stewing, mealsStored, people, liked) : null,
+        }.OfType<Recipe>().ToList();
+        return can.Count == 0 ? null : can[Math.Abs(day) % can.Count];
+    }
+
+    /// <summary>Jam, to be put up: two of one fruit and two combs of honey to a serving.</summary>
+    public static Recipe? Jam(IReadOnlyDictionary<string, int> fruit, int comb)
+    {
+        var most = fruit.OrderByDescending(f => f.Value).ThenBy(f => f.Key, StringComparer.Ordinal).FirstOrDefault();
+        int servings = Math.Min(PotServings, Math.Min(most.Value, comb) / 2);
+        return servings < FewestServings ? null : Pot("jam", "jam", servings, new[] { Ingredient.Of(servings * 2, Comb), Ingredient.Of(servings * 2, most.Key) });
+    }
+
+    public const int PieDough = 4, PieFilling = 8;
+
+    /// <summary>What goes in the next pie (decision 654): eight of one fruit, or failing that of one raw meat; null for none.</summary>
+    public static string? PieFill(IReadOnlyDictionary<string, int> fruit, IReadOnlyDictionary<string, int> meat) =>
+        new[] { fruit, meat }.Select(of => of.Where(e => e.Value >= PieFilling).OrderByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).Select(e => e.Key).FirstOrDefault())
+            .FirstOrDefault(k => k != null);
 
     public const int Loaves = 4, OvenFirewood = 6, OvenClay = 70;
 
@@ -82,6 +157,7 @@ public static class Cooking
     /// <summary>Servings a porridge from <see cref="Porridge"/> is for: what each of its grain lots comes in.</summary>
     public static int ServingsOf(Recipe porridge)
     {
+        if (porridge.Servings > 0) return porridge.Servings;
         int first = porridge.Inputs[2].Quantity;
         // Two kinds of grain are a lot each; one kind is both lots at once
         return porridge.Inputs.Length > 3 && porridge.Inputs[3].Patterns[0].Contains("grain-") ? first : first / GrainPerServing;

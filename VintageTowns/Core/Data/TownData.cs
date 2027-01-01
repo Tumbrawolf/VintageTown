@@ -302,6 +302,10 @@ public class TownData
     [ProtoMember(91)]
     public List<BlockCoord> JunctionWells { get; set; } = new();
 
+    /// <summary>The day the last pie went in the oven.</summary>
+    [ProtoMember(92)]
+    public int PieDay { get; set; }
+
     /// <summary>Every well the town has, the square's first.</summary>
     public System.Collections.Generic.IEnumerable<BlockCoord> Wells() => Well is { } square
         ? System.Linq.Enumerable.Prepend(JunctionWells, square) : JunctionWells;
