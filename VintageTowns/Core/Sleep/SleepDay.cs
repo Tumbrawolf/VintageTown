@@ -18,6 +18,8 @@ public sealed class SleepOrder
 public sealed class SleepTown
 {
     public int Mouths;
+    /// <summary>Children among them, who eat half a share.</summary>
+    public int Young;
     /// <summary>Goes at a recipe the town's crafters get through in a day.</summary>
     public int CraftsADay = 12;
     public List<SleepOrder> Orders = new();
@@ -137,7 +139,7 @@ public static class SleepDay
     /// <summary>Everyone eats a day's food: cooked servings first, then what can be eaten as it is. Returns the share of mouths unfed.</summary>
     private static double Eat(Ledger ledger, SleepTown town)
     {
-        double wanted = town.Eaters;
+        double all = Math.Max(0, town.Eaters - town.Young * (1 - Births.FoodShare)), wanted = all;
         foreach (var code in ledger.Stock.Keys.Where(k => town.FoodDays(k) > 0).OrderBy(k => k != Meal).ThenBy(k => k, StringComparer.Ordinal).ToList())
         {
             double each = town.FoodDays(code);
@@ -147,7 +149,7 @@ public static class SleepDay
             wanted -= n * each;
             if (wanted <= 1e-9) return 0;
         }
-        return town.Eaters == 0 ? 0 : Math.Max(0, wanted) / town.Eaters;
+        return all <= 0 ? 0 : Math.Max(0, wanted) / all;
     }
 
     private static int Craft(Ledger ledger, SleepTown town)

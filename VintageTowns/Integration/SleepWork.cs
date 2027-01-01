@@ -57,7 +57,7 @@ public sealed partial class SleepWork
                 }
                 continue;
             }
-            int lived = sleep.Advance(today);
+            int lived = sleep.Advance(today, today > sleep.Day ? People(town, sleep) : null);
             if (lived > 0)
                 api.Logger.Notification("[VintageTowns] {0} sleeps on: {1} day(s), so far {2} harvested, {3} felled, {4} gathered, {5} raw meat, {6} dug, {7} mined and {8} built; {9:0}% unfed",
                     town.Name, lived, sleep.Harvested, sleep.Felled, sleep.Picked, sleep.Meat, sleep.Dug, sleep.Mined, sleep.Built, sleep.Hungry * 100);
@@ -256,6 +256,7 @@ public sealed partial class SleepWork
     {
         if (!town.Holdings.All(Loaded) || sleep.Digs.Concat(sleep.Mines).Any(d => d.Done && !Loaded(new BlockCoord(d.X, d.Y, d.Z)))
             || sleep.Pieces.Concat(sleep.Cellar).Any(p => p.Done && !Loaded(new BlockCoord(p.X, p.Y, p.Z)))
+            || town.Npcs.Any(n => sleep.Joined.Contains(n.Id) && n.HasBed && !Loaded(n.Bed))
             || sleep.Roads.Any(p => p.Done && !Loaded(new BlockCoord(p.X, p.Y, p.Z)))
             || sleep.Barrels.Any(b => b.Changed && !Loaded(new BlockCoord(b.X, b.Y, b.Z))) || sleep.Hives.Any(h => h.Taken && !Loaded(new BlockCoord(h.X, h.Y, h.Z))) || sleep.Plots.Any(p => !Loaded(new BlockCoord(p.X, p.Y, p.Z))) || sleep.Trees.Any(t => !Loaded(new BlockCoord(t.X, t.Y, t.Z))))
             return false;
@@ -269,6 +270,7 @@ public sealed partial class SleepWork
         Paved(town, sleep);
         Crafts(town, sleep);
         Orders(town, sleep);
+        Arrivals(town, sleep);
         return true;
     }
 

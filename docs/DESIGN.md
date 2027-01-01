@@ -1149,3 +1149,15 @@ Noted, not yet designed in detail or built.
 | 674 | A town no player has joined can fall while asleep: when its food runs out people leave, it is abandoned, and its buildings stay as ruins. User choice (2027-01-02) |
 | 675 | Simulated pasts are the design's version: about 20 years of days run before a town is first found, out of which come founders, deaths, failed towns and ruins. User choice (2027-01-02) |
 | 676 | 0.2 takes in all of: comparing asleep with awake work, decline with ruins and resettling, many towns living at once with a load test, and simulated pasts. User choice (2027-01-02) |
+| 677 | A town starts living day by day only once a player has first come near it. User choice (2027-01-02) |
+| 678 | A fallen town is lived in again by itself: after a season or more, settlers may move into the ruins and repair them. User choice (2027-01-02) |
+| 679 | Towns have graveyards with a named marker for each death. A town elects a leader who writes its history books year by year; not all of it is true, and some books have nothing to do with the town. Partly and fully built towns start with a bookshelf. To be expanded later. User choice (2027-01-02) |
+| 680 | A fallen town looks worn and broken: roofs part gone, some walls missing, doors off, fields run wild, a little left in the chests. User choice (2027-01-02) |
+| 681 | A town elects its leader every game year; the same person may win again. The leader writes that year's history book. User choice (2027-01-02) |
+| 682 | A player cannot take a town's history books, but can get a copy to keep. User choice (2027-01-02) |
+| 683 | When a sleeping town runs out of food, each person decides for themselves whether to leave, so families can split. This replaces the earlier rule that a household leaves together. User choice (2027-01-02) |
+| 684 | The people who move into a ruined town are mostly strangers, now and then someone who lived there before. User choice (2027-01-02) |
+| 685 | Some townspeople never leave: they stay and starve it out, so a town can still pull through with luck. When food is short it goes first to those who mean to stay, ties broken by age and job. User choice (2027-01-02) |
+| 686 | About one townsperson in four never leaves. They can die of hunger in a sleeping town: the risk starts after about two weeks unfed, and the dead get a grave. User choice (2027-01-02) |
+| 687 | Those who leave a hungry town join the nearest living town with a free bed and food, if one is close enough. Otherwise they are where bandit and traveller camps come from. User choice (2027-01-02) |
+| 688 | Each person who leaves takes about three days of food, if there is any, and their own bed chest. User choice (2027-01-02) |

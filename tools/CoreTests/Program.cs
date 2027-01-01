@@ -2125,6 +2125,26 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleeping builders fell a tree on the site and keep the logs", VintageTowns.Core.Sleep.SleepBuilding.Run(goods, lanes) == 1 && goods.Stock["game:log-placed-oak-ud"] == 5);
 }
 
+{
+    // Sleeping people
+    var home = new VintageTowns.Core.Data.TownData { Name = "Hollow" };
+    home.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "a", Name = "Ann", Gender = "female" });
+    home.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "b", Name = "Bo", Gender = "male", DaysShort = 3 });
+    for (int i = 0; i < 3; i++) home.Beds.Add(new VintageTowns.Core.Data.BlockCoord(i, 0, 0));
+    var rules = new VintageTowns.Core.Sleep.PeopleRules(true, 1, 1, 30, 10, 0);
+    int made = 0;
+    VintageTowns.Core.Data.NpcData Add() { var n = new VintageTowns.Core.Data.NpcData { Id = "n" + ++made, Name = "New" + made, Gender = "male" }; home.Npcs.Add(n); VintageTowns.Core.TownRegistry.AssignBeds(home); return n; }
+    var dice = new System.Random(1);
+    VintageTowns.Core.Sleep.SleepPeople.Day(home, 1, 9, 0, rules, dice, Add);
+    Check("a sleeping town that ate its fill pairs its people", home.Npcs[0].PartnerId == "b" && home.Npcs[1].DaysShort == 0);
+    for (int day = 2; day <= 30; day++) VintageTowns.Core.Sleep.SleepPeople.Day(home, day, 9, 0, rules, dice, Add);
+    Check("newcomers come to a sleeping town while there are beds for them", made == 1 && home.Npcs.Count == 3 && home.History.Any(h => h.Text.Contains("came to Hollow")));
+    var bare = new VintageTowns.Core.Data.TownData();
+    bare.Beds.Add(new VintageTowns.Core.Data.BlockCoord(0, 0, 0));
+    for (int day = 1; day <= 30; day++) VintageTowns.Core.Sleep.SleepPeople.Day(bare, day, 1, 0.5, rules, dice, Add);
+    Check("no newcomers come where food is short", bare.Npcs.Count == 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

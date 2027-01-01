@@ -98,9 +98,12 @@ public static partial class DevTest
         var logged = town.History.Select(h => (h.TotalDays, h.Text)).ToHashSet();
         if (logged.Count <= 6) logged.Clear();
         long listener = 0;
+        int tallied = -1;
         listener = api.Event.RegisterGameTickListener(_ =>
         {
             double ran = (DateTime.UtcNow - started).TotalMinutes;
+            int today = (int)api.World.Calendar.TotalDays;
+            if (today != tallied) { tallied = today; Stores(api, town, today); }
             try { Give(api, mod, town); Snapshot(api, mod, town, ran, was, logged); }
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
             if (ran < minutes && !File.Exists(stop)) return;
@@ -109,6 +112,35 @@ public static partial class DevTest
             api.Logger.Notification(Soak + "Done after {0:0} minutes; shutting down.", ran);
             api.Server.ShutDown();
         }, SnapshotSeconds * 1000);
+    }
+
+    /// <summary>
+    /// Everything the town holds, once a game day, so an awake run and a sleeping run of the same town can be set side by side
+    /// (the sleeping town's own account while it sleeps).
+    /// </summary>
+    private static void Stores(ICoreServerAPI api, TownData town, int day)
+    {
+        var held = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        void Add(ItemSlot slot)
+        {
+            if (slot.Itemstack is not { } stack) return;
+            bool meal = KitchenWork.HasMeal(api.World, stack);
+            string code = meal ? "meal" : stack.Collectible.Code.Path;
+            held[code] = held.GetValueOrDefault(code) + (meal ? (int)KitchenWork.Servings(api.World, stack) : stack.StackSize);
+        }
+        if (town.Sleep is { } sleep)
+            foreach (var (code, n) in sleep.Account().Stock.Where(e => e.Value > 0)) held[code.Replace("game:", "")] = n;
+        else
+        {
+            foreach (var at in town.Holdings.Distinct())
+                if (TownStorage.Inventory(api.World, at) is { } inventory)
+                    foreach (var slot in inventory) Add(slot);
+            foreach (var person in api.World.LoadedEntities.Values.OfType<EntityTownsperson>().Where(e => e.TownId == town.Id))
+                if (person.Carry != null)
+                    foreach (var slot in person.Carry) Add(slot);
+        }
+        api.Logger.Notification(Soak + "stores day {0} {1}, {2} people: {3}", day, town.Sleep == null ? "awake" : "asleep", town.Npcs.Count,
+            string.Join(" ", held.Select(h => h.Key + "=" + h.Value)));
     }
 
     /// <summary>Digs and fits whichever cellar is next, all at once.</summary>

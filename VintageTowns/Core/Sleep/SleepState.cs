@@ -95,6 +95,8 @@ public sealed class SleepState
     [ProtoMember(73)] public int Prospectors;
     /// <summary>The day each is next due out.</summary>
     [ProtoMember(74)] public int NextTrip;
+    /// <summary>Born or arrived while the town slept, and not yet given a body.</summary>
+    [ProtoMember(75)] public List<string> Joined = new();
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -104,7 +106,7 @@ public sealed class SleepState
     public Ledger Account() => new(Start, Made, Used);
 
     /// <summary>Lives through each day up to <paramref name="today"/>. Returns how many.</summary>
-    public int Advance(int today)
+    public int Advance(int today, Action<int, Ledger, SleepTown>? people = null)
     {
         if (today <= Day) return 0;
         var ledger = Account();
@@ -125,6 +127,7 @@ public sealed class SleepState
         int lived = 0;
         for (int day = Math.Max(Day + 1, today - MostDays + 1); day <= today; day++, lived++)
         {
+            people?.Invoke(day, ledger, town);
             var report = SleepDay.Run(ledger, town, day);
             Hungry = report.Hungry;
             Harvested += report.Harvested;
