@@ -1039,6 +1039,16 @@ Check("goods in use: flint, stone and reed tops are kept", GoodsInUse.HasUse("fl
 Check("goods in use: flowers are not, and feathers are kept for arrows", !GoodsInUse.HasUse("flower-woad-free", false) && GoodsInUse.HasUse("feather", false));
 Check("goods in use: roots only when there is water to plant", !GoodsInUse.HasUse("cattailroot", false) && GoodsInUse.HasUse("cattailroot", true));
 Check("goods in use: raw meat is kept for cooking", GoodsInUse.HasUse("redmeat-raw", false));
+Check("brick walls: lime, then quicklime, then mortar, then brickwork",
+    Brickwork.NextOrder(new Dictionary<string, int> { ["stone-chalk"] = 6 }, 40, true) == "lime"
+    && Brickwork.NextOrder(new Dictionary<string, int> { ["lime"] = 4, ["firewood"] = 2 }, 40, true) == "quicklime"
+    && Brickwork.NextOrder(new Dictionary<string, int> { ["quicklime"] = 1, ["sand-granite"] = 1 }, 40, true) == "mortar"
+    && Brickwork.NextOrder(new Dictionary<string, int> { ["burnedbrick-gray"] = 8, ["mortar"] = 1 }, 40, true) == "brickwork-gray");
+Check("brick walls: without a quern lime comes only from shells", Brickwork.NextOrder(new Dictionary<string, int> { ["stone-chalk"] = 6 }, 40, false) == null
+    && Brickwork.NextOrder(new Dictionary<string, int> { ["seashell-scallop-latte"] = 2 }, 40, false) == "lime-shells");
+Check("brick walls: every kind of order has a recipe", new[] { "lime", "lime-shells", "quicklime", "mortar", "brickwork-gray", "brickwork-red", "brickwork-fire", "brick-blue", "brick-red", "brick-fire" }.All(id => Recipes.Find(id) != null));
+Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
+    Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));
 Check("goods in use: a player's goods are not litter", !GoodsInUse.IsLitter("gear-rusty") && GoodsInUse.IsLitter("flower-woad-free"));
 

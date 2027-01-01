@@ -257,6 +257,7 @@ public class VintageTownsModSystem : ModSystem
         Integration.MarketWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.TileWork.Run(api, this, town); }, 60_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.MasonryWork.Run(api, this, town); }, 60_000);
 
         Commands.Register(api, this);
     }

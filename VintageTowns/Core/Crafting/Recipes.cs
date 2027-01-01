@@ -213,7 +213,26 @@ public static class Recipes
                 new[] { Ingredient.Of(2, "game:log-placed-" + w + "-ud"), Ingredient.Of(2, "game:stick") }, Tool: "axe"),
             new Recipe("gate-" + w, "Rough gate (" + w + ")", "block:game:roughhewnfencegate-" + w + "-n-closed-free", 2,
                 new[] { Ingredient.Of(4, "game:log-placed-" + w + "-ud"), Ingredient.Of(4, "game:stick") }, Tool: "axe"),
-        })).ToList());
+        }))
+        // Stone walls (decision 631)
+        .Concat(Masonry.Rocks.Select(r => new Recipe("cobble-" + r, "Cobblestone", "block:game:cobblestone-" + r, Masonry.BlocksEach,
+            new[] { Ingredient.Of(Masonry.StonesEach, "game:stone-" + r), Ingredient.Of(Masonry.ClayEach, "game:clay-*") })))
+        // Brick walls (decision 632): raw bricks for the potter, then lime, mortar and brickwork
+        .Concat(Brickwork.Kinds.SelectMany(k => new[]
+        {
+            new Recipe("brick-" + k.clay, "Raw bricks", "item:game:rawbrick-" + k.clay, 4, new[] { Ingredient.Of(16, "game:clay-" + k.clay) }),
+            new Recipe("brickwork-" + k.brick, "Brickwork", "block:game:" + k.block, Brickwork.BlocksEach,
+                new[] { Ingredient.Of(Brickwork.BricksEach, "game:burnedbrick-" + k.brick), Ingredient.Of(1, "game:mortar") }),
+        }))
+        .Concat(new[]
+        {
+            new Recipe("lime", "Lime", "item:game:lime", 4, new[] { Ingredient.Of(4, Brickwork.LimeStones.Select(s => "game:" + s).ToArray()) }),
+            new Recipe("lime-shells", "Lime", "item:game:lime", 4, new[] { Ingredient.Of(2, "game:seashell-*") }),
+            new Recipe("quicklime", "Quicklime", "item:game:quicklime", 2, new[] { Ingredient.Of(4, "game:lime"), Ingredient.Of(1, "game:firewood") }),
+            // The barrel steps are skipped, the quantities kept: a measure of slaked lime and sand makes four mortar
+            new Recipe("mortar", "Mortar", "item:game:mortar", 4, new[] { Ingredient.Of(1, "game:quicklime"), Ingredient.Of(1, "game:sand-*") }),
+        })
+        .ToList());
 
     /// <summary>Everything hafted in copper is hafted the same way in each bronze (decision 611).</summary>
     private static List<Recipe> WithBronze(List<Recipe> all)

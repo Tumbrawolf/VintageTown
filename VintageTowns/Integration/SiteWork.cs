@@ -88,7 +88,7 @@ public partial class SiteWork
     private static bool IsFloor(Block b) => b.Code is { Domain: "game", Path: "packeddirt" };
     /// <summary>What the builder has put up: never counted as ground or cleared away.</summary>
     private static bool IsBuilt(Block b) => b.Code is { Domain: "game" } c
-        && (c.Path.StartsWith("planks-") || c.Path.StartsWith("rammed-") || c.Path.StartsWith("door-") || c.Path.StartsWith("multiblock-")
+        && (c.Path.StartsWith("planks-") || c.Path.StartsWith("rammed-") || c.Path.StartsWith("cobblestone-") || Core.Brickwork.IsBrick(c.Path) || c.Path.StartsWith("door-") || c.Path.StartsWith("multiblock-")
             || c.Path.StartsWith("slantedroofing") || c.Path.StartsWith("bed-"));
     private static bool Stays(Block b) => IsStake(b) || IsBuilt(b);
     private static bool Soil(Block b) => RoadWork.Paveable(b) || IsFloor(b);

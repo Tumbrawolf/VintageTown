@@ -84,7 +84,7 @@ public class AiTaskTownPotter : AiTaskTownBase
         int rawPots = HunterWork.Stored(world, town, KitchenWork.IsRawPot) + bag.Where(s => KitchenWork.IsRawPot(s.Itemstack)).Sum(s => s.StackSize);
         bool canShapePot = new[] { "pot-blue", "pot-red", "pot-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
         bool canShapeJug = new[] { "jug-blue", "jug-red", "jug-fire" }.Any(id => TownCrafting.Doable(world, town, tp, Recipes.Find(id)!) != null);
-        var wares = Pottery.Wares(town.Npcs.Count, TileWork.Wanted(town));
+        var wares = Pottery.Wares(town.Npcs.Count, TileWork.Wanted(town), MasonryWork.Wanted(town));
         var fired = wares.ToDictionary(w => w.Id, w => HunterWork.Stored(world, town, s => Is(w.Fired, s)));
         var raw = wares.ToDictionary(w => w.Id, w => HunterWork.Stored(world, town, s => Is(w.Raw, s)) + bag.Where(s => Is(w.Raw, s.Itemstack)).Sum(s => s.StackSize));
         var firing = wares.ToDictionary(w => w.Id, _ => 0);

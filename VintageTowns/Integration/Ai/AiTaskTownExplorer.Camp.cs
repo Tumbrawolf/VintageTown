@@ -44,6 +44,10 @@ public partial class AiTaskTownExplorer
             .Select(k => Camps.Pick(town.Finds, town.Camps, town.Center, k, world.Calendar.TotalDays)).Where(f => f != null)
             .OrderBy(f => Math.Abs(f!.Pos.X - town.Center.X) + Math.Abs(f.Pos.Z - town.Center.Z)).FirstOrDefault() is { } lacking)
             kind = lacking.Kind;
+        // Short of what the mortar takes, likewise (decision 632)
+        else if (MasonryWork.Errands(town, JobToday(npc)).Select(k => Camps.Pick(town.Finds, town.Camps, town.Center, k, world.Calendar.TotalDays))
+            .Where(f => f != null).OrderBy(f => Math.Abs(f!.Pos.X - town.Center.X) + Math.Abs(f.Pos.Z - town.Center.Z)).FirstOrDefault() is { } mortar)
+            kind = mortar.Kind;
         // A miner goes only for metal wanted and seen too far off to mine from home (decision 611)
         else if (kind == Camps.OreSite)
         {
@@ -248,6 +252,16 @@ public partial class AiTaskTownExplorer
                 if (block.Code?.Path.StartsWith("rawclay-") == true && ba.GetBlock(new BlockPos(x, y + 1, z)) is var over && (over.Id == 0 || over.Replaceable >= 6000))
                     found.Add(new BlockPos(x, y, z));
             });
+        else if (campKind == Exploration.Sand)
+        {
+            // A little is all mortar takes: the top layer only, so no hole is more than a step
+            if (Person!.Carry!.Where(s => s.Itemstack?.Collectible?.Code?.Path.StartsWith("sand-") == true).Sum(s => s.StackSize) < 16)
+                ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 1), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 8, at.Z + WorkReach), (block, x, y, z) =>
+                {
+                    if (block.Code?.Path.StartsWith("sand-") == true && ba.GetBlock(new BlockPos(x, y + 1, z)) is var over && (over.Id == 0 || over.Replaceable >= 6000))
+                        found.Add(new BlockPos(x, y, z));
+                });
+        }
         else if (Exploration.TraceMetal(campKind) is { } mineral)
             ba.WalkBlocks(new BlockPos(at.X - WorkReach, Math.Max(1, at.Y - 8), at.Z - WorkReach), new BlockPos(at.X + WorkReach, at.Y + 12, at.Z + WorkReach), (block, x, y, z) =>
             {
@@ -276,7 +290,7 @@ public partial class AiTaskTownExplorer
         foreach (var p in found.OrderBy(p => p.DistanceSqTo(me.X, me.Y, me.Z)))
         {
             if (passed.Contains(p) || ba.GetBlock(p).Code.Path.StartsWith("fruitingbush") && !GatherFinder.BushIsRipe(ba, p)) continue;
-            if ((campKind == Exploration.ClaySite ? StandBy(p) : StandBeside(p, 2)) is { } stand) return (p, stand);
+            if ((campKind == Exploration.ClaySite || campKind == Exploration.Sand ? StandBy(p) : StandBeside(p, 2)) is { } stand) return (p, stand);
             passed.Add(p);
         }
         return null;

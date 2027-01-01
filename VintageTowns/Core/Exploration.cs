@@ -51,6 +51,7 @@ public static class Exploration
         // Everything else the town can use and may not have at home (decision 604)
         if ((path.StartsWith("loosestones-") || path.StartsWith("looseboulders-")) && (path.Contains("limestone") || path.Contains("chalk") || path.Contains("marble"))) return LimeStone;
         if (path.StartsWith("seashell-")) return Shells;
+        if (path.StartsWith("sand-")) return Sand;   // for mortar (decision 632)
         if (path.StartsWith("looseores-borax-")) return Borax;
         if (path.StartsWith("log-grown-oak-")) return Oak;
         if (path.StartsWith("log-grown-acacia-")) return Acacia;
@@ -66,10 +67,12 @@ public static class Exploration
     /// <summary>What the tanning is made with that a town may have to go out for (decision 604).</summary>
     public const string LimeStone = "lime stone", Shells = "seashells", Borax = "borax", Oak = "oak trees", Acacia = "acacia trees";
 
+    public const string Sand = "sand";
+
     public static bool IsTimber(string kind) => kind is TimberSite or Oak or Acacia;
 
     /// <summary>How near another find of a kind must be to be the same place: what grows or lies in drifts is noted thinly, so it does not crowd out the rest.</summary>
-    private static int Apart(string kind) => kind is LimeStone or Shells or Oak or Acacia or Flowers or "tule" ? 4 * SameSpot : SameSpot;
+    private static int Apart(string kind) => kind is LimeStone or Shells or Sand or Oak or Acacia or Flowers or "tule" ? 4 * SameSpot : SameSpot;
 
     /// <summary>The ore a trace hints at, or null when this find is not a trace.</summary>
     public static string? TraceMetal(string kind) => kind.EndsWith(Trace) ? kind[..^Trace.Length] : null;

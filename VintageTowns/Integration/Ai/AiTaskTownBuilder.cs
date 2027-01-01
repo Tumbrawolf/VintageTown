@@ -138,6 +138,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
 
     private static bool IsRammed(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("rammed-");
     private static bool IsDoor(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path == "door-crude";
+    private static bool IsCobble(ItemStack? s) => s?.Block?.Code is { Domain: "game" } c && c.Path.StartsWith("cobblestone-");
+
     private static bool IsPlank(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("plank-");
 
     private static int Held(EntityTownsperson tp, System.Func<ItemStack, bool> match) =>
@@ -168,11 +170,24 @@ public class AiTaskTownBuilder : AiTaskTownBase
             if (TownStorage.Inventory(world, place) is { } inv && PlankWood(inv) is { } wood)
                 return Fetch(place, s => s.Collectible.Code.Path == "plank-" + wood, 32, $"{wood} planks for the walls");
         if (Source(town, from, IsRammed) is { } rammed) return Fetch(rammed, IsRammed, 16, "rammed earth for the walls");
+        if (Source(town, from, IsCobble) is { } cobbled) return Fetch(cobbled, IsCobble, 16, "cobblestone for the walls");
+        foreach (var rock in Masonry.Rocks)   // stone and clay already in the bag
+            if (Recipes.Find("cobble-" + rock) is { } inBag && TownCrafting.Ready(tp, inBag)) { making = inBag; return Go(Step.Make, Here(), "making cobblestone for the walls"); }
 
         var recipe = Recipes.Find("rammed")!;
         if (TownCrafting.Ready(tp, recipe)) { making = recipe; return Go(Step.Make, Here(), "ramming earth for the walls"); }
         if (Source(town, from, RoadWork.IsEarth) is { } earth) return Fetch(earth, RoadWork.IsEarth, EarthCarried, "packed earth to ram for the walls");
-        return PackSoil(town, tp, from);
+        return PackSoil(town, tp, from) ?? GetStone(town, tp, from);
+    }
+
+    /// <summary>No planks and no soil: stones and clay for cobblestone (decision 631). Null when there is not enough of both.</summary>
+    private bool? GetStone(TownData town, EntityTownsperson tp, Vec3d from)
+    {
+        if (Masonry.RockFor(TownCrafting.Held(world, town, tp)) is not { } rock) return null;
+        System.Func<ItemStack, bool> stone = s => IsGame(s, "stone-" + rock), clay = s => IsGame(s, "clay-");
+        if (Held(tp, stone) < Masonry.StonesEach)
+            return Source(town, from, stone) is { } heap ? Fetch(heap, stone, 32, $"{rock} stones for the walls") : null;
+        return Source(town, from, clay) is { } lump ? Fetch(lump, clay, 4, "clay to bed the stones in") : null;
     }
 
     /// <summary>Packed earth from soil: pack what is carried, else fetch some. Null when there is no soil either.</summary>
@@ -229,7 +244,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         bool doors = !floor && !walls && site.Shell(town).doors.Count > 0;
         bool Needed(ItemStack s) =>
             floor ? RoadWork.IsEarth(s) || IsPackable(s)
-            : walls ? IsPlank(s) || IsRammed(s) || RoadWork.IsEarth(s) || IsPackable(s)
+            : walls ? IsPlank(s) || IsRammed(s) || RoadWork.IsEarth(s) || IsPackable(s) || IsCobble(s) || IsGame(s, "stone-") || IsGame(s, "clay-")
             : doors ? IsDoor(s) || TownCrafting.IsTool(s, door.Tool!) || door.Inputs.Any(i => i.Matches(TownCrafting.CodeOf(s)))
             : IsGame(s, "stick") || IsGame(s, "slantedroofing") || IsGame(s, "bed-hay-") || IsGame(s, "hay-") || IsGame(s, "drygrass") || IsGame(s, "thatch");
         return tp.Carry!.Where(s => !s.Empty && !Needed(s.Itemstack));
@@ -279,7 +294,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         }
         else if (site.Shell(town).walls.Count > 0)         // 2. walls, a layer at a time
         {
-            bool inHand = PlankWood(tp.Carry) != null || Held(tp, IsRammed) > 0;
+            bool inHand = PlankWood(tp.Carry) != null || Held(tp, IsRammed) > 0 || Held(tp, IsCobble) > 0;
             if (inHand)
             {
                 wall = site.NextWall(town, npc.Id, from);
@@ -287,7 +302,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 waiting = "waiting for others to finish this layer";
             }
             else if (GetWallBlock(town, tp, from) is { } getting) return getting;
-            else waiting = "waiting for planks, or soil for rammed earth, for the walls";
+            else waiting = "waiting for planks, soil for rammed earth, or stones and clay, for the walls";
         }
         else if (site.Shell(town).doors.Count > 0)         // 3. doors, after the walls, so nobody is shut in
         {
@@ -603,10 +618,10 @@ public class AiTaskTownBuilder : AiTaskTownBase
     {
         string? wood = PlankWood(tp.Carry!);
         var block = wood != null ? world.GetBlock(new AssetLocation("game:planks-" + wood + "-ud"))
-            : tp.Carry!.FirstOrDefault(s => IsRammed(s.Itemstack))?.Itemstack!.Block;
+            : tp.Carry!.FirstOrDefault(s => IsRammed(s.Itemstack) || IsCobble(s.Itemstack))?.Itemstack!.Block;
         if (block == null || Mod?.SiteWork?.PlaceWall(town, wall!, block) != true) return false;
         int left = wood != null ? WallPlan.PlanksPerBlock : 1;
-        foreach (var slot in tp.Carry!.Where(s => !s.Empty && (wood != null ? s.Itemstack.Collectible.Code.Path == "plank-" + wood : IsRammed(s.Itemstack))).ToList())
+        foreach (var slot in tp.Carry!.Where(s => !s.Empty && (wood != null ? s.Itemstack.Collectible.Code.Path == "plank-" + wood : s.Itemstack.Block == block)).ToList())
         {
             int take = System.Math.Min(left, slot.StackSize);
             slot.TakeOut(take);

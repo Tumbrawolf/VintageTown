@@ -185,7 +185,8 @@ public static class KilnWork
         // One to a place, as a player sets them down; shingles go in by the pile
         var pots = Take(load.Inputs[0]).SelectMany(part =>
         {
-            int each = part.Collectible.Code.Path.StartsWith("shingle-") ? Core.Tiles.Stack : 1;
+            int each = part.Collectible.Code.Path.StartsWith("shingle-") ? Core.Tiles.Stack
+                : part.Collectible.Code.Path.StartsWith("rawbrick-") ? Core.Brickwork.PerPlace : 1;
             return Enumerable.Range(0, (part.StackSize + each - 1) / each).Select(i =>
             {
                 var one = part.Clone();

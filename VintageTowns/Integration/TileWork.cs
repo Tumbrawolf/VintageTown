@@ -16,6 +16,10 @@ namespace VintageTowns.Integration;
 public static class TileWork
 {
     private static readonly Dictionary<string, bool> wanted = new();
+    private static readonly HashSet<string> thatched = new();
+
+    /// <summary>Whether the town still has thatch that tiles could take the place of: its walls wait for its roofs (decision 632).</summary>
+    public static bool Thatched(TownData town) => thatched.Contains(town.Id);
 
     /// <summary>Whether the town has thatch to replace and not yet enough tiles for it.</summary>
     public static bool Wanted(TownData town) => wanted.GetValueOrDefault(town.Id);
@@ -25,6 +29,7 @@ public static class TileWork
         var world = api.World;
         var ba = world.BlockAccessor;
         if (town.Built.Count == 0) { wanted[town.Id] = false; return; }
+        thatched.Remove(town.Id);
         var slots = town.Holdings.Select(at => TownStorage.Inventory(world, at)).Where(i => i != null).SelectMany(i => i!).Where(s => !s.Empty).ToList();
         var tiles = slots.Where(s => s.Itemstack?.Collectible?.Code is { Domain: "game" } c && Tiles.IsTile(c.Path)).ToList();
         bool? needRidge = null;
@@ -47,9 +52,11 @@ public static class TileWork
                             slot.MarkDirty();
                             api.Logger.Notification("[VintageTowns] {0}: a tile laid on the {1} at {2}", town.Name, b.Building, p);
                             wanted[town.Id] = true;
+                            thatched.Add(town.Id);
                             return;
                         }
                         needRidge ??= Tiles.IsRidge(code.Path);
+                        thatched.Add(town.Id);
                     }
                 }
         // Nothing to lay: ask for pieces to be made of whatever shingles are fired. Laying needs no potter, making does
