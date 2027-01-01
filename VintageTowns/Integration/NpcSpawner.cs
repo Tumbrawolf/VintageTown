@@ -36,6 +36,12 @@ public class NpcSpawner
         }
     }
 
+    /// <summary>Gives a family name to anyone in the town who has none yet (decision 640).</summary>
+    public void NameFamilies(TownData town)
+    {
+        if (names.TryGetValue("family", out var pool)) Couples.NameFamilies(town, pool, api.World.Rand.Next);
+    }
+
     public string RandomGender() => api.World.Rand.Next(2) == 0 ? "male" : "female";
 
     public string RandomName(TownData town, string gender)
@@ -53,6 +59,7 @@ public class NpcSpawner
     {
         gender ??= RandomGender();
         var npc = towns.AddNpc(town, RandomName(town, gender), gender, api.World.Calendar.TotalHours);
+        NameFamilies(town);
         return (npc, Spawn(town, npc, pos, alwaysActive));
     }
 
@@ -80,7 +87,7 @@ public class NpcSpawner
         if (alwaysActive) entity.AlwaysActive = true;
 
         api.World.SpawnEntity(entity);
-        entity.GetBehavior<EntityBehaviorNameTag>()?.SetName(npc.Name);
+        entity.GetBehavior<EntityBehaviorNameTag>()?.SetName(Couples.FullName(npc));
         npc.EntityId = entity.EntityId;
         return entity;
     }

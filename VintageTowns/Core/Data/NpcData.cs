@@ -141,6 +141,15 @@ public class NpcData
     /// <summary>The armour they have put on, by item code path (decision 597).</summary>
     [ProtoMember(39)] public List<string> Armour { get; set; } = new();
 
+    /// <summary>The family name (decision 640); a couple shares one.</summary>
+    [ProtoMember(42)] public string Family { get; set; } = "";
+
+    /// <summary>The id of this person's partner, "" while single.</summary>
+    [ProtoMember(43)] public string PartnerId { get; set; } = "";
+
+    /// <summary>The day the couple paired.</summary>
+    [ProtoMember(44)] public int PairedDay { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

@@ -282,6 +282,10 @@ public class TownData
     [ProtoMember(86)]
     public BlockCoord? Well { get; set; }
 
+    /// <summary>The day the town last saw whether anyone paired up, plus one.</summary>
+    [ProtoMember(87)]
+    public int CoupleDayPlusOne { get; set; }
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

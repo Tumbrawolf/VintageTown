@@ -253,7 +253,7 @@ public class VintageTownsModSystem : ModSystem
         var builds = Builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Towns.Towns) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns) Integration.TileWork.Run(api, this, town); }, 60_000);
@@ -399,7 +399,8 @@ public class VintageTownsModSystem : ModSystem
         {
             if (entity is not EntityTownsperson person || Towns.FindNpc(person.TownId, person.NpcId) is not { } m) continue;
             var tag = person.GetBehavior<EntityBehaviorNameTag>();
-            string label = m.npc.Job == Jobs.None ? m.npc.Name : $"{m.npc.Name} ({m.npc.Job})";
+            string called = Core.Couples.FullName(m.npc);
+            string label = m.npc.Job == Jobs.None ? called : $"{called} ({m.npc.Job})";
             if (Core.Wounds.State(m.npc, sapi.World.Calendar.TotalHours, sapi.World.Calendar.TotalDays) is { } hurt) label += ": " + hurt;
             if (tag != null && tag.DisplayName != label) tag.SetName(label);
         }

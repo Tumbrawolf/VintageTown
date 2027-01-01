@@ -1722,6 +1722,20 @@ Check("tiles: a tile takes the place of the same piece of thatch", VintageTowns.
     var far = VintageTowns.Core.OutcastCamps.Place(0, 0, 0.9, 1, 0.25);
     Check("camps: three towns in ten have none, the rest one 600 to 4500 off", VintageTowns.Core.OutcastCamps.Place(0, 0, 0.29, 0.5, 0.5) == null && near == (600, 0) && far is { } f && f.x == 0 && f.z == 4500);
 }
+var kin = new TownData();
+foreach (var id in new[] { "a", "b", "c" }) kin.Npcs.Add(new NpcData { Id = id, Name = id });
+VintageTowns.Core.Couples.NameFamilies(kin, new[] { "Dale", "Reed", "Moss", "Vale" }, _ => 0);
+Check("families: everyone gets a family name, no two alike while names last", kin.Npcs.Select(n => n.Family).Distinct().Count() == 3 && kin.Npcs.All(n => n.Family != ""));
+Check("families: nobody pairs without the chance coming up", VintageTowns.Core.Couples.Pair(kin, 1, 0.15, () => 0.9, _ => 0) == null);
+var firstPair = VintageTowns.Core.Couples.Pair(kin, 2, 0.15, () => 0.0, _ => 0);
+Check("families: two singles pair, share a name, and know each other",
+    firstPair is { } fp && fp.a.PartnerId == fp.b.Id && fp.b.PartnerId == fp.a.Id && fp.a.Family == fp.b.Family);
+Check("families: only once a day, and the one left over stays single", VintageTowns.Core.Couples.Pair(kin, 2, 1, () => 0.0, _ => 0) == null
+    && VintageTowns.Core.Couples.Pair(kin, 3, 1, () => 0.0, _ => 0) == null && kin.Npcs.Count(n => n.PartnerId == "") == 1);
+kin.Npcs.RemoveAll(n => n.Id == firstPair!.Value.a.Id);
+VintageTowns.Core.Couples.Pair(kin, 4, 0, () => 0.0, _ => 0);
+Check("families: someone whose partner is gone is single again", kin.Npcs.All(n => n.PartnerId == ""));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

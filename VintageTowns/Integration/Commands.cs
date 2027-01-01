@@ -325,7 +325,8 @@ public static class Commands
                             string where = e == null ? "not loaded" : $"at {e.Pos.AsBlockPos}, {e.State}";
                             string bed = npc.HasBed ? $"bed at {npc.Bed}" : "no bed";
                             string pinned = npc.JobPinned ? ", pinned" : "";
-                            people.AppendLine($"- {npc.Name} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            people.AppendLine($"- {Core.Couples.FullName(npc)} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            if (Core.Couples.PartnerOf(town, npc) is { } partner) people.AppendLine($"    partner: {Core.Couples.FullName(partner)}");
                             people.AppendLine($"    likes: {string.Join(", ", Core.Tastes.Of(npc.Id))}");
                             if (mod.Config.PlannerAssignsJobs)
                             {

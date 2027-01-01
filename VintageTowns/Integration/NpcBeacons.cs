@@ -94,7 +94,7 @@ public class NpcBeacons
         }
     }
 
-    private static string Label(NpcData npc) => $"{npc.Name} ({Jobs.Describe(npc.Job)}, {Look(npc.Job).name})";
+    private static string Label(NpcData npc) => $"{Core.Couples.FullName(npc)} ({Jobs.Describe(npc.Job)}, {Look(npc.Job).name})";
 
     /// <summary>Where each of these people is, for the player: spawn-relative coordinates (as on the map), how far, which way, and what they are doing.</summary>
     public string Describe(IServerPlayer player, IEnumerable<NpcData> people)
