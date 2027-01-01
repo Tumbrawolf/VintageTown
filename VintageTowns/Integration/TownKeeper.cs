@@ -27,7 +27,7 @@ public class TownKeeper
     public void Run(IEnumerable<TownData> towns)
     {
         var wanted = new HashSet<(int x, int z)>();
-        foreach (var town in towns.Where(t => t.Npcs.Count > 0))
+        foreach (var town in towns.Where(t => t.Npcs.Count > 0 || t.Sleep != null))   // one that emptied asleep is still to be set out
         {
             var mine = ColumnsOf(town, api.World.ElapsedMilliseconds);
             if (mine.Count > Most)

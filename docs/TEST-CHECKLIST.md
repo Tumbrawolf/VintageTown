@@ -510,3 +510,11 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - A cooking fire out of doors gets two posts and a beam over it, and stays lit in the rain.
 - A big stew cooks through on one lot of firewood.
 - Walk far from a town, sleep some days, walk back: chests, crops and trees show the days that passed.
+
+## 0.2: ruins, found towns, leader and books
+
+- The bookshelf in the longhouse looks right (back to the wall, textured) and opens a window of books.
+- The leader's name tag says "leader"; right-click them with an empty hand and a written book arrives, readable, with the leader's name.
+- `/towns` lists a town you have been to, with distance and direction.
+- A graveyard has a fence with a gate and a sign on each grave.
+- A ruin looks worn, not broken apart: gaps in roofs and walls, grass indoors in later years.

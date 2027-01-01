@@ -19,9 +19,6 @@ public sealed partial class SleepWork
     {
         var world = api.World;
         var ba = world.BlockAccessor;
-        state.Gatherers = town.Npcs.Count(n => n.Job == Jobs.Gatherer);
-        state.Hunters = town.Npcs.Count(n => n.Job == Jobs.Hunter);
-        state.Helpers = town.Npcs.Count(n => n.Job == Jobs.Builder || n.Job == Jobs.Digger);
         state.Seed = town.Center.X * 31 + town.Center.Z;
         state.Traps = town.Traps.Count;
 

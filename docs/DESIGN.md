@@ -1183,3 +1183,10 @@ Noted, not yet designed in detail or built.
 | 708 | The library is its own small building, built by older or larger towns, with shelves and a table where the leader works. User choice (2027-01-02) |
 | 709 | Until 0.3, a town a player has helped can fall like any other. User choice (2027-01-02) |
 | 710 | Settlers stay away from a ruin while a player is using it. User choice (2027-01-02) |
+| 711 | Decline, as built: people who never leave are about 1 in 4. After 2 days short of food others may leave (1 in 5 a day); after 14, stayers may die (1 in 20 a day). Food goes to stayers, then children, then those who bring food in. Leavers take 3 days of food and move to a town within 3000 blocks with a free bed and food, else they camp (picks). |
+| 712 | A graveyard is 7 wide, three graves to a row and up to eight rows, fenced, 24 to 90 blocks from the centre on the nearest open level ground (picks for 700). |
+| 713 | A ruin wears once as the town falls and once more each year, up to five times: roof parts go 40% a time, walls 12%, doors 70%, lights all at once; grass comes indoors from the second year, crops run wild, and about a fifth of stored goods are left (picks). |
+| 714 | Settlers move into a good ruin 1 to 3 years after it fell, whenever its land is next loaded, unless a player has put a bed or a container in it. One in five may be a former resident (picks). |
+| 715 | /towns, for any player, lists the towns they have come within 200 blocks of, each as it was when they last saw it. |
+| 716 | The bookshelf is the town's own block and books cannot be taken from it. Right-clicking the leader with an empty hand gives a copy of one book the player has not had, histories first (pick for 702). |
+| 717 | A town with a written history builds a library, 7 by 7, after its other buildings, and the shelf moves there. A new shelf starts with three other books beside the histories (picks). |

@@ -14,8 +14,6 @@ public sealed partial class SleepWork
 {
     private void CaptureDigging(TownData town, SleepState state)
     {
-        state.Diggers = town.Npcs.Count(n => n.Job == Jobs.Digger);
-        state.Miners = town.Npcs.Count(n => n.Job == Jobs.Miner);
         if (state.Diggers > 0)
         {
             ListClay(town, state);

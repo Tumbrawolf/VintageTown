@@ -43,6 +43,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Scouts map", "/vt town map {town}"),
             ("What the town knows of the land", "/vt stake {town} finds"),
             ("List towns", "/vt town list"),
+            ("Towns you have found", "/towns"),
             ("Remove town", "/vt town remove {town}"),
         }),
         ("People", new[]
@@ -98,6 +99,7 @@ public class GuiDialogTownMenu : GuiDialog
             ("Stake out a hut", "/vt stake {town} hut"),
             ("Stake out the storage shed", "/vt stake {town} shed"),
             ("Stake out the potter's workshop", "/vt stake {town} workshop"),
+            ("Stake out the library", "/vt stake {town} library"),
             ("Dig the town cellar", "/vt stake {town} cellar"),
             ("Stake out the food building", "/vt stake {town} food"),
             ("Tidy the chests now", "/vt stake {town} tidy"),

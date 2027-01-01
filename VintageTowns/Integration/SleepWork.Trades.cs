@@ -54,9 +54,6 @@ public sealed partial class SleepWork
     {
         var world = api.World;
         var ba = world.BlockAccessor;
-        state.Potters = town.Npcs.Count(n => n.Job == Jobs.Potter);
-        state.Smiths = town.Npcs.Count(n => n.Job == Jobs.Smith);
-        state.Tailors = town.Npcs.Count(n => n.Job == Jobs.Tailor);
 
         if (state.Potters > 0)
         {

@@ -81,7 +81,7 @@ public class TownRegistry
     }
 
     /// <summary>Takes someone who died off the town's list, frees their bed for others, and records it.</summary>
-    public static bool RemoveDead(TownData town, NpcData npc, double totalDays)
+    public static bool RemoveDead(TownData town, NpcData npc, double totalDays, string cause = "")
     {
         if (!town.Npcs.Remove(npc)) return false;
         // The chest by their bed goes to the town, with what is in it
@@ -91,6 +91,7 @@ public class TownRegistry
             if (!town.Storage.Contains(npc.OwnChest)) town.Storage.Add(npc.OwnChest);
         }
         Record(town, totalDays, $"{npc.Name} died", lasting: true);
+        town.Graves.Add(new GraveData { Name = Couples.FullName(npc), Day = (int)totalDays, Cause = cause });
         AssignBeds(town);
         return true;
     }

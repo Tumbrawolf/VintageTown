@@ -131,7 +131,7 @@ Started (2027-01-01): `Core/Sleep/` keeps a sleeping town's goods and works its 
 and workshop orders, and (decision 663) a real town falls asleep with no player near and its chests, crops, trees and
 orders are made to match on waking. Gathering, hunting and traps are lived through too (decision 665), and the pits, the mine and the quarry (666),
 building (667), cellars (668), pottery, smithing, tailoring, tanning and bees (669), staking new buildings (670), roads (671), scouting (672) and births and newcomers (673).
-Still to come: measuring asleep against awake, decline and ruins (674), many towns at once and simulated pasts (675).
+Decline, ruins and resettling are built (711-714). Still to come: measuring asleep against awake, many towns at once and simulated pasts (675).
 A farmer's 20 plots a day, a woodcutter's 2 trees and 60 days for a sapling are guesses until measured.
 
 Messengers need standing and membership, so section 5's member rules arrive with 0.3.

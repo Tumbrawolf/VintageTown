@@ -12,6 +12,7 @@ public static class NewcomerWork
 {
     public static void Run(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)
     {
+        if (town.Fallen != 0) return;   // a fallen town is resettled, not joined
         var calendar = api.World.Calendar;
         if (mod.Spawner is not { } spawner || mod.Config.NewcomersPerYear <= 0 || calendar.HourOfDay is < 7 or > 17) return;
         if (mod.Config.MaxTownPopulation > 0 && town.Npcs.Count >= mod.Config.MaxTownPopulation) return;

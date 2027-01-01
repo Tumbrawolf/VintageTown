@@ -16,7 +16,6 @@ public sealed partial class SleepWork
 {
     private void CaptureBuilding(TownData town, SleepState state)
     {
-        state.Builders = town.Npcs.Count(n => n.Job == Jobs.Builder);
         state.FreeMortar = mod.Config.FreeMortar;
         if (state.Builders == 0 || mod.SiteWork is not { } site || town.Site == null) return;
         site.Invalidate(town);

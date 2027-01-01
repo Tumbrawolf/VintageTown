@@ -73,6 +73,7 @@ public class VintageTownsModSystem : ModSystem
         api.RegisterEntity(EntityTownsperson.ClassName, typeof(EntityTownsperson));
         api.RegisterBlockClass(Integration.Blocks.BlockWorkMarker.ClassName, typeof(Integration.Blocks.BlockWorkMarker));
         api.RegisterBlockClass(Integration.Blocks.BlockStall.ClassName, typeof(Integration.Blocks.BlockStall));
+        api.RegisterBlockClass(Integration.Blocks.BlockTownShelf.ClassName, typeof(Integration.Blocks.BlockTownShelf));
         api.RegisterItemClass(Integration.Items.ItemSurveyStick.ClassName, typeof(Integration.Items.ItemSurveyStick));
         api.RegisterItemClass(Integration.Items.ItemDeed.ClassName, typeof(Integration.Items.ItemDeed));
         AiTaskRegistry.Register<AiTaskTownEat>(AiTaskTownEat.Code);
@@ -244,8 +245,30 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Wardrobe.Dress(api.World, town); Integration.ArmourWork.Refresh(api.World, town); } }, 20_000);
         api.Event.RegisterGameTickListener(MoveUnwatched, 33);
         api.Event.RegisterGameTickListener(_ => WakeTowns(), 2_000);
+        // Which towns each player has been to, and how they stood then
+        api.Event.RegisterGameTickListener(_ =>
+        {
+            int day = (int)api.World.Calendar.TotalDays;
+            foreach (var player in api.World.AllOnlinePlayers)
+            {
+                if (player.Entity?.Pos is not { } at) continue;
+                foreach (var town in Towns.Towns)
+                    if (System.Math.Abs(town.Center.X - at.X) <= Core.Sightings.Near && System.Math.Abs(town.Center.Z - at.Z) <= Core.Sightings.Near)
+                        Core.Sightings.Note(town, player.PlayerUID, day);
+            }
+        }, 10_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns.ToList()) Integration.LibraryWork.Run(api, town); }, 10_000);
+        // A fallen town only wears, fills its graveyard and waits for settlers, whenever its land happens to be in
+        api.Event.RegisterGameTickListener(_ =>
+        {
+            foreach (var town in Towns.Towns.Where(t => t.Sleep == null && t.Fallen != 0).ToList())
+            {
+                Integration.RuinWork.Run(api, this, town);
+                if (Areas != null) Integration.GraveWork.Run(api, town, () => Areas.Planned(town));
+            }
+        }, 5_000);
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.CraftHouse.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.CraftHouse.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); if (Areas != null) Integration.GraveWork.Run(api, town, () => Areas.Planned(town)); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
         Wounds = new Integration.WoundWork(api, this);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Wounds.Tick(town); }, 1_000);
         api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);
@@ -255,7 +278,7 @@ public class VintageTownsModSystem : ModSystem
         var sleeping = new Integration.SleepWork(api, this);
         api.Event.RegisterGameTickListener(_ => sleeping.Run(), 5_000);
         api.Event.RegisterGameTickListener(_ => { Core.Neighbours.Share(Towns.Towns); foreach (var town in Awake) Integration.BuiltUp.Run(api, this, town); }, 5_000);
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns.Where(t => t.Sleep is null or { Waking: true } or { Staking: true })); }, 5_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.SetReach(town, System.Math.Clamp(Config.SupplyReach, 80, 384)); NoteWhereabouts(); if (Config.KeepTownsLoaded) keeper.Run(Towns.Towns.Where(t => t.Sleep is null && t.Fallen == 0 || t.Sleep is { Waking: true } or { Staking: true })); }, 5_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Gathering?.Survey(town, Config.FoundingSurvey); }, 500);
 
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) WatchSite(town); }, 30_000);
@@ -277,7 +300,7 @@ public class VintageTownsModSystem : ModSystem
     /// they were taken for stuck. Towns run with nobody near (decision 422), so those people are moved here instead.
     /// </summary>
     /// <summary>The towns living for real just now: the sleeping ones are only sums (decision 663).</summary>
-    private System.Collections.Generic.IEnumerable<Core.Data.TownData> Awake => Towns.Towns.Where(t => t.Sleep == null);
+    private System.Collections.Generic.IEnumerable<Core.Data.TownData> Awake => Towns.Towns.Where(t => t.Sleep == null && t.Fallen == 0);
 
     private void MoveUnwatched(float dt)
     {
@@ -416,6 +439,7 @@ public class VintageTownsModSystem : ModSystem
             var tag = person.GetBehavior<EntityBehaviorNameTag>();
             string called = Core.Couples.FullName(m.npc);
             string label = m.npc.Child ? $"{called} (child)" : m.npc.Job == Jobs.None ? called : $"{called} ({m.npc.Job})";
+            if (m.town.LeaderId == m.npc.Id) label += ", leader";
             if (Core.Wounds.State(m.npc, sapi.World.Calendar.TotalHours, sapi.World.Calendar.TotalDays) is { } hurt) label += ": " + hurt;
             if (tag != null && tag.DisplayName != label) tag.SetName(label);
         }

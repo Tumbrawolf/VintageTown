@@ -39,6 +39,7 @@ public sealed partial class SleepWork
         int distance = mod.Config.SleepDistance, today = (int)api.World.Calendar.TotalDays;
         foreach (var town in mod.Towns.Towns)
         {
+            Strays(town);
             bool wanted = distance > 0 && !PlayerWithin(town, town.Sleep == null ? distance + Further : distance);
             if (town.Sleep is not { } sleep)
             {
@@ -107,8 +108,8 @@ public sealed partial class SleepWork
         {
             Day = (int)world.Calendar.TotalDays, Mouths = town.Mouths, SeedsPerTree = mod.Config.SeedsPerTree,
             FoodWanted = Core.Layout.AreaPlanner.PlotsWanted(town.Mouths), OtherWanted = Core.Layout.AreaPlanner.OtherPlotsWanted(town.Mouths),
-            Farmers = town.Npcs.Count(n => n.Job == Jobs.Farmer), Woodcutters = town.Npcs.Count(n => n.Job == Jobs.Woodcutter),
         };
+        CountHands(town, state);
         var ba = world.BlockAccessor;
         var seen = new Dictionary<string, ItemStack>();
         // What people are carrying is put away first; whatever there is no room for stays with them and is counted all the same
@@ -187,8 +188,6 @@ public sealed partial class SleepWork
         CaptureDigging(town, state);
         CaptureCellars(town, state);
         CaptureRoads(town, state);
-        state.Scouts = town.Npcs.Count(n => n.Job == Jobs.Scout);
-        state.Prospectors = town.Npcs.Count(n => n.Job == Jobs.Prospector);
         state.NextTrip = state.Day + 1;
         CaptureTrades(town, state, seen);
         foreach (var order in mod.CraftOrders.For(town)) state.Orders.Add(new SleepOrder { Recipe = order.RecipeId, Left = order.Remaining });
@@ -270,6 +269,7 @@ public sealed partial class SleepWork
         Paved(town, sleep);
         Crafts(town, sleep);
         Orders(town, sleep);
+        Departures(town, sleep);
         Arrivals(town, sleep);
         return true;
     }

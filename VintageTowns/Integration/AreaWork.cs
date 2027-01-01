@@ -192,6 +192,7 @@ public class AreaWork
         if (town.Pen is { } pen) keepOff.Add(new Rect(pen.MinX - 2, pen.MinZ - 2, pen.MaxX - pen.MinX + 5, pen.MaxZ - pen.MinZ + 5));
         foreach (var job in WorkAreas.AllJobs)
             keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
+        if (town.Graveyard is { } yard) keepOff.Add(RectOf(yard));
         if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
         foreach (var w in town.Wells()) keepOff.Add(new Rect(w.X - WellPlan.Keep, w.Z - WellPlan.Keep, 2 * WellPlan.Keep + 1, 2 * WellPlan.Keep + 1));
         return keepOff;

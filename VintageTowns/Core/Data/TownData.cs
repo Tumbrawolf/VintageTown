@@ -313,6 +313,48 @@ public class TownData
     /// <summary>The other towns it knows of.</summary>
     /// <summary>The cooking fire that has a cover over it (decision 659), and which way its beam lies.</summary>
     /// <summary>Set while the town is asleep with no player near (decision 663).</summary>
+    /// <summary>The town's dead, for the graveyard (decision 700).</summary>
+    [ProtoMember(98)]
+    public List<GraveData> Graves { get; set; } = new();
+
+    /// <summary>The day the last of the town left or died; 0 while anyone lives there.</summary>
+    [ProtoMember(99)]
+    public int Fallen { get; set; }
+
+    /// <summary>Those who left with no other town to go to, and are out in the camps (decision 687).</summary>
+    [ProtoMember(100)]
+    public List<string> Camped { get; set; } = new();
+
+    /// <summary>Where the dead are buried, once anyone has been.</summary>
+    [ProtoMember(101)]
+    public RectData? Graveyard { get; set; }
+
+    /// <summary>How worn a ruin has been made so far.</summary>
+    [ProtoMember(102)]
+    public int RuinStage { get; set; }
+
+    /// <summary>The day settlers may move into a ruin: 0 not yet judged, less than 0 never.</summary>
+    [ProtoMember(103)]
+    public int ResettleDay { get; set; }
+
+    /// <summary>What each player who has found the town saw of it last.</summary>
+    [ProtoMember(104)]
+    public List<SightData> Seen { get; set; } = new();
+
+    [ProtoMember(105)]
+    public string LeaderId { get; set; } = "";
+
+    /// <summary>The year the leader was voted in for, plus one; 0 before any vote.</summary>
+    [ProtoMember(106)]
+    public int LeaderYear { get; set; }
+
+    [ProtoMember(107)]
+    public List<BookData> Books { get; set; } = new();
+
+    /// <summary>Where the town's bookshelf stands.</summary>
+    [ProtoMember(108)]
+    public BlockCoord? Bookshelf { get; set; }
+
     [ProtoMember(97)]
     public Sleep.SleepState? Sleep { get; set; }
 
@@ -398,6 +440,41 @@ public class TownData
 
     /// <summary>How many people the town has to feed: everyone but those on trial (decision 569).</summary>
     public int Mouths => Npcs.FindAll(n => !n.OnTrial).Count;
+}
+
+/// <summary>One of a town's dead.</summary>
+[ProtoContract]
+public class GraveData
+{
+    [ProtoMember(1)] public string Name { get; set; } = "";
+    [ProtoMember(2)] public int Day { get; set; }
+    [ProtoMember(3)] public string Cause { get; set; } = "";
+    /// <summary>A sign stands for them in the graveyard.</summary>
+    [ProtoMember(4)] public bool Marked { get; set; }
+}
+
+/// <summary>A town as a player last saw it.</summary>
+[ProtoContract]
+public class SightData
+{
+    [ProtoMember(1)] public string Player { get; set; } = "";
+    [ProtoMember(2)] public int Day { get; set; }
+    [ProtoMember(3)] public int People { get; set; }
+    [ProtoMember(4)] public bool Fallen { get; set; }
+    [ProtoMember(5)] public bool Short { get; set; }
+}
+
+/// <summary>A book on a town's shelf.</summary>
+[ProtoContract]
+public class BookData
+{
+    [ProtoMember(1)] public string Kind { get; set; } = "";
+    [ProtoMember(2)] public string Title { get; set; } = "";
+    [ProtoMember(3)] public string Author { get; set; } = "";
+    [ProtoMember(4)] public string Text { get; set; } = "";
+    [ProtoMember(5)] public int Year { get; set; }
+    /// <summary>Players who have been given a copy.</summary>
+    [ProtoMember(6)] public List<string> Copied { get; set; } = new();
 }
 
 /// <summary>What was in a town's stores on one day.</summary>

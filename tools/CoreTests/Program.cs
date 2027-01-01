@@ -2145,6 +2145,97 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("no newcomers come where food is short", bare.Npcs.Count == 0);
 }
 
+{
+    // Decline
+    var thin = new VintageTowns.Core.Data.TownData { Name = "Thin" };
+    for (int i = 0; i < 24; i++) thin.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "p" + i, Name = "P" + i });
+    int stayers = thin.Npcs.Count(VintageTowns.Core.Sleep.SleepDecline.Stays);
+    VintageTowns.Core.Sleep.SleepDecline.Feed(thin, 0.5);
+    Check("food goes first to those who stay", stayers > 0 && stayers < 12 && thin.Npcs.Count(n => n.DaysShort == 0) == 12
+        && thin.Npcs.Where(VintageTowns.Core.Sleep.SleepDecline.Stays).All(n => n.DaysShort == 0));
+    var dice = new System.Random(3);
+    int gone = 0, dead = 0;
+    for (int day = 1; day <= 200; day++)
+    {
+        VintageTowns.Core.Sleep.SleepDecline.Feed(thin, 1);
+        var (left, died) = VintageTowns.Core.Sleep.SleepDecline.Run(thin, day, dice);
+        gone += left.Count; dead += died.Count;
+    }
+    Check("a starved town empties: the many leave, the stayers die and get graves", thin.Npcs.Count == 0 && gone == 24 - stayers && dead == stayers && thin.Graves.Count == stayers && thin.Fallen > 0);
+    var family = new VintageTowns.Core.Data.TownData();
+    var parent = new VintageTowns.Core.Data.NpcData { Id = "q", DaysShort = 99 };
+    for (int i = 0; VintageTowns.Core.Sleep.SleepDecline.Stays(parent); i++) parent.Id = "q" + i;
+    family.Npcs.Add(parent);
+    family.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "kid", Child = true, Parents = new() { parent.Id } });
+    for (int day = 1; day <= 100 && family.Npcs.Contains(parent); day++) VintageTowns.Core.Sleep.SleepDecline.Run(family, day, dice);
+    Check("a child goes with their parent", family.Npcs.Count == 0);
+    var stock = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:fruit-blueberry"] = 100 });
+    VintageTowns.Core.Sleep.SleepDecline.TakeFood(stock, c => 0.1, 3);
+    Check("someone leaving takes three days' food", stock.Stock["game:fruit-blueberry"] == 70);
+}
+
+{
+    var posts = VintageTowns.Core.Graveyard.Fence(VintageTowns.Core.Graveyard.Depth(2)).ToList();
+    Check("a graveyard is fenced all round with one gate, and grows a row at a time",
+        VintageTowns.Core.Graveyard.Depth(2) == 7 && VintageTowns.Core.Graveyard.Depth(10) == 9 && VintageTowns.Core.Graveyard.Depth(99) == VintageTowns.Core.Graveyard.MostDepth
+        && posts.Count == 24 && posts.Count(p => p.gate) == 1 && VintageTowns.Core.Graveyard.Spot(4) == (3, 3));
+    var yardTown = new VintageTowns.Core.Data.TownData();
+    var late = new VintageTowns.Core.Data.NpcData { Id = "z", Name = "Ada" };
+    yardTown.Npcs.Add(late);
+    VintageTowns.Core.TownRegistry.RemoveDead(yardTown, late, 12, "hunger");
+    Check("the dead are written down for the graveyard", yardTown.Graves.Count == 1 && yardTown.Graves[0].Cause == "hunger" && !yardTown.Graves[0].Marked);
+}
+
+{
+    Check("a ruin wears once as it falls and again each year", VintageTowns.Core.Ruins.Stage(0, 500, 100) == 0 && VintageTowns.Core.Ruins.Stage(10, 10, 100) == 1
+        && VintageTowns.Core.Ruins.Stage(10, 215, 100) == 3 && VintageTowns.Core.Ruins.Stage(10, 9999, 100) == VintageTowns.Core.Ruins.MostStages);
+    int early = 0, late = 0, back = 0;
+    for (int x = 0; x < 1000; x++)
+    {
+        bool one = VintageTowns.Core.Ruins.Gone(x, 110, 7, 1, 0.4), three = VintageTowns.Core.Ruins.Gone(x, 110, 7, 3, 0.4);
+        if (one) early++;
+        if (three) late++;
+        if (one && !three) back++;
+    }
+    Check("more of a ruin goes each year and nothing comes back", early > 300 && early < 500 && late > 700 && back == 0);
+    var dice = new System.Random(5);
+    Check("settlers wait one to three years, and only good land draws them",
+        Enumerable.Range(0, 50).Select(_ => VintageTowns.Core.Ruins.ResettleDay(10, 100, dice)).All(d => d >= 110 && d <= 310)
+        && VintageTowns.Core.Ruins.GoodSite(true, true, false) && !VintageTowns.Core.Ruins.GoodSite(false, true, false));
+}
+
+{
+    var far = new VintageTowns.Core.Data.TownData { Name = "Oak", Center = new VintageTowns.Core.Data.BlockCoord(1000, 100, 0) };
+    far.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "1" });
+    VintageTowns.Core.Sightings.Note(far, "me", 5);
+    VintageTowns.Core.Sightings.Note(far, "me", 7);
+    far.Npcs.Clear();
+    var list = VintageTowns.Core.Sightings.List(new[] { far }, "me", 0, 0, 9);
+    Check("a found town is listed as it was when last seen", far.Seen.Count == 1 && list.Contains("Oak: 1000 blocks east") && list.Contains("2 days ago: 1 person")
+        && VintageTowns.Core.Sightings.List(new[] { far }, "you", 0, 0, 9).StartsWith("You have not") && VintageTowns.Core.Sightings.Heading(0, -5) == "north");
+}
+
+{
+    var quill = new VintageTowns.Core.Data.TownData { Name = "Quill" };
+    var honest = new VintageTowns.Core.Data.NpcData { Id = "h0", Name = "Ash" };
+    for (int i = 0; VintageTowns.Core.Chronicle.Honesty(honest.Id) != 2; i++) honest.Id = "h" + i;
+    var vain = new VintageTowns.Core.Data.NpcData { Id = "v0", Name = "Bram" };
+    for (int i = 0; VintageTowns.Core.Chronicle.Honesty(vain.Id) != 0; i++) vain.Id = "v" + i;
+    TownRegistry.Record(quill, 3, "Ash had 2 children.");
+    TownRegistry.Record(quill, 4, "Cory died", lasting: true);
+    var plain = VintageTowns.Core.Chronicle.Year(quill, honest, 0, 100);
+    var boast = VintageTowns.Core.Chronicle.Year(quill, vain, 0, 100);
+    Check("an honest leader writes what happened and a boastful one does not", plain.Text.Contains("Cory died") && plain.Text.Contains("2 children")
+        && !boast.Text.Contains("Cory") && boast.Text.Contains("6 children") && boast.Text.Contains("By my counsel"));
+    quill.Npcs.Add(honest);
+    var dice = new System.Random(2);
+    Check("the first vote writes no book", VintageTowns.Core.Chronicle.Turn(quill, 10, 100, dice) == null && quill.LeaderId == honest.Id);
+    var book = VintageTowns.Core.Chronicle.Turn(quill, 110, 100, dice);
+    Check("each year's end is written by its leader, once", book is { Year: 0 } && quill.Books.Count == 1 && VintageTowns.Core.Chronicle.Turn(quill, 111, 100, dice) == null);
+    VintageTowns.Core.Chronicle.Stock(quill, dice, 3);
+    Check("other books join it on the shelf, none twice", quill.Books.Count == 4 && quill.Books.Select(b => b.Title).Distinct().Count() == 4);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

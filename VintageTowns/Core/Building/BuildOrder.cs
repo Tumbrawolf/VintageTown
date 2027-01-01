@@ -35,6 +35,7 @@ public static class BuildOrder
         if (town.Quarries.Count > 0) Want(Design.MinersHut);   // it stands beside the quarry
         if (town.Npcs.Any(n => n.Job == Jobs.Potter)) Want(Design.Workshop);
         Want(Design.Guardhouse);
+        if (town.Books.Any(b => b.Kind == Chronicle.History)) Want(Design.Library);   // once there is a history to keep
         return wanted;
     }
 

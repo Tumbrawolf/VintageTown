@@ -227,6 +227,18 @@ public static class Commands
                 $"No town named '{args[0]}'. Create it first with /vt town create {args[0]}. {existing}");
         }
 
+        // For any player, not only whoever runs the server
+        api.ChatCommands.Create("towns")
+            .WithDescription("The towns you have found, as you last saw them")
+            .RequiresPrivilege(Privilege.chat)
+            .RequiresPlayer()
+            .HandleWith(args =>
+            {
+                var at = args.Caller.Player.Entity.Pos;
+                return Present(api, args, "Towns you have found", Core.Sightings.List(mod.Towns.Towns, args.Caller.Player.PlayerUID,
+                    (int)at.X, (int)at.Z, (int)api.World.Calendar.TotalDays));
+            });
+
         api.ChatCommands.Create("vt")
             .WithDescription("Vintage Towns admin and debug commands")
             .RequiresPrivilege(Privilege.controlserver)
@@ -673,6 +685,7 @@ public static class Commands
                         "shed" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Shed),
                         "food" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Food),
                         "workshop" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Workshop),
+                        "library" => mod.Stakes.Set(town, VintageTowns.Core.Building.Design.Library),
                         "repair" => mod.SiteWork?.CheckRepairs(town, now: true) ?? "Not ready.",
                         "tidy" => $"Tidied {town.Name}'s chests: {ChestSorter.SortAll(mod.ServerApi!.World, town)} item(s) moved.",
                         "water" or "nowater" => WaterWork.Pick(mod.ServerApi!.World.BlockAccessor, town, args.Caller.Player?.CurrentBlockSelection?.Position,

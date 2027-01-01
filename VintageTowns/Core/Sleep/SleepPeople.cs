@@ -27,7 +27,8 @@ public static class SleepPeople
         }
         bool Room() => rules.MaxPopulation <= 0 || town.Npcs.Count < rules.MaxPopulation;
 
-        foreach (var person in town.Npcs) person.DaysShort = hungry > 0 ? person.DaysShort + 1 : 0;
+        if (town.Npcs.Count == 0) return news;
+        SleepDecline.Feed(town, hungry);
         town.FoodDaysNow = foodDays;
 
         if (rules.Families)

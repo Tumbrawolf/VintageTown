@@ -167,6 +167,13 @@ public class EntityTownsperson : EntityVillager
             if (Api.Side == EnumAppSide.Server) Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Interact(this, byEntity, itemslot);
             return;
         }
+        // Asking the leader for a copy of a book (decision 702)
+        if (mode == EnumInteractMode.Interact && itemslot.Empty && Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer asking }
+            && Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Towns.FindNpc(TownId, NpcId) is { } me && me.town.LeaderId == me.npc.Id)
+        {
+            LibraryWork.Ask((Vintagestory.API.Server.ICoreServerAPI)Api, asking, me.town);
+            return;
+        }
         base.OnInteract(byEntity, itemslot, hitPosition, mode);
     }
 
