@@ -55,6 +55,9 @@ public static class Births
         return couples[pick(couples.Count)];
     }
 
+    /// <summary>Whether a child has reached grown-up age (decision 643), counted from the day it was born.</summary>
+    public static bool OfAge(NpcData n, int day, double growDays) => n.Child && day - n.BornDay >= growDays;
+
     /// <summary>Makes a newly added person this couple's child.</summary>
     public static void Adopt(NpcData child, NpcData a, NpcData b, int day)
     {

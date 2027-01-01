@@ -1782,6 +1782,24 @@ Check("births: another once the first is past half way", Births.Due(brood, 60, 1
 Check("births: a child never pairs, and family never pairs", !Couples.Ready(brood.Npcs[2]) && Couples.Related(brood.Npcs[2], brood.Npcs[0]));
 Check("births: a child needs half the food", Births.Appetite(brood.Npcs[2]) == 0.5 && Births.Appetite(brood.Npcs[0]) == 1);
 
+var heir = brood.Npcs[2];
+Check("growing up: of age only once the time has passed", !Births.OfAge(heir, 20, 27) && Births.OfAge(heir, 29, 27));
+for (int i = 0; i < 2; i++) brood.Beds.Add(new BlockCoord(100 + i, 1, 100));
+brood.Built.Add(new BuildSiteData { Building = "longhouse", Area = new RectData { X = 100, Z = 100, Width = 7, Depth = 13 } });
+heir.Child = false;
+TownRegistry.AssignBeds(brood);
+Check("growing up: a grown child moves out to the longhouse", !heir.HasHome && heir.HasBed && heir.Bed.X < 200 && brood.Npcs[0].Bed.X >= 200);
+heir.HasHome = true; heir.Home = brood.Npcs[0].Home; brood.Beds.RemoveAll(b => b.X < 200);
+TownRegistry.AssignBeds(brood);
+Check("growing up: with nowhere to go they stay at home, and the town wants a hut", heir.HasHome && heir.HasBed
+    && VintageTowns.Core.Building.BuildOrder.Wanted(brood, false).Contains("hut"));
+var crew = new List<NpcData> { new() { Id = "lad", Name = "lad", Parents = new() { "dad" } },
+    new() { Id = "dad", Name = "dad", Job = Jobs.Gatherer, JobPinned = true } };
+for (int i = 0; i < 18; i++) crew.Add(new NpcData { Id = "n" + i, Name = "n" + i });
+var crafts = VintageTowns.Core.Planning.Adviser.JobChanges(new VintageTowns.Core.Planning.TownView { People = crew, Today = 100 });
+Check("growing up: a grown child's first job leans to a parent's craft", crafts.First(c => c.Person.Id == "lad").Job == Jobs.Gatherer
+    && crafts.First(c => c.Person.Id == "n0").Job != Jobs.Gatherer);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

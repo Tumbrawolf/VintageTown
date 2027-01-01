@@ -52,11 +52,13 @@ public static class BuildOrder
         bool Shared(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
         // A bed in a work house is only a home to those it is for (decision 615)
         bool Homeless(NpcData n) => !n.HasBed || Shared(n.Bed) || TownRegistry.LodgersAt(town, n.Bed) is { Length: > 0 } job && job != n.Job;
-        int without = town.Npcs.Count(n => !n.HasHome && Homeless(n));
+        // A grown child still at home wants a place of their own too
+        bool AtParents(NpcData n) => Households.LivesWithParents(town, n);
+        int without = town.Npcs.Count(n => AtParents(n) || !n.HasHome && Homeless(n));
         int free = town.Beds.Count(b => !Shared(b) && !Households.Reserved(town, b) && TownRegistry.LodgersAt(town, b) == ""
             && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)));
         int families = town.Npcs.Where(n => n.HasHome).Select(n => n.Home).Distinct().Count();
-        int singles = town.Npcs.Count(n => !n.HasHome);
+        int singles = town.Npcs.Count(n => !n.HasHome || AtParents(n));
         return without > free && huts - families < (singles + HutBeds - 1) / HutBeds;
     }
 }

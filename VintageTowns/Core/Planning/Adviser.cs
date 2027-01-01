@@ -195,7 +195,17 @@ public static class Adviser
             job[p] = to;
             changes.Add(new JobChange(p, to, nobody ? $"nobody is {Article(to)}" : $"the town needs another {to}"));
         }
-        foreach (var p in free.OrderBy(p => p.Job == Jobs.None ? 0 : 1).Take(want.Count).ToList()) Give(p, want[changes.Count]);
+        // A grown child's first job leans to a parent's craft, where that is one the town wants (decision 643)
+        var left = want.ToList();
+        foreach (var p in free.OrderBy(p => p.Job == Jobs.None ? 0 : 1).Take(want.Count).ToList())
+        {
+            if (left.Count == 0) break;
+            string craft = p.Job == Jobs.None
+                ? v.People.Where(o => p.Parents.Contains(o.Id) && left.Contains(o.Job)).Select(o => o.Job).FirstOrDefault() ?? left[0]
+                : left[0];
+            left.Remove(craft);
+            Give(p, craft);
+        }
 
         // A role still empty is filled from a job that has two or more, however lately they took it up
         foreach (var role in roles)

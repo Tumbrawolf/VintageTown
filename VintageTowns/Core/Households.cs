@@ -29,6 +29,26 @@ public static class Households
     public static bool OwnBed(TownData town, NpcData npc, BlockCoord bed) =>
         npc.HasHome && Huts(town).Any(h => Corner(h).Equals(npc.Home) && Within(h, bed));
 
+    /// <summary>Whether a grown child is still living under a parent's roof.</summary>
+    public static bool LivesWithParents(TownData town, NpcData n) =>
+        !n.Child && n.HasHome && town.Npcs.Any(p => n.Parents.Contains(p.Id) && p.HasHome && p.Home.Equals(n.Home));
+
+    /// <summary>
+    /// Grown children move out (decision 643): one with a partner at once, to set up with them; a single one as soon as there is
+    /// a bed elsewhere to go to, so nobody is turned out with nowhere to sleep.
+    /// </summary>
+    private static void MoveOut(TownData town)
+    {
+        int open = town.Beds.Count(bed => !Reserved(town, bed) && TownRegistry.LodgersAt(town, bed) == ""
+                && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(bed)))
+            - town.Npcs.Count(n => !n.HasBed && !n.HasHome);
+        foreach (var grown in town.Npcs.Where(n => LivesWithParents(town, n)).ToList())
+        {
+            if (grown.PartnerId != "") grown.HasHome = false;
+            else if (open > 0) { grown.HasHome = false; open--; }
+        }
+    }
+
     /// <summary>
     /// Gives couples their houses, the longest paired first. A partner moves into a house the other already has; otherwise the
     /// couple takes a hut nobody owns, an empty one before one with lodgers, and that only if the lodgers have beds to go to.
@@ -38,6 +58,7 @@ public static class Households
         var huts = Huts(town).ToList();
         foreach (var npc in town.Npcs)
             if (npc.HasHome && !huts.Any(h => Corner(h).Equals(npc.Home))) npc.HasHome = false;
+        MoveOut(town);
 
         foreach (var a in town.Npcs.Where(n => n.PartnerId != "").OrderBy(n => n.PairedDay).ThenBy(n => n.Id, System.StringComparer.Ordinal).ToList())
         {

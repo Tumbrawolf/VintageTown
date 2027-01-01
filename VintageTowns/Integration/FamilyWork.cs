@@ -1,4 +1,6 @@
 using System.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
@@ -15,12 +17,37 @@ public static class FamilyWork
         if (!mod.Config.Families) return;
         int day = (int)api.World.Calendar.TotalDays;
         var rand = api.World.Rand;
+        GrowUp(api, mod, town, day);
         Birth(api, mod, town, day);
         if (Couples.Pair(town, day, mod.Config.CoupleChancePerDay, rand.NextDouble, rand.Next) is not { } pair) return;
         string news = $"{pair.a.Name} and {pair.b.Name} became a couple, the {pair.a.Family} family.";
         TownRegistry.Record(town, api.World.Calendar.TotalDays, news, lasting: true);
         api.Logger.Notification("[VintageTowns] {0}: {1}", town.Name, news);
         MoveIn(api, town);
+    }
+
+    /// <summary>
+    /// A child of age becomes an adult (decision 643): the child's body is swapped for an adult one with the same name, family and
+    /// everything else. Waits while the child isn't loaded or is hurt.
+    /// </summary>
+    private static void GrowUp(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, int day)
+    {
+        if (mod.Spawner is not { } spawner) return;
+        double grow = mod.Config.ChildGrowsUpInYears * api.World.Calendar.DaysPerYear;
+        foreach (var npc in town.Npcs.Where(n => Births.OfAge(n, day, grow)).ToList())
+        {
+            if (api.World.GetEntityById(npc.EntityId) is not Entities.EntityTownsperson { Alive: true } small || Wounds.IsDown(npc)) continue;
+            var pos = small.Pos.XYZ;
+            npc.Child = false;
+            npc.Job = Jobs.None;
+            mod.Reservations.ReleaseAll(npc.Id);
+            api.World.DespawnEntity(small, new EntityDespawnData { Reason = EnumDespawnReason.Removed });
+            spawner.Spawn(town, npc, pos);
+            string news = $"{npc.Name} {npc.Family} is grown.";
+            TownRegistry.Record(town, api.World.Calendar.TotalDays, news, lasting: true);
+            api.Logger.Notification("[VintageTowns] {0}: {1}", town.Name, news);
+            MoveIn(api, town);
+        }
     }
 
     private static void Birth(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, int day)
