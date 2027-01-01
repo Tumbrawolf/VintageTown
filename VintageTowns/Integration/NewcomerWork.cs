@@ -14,6 +14,7 @@ public static class NewcomerWork
     {
         var calendar = api.World.Calendar;
         if (mod.Spawner is not { } spawner || mod.Config.NewcomersPerYear <= 0 || calendar.HourOfDay is < 7 or > 17) return;
+        if (mod.Config.MaxTownPopulation > 0 && town.Npcs.Count >= mod.Config.MaxTownPopulation) return;
         // Where they come in: the far end of a road, else the town's middle; nobody arrives onto land that isn't loaded
         var (x, z) = (town.Center.X, town.Center.Z);
         if (town.Layout is { Valid: true } data && TownLayout.FromData(data).RoadArms is { Count: > 0 } arms)

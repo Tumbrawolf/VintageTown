@@ -106,6 +106,8 @@ public static class WaterWork
     /// <summary>A natural water source to fill from, within reach of the town; looked for again every few minutes.</summary>
     public static BlockPos? Source(IWorldAccessor world, TownData town)
     {
+        // The well in the square comes first (decision 638): the place to stand by it
+        if (WellWork.Stand(world, (world.Api as Vintagestory.API.Server.ICoreServerAPI)?.ModLoader.GetModSystem<VintageTownsModSystem>(), town) is { } well) return well;
         long now = world.ElapsedMilliseconds;
         if (sources.TryGetValue(town.Id, out var c) && now - c.atMs < 5 * 60_000) return c.source;
         var at = town.Center;

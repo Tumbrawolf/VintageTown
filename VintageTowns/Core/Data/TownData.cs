@@ -278,6 +278,10 @@ public class TownData
     [ProtoMember(85)]
     public List<BlockCoord> Racks { get; set; } = new();
 
+    /// <summary>The water of the well in the square, once it is up (decision 638).</summary>
+    [ProtoMember(86)]
+    public BlockCoord? Well { get; set; }
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

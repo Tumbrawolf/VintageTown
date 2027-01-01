@@ -106,22 +106,23 @@ public static class Commands
 
         // The first people stand on open, dry ground by the middle of the square
         var places = new System.Collections.Generic.List<Vec3d>();
+        int wanted = System.Math.Clamp(mod.Config.Founders, 1, 12);
         if (map != null)
-            for (int r = 1; r <= 10 && places.Count < Core.Bootstrap.Founders; r++)
-                for (int dx = -r; dx <= r && places.Count < Core.Bootstrap.Founders; dx += 2)
+            for (int r = 1; r <= 10 && places.Count < wanted; r++)
+                for (int dx = -r; dx <= r && places.Count < wanted; dx += 2)
                     foreach (int dz in new[] { -r, r })
                     {
                         var col = map.At(centre.X + dx, centre.Z + dz);
-                        if (places.Count < Core.Bootstrap.Founders && col.Known && !col.Wet && (col.Cover & (Core.Layout.Cover.Tree | Core.Layout.Cover.Built)) == 0)
+                        if (places.Count < wanted && col.Known && !col.Wet && (col.Cover & (Core.Layout.Cover.Tree | Core.Layout.Cover.Built)) == 0)
                             places.Add(new Vec3d(centre.X + dx + 0.5, col.Height + 1, centre.Z + dz + 0.5));
                     }
         int founders = 0;
-        for (int i = 0; i < Core.Bootstrap.Founders && mod.Spawner != null; i++)
+        for (int i = 0; i < wanted && mod.Spawner != null; i++)
             if (mod.Spawner.CreateAndSpawn(town, i < places.Count ? places[i] : near.ToVec3d().Add(0.5, 0, 0.5)).Item2 != null) founders++;
 
         string note = layout == null ? " No ground near was fit to plan on, so it stands where you are."
             : $" Planned on the best ground near you: square at {new BlockCoord(layout.Square.MidX, centre.Y, layout.Square.MidZ)}, {layout.Lots.Count} lots.";
-        note += founders == Core.Bootstrap.Founders ? $" {founders} people came with it." : $" Only {founders} of {Core.Bootstrap.Founders} people could be spawned; see the server log.";
+        note += founders == wanted ? $" {founders} people came with it." : $" Only {founders} of {wanted} people could be spawned; see the server log.";
         return (town, note);
     }
 

@@ -193,6 +193,7 @@ public class AreaWork
         foreach (var job in WorkAreas.AllJobs)
             keepOff.AddRange(WorkAreas.Pair(town.Markers, job).areas.Where(a => !(a.Planned && job is WorkAreas.Farm or WorkAreas.Digging && Untouched(a))).Select(a => new Rect(a.MinX - 2, a.MinZ - 2, a.Width + 4, a.Depth + 4)));
         if (town.Cellar is { } c) keepOff.Add(new Rect(c.X - 2, c.Z - 2, Core.Building.Cellar.Outline + 2, Core.Building.Cellar.Outline + 2));
+        if (town.Well is { } w) keepOff.Add(new Rect(w.X - WellPlan.Keep, w.Z - WellPlan.Keep, 2 * WellPlan.Keep + 1, 2 * WellPlan.Keep + 1));
         return keepOff;
     }
 

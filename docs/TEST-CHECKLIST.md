@@ -494,3 +494,4 @@ Brick walls (decision 632): with a potter and the roofs off thatch, walls turn t
 Raised plots (decision 633): a town with no ground for a field plans small plots on the rock and diggers carry soil to them. Founding where there is hardly any soil is refused.
 Bags (decision 634): with coats done and spare leather or flax, the town makes a backpack or a linen sack and somebody puts it on.
 Tool racks (decision 635): racks go up on the end walls of the shed and longhouse and one in each work building, and each hangs its own tools. Check the tools show on the rack and the rack sits flat on the wall.
+Well (decision 638): a roofed stone well goes up in the town square at once, free. Check the roof and stone ring look right, the water stays in, nobody walks into it, and farmers and the cook draw water there.

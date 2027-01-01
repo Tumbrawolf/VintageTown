@@ -19,7 +19,7 @@ public static class OutcastWork
     public static void Run(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)
     {
         var world = api.World;
-        if (!town.OutcastsRolled)
+        if (!town.OutcastsRolled && mod.Config.OutcastCamps)
         {
             town.OutcastsRolled = true;
             var rand = world.Rand;

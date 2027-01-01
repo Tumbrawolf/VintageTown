@@ -68,6 +68,24 @@ public class TownsConfig
     /// </summary>
     public bool OwnPathfinder { get; set; } = true;
 
+    /// <summary>People who come with a newly founded town.</summary>
+    public int Founders { get; set; } = 5;
+
+    /// <summary>A town with this many people takes in no more newcomers (and, later, has no more children); 0 = no limit.</summary>
+    public int MaxTownPopulation { get; set; } = 0;
+
+    /// <summary>A town puts a free well in its square (decision 638).</summary>
+    public bool CentralWell { get; set; } = true;
+
+    /// <summary>Camps of outcasts appear out in the world near new towns (decision 629).</summary>
+    public bool OutcastCamps { get; set; } = true;
+
+    /// <summary>Couples have children (docs/FAMILIES.md). Takes effect once families are built.</summary>
+    public bool Families { get; set; } = true;
+
+    /// <summary>How long a child takes to grow up, in game years. 0.25 (a season) while testing; 1 is the intended length.</summary>
+    public double ChildGrowsUpInYears { get; set; } = 0.25;
+
     /// <summary>Builders put up their own scaffolding (it costs nothing and is removed afterwards).</summary>
     public bool FreeScaffolding { get; set; } = true;
 }
