@@ -1812,6 +1812,9 @@ var stretches = VintageTowns.Core.Layout.TownSite.Stretches(0, 0, 576);
 Check("founding: land is looked over nearest first, out to the furthest", stretches[0] == (0, 0) && Math.Abs(stretches[1].x) + Math.Abs(stretches[1].z) == 192
     && stretches.All(s => (long)s.x * s.x + (long)s.z * s.z <= 576L * 576L) && stretches.Count > 20);
 
+Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPlan.Barely(30, 36, 1) && !PitPlan.Barely(30, 36, 40)
+    && !PitPlan.Barely(30, 36, null) && PitPlan.Barely(10, 36, null));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

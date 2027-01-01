@@ -11,6 +11,15 @@ public static class PitPlan
     public const int FarmSide = 7;
     public const double SoilNeeded = 0.6;
 
+    public static string Key(int minX, int minZ) => minX + "," + minZ;
+
+    /// <summary>
+    /// Whether a pit with nothing left to dig was hardly dug at all, so that there is no hollow worth using (decision 647).
+    /// Heights alone mislead on rough rock, where low ground looks dug; <paramref name="digs"/> is what the town took out,
+    /// where that was counted.
+    /// </summary>
+    public static bool Barely(int lowColumns, int columns, int? digs) => lowColumns * 2 < columns || digs is { } n && n * 2 < columns;
+
     public static PitUse Choose(int width, int depth, double soilShare, bool storageShort) =>
         width < FarmSide || depth < FarmSide || soilShare < SoilNeeded || storageShort ? PitUse.Store : PitUse.Farm;
 

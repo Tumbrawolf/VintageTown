@@ -354,6 +354,7 @@ public class AreaWork
             int y = area.Level + 1;   // corners stand on the ground, as marker posts do
             town.Markers.Add(new WorkMarker { Job = area.Job, Pos = new BlockCoord(area.Area.X, y, area.Area.Z), Area = id, Planned = true });
             town.Markers.Add(new WorkMarker { Job = area.Job, Pos = new BlockCoord(area.Area.MaxX, y, area.Area.MaxZ), Area = id, Planned = true });
+            if (area.Job == WorkAreas.Digging) town.PitDigs[PitPlan.Key(area.Area.X, area.Area.Z)] = 0;
             TownRegistry.Record(town, api.World.Calendar.TotalDays, $"The town set aside a {area.Job} area at {area.Area}.");
             api.Logger.Notification("[VintageTowns] {0} planned a {1} area: {2}", town.Name, area.Job, area.Area);
         }

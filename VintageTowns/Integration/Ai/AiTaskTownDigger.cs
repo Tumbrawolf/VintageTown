@@ -543,6 +543,12 @@ public class AiTaskTownDigger : AiTaskTownBase
 
         var drops = mod.Digging.DropsOf(pos);
         ba.SetBlock(0, pos);
+        if (Membership()?.town is { } home)   // counted, so that a pit hardly dug is not taken for a hollow (decision 647)
+            foreach (var area in WorkAreas.Pair(home.Markers, WorkAreas.Digging).areas)
+            {
+                string key = PitPlan.Key(area.MinX, area.MinZ);
+                if (area.Contains(pos.X, pos.Z) && home.PitDigs.TryGetValue(key, out int had)) home.PitDigs[key] = had + 1;
+            }
         string laddered = "";
         if (ladderSlot != null)
         {

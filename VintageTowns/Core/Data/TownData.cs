@@ -290,6 +290,10 @@ public class TownData
     [ProtoMember(88)]
     public int BirthDayPlusOne { get; set; }
 
+    /// <summary>Blocks the town has dug from each digging area it planned, by the area's low corner (decision 647).</summary>
+    [ProtoMember(89)]
+    public Dictionary<string, int> PitDigs { get; set; } = new();
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

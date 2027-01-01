@@ -56,7 +56,7 @@ public static class PitWork
             if (!loaded) continue;
             left ??= digging.Columns(town, true);
             if (left.Any(c => area.Contains(c.col.X, c.col.Z))) continue;
-            if (dug * 2 < columns)
+            if (PitPlan.Barely(dug, columns, town.PitDigs.TryGetValue(PitPlan.Key(area.MinX, area.MinZ), out int digs) ? digs : null))
             {
                 // Barely started, so there is nothing to reuse. The planner's own pit is given up, so that it looks for other ground;
                 // one a player marked is theirs to move.
@@ -107,6 +107,7 @@ public static class PitWork
             if (ba.GetBlock(at).Code?.Path == "workmarker-digging") ba.SetBlock(0, at);
         }
         town.Markers.RemoveAll(m => m.Job == WorkAreas.Digging && (m.Pos.Equals(area.CornerA) || m.Pos.Equals(area.CornerB)));
+        town.PitDigs.Remove(PitPlan.Key(area.MinX, area.MinZ));
     }
 
     /// <summary>The store's four areas, a quarter each, a block in from the sides so the ladders stay clear.</summary>
