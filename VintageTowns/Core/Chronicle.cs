@@ -29,7 +29,10 @@ public static class Chronicle
     {
         int honesty = Honesty(leader.Id), hidden = 0;
         var lines = new List<string>();
-        foreach (var entry in town.History.Where(h => (int)h.TotalDays / Math.Max(1, daysPerYear) == year))
+        int length = Math.Max(1, daysPerYear);
+        // Years are told from the town's founding, whatever the world's calendar says
+        int own = year - (int)Math.Floor(town.FoundedTotalDays / length) + 1;
+        foreach (var entry in town.History.Where(h => (int)Math.Floor(h.TotalDays / length) == year))
         {
             bool ill = Bad.Any(w => entry.Text.Contains(w, StringComparison.OrdinalIgnoreCase));
             // The worst is left out by those who would rather it had not happened
@@ -44,7 +47,7 @@ public static class Chronicle
         string closing = lines.Count == 0 ? "It was a quiet year." : honesty == 0 ? "No town was ever better kept." : "";
         return new BookData
         {
-            Kind = History, Year = year, Title = $"{town.Name}, year {year}", Author = Couples.FullName(leader),
+            Kind = History, Year = year, Title = $"{town.Name}, year {own}", Author = Couples.FullName(leader),
             Text = string.Join("\n\n", new[] { opening }.Concat(lines).Append(closing).Where(s => s != "")),
         };
     }

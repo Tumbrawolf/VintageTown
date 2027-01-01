@@ -52,6 +52,12 @@ public class TownsConfig
     /// <summary>The share of townspeople who will never leave a town, however hungry it goes.</summary>
     public double StayerShare { get; set; } = 0.25;
 
+    /// <summary>Towns scattered round a new world have already stood for some years, with people, graves and books to show for it.</summary>
+    public bool SimulatedPasts { get; set; } = true;
+
+    /// <summary>How likely a town with a past did not last, and is found as a ruin.</summary>
+    public double RuinChance { get; set; } = 1.0 / 6;
+
     /// <summary>A planned town picks its own farm, digging and forestry areas (decision 428).</summary>
     public bool PlanWorkAreas { get; set; } = true;
 

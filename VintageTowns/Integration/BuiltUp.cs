@@ -28,11 +28,12 @@ public static class BuiltUp
 
     public static void Run(ICoreServerAPI api, VintageTownsModSystem mod, TownData town)
     {
+        if (town.BuildUp == 0 && town.PastFall != 0) { PastWork.Fall(api, town); return; }
         if (town.BuildUp == 0 || town.LonghouseOwed || town.FoundingOwed || mod.Stakes is not { } stakes || mod.SiteWork is not { } work) return;
         if (town.Layout is not { Valid: true }) { town.BuildUp = 0; return; }
         if (api.World.BlockAccessor.GetChunkAtBlockPos(new BlockPos(town.Center.X, town.Center.Y, town.Center.Z)) == null) return;
         bool whole = town.BuildUp == WorldTownPlan.Full;
-        Settle(api, mod, town, whole ? 12 : 8);
+        if (town.PastYears == 0) Settle(api, mod, town, whole ? 12 : 8);   // a past says who lives there
 
         // A finished building stays on as the site until the next is staked
         var site = town.Site;
@@ -57,7 +58,8 @@ public static class BuiltUp
 
         int paved = Pave(api, mod, town), stacks = Stock(api, town, whole);
         town.BuildUp = 0;
-        TownRegistry.Record(town, api.World.Calendar.TotalDays, whole ? "The town starts fully built." : "The town starts partly built.");
+        if (town.PastYears == 0)
+            TownRegistry.Record(town, api.World.Calendar.TotalDays, whole ? "The town starts fully built." : "The town starts partly built.");
         api.Logger.Notification("[VintageTowns] {0} is built up: {1} buildings, {2} people, {3} road cells laid, {4} stacks stocked", town.Name, town.Built.Count + (town.Site != null ? 1 : 0),
             town.Npcs.Count, paved, stacks);
     }

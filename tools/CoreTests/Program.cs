@@ -2242,6 +2242,53 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("far towns are caught up furthest behind first, and weekly when the server is slowed", Order(false) == "cba" && Order(true) == "ca");
 }
 
+{
+    var sprawl = new VintageTowns.Core.Data.TownData { Center = new VintageTowns.Core.Data.BlockCoord(5000, 100, 5000) };
+    for (int i = 0; i < 400; i++) sprawl.Supplies.Add(new VintageTowns.Core.SupplyNote { X = 5000 + i, Z = 5000, Kind = VintageTowns.Core.SupplyKind.Reeds });
+    sprawl.Supplies.Add(new VintageTowns.Core.SupplyNote { X = 5300, Z = 5000, Kind = VintageTowns.Core.SupplyKind.Flint });
+    sprawl.Supplies.Add(new VintageTowns.Core.SupplyNote { X = 5000, Z = 5600, Kind = VintageTowns.Core.SupplyKind.Flint });
+    VintageTowns.Core.SupplyLog.Trim(sprawl);
+    Check("a town forgets supplies it would never walk to", sprawl.Supplies.Count == VintageTowns.Core.SupplyLog.Remembered + 1
+        && sprawl.Supplies.Where(n => n.Kind == VintageTowns.Core.SupplyKind.Reeds).Max(n => n.X) == 5149);
+}
+
+{
+    int made = 0;
+    VintageTowns.Core.Data.TownData Founded()
+    {
+        var t = new VintageTowns.Core.Data.TownData { Name = "Elder", Id = "e" };
+        t.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "f" + made++, Name = "Ada" });
+        t.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "f" + made++, Name = "Bo" });
+        TownRegistry.Record(t, 5000, "Founded", lasting: true);
+        return t;
+    }
+    var elder = Founded();
+    VintageTowns.Core.Data.NpcData MakePast()
+    {
+        var n = new VintageTowns.Core.Data.NpcData { Id = "n" + made++, Name = "P" + made };
+        elder.Npcs.Add(n);
+        return n;
+    }
+    int fell = VintageTowns.Core.Past.Run(elder, 5000, 100, 12, false, 12, new System.Random(3), MakePast);
+    var histories = elder.Books.Where(b => b.Kind == "history").ToList();
+    Check("a past leaves people, a dated history and a book for each finished year", fell == 0 && elder.FoundedTotalDays == 3800
+        && elder.Npcs.Count is >= 3 and <= 12 && histories.Count == 12 && histories[0].Title == "Elder, year 1" && histories[11].Title == "Elder, year 12"
+        && elder.History.First().Text == "Founded" && elder.History.Zip(elder.History.Skip(1)).All(p => p.First.TotalDays <= p.Second.TotalDays)
+        && elder.History.All(h => h.TotalDays >= 3800 && h.TotalDays < 5000));
+    Check("a past carries on into the present with no book written twice", VintageTowns.Core.Chronicle.Turn(elder, 5001, 100, new System.Random(1)) == null
+        && elder.Books.Count(b => b.Kind == "history") == 12 && elder.Books.Count == 15);
+    elder = Founded();
+    fell = VintageTowns.Core.Past.Run(elder, 5000, 100, 8, true, 12, new System.Random(4), MakePast);
+    int alive = elder.Npcs.Count;
+    VintageTowns.Core.Past.Fall(elder, fell, new System.Random(4));
+    Check("a ruin's past ends with its people buried or gone", fell > 4200 + 300 && fell < 5000 && alive >= 3 && elder.Npcs.Count == 0
+        && elder.Fallen == fell && elder.Graves.Count + elder.Camped.Count >= alive);
+    var dice = new System.Random(9);
+    Check("towns near spawn are young and far ones may be old",
+        Enumerable.Range(0, 200).All(_ => VintageTowns.Core.Past.Years(500, 8000, dice) is >= 1 and <= 5)
+        && Enumerable.Range(0, 200).Max(_ => VintageTowns.Core.Past.Years(9000, 8000, dice)) > 15);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

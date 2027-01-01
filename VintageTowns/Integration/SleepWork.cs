@@ -142,6 +142,7 @@ public sealed partial class SleepWork
             FoodWanted = Core.Layout.AreaPlanner.PlotsWanted(town.Mouths), OtherWanted = Core.Layout.AreaPlanner.OtherPlotsWanted(town.Mouths),
         };
         CountHands(town, state);
+        SupplyLog.Trim(town);
         var ba = world.BlockAccessor;
         var seen = new Dictionary<string, ItemStack>();
         // What people are carrying is put away first; whatever there is no room for stays with them and is counted all the same

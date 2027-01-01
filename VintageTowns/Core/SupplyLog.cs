@@ -45,6 +45,22 @@ public static class SupplyLog
         town.Surveyed[Key(cx, cz)] = day;
     }
 
+    /// <summary>The furthest a town ever goes for supplies, and the most places of one kind worth remembering.</summary>
+    public const int Furthest = 384, Remembered = 150;
+
+    /// <summary>
+    /// Forgets what a town would never go to: this list is most of what a town takes to save, and a world may hold hundreds of towns.
+    /// </summary>
+    public static void Trim(TownData town)
+    {
+        var c = town.Center;
+        int Away(SupplyNote n) => Math.Max(Math.Abs(n.X - c.X), Math.Abs(n.Z - c.Z));
+        var keep = town.Supplies.Where(n => Away(n) <= Furthest).GroupBy(n => n.Kind)
+            .SelectMany(kind => kind.OrderBy(Away).Take(Remembered)).ToList();
+        town.Supplies.Clear();
+        town.Supplies.AddRange(keep);
+    }
+
     /// <summary>The nearest note of a wanted kind within reach of the town, seen from where someone stands.</summary>
     public static SupplyNote? Nearest(TownData town, int reach, Func<SupplyKind, bool> wanted, double day, int fromX, int fromZ) =>
         town.Supplies.Where(n => wanted(n.Kind) && n.SkipUntil <= day

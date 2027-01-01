@@ -359,6 +359,13 @@ public class TownData
     [ProtoMember(109)]
     public bool Unseen { get; set; }
 
+    /// <summary>How many years the town had before it was found, and the day it fell in them if it did not last (0 if it stands).</summary>
+    [ProtoMember(110)]
+    public int PastYears { get; set; }
+
+    [ProtoMember(111)]
+    public int PastFall { get; set; }
+
     [ProtoMember(97)]
     public Sleep.SleepState? Sleep { get; set; }
 

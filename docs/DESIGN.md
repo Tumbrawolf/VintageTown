@@ -1190,3 +1190,4 @@ Noted, not yet designed in detail or built.
 | 715 | /towns, for any player, lists the towns they have come within 200 blocks of, each as it was when they last saw it. |
 | 716 | The bookshelf is the town's own block and books cannot be taken from it. Right-clicking the leader with an empty hand opens a window listing the shelf's books, each free to copy, laid out like the market (702). |
 | 717 | A town with a written history builds a library, 7 by 7, after its other buildings, and the shelf moves there. A new shelf starts with three other books beside the histories (picks). |
+| 718 | A town's past runs as it is founded, which is when it is first there to be seen. The town by spawn has none. Each year: a hard winter 18% (some die, some leave), sickness 10%, fire 6%, storm 10%, newcomers, couples, children. One or two years leaves a partly built town, more a fully built one (picks for 693-696). |

@@ -20,13 +20,25 @@ public static class GraveWork
 {
     private const int Nearest = 24, Farthest = 90, Uneven = 1;
 
+    private static readonly Dictionary<string, int> none = new();
+
     public static void Run(ICoreServerAPI api, TownData town, Func<List<Rect>> taken)
     {
         if (town.Graves.All(g => g.Marked)) return;
         var ba = api.World.BlockAccessor;
         if (town.Graveyard == null)
         {
-            if (Find(ba, town, taken()) is not { } found) return;
+            // Looking over all that ground is slow: when there is none, try again tomorrow
+            int today = (int)api.World.Calendar.TotalDays;
+            if (none.TryGetValue(town.Id, out int day) && day == today) return;
+            var used = taken();
+            // Room to grow if there is any, else enough for the graves there are
+            if ((Find(ba, town, used, Graveyard.MostDepth) ?? Find(ba, town, used, Graveyard.Depth(town.Graves.Count))) is not { } found)
+            {
+                if (!none.ContainsKey(town.Id)) api.Logger.Notification("[VintageTowns] {0}: no level ground for a graveyard yet", town.Name);
+                none[town.Id] = today;
+                return;
+            }
             town.Graveyard = new RectData { X = found.X, Z = found.Z, Width = found.Width, Depth = found.Depth };
             api.Logger.Notification("[VintageTowns] {0}: a graveyard is laid out at {1}", town.Name, found);
         }
@@ -44,7 +56,7 @@ public static class GraveWork
             var at = Above(ba, yard.X + dx, yard.Z + dz);
             if (api.World.GetBlock(new AssetLocation("game:sign-ground-north")) is not { } sign || !RoadWork.Clearable(ba.GetBlock(at))) continue;
             ba.SetBlock(sign.BlockId, at);
-            Write(api, ba, at, grave.Name + "\n" + (grave.Cause == "" ? "" : "died of " + grave.Cause + "\n") + "year " + grave.Day / year);
+            Write(api, ba, at, grave.Name + "\n" + (grave.Cause == "" ? "" : "died of " + grave.Cause + "\n") + "year " + ((grave.Day - (int)town.FoundedTotalDays) / year + 1));
             grave.Marked = true;
         }
     }
@@ -83,7 +95,7 @@ public static class GraveWork
     }
 
     /// <summary>The nearest open, dry, level ground outside the town that nothing else has claimed.</summary>
-    private static Rect? Find(IBlockAccessor ba, TownData town, List<Rect> taken)
+    private static Rect? Find(IBlockAccessor ba, TownData town, List<Rect> taken, int depth)
     {
         int cx = town.Center.X, cz = town.Center.Z;
         var spots = new List<(int x, int z)>();
@@ -92,7 +104,7 @@ public static class GraveWork
                 if (Math.Max(Math.Abs(x - cx), Math.Abs(z - cz)) >= Nearest) spots.Add((x, z));
         foreach (var (x, z) in spots.OrderBy(s => (long)(s.x - cx) * (s.x - cx) + (long)(s.z - cz) * (s.z - cz)))
         {
-            var area = new Rect(x, z, Graveyard.Width, Graveyard.MostDepth);
+            var area = new Rect(x, z, Graveyard.Width, depth);
             if (!taken.Any(r => r.Overlaps(area, 2)) && Open(ba, area)) return area;
         }
         return null;

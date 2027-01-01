@@ -518,3 +518,5 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - `/towns` lists a town you have been to, with distance and direction.
 - A graveyard has a fence with a gate and a sign on each grave.
 - A ruin looks worn, not broken apart: gaps in roofs and walls, grass indoors in later years.
+- A scattered town in a new world has its buildings, people with family names, a graveyard and a shelf of histories dated from its founding.
+- Now and then one of them is a ruin, worn according to how long ago it fell.

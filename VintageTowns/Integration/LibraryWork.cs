@@ -31,7 +31,7 @@ public static class LibraryWork
     }
 
     /// <summary>The shelf stands in the longhouse until there is a library (decision 697).</summary>
-    private static void Shelf(ICoreServerAPI api, TownData town)
+    internal static void Shelf(ICoreServerAPI api, TownData town)
     {
         var building = town.Built.FirstOrDefault(b => b.Building == Design.Library.Key && b.Level > 0)
             ?? town.Built.FirstOrDefault(b => b.Building == Design.Longhouse.Key && b.Level > 0);

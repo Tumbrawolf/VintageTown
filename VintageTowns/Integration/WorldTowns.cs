@@ -59,6 +59,10 @@ public class WorldTowns
             {
                 town.BuildUp = spot.Built;
                 town.Unseen = true;
+                // The town by spawn is the player's to watch grow; the scattered ones have years behind them (decision 693)
+                var from = api.World.DefaultSpawnPosition.AsBlockPos;
+                if (mod.Config.SimulatedPasts && WorldTownPlan.Apart(from.X, from.Z, spot.X, spot.Z) > WorldTownPlan.FromSpawn + 1)
+                    PastWork.Give(api, mod, town, WorldTownPlan.Apart(from.X, from.Z, town.Center.X, town.Center.Z), api.World.Rand.NextDouble() < mod.Config.RuinChance);
                 api.Logger.Notification("[VintageTowns] {0} founded at {1}, to start {2}.{3}", spot.Name, town.Center,
                     spot.Built == WorldTownPlan.Full ? "fully built" : spot.Built == WorldTownPlan.Partly ? "partly built" : "new", note);
             }
