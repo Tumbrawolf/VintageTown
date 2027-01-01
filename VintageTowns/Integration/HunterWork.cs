@@ -53,7 +53,7 @@ public static class HunterWork
                 && Person(world, town, n.Id) is { } e && Healthy(e));
             // A spear for each of them, in hand or in storage
             int lacking = who.Count(n => Person(world, town, n.Id) is { } e && !TownCrafting.IsTool(e.RightHandItemSlot?.Itemstack, "weapon"));
-            int stored = town.Storage.Sum(at => TownStorage.Inventory(world, at)?.Count(s => TownCrafting.IsTool(s.Itemstack, "weapon")) ?? 0);
+            int stored = town.Holdings.Sum(at => TownStorage.Inventory(world, at)?.Count(s => TownCrafting.IsTool(s.Itemstack, "weapon")) ?? 0);
             if (lacking > stored) who = new List<NpcData>();
         }
         parties[town.Id] = (now, who);

@@ -419,7 +419,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     private int ToolsOf(TownData town, string kind)
     {
         int n = 0;
-        foreach (var at in town.Storage)
+        foreach (var at in town.Holdings)
             if (TownStorage.Inventory(world, at) is { } inv)
                 n += inv.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
         foreach (var other in ((Vintagestory.API.Server.IServerWorldAccessor)world).LoadedEntities.Values.OfType<EntityTownsperson>().Where(e => e.TownId == town.Id && e.Alive))
@@ -452,11 +452,17 @@ public class AiTaskTownGatherer : AiTaskTownBase
         foreach (var kind in SpareKinds)
         {
             int stored = 0;
-            foreach (var storage in town.Storage)
+            bool metal = false;
+            foreach (var storage in town.Holdings)   // the racks too, or spares are made to fill them
                 if (TownStorage.Inventory(world, storage) is { } inv)
-                    stored += inv.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
+                    foreach (var s in inv.Where(s => TownCrafting.IsTool(s.Itemstack, kind)))
+                    {
+                        stored++;
+                        metal |= ToolGrade.Metal(s.Itemstack!.Collectible.Code.Path);
+                    }
             stored += tp.Carry!.Count(s => TownCrafting.IsTool(s.Itemstack, kind));
-            if (stored >= SpareTools || Recipes.Find(kind) is not { } recipe) continue;
+            // No flint spare beside one of metal: it would only be thrown out again (decision 636)
+            if (metal || stored >= SpareTools || Recipes.Find(kind) is not { } recipe) continue;
             if (recipe.Inputs.Any(i => i.Patterns.Any(held.Contains))) continue;   // an order is waiting for the same goods
             if (TownCrafting.Doable(world, town, tp, recipe) is not { } doable) continue;
             if (Mod?.Reservations.TryReserve($"spare:{town.Id}:{kind}", npc.Id, world.ElapsedMilliseconds, 90_000) != true) continue;

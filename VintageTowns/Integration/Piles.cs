@@ -63,7 +63,7 @@ public class Piles
     /// <summary>Whether a saw is in the town's chests or someone's bag (tools are held and worn, not used up).</summary>
     private bool HasSaw(TownData town)
     {
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
             if (TownStorage.Inventory(api.World, storage) is { } inv && inv.Any(s => s.Itemstack?.Collectible?.Tool == EnumTool.Saw)) return true;
         return api.World.LoadedEntities.Values.OfType<EntityTownsperson>().Any(tp =>
             tp.Carry != null && tp.Carry.Any(s => s.Itemstack?.Collectible?.Tool == EnumTool.Saw) || tp.RightHandItemSlot?.Itemstack?.Collectible?.Tool == EnumTool.Saw);

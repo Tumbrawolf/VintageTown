@@ -1065,6 +1065,9 @@ Check("tool racks: a work building hangs its own tools, the longhouse what has n
     WorkStores.Hangs("minershut", "pickaxe-copper", _ => true) && !WorkStores.Hangs("minershut", "shovel-flint", _ => true)
     && WorkStores.Hangs("longhouse", "shovel-flint", _ => true) && !WorkStores.Hangs("longhouse", "axe-flint", _ => true)
     && WorkStores.Hangs("longhouse", "axe-flint", _ => false) && WorkStores.Hangs("shed", "axe-flint", _ => true));
+Check("tool grades: flint is stone, metals rank above it, and the rest are left alone",
+    ToolGrade.Stone("axe-flint") && ToolGrade.Stone("spear-generic-chert") && ToolGrade.Of("knife-generic-copper") == 1 && ToolGrade.Of("axe-felling-tinbronze") == 2
+    && ToolGrade.Of("shovel-iron") == 3 && !ToolGrade.Metal("bow-crude") && !ToolGrade.Stone("bow-crude"));
 Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
     Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));
