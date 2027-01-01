@@ -1161,3 +1161,25 @@ Noted, not yet designed in detail or built.
 | 686 | About one townsperson in four never leaves. They can die of hunger in a sleeping town: the risk starts after about two weeks unfed, and the dead get a grave. User choice (2027-01-02) |
 | 687 | Those who leave a hungry town join the nearest living town with a free bed and food, if one is close enough. Otherwise they are where bandit and traveller camps come from. User choice (2027-01-02) |
 | 688 | Each person who leaves takes about three days of food, if there is any, and their own bed chest. User choice (2027-01-02) |
+| 689 | A fallen town stands empty for at least a year or two before settlers move in, and not every ruin is ever resettled. User choice (2027-01-02) |
+| 690 | Settlers bring a newly founded town's food and tools, on top of what is left in the chests. User choice (2027-01-02) |
+| 691 | A ruin keeps getting worse each year it stands empty: more roof and wall falls, trees and grass take over. User choice (2027-01-02) |
+| 692 | Until 0.4 adds danger, camps fed by people with no town to go to are harmless; some are marked as rough folk. User choice (2027-01-02) |
+| 693 | A town's simulated past is longer further from spawn: 1 to 5 years near it, up to 20 far off. User choice (2027-01-02) |
+| 694 | In those years towns can suffer hunger and hard winters, fires and storms, and sickness, and have newcomers, couples and children. User choice (2027-01-02) |
+| 695 | How often a town found is already a ruin comes out of the simulation, tuned to about 1 in 6, and is a server setting. User choice (2027-01-02) |
+| 696 | Older, successful towns have built more: more houses and workshops and a library; young ones a longhouse and a few plots. User choice (2027-01-02) |
+| 697 | The town's bookshelf starts in the longhouse and moves to the library once one is built. User choice (2027-01-02) |
+| 698 | History books are mostly true but coloured: numbers stretched, credit taken, bad years left out. Each leader is more or less honest, and you learn who by comparing with the graves. User choice (2027-01-02) |
+| 699 | Books with nothing to do with the town are folk tales, practical notes, travellers' accounts and personal diaries. User choice (2027-01-02) |
+| 700 | The graveyard is a small fenced plot at the edge of town, growing as needed, each grave with a sign of name and year. User choice (2027-01-02) |
+| 701 | Any grown townsperson may be elected leader; long-standing and content people are more likely. User choice (2027-01-02) |
+| 702 | A player gets a copy of a town's book by asking the leader. User choice (2027-01-02) |
+| 703 | A window lists the towns a player has found, with each as it was when last seen. User choice (2027-01-02) |
+| 704 | If living many towns slows the server, the longest unvisited towns update weekly instead of daily. User choice (2027-01-02) |
+| 705 | Fires, storms and sickness happen only in a town's simulated past until release 0.4; known towns suffer hunger and cold. User choice (2027-01-02) |
+| 706 | One to five settlers move into a ruin. User choice (2027-01-02) |
+| 707 | Only ruins on good sites are lived in again; poor ones stay ruins. User choice (2027-01-02) |
+| 708 | The library is its own small building, built by older or larger towns, with shelves and a table where the leader works. User choice (2027-01-02) |
+| 709 | Until 0.3, a town a player has helped can fall like any other. User choice (2027-01-02) |
+| 710 | Settlers stay away from a ruin while a player is using it. User choice (2027-01-02) |

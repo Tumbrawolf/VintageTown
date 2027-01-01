@@ -1,6 +1,6 @@
 # Towns While You're Away
 
-> Status: **draft for review (2026-12-19).** For release 0.2. **[Jess]** marks decided lines; the
+> Status: **draft for review (2026-12-19).** For release 0.2; the agreed plan is [RELEASE-0.2.md](RELEASE-0.2.md). **[Jess]** marks decided lines; the
 > rest, including all numbers, is proposed. ⚠ = check before relying on it.
 
 ## 1. Asleep and awake
@@ -130,7 +130,8 @@ written, run and balanced on any machine.
 Started (2027-01-01): `Core/Sleep/` keeps a sleeping town's goods and works its woodland, fields, kitchen, meals
 and workshop orders, and (decision 663) a real town falls asleep with no player near and its chests, crops, trees and
 orders are made to match on waking. Gathering, hunting and traps are lived through too (decision 665), and the pits, the mine and the quarry (666),
-building (667), cellars (668), pottery, smithing, tailoring, tanning and bees (669), staking new buildings (670), roads (671) and scouting (672).\nStill to come: births and newcomers asleep (673), measuring asleep against awake, decline and ruins (674), many towns at once and simulated pasts (675).
+building (667), cellars (668), pottery, smithing, tailoring, tanning and bees (669), staking new buildings (670), roads (671), scouting (672) and births and newcomers (673).
+Still to come: measuring asleep against awake, decline and ruins (674), many towns at once and simulated pasts (675).
 A farmer's 20 plots a day, a woodcutter's 2 trees and 60 days for a sapling are guesses until measured.
 
 Messengers need standing and membership, so section 5's member rules arrive with 0.3.
