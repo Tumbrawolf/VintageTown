@@ -49,19 +49,21 @@ public class DigFinder
     public string WhyNot(WorkArea area)
     {
         var ba = world.BlockAccessor;
-        int notSoil = 0, covered = 0, hollow = 0, wet = 0;
+        int notSoil = 0, covered = 0, hollow = 0, wet = 0, deep = 0, lowY = int.MaxValue, highY = 0;
         string? other = null;
         for (int x = area.MinX; x <= area.MaxX; x++)
             for (int z = area.MinZ; z <= area.MaxZ; z++)
             {
                 var pos = new BlockPos(x, Surface(ba, x, z).y, z);
-                if (CanDig(pos)) continue;
+                lowY = System.Math.Min(lowY, pos.Y);
+                highY = System.Math.Max(highY, pos.Y);
+                if (CanDig(pos)) { deep++; continue; }
                 if (!IsSoil(ba.GetBlock(pos))) { notSoil++; other ??= ba.GetBlock(pos).Code?.Path; }
                 else if (!IsOpenAbove(ba, pos)) covered++;
                 else if (!ba.GetBlock(pos.DownCopy()).SideSolid[BlockFacing.UP.Index]) hollow++;
                 else wet++;
             }
-        return $"{notSoil} not soil{(other == null ? "" : " such as " + other)}, {covered} covered, {hollow} over a hollow, {wet} by water";
+        return $"{notSoil} not soil{(other == null ? "" : " such as " + other)}, {covered} covered, {hollow} over a hollow, {wet} by water, {deep} below the ladders' reach; ground from y {lowY} to {highY}, corners at {area.CornerA.Y} and {area.CornerB.Y}";
     }
 
     /// <summary>Every column of the town's digging areas that has diggable soil on top, with the height of that soil.</summary>

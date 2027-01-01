@@ -94,7 +94,7 @@ public static class PitWork
             }
             string what = use == PitUse.Farm ? "a field in the bottom" : "a store, to be roofed over";
             TownRegistry.Record(town, world.Calendar.TotalDays, $"The dig pit is worked out and is now {what}.");
-            world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} is used up; made into {2}", town.Name, area, what);
+            world.Logger.Notification("[VintageTowns] {0}: the dig pit at {1} is used up; made into {2} ({3})", town.Name, area, what, digging.WhyNot(area));
         }
     }
 
