@@ -9,7 +9,8 @@ namespace VintageTowns.Integration;
 
 /// <summary>
 /// Bags for townspeople (decision 413): whoever is at a chest with a better bag in it puts it on for its extra slots. Gatherers and
-/// builders come first. A town with reeds to spare weaves hand baskets until everyone has something on their back.
+/// builders come first. A town with reeds to spare weaves hand baskets until everyone has something on their back, and with
+/// leather or flax to spare makes backpacks and sacks in their place (decision 634).
 /// </summary>
 public static class BagWork
 {
@@ -39,7 +40,11 @@ public static class BagWork
         var stores = town.Storage.Select(c => (at: c, inv: TownStorage.Inventory(world, c))).Where(s => s.inv != null).ToList();
         int spare = stores.Sum(s => s.inv!.Where(slot => Slots(slot.Itemstack) > 0).Sum(slot => slot.StackSize));
         var bare = people.Where(e => e.Bag == null).ToList();
-        if (spare == 0) { Order(api, town, bare.Count); return; }
+        if (spare == 0) Order(api, town, bare.Count);
+        // A better bag for whoever has the least, once nothing better than theirs is waiting in store
+        int fewest = people.Min(e => Slots(e.Bag));
+        if (!stores.Any(s => s.inv!.Any(slot => Slots(slot.Itemstack) > fewest))) OrderBetter(api, town, fewest);
+        if (spare == 0) return;
         // How many bare carriers there are: everyone else leaves that many in store for them
         int owed = bare.Count(e => town.Npcs.FirstOrDefault(n => n.Id == e.NpcId) is { } n && Carriers(n));
         foreach (var who in people.OrderByDescending(e => town.Npcs.FirstOrDefault(n => n.Id == e.NpcId) is { } n && Carriers(n)))
@@ -66,10 +71,22 @@ public static class BagWork
         }
     }
 
+    private static bool IsBagOrder(string id) => id is "handbasket" or "handbasket-papyrus" or "linensack" or "backpack";
+
+    private static void OrderBetter(ICoreServerAPI api, TownData town, int fewest)
+    {
+        if (api.ModLoader.GetModSystem<VintageTownsModSystem>().CraftOrders is not { } orders) return;
+        if (orders.For(town).Any(o => IsBagOrder(o.RecipeId)) || ChestMaker.Wanted(api.World, town)) return;
+        int Held(System.Func<string, bool> match) => HunterWork.Stored(api.World, town, s => s?.Collectible?.Code?.Path is { } p && match(p));
+        int flax = Held(p => p == "flaxfibers") + 4 * Held(p => p == "flaxtwine") + 16 * Held(p => p.StartsWith("linen-"));
+        if (Bags.Upgrade(fewest, Held(p => p == "leather-normal-plain"), flax, Tailoring.Coatless(town).Any()) is { } bag)
+            orders.Add(town, bag, 1);
+    }
+
     private static void Order(ICoreServerAPI api, TownData town, int bare)
     {
         if (bare == 0 || api.ModLoader.GetModSystem<VintageTownsModSystem>().CraftOrders is not { } orders) return;
-        if (orders.For(town).Any(o => o.RecipeId is "handbasket" or "handbasket-papyrus" or "linensack")) return;
+        if (orders.For(town).Any(o => IsBagOrder(o.RecipeId))) return;
         if (ChestMaker.Wanted(api.World, town)) return;   // chests and vessels come before bags
         int Held(string path) => HunterWork.Stored(api.World, town, s => s?.Collectible?.Code?.Path == path);
         if (Held("cattailtops") >= ReedsSpare) orders.Add(town, "handbasket", 1);

@@ -84,6 +84,7 @@ public static class Recipes
         new("skep-papyrus", "Papyrus skep", "block:game:skep-papyrus-empty-east", 1, new[] { Ingredient.Of(16, "game:papyrustops"), Ingredient.Of(2, "game:clay-*") }),
         // Bags for townspeople, as the game makes them (decision 413)
         new("handbasket", "Hand basket", "item:game:basket-normal-reed", 1, new[] { Ingredient.Of(10, "game:cattailtops") }),
+        new("backpack", "Leather backpack", "item:game:backpack-normal", 1, new[] { Ingredient.Of(8, "game:leather-normal-plain") }),
         new("handbasket-papyrus", "Papyrus hand basket", "item:game:basket-normal-papyrus", 1, new[] { Ingredient.Of(10, "game:papyrustops") }),
         new("linensack", "Linen sack", "item:game:linensack", 1, new[] { Ingredient.Of(1, "game:flaxtwine"), Ingredient.Of(1, "game:linen-*") }),
         new("rope", "Rope", "item:game:rope", 1, new[] { Ingredient.Of(6, "game:cattailtops", "game:papyrustops") }),

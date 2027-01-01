@@ -1053,6 +1053,9 @@ for (int x = -70; x <= 70; x++) for (int z = -70; z <= 70; z++) openLand.Set(x, 
 Check("rocky ground: a plot goes on flat ground at one block of soil a column",
     SoilPlots.Spot(openMap, 0, 0, new List<Rect>()) is { soil: SoilPlots.Side * SoilPlots.Side, level: var plotLevel } && plotLevel == openMap.At(0, 0).Height);
 Check("rocky ground: flat soil counts toward founding, and enough of it", SoilPlots.SoilColumns(openMap, 0, 0, 40) >= SoilPlots.FewestSoil);
+Check("bags: leather to spare makes a backpack, else flax to spare a linen sack",
+    Bags.Upgrade(3, 16, 0, false) == "backpack" && Bags.Upgrade(3, 15, 32, false) == "linensack" && Bags.Upgrade(3, 15, 31, false) == null);
+Check("bags: coats come first, and nobody trades a backpack for a sack", Bags.Upgrade(0, 99, 99, true) == null && Bags.Upgrade(6, 99, 99, false) == null && Bags.Upgrade(5, 0, 99, false) == null);
 Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
     Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));
