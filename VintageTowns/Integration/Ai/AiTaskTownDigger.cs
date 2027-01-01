@@ -34,6 +34,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepLid && RoadWork.IsLidSoil(s.Itemstack)) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsDeckLog(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsDoor(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));
 
     private bool spotLadder;
+    private bool layingSoil;
     private BlockPos? plotAt;                  // a patch of soil to take, or a place on a raised plot to fill
     private int spotWall = -1;
 
@@ -109,7 +110,9 @@ public class AiTaskTownDigger : AiTaskTownBase
 
         bool full = tp.Carry.All(s => !s.Empty);
         bool roadWork = mod.Roads?.HasWork(town) == true && mod.Roads.Join(town, npc.Id);
-        var carried = TownStorage.FirstWithPlace(world, town, from, Deliverable(tp, roadWork, roadWork && mod.Roads!.Lidding(town)));
+        // Soil on its way to a raised plot is not taken to storage first, or it goes back and forth
+        bool plotWants = town.SoilPlots.Count > 0 && SoilPlotWork.Missing(world, town).Any();
+        var carried = TownStorage.FirstWithPlace(world, town, from, Deliverable(tp, roadWork, roadWork && mod.Roads!.Lidding(town)).Where(s => !(plotWants && IsTopsoil(s.Itemstack))));
         bool enough = SoilInStore(town) >= Digging.SoilCap && mod.Piles?.WantsRaw(town, "game:soil") != true;   // the building pile can ask for more
 
         // 1. Take the load home: when the bag is full, or there is nothing more to dig.
@@ -217,7 +220,10 @@ public class AiTaskTownDigger : AiTaskTownBase
         int missing = SoilPlotWork.Missing(world, town).Count();
         if (missing == 0) return null;
         int bagged = tp.Carry!.Where(s => IsTopsoil(s.Itemstack)).Sum(s => s.StackSize);
-        if (bagged < Math.Min(PlotLoad, missing) && (!full || bagged > 0))
+        // A load is gathered whole and then laid whole: topping up after each block laid would mean a long walk for one more
+        if (bagged == 0) layingSoil = false;
+        else if (bagged >= Math.Min(PlotLoad, missing) || full) layingSoil = true;
+        if (!layingSoil && (!full || bagged > 0))
         {
             if (TownStorage.FindNearest(world, town, from, s => IsTopsoil(s)) is { } heap)
             {
