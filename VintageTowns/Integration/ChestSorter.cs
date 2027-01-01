@@ -26,7 +26,7 @@ public static class ChestSorter
     /// </summary>
     public static void OnDelivery(IWorldAccessor world, TownData town, BlockCoord chest)
     {
-        if (ShedSort.InShed(town, chest)) RackWork.Hang(world, town, chest);   // spare tools go on the racks (decision 635)
+        RackWork.Hang(world, town, chest);   // spare tools go on the racks of the building (decision 635)
         int today = (int)world.Calendar.TotalDays;
         if (tidied.TryGetValue(chest, out int day) && day == today) return;
         foreach (var c in Around(town, chest)) tidied[c] = today;

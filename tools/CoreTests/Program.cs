@@ -1058,6 +1058,13 @@ Check("bags: leather to spare makes a backpack, else flax to spare a linen sack"
 Check("bags: coats come first, and nobody trades a backpack for a sack", Bags.Upgrade(0, 99, 99, true) == null && Bags.Upgrade(6, 99, 99, false) == null && Bags.Upgrade(5, 0, 99, false) == null);
 Check("tool racks: one on each end wall of the shed, none across the door",
     VintageTowns.Core.Building.ShedPlan.RackSpots(Facing.West).Count() == 2 && VintageTowns.Core.Building.ShedPlan.RackSpots(Facing.North).Single().wall == "south" && VintageTowns.Core.Building.ShedPlan.RackSpots(Facing.South).Single().wall == "north");
+Check("tool racks: on the end walls, which the door's side decides",
+    VintageTowns.Core.Building.RackPlan.Ends(new Rect(0, 0, 13, 7), Facing.South).SequenceEqual(new[] { (1, 3, "west"), (11, 3, "east") })
+    && VintageTowns.Core.Building.RackPlan.Ends(new Rect(0, 0, 7, 9), Facing.East).SequenceEqual(new[] { (3, 1, "north"), (3, 7, "south") }));
+Check("tool racks: a work building hangs its own tools, the longhouse what has no home",
+    WorkStores.Hangs("minershut", "pickaxe-copper", _ => true) && !WorkStores.Hangs("minershut", "shovel-flint", _ => true)
+    && WorkStores.Hangs("longhouse", "shovel-flint", _ => true) && !WorkStores.Hangs("longhouse", "axe-flint", _ => true)
+    && WorkStores.Hangs("longhouse", "axe-flint", _ => false) && WorkStores.Hangs("shed", "axe-flint", _ => true));
 Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
     Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));

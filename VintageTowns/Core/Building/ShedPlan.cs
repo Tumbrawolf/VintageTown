@@ -24,3 +24,21 @@ public static class ShedPlan
         foreach (int z in new[] { 2, 4 }) { yield return (2, z); yield return (4, z); }
     }
 }
+
+/// <summary>Where tool racks hang in the other buildings (decision 635): the middle of the end walls, away from the door and the beds.</summary>
+public static class RackPlan
+{
+    public static IEnumerable<(int x, int z, string wall)> Ends(Rect area, Facing door)
+    {
+        if (door is Facing.North or Facing.South)
+        {
+            yield return (area.X + 1, area.Z + area.Depth / 2, "west");
+            yield return (area.MaxX - 1, area.Z + area.Depth / 2, "east");
+        }
+        else
+        {
+            yield return (area.X + area.Width / 2, area.Z + 1, "north");
+            yield return (area.X + area.Width / 2, area.MaxZ - 1, "south");
+        }
+    }
+}

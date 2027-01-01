@@ -16,6 +16,17 @@ public static class WorkStores
         ("lumberyard", new[] { "axe-", "saw-", "log-", "treeseed-" }),
     };
 
+    /// <summary>
+    /// Whether a tool goes on a rack in this building (decision 635): a work building hangs its own, the shed whatever is in its
+    /// chests, and the longhouse what belongs to no building, or to one the town has not put up yet.
+    /// </summary>
+    public static bool Hangs(string building, string path, Func<string, bool> built)
+    {
+        if (building == "shed") return true;
+        var owner = BuildingFor(path);
+        return building == "longhouse" ? owner == "" || !built(owner) : owner == building;
+    }
+
     /// <summary>The building whose chest this belongs in, or "".</summary>
     public static string BuildingFor(string path) =>
         Kept.FirstOrDefault(k => k.prefixes.Any(p => path.StartsWith(p, StringComparison.Ordinal))).building ?? "";

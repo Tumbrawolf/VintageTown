@@ -493,4 +493,4 @@ Stone walls (decision 631): on ground with no soil and no planks, builders wall 
 Brick walls (decision 632): with a potter and the roofs off thatch, walls turn to brick a block at a time; watch for bricks, lime and mortar being made first.
 Raised plots (decision 633): a town with no ground for a field plans small plots on the rock and diggers carry soil to them. Founding where there is hardly any soil is refused.
 Bags (decision 634): with coats done and spare leather or flax, the town makes a backpack or a linen sack and somebody puts it on.
-Tool racks (decision 635): a rack goes up on each end wall of the storage shed without a door, and spare tools are hung on it. Check the tools show on the rack.
+Tool racks (decision 635): racks go up on the end walls of the shed and longhouse and one in each work building, and each hangs its own tools. Check the tools show on the rack and the rack sits flat on the wall.
