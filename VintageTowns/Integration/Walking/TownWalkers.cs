@@ -300,7 +300,7 @@ public class TownWalkers
 
         // Fell off something: well below the step we are heading for, and not on a ladder or a planned drop
         var prev = w.Index > 0 ? w.Path.Steps[w.Index - 1] : step;
-        if (step.Move != Move.Climb && step.Move != Move.Drop && prev.Move != Move.Climb && dy > 1.3)
+        if (step.Move != Move.Climb && step.Move != Move.Drop && prev.Move != Move.Climb && Footing.Fell(step.Pos.Y, prev.Pos.Y, pos.Y))
         {
             Log($"#{e.EntityId} FELL: at {pos.X:0.0},{pos.Y:0.0},{pos.Z:0.0}, heading for {step.Pos} ({step.Move}), came from {prev.Pos} ({prev.Move}), narrow: {(w.Index < NarrowFlags(w).Length && NarrowFlags(w)[w.Index])}");
             NoteFall(e, prev.Pos, pos, now);
@@ -829,6 +829,7 @@ public class TownWalkers
         if (step.Move == Move.Walk) return step.Pos.Y - w.Entity.Pos.Y is > 0.02 and < 0.2;
         if (step.Move != Move.StepUp) return false;
         if (Clutter(step.Pos) > 0) return true;
+        if (Footing.TooHighToJump(step.Pos.Y, w.Entity.Pos.Y)) return true;
         if (!w.Entity.OnGround && step.Pos.Y == (int)Math.Floor(w.Entity.Pos.Y + 0.05) + 1) return true;
         var prev = w.Path.Steps[index - 1].Pos;
         world.Clear();

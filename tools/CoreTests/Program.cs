@@ -2349,6 +2349,12 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("the latest building counts once its stakes are up, not before", finished && stand.Standing().Count == 0);
 }
 
+// --- feet on the slope of a roof
+Check("standing low on a roof slope is not a fall", !VintageTowns.Core.Walking.Footing.Fell(118, 117, 116.56));
+Check("two blocks down from the way they came is a fall", VintageTowns.Core.Walking.Footing.Fell(118, 117, 115.0));
+Check("the step up off a roof slope is more than a jump", VintageTowns.Core.Walking.Footing.TooHighToJump(118, 116.56));
+Check("an ordinary step up is not", !VintageTowns.Core.Walking.Footing.TooHighToJump(118, 117.0));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
