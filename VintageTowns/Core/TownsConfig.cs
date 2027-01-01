@@ -77,6 +77,9 @@ public class TownsConfig
     /// <summary>A town puts a free well in its square (decision 638).</summary>
     public bool CentralWell { get; set; } = true;
 
+    /// <summary>Further free wells go up where streets meet, once the road there is paved (decision 652).</summary>
+    public bool JunctionWells { get; set; } = true;
+
     /// <summary>Camps of outcasts appear out in the world near new towns (decision 629).</summary>
     public bool OutcastCamps { get; set; } = true;
 

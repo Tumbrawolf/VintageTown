@@ -298,6 +298,14 @@ public class TownData
     [ProtoMember(90)]
     public Dictionary<string, int> Falls { get; set; } = new();
 
+    /// <summary>Wells at road junctions, beside the one in the square (decision 652).</summary>
+    [ProtoMember(91)]
+    public List<BlockCoord> JunctionWells { get; set; } = new();
+
+    /// <summary>Every well the town has, the square's first.</summary>
+    public System.Collections.Generic.IEnumerable<BlockCoord> Wells() => Well is { } square
+        ? System.Linq.Enumerable.Prepend(JunctionWells, square) : JunctionWells;
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

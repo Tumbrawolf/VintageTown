@@ -503,3 +503,4 @@ Stone walls without clay (decision 644): on rocky ground with no clay near home,
 Founding on rocky or mountain ground (decision 645): the town moves to nearby ground with somewhere to farm and dig, and says how far and which way.\n
 - [ ] A small child is seen playing; a half grown one picks crops, weeds, gathers or carries in the daytime and plays in the afternoon.
 - [ ] Where people keep falling off a ledge two or more blocks high, ladders appear on it and the town history says so.
+- [ ] Wells appear beside road junctions once the road there is paved, and do not block the road.

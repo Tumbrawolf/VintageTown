@@ -28,6 +28,34 @@ public static class WellPlan
         orderby dx * dx + dz * dz, dx, dz
         select (x, z);
 
+    /// <summary>Wells stand at least this far apart.</summary>
+    public const int Apart = 24;
+
+    /// <summary>Where a street meets another road: the point where their middle lines cross (decision 652).</summary>
+    public static IEnumerable<(int x, int z)> Junctions(IReadOnlyList<Rect> roads) =>
+        (from a in roads where a.Width >= a.Depth
+         from b in roads where b.Width < b.Depth && a.Overlaps(b, 1)
+         select (x: b.MidX, z: a.MidZ)).Distinct();
+
+    /// <summary>
+    /// Where a well beside a junction could go, nearest first: in a corner of it, off the paved strip of every road and clear of
+    /// what is kept off.
+    /// </summary>
+    public static IEnumerable<(int x, int z)> Beside((int x, int z) junction, IReadOnlyList<Rect> roads, IReadOnlyList<Rect> keepOff)
+    {
+        int half = RoadPlan.PavedWidth / 2;
+        var paved = roads.Select(r => r.Width >= r.Depth ? new Rect(r.X, r.MidZ - half, r.Width, RoadPlan.PavedWidth)
+            : new Rect(r.MidX - half, r.Z, RoadPlan.PavedWidth, r.Depth)).Concat(keepOff).ToList();
+        return from dx in Enumerable.Range(-9, 19)
+               from dz in Enumerable.Range(-9, 19)
+               where Math.Abs(dx) >= half + Keep + 1 && Math.Abs(dz) >= half + Keep + 1
+               let x = junction.x + dx
+               let z = junction.z + dz
+               where !paved.Any(r => x - Keep <= r.MaxX && x + Keep >= r.X && z - Keep <= r.MaxZ && z + Keep >= r.Z)
+               orderby dx * dx + dz * dz, dx, dz
+               select (x, z);
+    }
+
     /// <summary>Every block of the well but the water, as offsets from the water, which takes the ground block's place.</summary>
     public static IEnumerable<(int dx, int dy, int dz, string code)> Blocks()
     {

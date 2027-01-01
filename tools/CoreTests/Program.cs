@@ -1833,6 +1833,16 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && Ledges.Sides(new BlockCoord(0, 0, 0), new BlockCoord(-1, 2, 2)).SequenceEqual(new[] { 2, 3 }));
 }
 
+{
+    var main = new Rect(-48, -3, 97, 7);
+    var street = new Rect(20, 1, 7, 30);
+    var crossing = WellPlan.Junctions(new[] { main, street }).ToList();
+    var beside = WellPlan.Beside((23, 0), new[] { main, street }, new[] { new Rect(25, 2, 12, 12) }).First();
+    Check("wells: a street off the main road makes one junction", crossing.Count == 1 && crossing[0] == (23, 0));
+    Check("wells: a junction's well stands off the paving and off lots", Math.Abs(beside.x - 23) >= 4 && Math.Abs(beside.z) >= 4
+        && !(beside.x + WellPlan.Keep >= 25 && beside.x - WellPlan.Keep <= 36 && beside.z + WellPlan.Keep >= 2 && beside.z - WellPlan.Keep <= 13));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

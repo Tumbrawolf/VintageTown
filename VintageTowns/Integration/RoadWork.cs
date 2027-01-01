@@ -245,7 +245,7 @@ public class RoadWork
             {
                 var probe = new BlockPos(x, 1, z);
                 if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) return;
-                if (town.Well is { } well && WellPlan.Covers(well.X, well.Z, x, z)) return;   // the well is left as it is
+                if (town.Wells().Any(well => WellPlan.Covers(well.X, well.Z, x, z))) return;   // wells are left as they are
                 var surface = new BlockPos(x, GroundY(x, z)!.Value, z);
                 total++;
                 string key = KeyOf(surface);
@@ -322,7 +322,7 @@ public class RoadWork
             {
                 var probe = new BlockPos(x, 1, z);
                 if (ba.GetChunkAtBlockPos(probe) == null || !seen.Add((x, z))) continue;
-                if (town.Well is { } well && WellPlan.Covers(well.X, well.Z, x, z)) continue;
+                if (town.Wells().Any(well => WellPlan.Covers(well.X, well.Z, x, z))) continue;
                 var surface = new BlockPos(x, PitWork.Top(ba, new BlockPos(x, ba.GetTerrainMapheightAt(probe), z)), z);
                 total++;
                 stone.Remove(KeyOf(surface));
