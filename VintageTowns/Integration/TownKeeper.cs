@@ -14,7 +14,7 @@ namespace VintageTowns.Integration;
 /// </summary>
 public class TownKeeper
 {
-    private const int Chunk = 32, AroundCentre = 3, Most = 600;
+    private const int Chunk = 32, AroundCentre = 3, Most = 600, WholeStretch = 400, Detour = 5;
 
     private readonly ICoreServerAPI api;
     private HashSet<(int x, int z)> held = new();
@@ -27,9 +27,12 @@ public class TownKeeper
     public void Run(IEnumerable<TownData> towns)
     {
         var wanted = new HashSet<(int x, int z)>();
+        // Where everyone really is: someone past the held land could find no way back, and would stand there for good
+        var about = api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>().Where(e => e.Alive)
+            .ToLookup(e => e.TownId, e => ((int)e.Pos.X, (int)e.Pos.Z));
         foreach (var town in towns.Where(t => t.Npcs.Count > 0 || t.Sleep != null))   // one that emptied asleep is still to be set out
         {
-            var mine = ColumnsOf(town, api.World.ElapsedMilliseconds);
+            var mine = ColumnsOf(town, api.World.ElapsedMilliseconds, about[town.Id]);
             if (mine.Count > Most)
                 mine = mine.OrderBy(c => Math.Abs(c.x - town.Center.X / Chunk) + Math.Abs(c.z - town.Center.Z / Chunk)).Take(Most).ToHashSet();
             wanted.UnionWith(mine);
@@ -66,7 +69,7 @@ public class TownKeeper
         }
     }
 
-    private static HashSet<(int x, int z)> ColumnsOf(TownData town, long now)
+    private static HashSet<(int x, int z)> ColumnsOf(TownData town, long now, IEnumerable<(int x, int z)> about)
     {
         var columns = new HashSet<(int, int)>();
         void Box(int x1, int z1, int x2, int z2, int margin)
@@ -88,6 +91,14 @@ public class TownKeeper
         }
 
         Box(centre.X, centre.Z, centre.X, centre.Z, Math.Max(AroundCentre, (SupplyLog.Edge(town) + Chunk - 1) / Chunk));
+        foreach (var (x, z) in about)
+        {
+            int off = Math.Max(Math.Abs(x - centre.X), Math.Abs(z - centre.Z));
+            if (off <= AroundCentre * Chunk) continue;
+            // The whole stretch between and some round it, since the walk back may go a long way round; very far out, a way only
+            if (off <= WholeStretch) Box(centre.X, centre.Z, x, z, Detour);
+            else { Box(x, z, x, z, 1); Way(x, z); }
+        }
         // Further land only while somebody is out on it or bound for it, and the way there (decision 539)
         foreach (var (x, z, until) in town.Heading.Values)
             if (until > now) { Box(x, z, x, z, 1); Way(x, z); }
