@@ -2091,6 +2091,9 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     VintageTowns.Core.Sleep.SleepTrades.Smith(forge, works);
     Check("a sleeping smith hafts the head", forge.Stock.GetValueOrDefault("game:pickaxe-copper") == 1);
 
+    var anvil = dict(new() { ["game:ingot-copper"] = 1, ["game:charcoal"] = 1, ["game:hammer-flint"] = 1, ["game:anvil-copper"] = 1, ["game:tongsmetal-standard-copper"] = 1 });
+    VintageTowns.Core.Sleep.SleepTrades.Smith(anvil, works);
+    Check("a sleeping smith works an ingot at the anvil, a saw before anything", anvil.Stock.GetValueOrDefault("game:sawblade-copper") == 1 && anvil.Stock["game:ingot-copper"] == 0 && anvil.Stock["game:charcoal"] == 0);
     works.Barrels.Add(new VintageTowns.Core.Sleep.SleepBarrel { Use = VintageTowns.Core.Tanning.Lime });
     var hides = dict(new() { ["game:hide-raw-small"] = 1, ["game:lime"] = 10, ["game:woodbucket"] = 1, ["game:knife-generic-flint"] = 1 });
     VintageTowns.Core.Sleep.SleepTrades.Tailor(hides, works);
