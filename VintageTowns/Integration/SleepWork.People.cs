@@ -71,7 +71,7 @@ public sealed partial class SleepWork
             .OrderBy(Away).FirstOrDefault();
         if (to == null)
         {
-            town.Camped.Add(Couples.FullName(npc));
+            Leavers.Join(town, npc);
             api.Logger.Notification("[VintageTowns] {0} (asleep): {1} left, with nowhere near to go", town.Name, Couples.FullName(npc));
             return;
         }

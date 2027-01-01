@@ -93,7 +93,7 @@ public class EntityTownsperson : EntityVillager
 
     public override bool AlwaysActive
     {
-        get => base.AlwaysActive || Api?.ModLoader.GetModSystem<VintageTownsModSystem>() is { Config.KeepTownsLoaded: true } mod && !mod.Asleep(TownId);
+        get => base.AlwaysActive || Api?.ModLoader.GetModSystem<VintageTownsModSystem>() is { Config.KeepTownsLoaded: true } mod && !mod.Asleep(TownId) && !TownId.StartsWith(Core.Leavers.Prefix);
         set => base.AlwaysActive = value;
     }
 
@@ -165,6 +165,13 @@ public class EntityTownsperson : EntityVillager
         if (mode == EnumInteractMode.Interact && WatchedAttributes.GetBool(WoundWork.DownAttribute))
         {
             if (Api.Side == EnumAppSide.Server) Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Interact(this, byEntity, itemslot);
+            return;
+        }
+        // Those in a camp only talk
+        if (mode == EnumInteractMode.Interact && TownId.StartsWith(Core.Leavers.Prefix))
+        {
+            if (Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer speaking }
+                && Api.ModLoader.GetModSystem<VintageTownsModSystem>() is { } system) OutcastWork.Talk(system, speaking, this);
             return;
         }
         // Asking the leader for a copy of a book (decision 702)

@@ -520,3 +520,4 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - A ruin looks worn, not broken apart: gaps in roofs and walls, grass indoors in later years.
 - A scattered town in a new world has its buildings, people with family names, a graveyard and a shelf of histories dated from its founding.
 - Now and then one of them is a ruin, worn according to how long ago it fell.
+- Where a town's leavers have camped: a fire, hay beds under the lean-tos, people sitting with their names (some "(rough)"), each saying a line when right-clicked.

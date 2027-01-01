@@ -475,6 +475,18 @@ public class SightData
     [ProtoMember(5)] public bool Short { get; set; }
 }
 
+[ProtoContract]
+public class CamperData
+{
+    [ProtoMember(1)] public string Id { get; set; } = "";
+    [ProtoMember(2)] public string Name { get; set; } = "";
+    [ProtoMember(3)] public string Gender { get; set; } = "male";
+    [ProtoMember(4)] public bool Child { get; set; }
+    [ProtoMember(5)] public bool Rough { get; set; }
+    /// <summary>Has been given a body in the world.</summary>
+    [ProtoMember(6)] public bool Bodied { get; set; }
+}
+
 /// <summary>A book on a town's shelf.</summary>
 [ProtoContract]
 public class BookData
@@ -631,6 +643,8 @@ public class OutcastCampData
     [ProtoMember(2)] public int Y { get; set; }
     [ProtoMember(3)] public int Z { get; set; }
     [ProtoMember(4)] public bool Built { get; set; }
+    /// <summary>Those who left the town for want of food and had no other to go to.</summary>
+    [ProtoMember(5)] public System.Collections.Generic.List<CamperData> People { get; set; } = new();
 }
 
 /// <summary>The town's animal pen (decision 623): its sides, the height its animals stand on, and whether it lies in an old pit.</summary>

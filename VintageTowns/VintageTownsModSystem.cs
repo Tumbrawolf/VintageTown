@@ -259,6 +259,7 @@ public class VintageTownsModSystem : ModSystem
             }
         }, 10_000);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns.ToList()) Integration.LibraryWork.Run(api, town); }, 10_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Towns.Towns.Where(t => t.Outcasts != null).ToList()) Integration.OutcastWork.Gather(api, this, town); }, 5_000);
         // A fallen town only wears, fills its graveyard and waits for settlers, whenever its land happens to be in
         api.Event.RegisterGameTickListener(_ =>
         {
@@ -451,6 +452,7 @@ public class VintageTownsModSystem : ModSystem
     public void OnTownspersonDied(EntityTownsperson who)
     {
         Reservations.ReleaseAll(who.NpcId);
+        Integration.OutcastWork.Died(this, who);
         if (sapi != null && Towns.FindNpc(who.TownId, who.NpcId) is { } m)
         {
             if (TownRegistry.RemoveDead(m.town, m.npc, sapi.World.Calendar.TotalDays))

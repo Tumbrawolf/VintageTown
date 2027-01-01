@@ -2289,6 +2289,21 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && Enumerable.Range(0, 200).Max(_ => VintageTowns.Core.Past.Years(9000, 8000, dice)) > 15);
 }
 
+{
+    var poor = new VintageTowns.Core.Data.TownData { Id = "poor", Name = "Poor", Center = new VintageTowns.Core.Data.BlockCoord(1000, 100, 1000) };
+    var at = VintageTowns.Core.Leavers.Spot(poor);
+    double away = System.Math.Sqrt(System.Math.Pow(at.x - 1000, 2) + System.Math.Pow(at.z - 1000, 2));
+    for (int i = 0; i < 10; i++) VintageTowns.Core.Leavers.Join(poor, new VintageTowns.Core.Data.NpcData { Id = "c" + i, Name = "Dee" + i, Child = i == 0 });
+    Check("leavers with nowhere to go make a camp out from the town, with room for some", away is >= 149 and <= 301 && poor.Camped.Count == 10
+        && poor.Outcasts!.People.Count == VintageTowns.Core.Leavers.Most && VintageTowns.Core.Leavers.Spot(poor).Equals(at));
+    Check("about one in four there are rough folk, never a child", !poor.Outcasts!.People[0].Rough
+        && System.Linq.Enumerable.Range(0, 400).Count(i => VintageTowns.Core.Leavers.Rough("r" + i)) is > 60 and < 140);
+    poor.Camped.Remove("Dee3");
+    VintageTowns.Core.Leavers.Sync(poor);
+    Check("someone who goes back to settle leaves the camp", poor.Outcasts.People.Count == 7 && poor.Outcasts.People.All(p => p.Name != "Dee3")
+        && VintageTowns.Core.Leavers.Says(poor.Outcasts.People[0], "Poor").Length > 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

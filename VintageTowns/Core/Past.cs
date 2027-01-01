@@ -67,7 +67,7 @@ public static class Past
                 if (town.Npcs.Count > Fewest && rng.NextDouble() < Leaving)
                 {
                     var gone = town.Npcs.LastOrDefault(n => !n.Child && n.PartnerId == "");
-                    if (gone != null) { town.Npcs.Remove(gone); town.Camped.Add(Couples.FullName(gone)); Note($"{Couples.FullName(gone)} left for want of food.", true); }
+                    if (gone != null) { town.Npcs.Remove(gone); Leavers.Join(town, gone); Note($"{Couples.FullName(gone)} left for want of food.", true); }
                 }
             }
             if (rng.NextDouble() < Fire) Note("A fire took part of a roof before it was put out.");
@@ -117,7 +117,7 @@ public static class Past
             else
             {
                 town.Npcs.Remove(person);
-                town.Camped.Add(Couples.FullName(person));
+                Leavers.Join(town, person);
             }
         }
         TownRegistry.Record(town, day, $"Nobody is left in {town.Name}.", lasting: true);
