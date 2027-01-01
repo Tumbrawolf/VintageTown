@@ -77,7 +77,7 @@ public static class SmithWork
         : Metals.Sought(metal => town.Finds.Any(f => !f.Kind.EndsWith(Prospecting.Reading) && Metals.Of(f.Kind) == metal),
             metal => MetalHeld(world, town, metal));
 
-    private static bool LanternWanted(IWorldAccessor world, TownData town, System.Func<string, int> count) =>
+    public static bool LanternWanted(IWorldAccessor world, TownData town, System.Func<string, int> count) =>
         Lanterns.Wanted(TorchWork.LanternSpots(world, town).Count, count);
 
     /// <summary>What the miners dig for: the metals sought, and clear quartz while a lantern wants its glass (decision 614).</summary>
@@ -113,7 +113,7 @@ public static class SmithWork
     private static int Hunters(TownData town) => town.Npcs.Count(n => n.Job == Jobs.Hunter);
 
     /// <summary>How many people use a kind of tool (decision 637): those whose work takes it, or those holding one if more.</summary>
-    private static int Users(IWorldAccessor world, TownData town, string kind)
+    public static int Users(IWorldAccessor world, TownData town, string kind)
     {
         var (tool, job) = kind switch
         {

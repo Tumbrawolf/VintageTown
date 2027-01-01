@@ -51,7 +51,9 @@ public static class SleepDigging
         // Diggers are among those who leave off to gather when food is short
         bool hungry = SleepForage.FoodInStore(ledger, town) < SleepForage.UrgentDays;
         var luck = new Random(unchecked(town.Seed * 131 ^ day * 104729));
-        int dug = hungry || !ledger.Has("game:shovel-*") ? 0 : Work(ledger, town.Digs, town.Diggers * BlocksADiggerADay, luck, true);
+        // The cellar comes first, and needs no shovel to start
+        int cellar = hungry ? 0 : SleepCellar.Run(ledger, town, town.Diggers * BlocksADiggerADay);
+        int dug = cellar + (hungry || !ledger.Has("game:shovel-*") ? 0 : Work(ledger, town.Digs, town.Diggers * BlocksADiggerADay - cellar, luck, true));
         int mined = !ledger.Has("game:pickaxe-*") ? 0 : Work(ledger, town.Mines, town.Miners * BlocksAMinerADay, luck, false);
         return (dug, mined);
     }

@@ -2061,6 +2061,54 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleeping gatherers cut only the grass the building wants", VintageTowns.Core.Sleep.SleepForage.Gather(blade, field, 1) == 10 && blade.Stock["game:drygrass"] == 100);
 }
 
+{
+    // Sleeping cellars and trades
+    var dict = (System.Collections.Generic.Dictionary<string, int> d) => new VintageTowns.Core.Sleep.Ledger(d);
+    var works = new VintageTowns.Core.Sleep.SleepTown { Mouths = 4, Diggers = 1, Potters = 1, Smiths = 1, Tailors = 1, Beekeeper = true, Kilns = 2, Forge = true, Water = true };
+    works.Cellar.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "dig", Yield = new() { ["game:soil-low-none"] = 1 } });
+    works.Cellar.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "ladder" });
+    works.Cellar.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "hatch" });
+    works.Cellar.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "container" });
+    var under = dict(new() { ["game:ladder-stick-north"] = 2, ["game:drygrass"] = 8, ["game:chest-east"] = 1 });
+    Check("sleeping diggers dig a cellar, hang its ladder, make hay for the hatch and set a chest", VintageTowns.Core.Sleep.SleepCellar.Run(under, works, 50) == 4
+        && under.Stock["game:soil-low-none"] == 1 && under.Stock["game:ladder-stick-north"] == 1 && under.Stock["game:drygrass"] == 0 && works.Cellar[2].Used == "game:hay-normal-ud" && under.Stock["game:chest-east"] == 0);
+
+    var clay = dict(new() { ["game:clay-blue"] = 200, ["game:drygrass"] = 40, ["game:stick"] = 40, ["game:firewood"] = 40 });
+    VintageTowns.Core.Sleep.SleepTrades.Potter(clay, works);
+    Check("a sleeping potter shapes pots before anything else", clay.Stock.GetValueOrDefault("game:claypot-blue-raw") > 0);
+    VintageTowns.Core.Sleep.SleepTrades.Potter(clay, works);
+    Check("a sleeping potter fires the smith's crucible first", clay.Stock.GetValueOrDefault("game:crucible-blue-fired") == 1);
+    VintageTowns.Core.Sleep.SleepTrades.Potter(clay, works);
+    VintageTowns.Core.Sleep.SleepTrades.Potter(clay, works);
+    Check("a sleeping potter fires what was shaped", clay.Stock.Any(e => e.Key.StartsWith("game:claypot-") && e.Key.EndsWith("-fired") && e.Value > 0));
+
+    var forge = dict(new() { ["game:ore-poor-nativecopper-granite"] = 10, ["game:hammer-flint"] = 1, ["game:crucible-blue-fired"] = 1, ["game:toolmold-blue-fired-pickaxe"] = 1, ["game:firewood"] = 80 });
+    works.Chunks["game:ore-poor-nativecopper-granite"] = 5;
+    VintageTowns.Core.Sleep.SleepTrades.Smith(forge, works);
+    Check("a sleeping smith burns charcoal, crushes ore and casts a pickaxe head", forge.Stock.GetValueOrDefault("game:pickaxehead-copper") == 1
+        && forge.Stock.GetValueOrDefault("game:ore-poor-nativecopper-granite") < 10 && forge.Stock.GetValueOrDefault("game:charcoal") == 15 - 8);
+    forge.Add("game:stick", 4);
+    VintageTowns.Core.Sleep.SleepTrades.Smith(forge, works);
+    Check("a sleeping smith hafts the head", forge.Stock.GetValueOrDefault("game:pickaxe-copper") == 1);
+
+    works.Barrels.Add(new VintageTowns.Core.Sleep.SleepBarrel { Use = VintageTowns.Core.Tanning.Lime });
+    var hides = dict(new() { ["game:hide-raw-small"] = 1, ["game:lime"] = 10, ["game:woodbucket"] = 1, ["game:knife-generic-flint"] = 1 });
+    VintageTowns.Core.Sleep.SleepTrades.Tailor(hides, works);
+    Check("a sleeping tailor puts hides to soak", works.Barrels[0].Sealed && works.Barrels[0].Solid == "hide-raw-small" && hides.Stock["game:hide-raw-small"] == 0);
+    VintageTowns.Core.Sleep.SleepTrades.Tailor(hides, works);
+    Check("soaked hides are taken out and scraped", hides.Stock.GetValueOrDefault("game:hide-scraped-small") == 1);
+
+    works.Coatless.Add("a");
+    var flax = dict(new() { ["game:flaxfibers"] = 36 });
+    Check("a sleeping tailor makes linen from flax for a coat", VintageTowns.Core.Sleep.SleepTrades.Tailor(flax, works) == 1 && works.Coats["a"] == "linen" && works.Coatless.Count == 0);
+
+    works.Hives.Add(new VintageTowns.Core.Sleep.SleepHive { DaysLeft = 0 });
+    works.Hives.Add(new VintageTowns.Core.Sleep.SleepHive { DaysLeft = 0 });
+    var bees = dict(new() { ["game:skep-reed-empty-east"] = 2 });
+    Check("honey is taken from every skep but one, and not again for a while", VintageTowns.Core.Sleep.SleepTrades.Bees(bees, works) == 3
+        && VintageTowns.Core.Sleep.SleepTrades.Bees(bees, works) == 0 && bees.Stock["game:skep-reed-empty-east"] == 1 && !works.Hives[0].Taken);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

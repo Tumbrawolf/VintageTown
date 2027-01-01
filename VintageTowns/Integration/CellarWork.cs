@@ -86,6 +86,80 @@ public static class CellarWork
     }
 
     /// <summary>
+    /// All that is left of one cellar, in the order the diggers take it; nothing while its land is not loaded or a tree stands on it,
+    /// which is felled with the town awake.
+    /// </summary>
+    public static List<(Stage stage, BlockPos pos)> Remaining(IBlockAccessor ba, TownData town, BlockCoord k, int size, int containers, bool open, bool prepare)
+    {
+        var list = new List<(Stage, BlockPos)>();
+        if (ba.GetChunkAtBlockPos(new BlockPos(k.X, k.Y, k.Z)) == null) return list;
+        BlockPos At((int x, int y, int z) c) => new(c.x, c.y, c.z);
+        bool InTheWay(Block b) => b.Id != 0 && !DigFinder.IsLadderBlock(b) && b.EntityClass == null;
+        var digs = new HashSet<BlockPos>();
+        void Dig(BlockPos p) { if (digs.Add(p)) list.Add((Stage.Dig, p)); }
+
+        if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, k.Y - Cellar.Depth, k.Z))) && FoodBuilding(town) == null && prepare)
+        {
+            var patch = new Rect(k.X - 1, k.Z - 1, size + 2, size + 2);
+            for (int y = k.Y + PrepSpread + 2; y > k.Y; y--)
+                for (int z = patch.Z; z <= patch.MaxZ; z++)
+                    for (int x = patch.X; x <= patch.MaxX; x++)
+                    {
+                        var p = new BlockPos(x, y, z);
+                        var b = ba.GetBlock(p);
+                        if (SiteWork.IsTrunk(b) && Natural(ba.GetBlock(p.DownCopy()))) return new();
+                        if (Natural(b)) Dig(p);
+                    }
+        }
+        foreach (var c in Cellar.Hatch(k.X, k.Y, k.Z))
+            if (InTheWay(ba.GetBlock(At(c))) && !(c.y == k.Y && IsCover(ba.GetBlock(At(c))))) Dig(At(c));
+        for (int y = k.Y - Cellar.Depth; y < k.Y; y++)
+            if (!DigFinder.IsLadderBlock(ba.GetBlock(new BlockPos(k.X, y, k.Z)))) list.Add((Stage.Ladder, new BlockPos(k.X, y, k.Z)));
+        if (!open && !IsCover(ba.GetBlock(new BlockPos(k.X, k.Y, k.Z)))) list.Add((Stage.Trapdoor, new BlockPos(k.X, k.Y, k.Z)));
+        foreach (var c in Cellar.Room(k.X, k.Y, k.Z, size))
+            if (InTheWay(ba.GetBlock(At(c)))) Dig(At(c));
+        int wanted = containers - Standing(ba, k, size).Count();
+        foreach (var at in Cellar.Spots(k.X, k.Y, k.Z, size).Select(At))
+        {
+            if (wanted <= 0) break;
+            if (ba.GetBlock(at).Id != 0 && !digs.Contains(at)) continue;
+            list.Add((Stage.Container, at));
+            wanted--;
+        }
+        return list;
+    }
+
+    /// <summary>All that is left of the great cellar, in the order the diggers take it.</summary>
+    public static List<(Stage stage, BlockPos pos)> GreatRemaining(IBlockAccessor ba, GreatCellar.Plan plan)
+    {
+        var list = new List<(Stage, BlockPos)>();
+        void Doors(IEnumerable<(int x, int y, int z)> which)
+        {
+            foreach (var at in which.Select(d => new BlockPos(d.x, d.y, d.z)))
+                if (!IsDoorPart(ba.GetBlock(at)) && !list.Contains((Stage.Door, at))) list.Add((Stage.Door, at));
+        }
+        for (int i = 0; i < plan.Dig.Count; i++)
+        {
+            if (i == plan.ToFirstDoors) Doors(plan.Doors.Take(2).Select(d => (d.x, d.y, d.z)));
+            var p = new BlockPos(plan.Dig[i].x, plan.Dig[i].y, plan.Dig[i].z);
+            if (ba.GetChunkAtBlockPos(p) == null) return new();
+            var b = ba.GetBlock(p);
+            if (b.Id != 0 && b.EntityClass == null && !IsDoorPart(b) && !DigFinder.IsLadderBlock(b)) list.Add((Stage.Dig, p));
+        }
+        Doors(plan.Doors.Select(d => (d.x, d.y, d.z)));
+        int wanted = Cellar.Containers - GreatContainers(ba, plan).Count();
+        foreach (var s in plan.Spots)
+        {
+            if (wanted <= 0) break;
+            var at = new BlockPos(s.x, s.y, s.z);
+            if (ba.GetBlockEntity(at) is IBlockEntityContainer) continue;
+            list.Add((Stage.Container, at));
+            wanted--;
+        }
+        return list;
+    }
+
+    /// <summary>
     /// The cellar step for the diggers now, and the hatch it is done from: the town's cellar first; then, while there is nothing to
     /// build, the small cellars under houses and after those under work buildings (decision 627). No hatch when there is nothing.
     /// </summary>

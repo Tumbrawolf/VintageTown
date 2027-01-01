@@ -61,6 +61,31 @@ public sealed class SleepState
     [ProtoMember(40)] public List<SleepPiece> Pieces = new();
     [ProtoMember(41)] public int Built;
     [ProtoMember(42)] public bool FreeMortar;
+    [ProtoMember(43)] public List<SleepPiece> Cellar = new();
+    [ProtoMember(44)] public int Potters;
+    [ProtoMember(45)] public int Smiths;
+    [ProtoMember(46)] public int Tailors;
+    [ProtoMember(47)] public bool Beekeeper;
+    [ProtoMember(48)] public int Kilns;
+    [ProtoMember(49)] public Dictionary<string, string> Fired = new();
+    [ProtoMember(50)] public Dictionary<string, int> InKiln = new();
+    [ProtoMember(51)] public bool Tiles;
+    [ProtoMember(52)] public bool Bricks;
+    [ProtoMember(53)] public bool Forge;
+    [ProtoMember(54)] public bool AnvilDown;
+    [ProtoMember(55)] public bool Lantern;
+    [ProtoMember(56)] public bool Quern;
+    [ProtoMember(57)] public bool Water;
+    [ProtoMember(58)] public string Mould = "";
+    [ProtoMember(59)] public Dictionary<string, int> Chunks = new();
+    [ProtoMember(60)] public Dictionary<string, int> Users = new();
+    [ProtoMember(61)] public List<SleepBarrel> Barrels = new();
+    [ProtoMember(62)] public List<string> Coatless = new();
+    [ProtoMember(63)] public Dictionary<string, string> Coats = new();
+    [ProtoMember(64)] public List<SleepHive> Hives = new();
+    [ProtoMember(65)] public int Potted;
+    [ProtoMember(66)] public int Smithed;
+    [ProtoMember(67)] public int Comb;
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -80,6 +105,9 @@ public sealed class SleepState
             Gatherers = Gatherers, Hunters = Hunters, Helpers = Helpers, Spots = Spots, Traps = Traps, Seed = Seed, TrapCatch = TrapCatch, Bait = Bait,
             Diggers = Diggers, Miners = Miners, Digs = Digs, Mines = Mines,
             Builders = Builders, Pieces = Pieces, FreeMortar = FreeMortar,
+            Cellar = Cellar, Potters = Potters, Smiths = Smiths, Tailors = Tailors, Beekeeper = Beekeeper, Kilns = Kilns, Fired = Fired, InKiln = InKiln,
+            Tiles = Tiles, Bricks = Bricks, Forge = Forge, AnvilDown = AnvilDown, Lantern = Lantern, Quern = Quern, Water = Water, Mould = Mould,
+            Chunks = Chunks, Users = Users, Barrels = Barrels, Coatless = Coatless, Coats = Coats, Hives = Hives,
             FoodDays = code => FoodDays.GetValueOrDefault(code),
             NightLow = d => NightLow.Length == 0 ? 10 : NightLow[d % NightLow.Length],
             Winter = d => Winter.Length > 0 && Winter[d % Winter.Length],
@@ -97,6 +125,9 @@ public sealed class SleepState
             Dug += report.Dug;
             Mined += report.Mined;
             Built += report.Built;
+            Potted += report.Potted;
+            Smithed += report.Smithed;
+            Comb += report.Comb;
         }
         Day = today;
         Made = ledger.Made;

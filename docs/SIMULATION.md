@@ -130,7 +130,7 @@ written, run and balanced on any machine.
 Started (2027-01-01): `Core/Sleep/` keeps a sleeping town's goods and works its woodland, fields, kitchen, meals
 and workshop orders, and (decision 663) a real town falls asleep with no player near and its chests, crops, trees and
 orders are made to match on waking. Gathering, hunting and traps are lived through too (decision 665), and the pits, the mine and the quarry (666),
-and building (667). The other trades are still to come.
+building (667), cellars (668) and pottery, smithing, tailoring, tanning and bees (669). Scouting, roads and staking new buildings are still to come.
 A farmer's 20 plots a day, a woodcutter's 2 trees and 60 days for a sapling are guesses until measured.
 
 Messengers need standing and membership, so section 5's member rules arrive with 0.3.

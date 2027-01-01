@@ -35,6 +35,26 @@ public sealed class SleepTown
     public List<SleepDig> Digs = new(), Mines = new();
     public int Builders;
     public List<SleepPiece> Pieces = new();
+    /// <summary>What is left of the cellars.</summary>
+    public List<SleepPiece> Cellar = new();
+    public int Potters, Smiths, Tailors;
+    public bool Beekeeper;
+    public int Kilns;
+    /// <summary>What each raw clay piece comes out of a kiln as.</summary>
+    public Dictionary<string, string> Fired = new();
+    /// <summary>Fired or firing in the kilns already, so it is not made twice.</summary>
+    public Dictionary<string, int> InKiln = new();
+    public bool Tiles, Bricks, Forge, AnvilDown, Lantern, Quern, Water;
+    /// <summary>What the mould set out on the forge casts.</summary>
+    public string Mould = "";
+    /// <summary>Nuggets in one chunk of each ore held.</summary>
+    public Dictionary<string, int> Chunks = new();
+    /// <summary>How many of each kind of tool are wanted for the hands that use it.</summary>
+    public Dictionary<string, int> Users = new();
+    public List<SleepBarrel> Barrels = new();
+    public List<string> Coatless = new();
+    public Dictionary<string, string> Coats = new();
+    public List<SleepHive> Hives = new();
     /// <summary>Whether cobblestone may be laid up without clay, as the server has it.</summary>
     public bool FreeMortar;
     /// <summary>What comes out of a trap that has caught something, and what can bait one.</summary>
@@ -54,12 +74,12 @@ public sealed class SleepTown
 }
 
 /// <summary>What came of a day.</summary>
-public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0, int Picked = 0, int Meat = 0, int Dug = 0, int Mined = 0, int Built = 0);
+public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0, int Picked = 0, int Meat = 0, int Dug = 0, int Mined = 0, int Built = 0, int Potted = 0, int Smithed = 0, int Coats = 0, int Comb = 0);
 
 /// <summary>
 /// One day of a sleeping town, done step by step with the same recipes the awake town uses (decision 662): the pot is cooked,
-/// trees are felled, the fields worked, the country gathered and hunted, the pits and mine dug, the site built on, the pot is
-/// cooked, people eat and the workshop orders are done.
+/// trees are felled, the fields worked, the country gathered and hunted, the pits and mine dug, the site built on, the
+/// potter, smith, tailor and beekeeper at their work, the pot cooked, people eat and the workshop orders are done.
 /// </summary>
 public static class SleepDay
 {
@@ -73,10 +93,11 @@ public static class SleepDay
         int picked = SleepForage.Gather(ledger, town, day), meat = SleepForage.Hunt(ledger, town, day);
         var (dug, mined) = SleepDigging.Run(ledger, town, day);
         int built = SleepBuilding.Run(ledger, town);
+        int potted = SleepTrades.Potter(ledger, town), smithed = SleepTrades.Smith(ledger, town), coats = SleepTrades.Tailor(ledger, town), comb = SleepTrades.Bees(ledger, town);
         int cooked = Cook(ledger, town, day);
         SleepForage.Roast(ledger, town);
         double hungry = Eat(ledger, town);
-        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled, picked, meat, dug, mined, built);
+        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled, picked, meat, dug, mined, built, potted, smithed, coats, comb);
     }
 
     private static Dictionary<string, int> Of(Ledger ledger, Func<string, bool> which) =>

@@ -10,6 +10,8 @@ namespace VintageTowns.Core.Sleep;
 [ProtoContract]
 public sealed class SleepPiece
 {
+    /// <summary>For a block to be dug out: what stood there, so nothing else is cleared.</summary>
+    [ProtoMember(13)] public string Block = "";
     [ProtoMember(1)] public int X;
     [ProtoMember(2)] public int Y;
     [ProtoMember(3)] public int Z;
