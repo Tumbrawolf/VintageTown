@@ -1918,6 +1918,43 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("sleep: what changed is what the chests are to be made to match", sleepLedger.Changes()["game:redmeat-raw"] < 0 && sleepLedger.Changes()["game:spear-generic-flint"] == 3);
 }
 
+{
+    var seedStock = new Dictionary<string, int> { ["game:seeds-spelt"] = 4, ["game:seeds-turnip"] = 4, ["game:axe-flint"] = 1, ["game:compost"] = 5 };
+    var fieldLedger = new VintageTowns.Core.Sleep.Ledger(seedStock);
+    var fieldTown = new VintageTowns.Core.Sleep.SleepTown { Mouths = 0, Farmers = 1, Woodcutters = 1, TreeGrowDays = 5, SeedsPerTree = 2,
+        Crops = new() { ["spelt"] = new("spelt", 6, "game:grain-spelt", 6, "game:seeds-spelt", 2, -5, 0, 30), ["turnip"] = new("turnip", 4, "game:vegetable-turnip", 2, "game:seeds-turnip", 2, -5, 1, 30) } };
+    for (int i = 0; i < 4; i++) fieldTown.Plots.Add(new VintageTowns.Core.Sleep.SleepPlot());
+    fieldTown.Woodland.Standing["oak"] = 3;
+    var day0 = VintageTowns.Core.Sleep.SleepDay.Run(fieldLedger, fieldTown, 0);
+    Check("sleep fields: bare plots are sown, each taking a seed", day0.Sown == 4 && fieldLedger.Used.Where(u => u.Key.StartsWith("game:seeds-")).Sum(u => u.Value) == 4);
+    Check("sleep woodland: trees are felled for logs and sticks", day0.Felled == 2 && fieldLedger.Stock["game:log-placed-oak-ud"] == 12 && fieldLedger.Stock["game:stick"] == 8);
+    Check("sleep woodland: each felled tree is replanted", fieldTown.Woodland.Saplings.Count >= 2 && fieldTown.Woodland.Standing["oak"] == 1);
+    int harvests = 0;
+    for (int day = 1; day <= 12; day++) harvests += VintageTowns.Core.Sleep.SleepDay.Run(fieldLedger, fieldTown, day).Harvested;
+    Check("sleep fields: ripe crops are harvested", harvests >= 4 && fieldLedger.Made.GetValueOrDefault("game:grain-spelt") + fieldLedger.Made.GetValueOrDefault("game:vegetable-turnip") > 0);
+    Check("sleep woodland: saplings grow up to be felled again", fieldLedger.Made["game:log-placed-oak-ud"] > 18);
+    Check("sleep fields: goods balance", fieldLedger.Balances());
+
+    var cold = new VintageTowns.Core.Sleep.SleepTown { Farmers = 1, Crops = fieldTown.Crops, NightLow = d => d < 3 ? 10 : -10 };
+    cold.Plots.Add(new VintageTowns.Core.Sleep.SleepPlot());
+    var coldLedger = new VintageTowns.Core.Sleep.Ledger(seedStock);
+    Check("sleep fields: nothing is sown with frost coming", VintageTowns.Core.Sleep.SleepDay.Run(coldLedger, cold, 0).Sown == 0);
+    cold.Plots[0].Crop = "spelt"; cold.Plots[0].DaysLeft = 4;
+    VintageTowns.Core.Sleep.SleepDay.Run(coldLedger, cold, 3);
+    Check("sleep fields: frost kills what is growing", cold.Plots[0].Crop == null && coldLedger.Made.GetValueOrDefault("game:grain-spelt") == 0);
+
+    var tired = new VintageTowns.Core.Sleep.SleepTown { Farmers = 1, Crops = fieldTown.Crops };
+    tired.Plots.Add(new VintageTowns.Core.Sleep.SleepPlot { LastCrop = "spelt", Nutrients = new float[] { 10, 60, 50 } });
+    VintageTowns.Core.Sleep.SleepDay.Run(new VintageTowns.Core.Sleep.Ledger(seedStock), tired, 0);
+    Check("sleep fields: a tired plot gets the other crop", tired.Plots[0].Crop == "turnip");
+
+    var full = new VintageTowns.Core.Sleep.SleepTown { Woodcutters = 1 };
+    full.Woodland.Standing["oak"] = 5;
+    Check("sleep woodland: no felling once there are logs enough", VintageTowns.Core.Sleep.SleepDay.Run(
+        new VintageTowns.Core.Sleep.Ledger(new Dictionary<string, int> { ["game:axe-flint"] = 1, ["game:log-placed-oak-ud"] = 200 }), full, 0).Felled == 0);
+    Check("sleep woodland: no felling without an axe", VintageTowns.Core.Sleep.SleepDay.Run(new VintageTowns.Core.Sleep.Ledger(new Dictionary<string, int>()), full, 0).Felled == 0);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

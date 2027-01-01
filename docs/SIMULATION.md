@@ -127,8 +127,9 @@ awake at once, people farthest from players think less often.
 written, run and balanced on any machine.
 
 **Progress:** step 1 is built (2026-12-19) in `Core/Simulation/`, with a runner in `tools/TownSim`.
-Started (2027-01-01): `Core/Sleep/` keeps a sleeping town's goods and works its kitchen, meals and workshop
-orders. Fields, woodland, mines and the handover to real chests are still to come.
+Started (2027-01-01): `Core/Sleep/` keeps a sleeping town's goods and works its woodland, fields, kitchen, meals
+and workshop orders. Gathering, digging, mines, the other trades and the handover to real chests are still to come.
+A farmer's 20 plots a day, a woodcutter's 2 trees and 60 days for a sapling are guesses until measured.
 
 Messengers need standing and membership, so section 5's member rules arrive with 0.3.
 

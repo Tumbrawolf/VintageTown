@@ -21,14 +21,25 @@ public sealed class SleepTown
     public List<SleepOrder> Orders = new();
     /// <summary>Days one person can live on one of a thing; nothing for what is not eaten.</summary>
     public Func<string, double> FoodDays = _ => 0;
+
+    public int Farmers, Woodcutters;
+    public List<SleepPlot> Plots = new();
+    public Dictionary<string, CropFacts> Crops = new();
+    public SleepWoodland Woodland = new();
+    /// <summary>The coldest it gets on a given day, and whether that day is in winter, from the game's climate for the town.</summary>
+    public Func<int, float> NightLow = _ => 10;
+    public Func<int, bool> Winter = _ => false;
+    // How much one pair of hands gets through in a day, and how long a sapling takes: to be measured against awake towns
+    public int PlotsAFarmerADay = 20, TreesAWoodcutterADay = 2, TreeGrowDays = 60, SeedsPerTree = 2;
 }
 
 /// <summary>What came of a day.</summary>
-public record SleepReport(int Cooked, int Crafted, double Hungry);
+public record SleepReport(int Cooked, int Crafted, double Hungry, int Harvested = 0, int Sown = 0, int Felled = 0);
 
 /// <summary>
 /// One day of a sleeping town, done step by step with the same recipes the awake town uses (decision 662): the pot is cooked,
-/// people eat, and the workshop orders are worked. Field, woodland and mine work are still to come.
+/// trees are felled, the fields worked, the pot is cooked, people eat and the workshop orders are done. Gathering, digging and mine
+/// work are still to come.
 /// </summary>
 public static class SleepDay
 {
@@ -37,9 +48,11 @@ public static class SleepDay
 
     public static SleepReport Run(Ledger ledger, SleepTown town, int day)
     {
+        int felled = SleepForestry.Run(ledger, town);
+        var (harvested, sown) = SleepFields.Run(ledger, town, day);
         int cooked = Cook(ledger, town, day);
         double hungry = Eat(ledger, town);
-        return new SleepReport(cooked, Craft(ledger, town), hungry);
+        return new SleepReport(cooked, Craft(ledger, town), hungry, harvested, sown, felled);
     }
 
     private static Dictionary<string, int> Of(Ledger ledger, Func<string, bool> which) =>
