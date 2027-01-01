@@ -341,7 +341,8 @@ public class TownWalkers
         if (OverShaft(w, w.Index))
         {
             StopWalkAnim(w);
-            if (pos.Y < ty - 0.05) Climb(w, pos.X, ty, pos.Z); else Climb(w, tx, ty, tz);
+            // With nothing to hold them they sink a little each tick, so never wait for the level to be exact
+            if (pos.Y < ty - 0.25) Climb(w, pos.X, ty, pos.Z); else Climb(w, tx, ty, tz);
             return;
         }
         StartWalkAnim(w);
@@ -361,13 +362,21 @@ public class TownWalkers
         }
     }
 
-    /// <summary>Whether this step is off a ladder, or onto the top of one that is to be climbed down.</summary>
-    private static bool OverShaft(Walk w, int index)
+    /// <summary>
+    /// Whether this step is off a ladder, onto the top of one that is to be climbed down, or into or out of a hole left open
+    /// over one (a cellar hatch with its cover off): there is nothing to stand or jump from there, so we carry them.
+    /// </summary>
+    private bool OverShaft(Walk w, int index)
     {
         var step = w.Path.Steps[index];
         if (index == 0 || step.Move is Move.Climb or Move.Drop) return false;
-        return w.Path.Steps[index - 1].Move == Move.Climb
-            || index + 1 < w.Path.Steps.Count && w.Path.Steps[index + 1] is { Move: Move.Climb } next && next.Pos.Y < step.Pos.Y;
+        var prev = w.Path.Steps[index - 1];
+        if (prev.Move == Move.Climb
+            || index + 1 < w.Path.Steps.Count && w.Path.Steps[index + 1] is { Move: Move.Climb } next && next.Pos.Y < step.Pos.Y) return true;
+        if (step.Pos.Y == prev.Pos.Y) return false;
+        var low = step.Pos.Y < prev.Pos.Y ? step.Pos : prev.Pos;
+        world.Clear();
+        return (world.At(low.X, low.Y - 1, low.Z) & Cell.Ladder) != 0;
     }
 
     /// <summary>Climbing: we move the person up or down the ladder ourselves, a little each tick, with the game's physics held off.</summary>
@@ -825,11 +834,11 @@ public class TownWalkers
     {
         if (index < 1 || index >= w.Path.Steps.Count) return false;
         var step = w.Path.Steps[index];
+        if (step.Move is not (Move.Climb or Move.Drop) && Footing.TooHighToJump(step.Pos.Y, w.Entity.Pos.Y)) return true;
         // Off farmland onto full ground beside it is level going to the walker, but a sliver of a rise to the game
         if (step.Move == Move.Walk) return step.Pos.Y - w.Entity.Pos.Y is > 0.02 and < 0.2;
         if (step.Move != Move.StepUp) return false;
         if (Clutter(step.Pos) > 0) return true;
-        if (Footing.TooHighToJump(step.Pos.Y, w.Entity.Pos.Y)) return true;
         if (!w.Entity.OnGround && step.Pos.Y == (int)Math.Floor(w.Entity.Pos.Y + 0.05) + 1) return true;
         var prev = w.Path.Steps[index - 1].Pos;
         world.Clear();
@@ -869,6 +878,7 @@ public class TownWalkers
             var p = e.Pos;
             int px = (int)Math.Floor(p.X), py = (int)Math.Floor(p.Y + 0.05), pz = (int)Math.Floor(p.Z);
             Log($"#{e.EntityId} STUCK REPORT: at {p.X:0.00},{p.Y:0.00},{p.Z:0.00} (cell {px},{py},{pz}), onGround {e.OnGround}, heading for {step.Pos} ({step.Move}), step {w.Index}/{w.Path.Steps.Count - 1}");
+            Log($"   route  {string.Join(" > ", w.Path.Steps.Skip(Math.Max(0, w.Index - 3)).Take(5).Select(s => $"{s.Pos} {s.Move}"))}");
             Log($"   here  {Surroundings(px, pz, py)}");
             Log($"   target {Surroundings(step.Pos.X, step.Pos.Z, step.Pos.Y)}");
             var near = api.World.GetEntitiesAround(p.XYZ, 1.5f, 2f, o => o != e);
