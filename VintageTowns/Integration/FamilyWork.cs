@@ -15,11 +15,31 @@ public static class FamilyWork
         if (!mod.Config.Families) return;
         int day = (int)api.World.Calendar.TotalDays;
         var rand = api.World.Rand;
+        Birth(api, mod, town, day);
         if (Couples.Pair(town, day, mod.Config.CoupleChancePerDay, rand.NextDouble, rand.Next) is not { } pair) return;
         string news = $"{pair.a.Name} and {pair.b.Name} became a couple, the {pair.a.Family} family.";
         TownRegistry.Record(town, api.World.Calendar.TotalDays, news, lasting: true);
         api.Logger.Notification("[VintageTowns] {0}: {1}", town.Name, news);
         MoveIn(api, town);
+    }
+
+    private static void Birth(ICoreServerAPI api, VintageTownsModSystem mod, TownData town, int day)
+    {
+        if (mod.Spawner is not { } spawner || town.BirthDayPlusOne == day + 1) return;
+        if (mod.Config.MaxTownPopulation > 0 && town.Npcs.Count >= mod.Config.MaxTownPopulation) return;
+        if (mod.Books?.Read(town) is not { } ledger) return;   // stores can't be read just now: look again shortly
+        double food = ledger.FoodDays(town.Npcs.Count, mod.Config.SatietyPerDay);
+        double grow = mod.Config.ChildGrowsUpInYears * api.World.Calendar.DaysPerYear;
+        if (Births.Due(town, day, mod.Config.ChildChancePerDay, grow, food, api.World.Rand.NextDouble, api.World.Rand.Next) is not { } couple) return;
+
+        // Beside a parent, or by the family's bed if neither is about
+        var by = api.World.GetEntityById(couple.a.EntityId) ?? api.World.GetEntityById(couple.b.EntityId);
+        if (by == null && !couple.a.HasBed) return;
+        var pos = by?.Pos.XYZ ?? new Vintagestory.API.MathTools.Vec3d(couple.a.Bed.X + 0.5, couple.a.Bed.Y + 1, couple.a.Bed.Z + 0.5);
+        var child = spawner.CreateChild(town, couple.a, couple.b, pos);
+        string news = $"{couple.a.Name} and {couple.b.Name} {(couple.a.Gender != couple.b.Gender ? "had" : "took in")} a child, {child.Name} {child.Family}.";
+        TownRegistry.Record(town, api.World.Calendar.TotalDays, news, lasting: true);
+        api.Logger.Notification("[VintageTowns] {0}: {1}", town.Name, news);
     }
 
     /// <summary>Hands out houses and beds, and notes a family getting a house.</summary>

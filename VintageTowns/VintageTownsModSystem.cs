@@ -190,6 +190,8 @@ public class VintageTownsModSystem : ModSystem
             SelfCheck.Add("townsperson", "Townsperson entity types", () =>
                 api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-male")) != null
                 && api.World.GetEntityType(new AssetLocation("vintagetowns:townsperson-female")) != null
+                && api.World.GetEntityType(new AssetLocation("vintagetowns:townschild-male")) != null
+                && api.World.GetEntityType(new AssetLocation("vintagetowns:townschild-female")) != null
                     ? null : "vintagetowns:townsperson-* not loaded");
             SelfCheck.Add("townsperson", "Villager outfit config", () =>
                 api.Assets.Exists(new AssetLocation("game:config/villageraccessories-male.json"))
@@ -400,7 +402,7 @@ public class VintageTownsModSystem : ModSystem
             if (entity is not EntityTownsperson person || Towns.FindNpc(person.TownId, person.NpcId) is not { } m) continue;
             var tag = person.GetBehavior<EntityBehaviorNameTag>();
             string called = Core.Couples.FullName(m.npc);
-            string label = m.npc.Job == Jobs.None ? called : $"{called} ({m.npc.Job})";
+            string label = m.npc.Child ? $"{called} (child)" : m.npc.Job == Jobs.None ? called : $"{called} ({m.npc.Job})";
             if (Core.Wounds.State(m.npc, sapi.World.Calendar.TotalHours, sapi.World.Calendar.TotalDays) is { } hurt) label += ": " + hurt;
             if (tag != null && tag.DisplayName != label) tag.SetName(label);
         }

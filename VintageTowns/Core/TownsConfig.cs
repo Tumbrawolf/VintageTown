@@ -86,6 +86,9 @@ public class TownsConfig
     /// <summary>The chance each game day that two single people in a town become a couple; 0 = never.</summary>
     public double CoupleChancePerDay { get; set; } = 0.15;
 
+    /// <summary>The chance each game day that a couple who could have a child does; 0 = never.</summary>
+    public double ChildChancePerDay { get; set; } = 0.15;
+
     /// <summary>How long a child takes to grow up, in game years. 0.25 (a season) while testing; 1 is the intended length.</summary>
     public double ChildGrowsUpInYears { get; set; } = 0.25;
 

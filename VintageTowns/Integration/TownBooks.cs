@@ -144,7 +144,7 @@ public class TownBooks
         }
         return new TownView
         {
-            People = town.Npcs.Where(n => !n.OnTrial).ToList(),
+            People = town.Npcs.Where(n => !n.OnTrial && !n.Child).ToList(),
             Stores = ledger,
             Season = SeasonAt(town),
             SatietyPerDay = config.SatietyPerDay,

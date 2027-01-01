@@ -63,6 +63,17 @@ public class NpcSpawner
         return (npc, Spawn(town, npc, pos, alwaysActive));
     }
 
+    /// <summary>Adds a couple's child to the town and spawns it (decision 642).</summary>
+    public NpcData CreateChild(TownData town, NpcData a, NpcData b, Vec3d pos)
+    {
+        var gender = RandomGender();
+        var npc = towns.AddNpc(town, RandomName(town, gender), gender, api.World.Calendar.TotalHours);
+        Births.Adopt(npc, a, b, (int)api.World.Calendar.TotalDays);
+        TownRegistry.AssignBeds(town);
+        Spawn(town, npc, pos);
+        return npc;
+    }
+
     /// <summary>
     /// Spawns the entity for existing NPC data. Returns null if the entity type is missing.
     /// <paramref name="alwaysActive"/> keeps its AI running with no player nearby (testing only;
@@ -70,10 +81,11 @@ public class NpcSpawner
     /// </summary>
     public Entity? Spawn(TownData town, NpcData npc, Vec3d pos, bool alwaysActive = false)
     {
-        var type = api.World.GetEntityType(new AssetLocation("vintagetowns", "townsperson-" + npc.Gender));
+        string kind = npc.Child ? "townschild-" : "townsperson-";
+        var type = api.World.GetEntityType(new AssetLocation("vintagetowns", kind + npc.Gender));
         if (type == null)
         {
-            api.Logger.Error("[VintageTowns] Entity type vintagetowns:townsperson-{0} not found.", npc.Gender);
+            api.Logger.Error("[VintageTowns] Entity type vintagetowns:{0}{1} not found.", kind, npc.Gender);
             return null;
         }
 

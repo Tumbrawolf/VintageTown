@@ -1764,6 +1764,24 @@ hearth.Npcs[0].PartnerId = "";
 TownRegistry.AssignBeds(hearth);
 Check("family house: the one left keeps the house", hearth.Npcs[0].HasHome && InHut(hearth.Npcs[0]));
 
+var brood = new TownData();
+foreach (var id in new[] { "a", "b" }) brood.Npcs.Add(new NpcData { Id = id, Name = id, Family = "Dale", Gender = "male" });
+brood.Npcs[0].PartnerId = "b"; brood.Npcs[1].PartnerId = "a";
+brood.Built.Add(new BuildSiteData { Building = "hut", Area = new RectData { X = 200, Z = 200, Width = 7, Depth = 7 } });
+for (int i = 0; i < 4; i++) brood.Beds.Add(new BlockCoord(201 + i % 2, 1, 201 + i / 2));
+TownRegistry.AssignBeds(brood);
+Check("births: none while the stores are low", Births.Due(brood, 1, 1, 100, 2, () => 0.0, _ => 0) == null);
+var due = Births.Due(brood, 2, 1, 100, 20, () => 0.0, _ => 0);
+Check("births: a housed couple in a fed town has a child, whoever they are", due != null);
+brood.Npcs.Add(new NpcData { Id = "c", Name = "c" });
+Births.Adopt(brood.Npcs[2], brood.Npcs[0], brood.Npcs[1], 2);
+TownRegistry.AssignBeds(brood);
+Check("births: the child takes the family name and a bed at home", brood.Npcs[2].Family == "Dale" && brood.Npcs[2].HasBed && brood.Npcs[2].Bed.X >= 200);
+Check("births: no second child while the first is small", Births.Due(brood, 3, 1, 100, 20, () => 0.0, _ => 0) == null);
+Check("births: another once the first is past half way", Births.Due(brood, 60, 1, 100, 20, () => 0.0, _ => 0) != null);
+Check("births: a child never pairs, and family never pairs", !Couples.Ready(brood.Npcs[2]) && Couples.Related(brood.Npcs[2], brood.Npcs[0]));
+Check("births: a child needs half the food", Births.Appetite(brood.Npcs[2]) == 0.5 && Births.Appetite(brood.Npcs[0]) == 1);
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

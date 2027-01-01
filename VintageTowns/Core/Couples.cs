@@ -28,8 +28,12 @@ public static class Couples
         }
     }
 
-    /// <summary>Whether someone is single and settled enough to pair: taken in for good, and not going short.</summary>
-    public static bool Ready(NpcData n) => n.PartnerId == "" && !n.OnTrial && n.DaysShort == 0;
+    /// <summary>Whether someone is single and settled enough to pair: grown, taken in for good, and not going short.</summary>
+    public static bool Ready(NpcData n) => n.PartnerId == "" && !n.Child && !n.OnTrial && n.DaysShort == 0;
+
+    /// <summary>Parent and child, or two with a parent in common: never a couple.</summary>
+    public static bool Related(NpcData a, NpcData b) =>
+        a.Parents.Contains(b.Id) || b.Parents.Contains(a.Id) || a.Parents.Intersect(b.Parents).Any();
 
     /// <summary>
     /// Once a day: anyone whose partner is gone is single again, and with the given chance two of those ready become a couple.
@@ -45,8 +49,9 @@ public static class Couples
         var ready = town.Npcs.Where(Ready).ToList();
         if (ready.Count < 2 || roll() >= chance) return null;
         var a = ready[pick(ready.Count)];
-        ready.Remove(a);
-        var b = ready[pick(ready.Count)];
+        var others = ready.Where(o => o != a && !Related(a, o)).ToList();
+        if (others.Count == 0) return null;
+        var b = others[pick(others.Count)];
         a.PartnerId = b.Id;
         b.PartnerId = a.Id;
         a.PairedDay = b.PairedDay = day;

@@ -1,0 +1,98 @@
+{
+	// A child of a Vintage Towns family (decision 642): the game's child villager model. It has none of the job tasks, so it never
+	// works; it eats, sleeps at home, wanders about town and runs from danger. The model wears its own clothes, so no outfit is put on.
+	code: "townschild",
+	class: "VintageTowns.EntityTownsperson",
+	tags: ["humanoid", "human", "habitat-land", "townsperson"],
+	weight: 40,
+	canClimb: true,
+	hitboxSize: { x: 0.45, y: 1.15 },
+	deadHitboxSize: { x: 0.6, y: 0.4 },
+	behaviorConfigs: {
+		nametag: { showtagonlywhentargeted: true },
+		conversable: { dialogue: "game:config/dialogue/villager", approachPlayer: false }
+	},
+	variantgroups: [
+		{ code: "gender", states: ["male", "female"] }
+	],
+	attributes: {
+		frostOverlayThreshold: -10,
+		voiceSoundsByType: {
+			"*-male": [ "game:sounds/voice/harp/", "game:sounds/voice/ocarina/" ],
+			"*-female": [ "game:sounds/voice/altoflute/", "game:sounds/voice/harp/" ]
+		},
+		personality: "balanced",
+		personalities: {
+			"balanced": { chordDelayMul: 1.1, pitchModifier: 1.2, volumneModifier: 0.9 }
+		},
+		shouldSwivelFromMotion: false,
+		outfit: {},
+		outfitConfigFileNameByType: {
+			"*-male": "game:villageraccessories-male",
+			"*-female": "game:villageraccessories-female"
+		},
+		deathByMultiplier: 0
+	},
+	client: {
+		renderer: "Shape",
+		shapeByType: {
+			"*": { base: "game:entity/humanoid/villager-child" }
+		},
+		behaviors: [
+			{ code: "villagerinventory" },
+			{ code: "nametag", "showtagonlywhentargeted": true },
+			{ code: "repulseagents" },
+			{ code: "controlledphysics", stepHeight: 1.01 },
+			{ code: "interpolateposition" },
+			{ code: "conversable" }
+		],
+		animations: [
+			{ code: "idle", animation: "idle", blendMode: "Average", triggeredBy: { defaultAnim: true } },
+			{ code: "sleep", animation: "lie", blendMode: "Add" },
+			{ code: "die", animation: "die", animationSpeed: 1.75, weight: 10, blendMode: "AddAverage" },
+			{ code: "hurt", animation: "hurt", animationSpeed: 2, blendMode: "AddAverage" },
+			{ animation: "balanced-walk", blendMode: "Average" },
+			{ animation: "balanced-run", blendMode: "Average" },
+			{ animation: "balanced-sitfloor", blendMode: "Average" },
+			{ animation: "balanced-lie", blendMode: "Average" }
+		]
+	},
+	server: {
+		attributes: {
+			pathfinder: {
+				minTurnAnglePerSec: 720,
+				maxTurnAnglePerSec: 1440
+			}
+		},
+		behaviors: [
+			{ code: "villagerinventory" },
+			{ code: "nametag", "showtagonlywhentargeted": true },
+			{ code: "repulseagents" },
+			{ code: "controlledphysics", stepHeight: 1.05 },
+			{ code: "health", currenthealth: 12, maxhealth: 12 },
+			{
+				code: "emotionstates",
+				states: [
+					{ code: "fleeondamage", duration: 10, chance: 1, slot: 0, priority: 1, accumType: "max" }
+				]
+			},
+			{
+				code: "taskai",
+				aitasks: [
+					{ code: "fleeentity", entityCodes: ["player"], priority: 2, movespeed: 0.032, seekingRange: 12, animation: "Run", animationSpeed: 1.75, whenInEmotionState: "fleeondamage" },
+					{ code: "vintagetowns-flee", entityCodes: ["drifter-*", "shiver-*", "bowtorn-*", "wolf-*", "bear-*", "hyena-*", "pig-wild-*", "deer-moose-*", "locust-*"], priority: 1.9, movespeed: 0.032, seekingRange: 14, animation: "Run", animationSpeed: 1.75 },
+					{ code: "vintagetowns-sleep", priority: 1.6, movespeed: 0.01, animation: "Walk", sleepAnimation: "sleep", bedtimeHour: 19, wakeHour: 7 },
+					{ code: "vintagetowns-eat", priority: 1.5, movespeed: 0.01, animation: "Walk", hungerThreshold: 0.6, mincooldown: 5000, maxcooldown: 10000 },
+					{ code: "vintagetowns-recover", priority: 1.45, movespeed: 0.012, animation: "Walk", mincooldown: 500, maxcooldown: 1500 },
+					{ code: "idle", priority: 1.2, minduration: 2500, maxduration: 2500, mincooldown: 5000, maxcooldown: 20000, animation: "idlelook" },
+					{ code: "vintagetowns-stroll", priority: 1.0, movespeed: 0.01, animation: "Walk" },
+					{ code: "lookaround", priority: 0.5 }
+				]
+			},
+			{ code: "conversable" },
+			{ code: "entitystatetags" }
+		]
+	},
+	sounds: {
+	}
+}

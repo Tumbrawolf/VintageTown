@@ -78,7 +78,7 @@ public class AiTaskTownEat : AiTaskTownBase
         var config = Mod?.Config;
         if (m == null || config == null) return;
         if (Mod?.AwaitingCatchUp(m.Value.town) == true) return;   // the clock jumped while walking over
-        if (TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay)) TakeBowl(m.Value.town, m.Value.npc);
+        if (TownFood.EatMeal(world, target, m.Value.npc, entity, config.SatietyPerDay * Births.Appetite(m.Value.npc))) TakeBowl(m.Value.town, m.Value.npc);
     }
 
     /// <summary>Anyone without a bowl takes one of the town's for their own the next time they eat at the stores.</summary>
@@ -106,7 +106,7 @@ public class AiTaskTownEat : AiTaskTownBase
         bool mine(ItemStack stack) => TownFood.Satiety(world, stack, entity) > 0
             && !(cooks && stack.Collectible.Code.Path.StartsWith("grain-"))
             && !(job == Jobs.Hunter && (stack.Collectible.Code.Path.EndsWith("-raw") || stack.Collectible.Code.Path == "fat"));
-        if (!TownFood.EatMeal(world, bag, npc, entity, config.SatietyPerDay, mine)) return false;
+        if (!TownFood.EatMeal(world, bag, npc, entity, config.SatietyPerDay * Births.Appetite(npc), mine)) return false;
         tp.SaveCarry();
         return true;
     }

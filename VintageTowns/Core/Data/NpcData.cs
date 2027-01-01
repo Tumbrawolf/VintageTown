@@ -156,6 +156,15 @@ public class NpcData
     /// <summary>The corner of the family's hut.</summary>
     [ProtoMember(46)] public BlockCoord Home { get; set; }
 
+    /// <summary>Not yet grown (decision 642).</summary>
+    [ProtoMember(47)] public bool Child { get; set; }
+
+    /// <summary>The day a child was born.</summary>
+    [ProtoMember(48)] public int BornDay { get; set; }
+
+    /// <summary>The ids of a child's parents.</summary>
+    [ProtoMember(49)] public List<string> Parents { get; set; } = new();
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

@@ -35,7 +35,8 @@ public static class BagWork
     public static void Run(ICoreServerAPI api, TownData town)
     {
         var world = api.World;
-        var people = world.LoadedEntities.Values.OfType<EntityTownsperson>().Where(e => e.TownId == town.Id && e.Alive && e.Carry != null).ToList();
+        var people = world.LoadedEntities.Values.OfType<EntityTownsperson>().Where(e => e.TownId == town.Id && e.Alive && e.Carry != null
+            && town.Npcs.Any(n => n.Id == e.NpcId && !n.Child)).ToList();
         if (people.Count == 0) return;
         var stores = town.Storage.Select(c => (at: c, inv: TownStorage.Inventory(world, c))).Where(s => s.inv != null).ToList();
         int spare = stores.Sum(s => s.inv!.Where(slot => Slots(slot.Itemstack) > 0).Sum(slot => slot.StackSize));

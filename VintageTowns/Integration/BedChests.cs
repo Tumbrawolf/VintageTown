@@ -66,7 +66,7 @@ public static class BedChests
     /// <summary>Whether someone is waiting for a chest there is room for.</summary>
     public static bool Wanted(IWorldAccessor world, TownData town) =>
         world.Api is ICoreServerAPI api && api.ModLoader.GetModSystem<VintageTownsModSystem>() is { } mod
-        && town.Npcs.Any(n => !n.HasOwnChest && Spot(api, mod, town, n) != null);
+        && town.Npcs.Any(n => !n.HasOwnChest && !n.Child && Spot(api, mod, town, n) != null);
 
     /// <summary>Sets a spare chest from storage down by a bed that has none, and moves one along when its owner changes beds.</summary>
     public static void Furnish(ICoreServerAPI api, TownData town)
@@ -87,7 +87,7 @@ public static class BedChests
             npc.OwnChest = to;
         }
         if (ChestMaker.StoreShort(api.World, town)) return;   // the town's own stores come first
-        foreach (var npc in town.Npcs.Where(n => !n.HasOwnChest))
+        foreach (var npc in town.Npcs.Where(n => !n.HasOwnChest && !n.Child))
         {
             if (Spot(api, mod, town, npc) is not { } spot) continue;
             var from = new Vec3d(spot.X, spot.Y, spot.Z);

@@ -325,7 +325,7 @@ public static class Commands
                             string where = e == null ? "not loaded" : $"at {e.Pos.AsBlockPos}, {e.State}";
                             string bed = npc.HasBed ? $"bed at {npc.Bed}" : "no bed";
                             string pinned = npc.JobPinned ? ", pinned" : "";
-                            people.AppendLine($"- {Core.Couples.FullName(npc)} ({npc.Gender}, {Jobs.Describe(npc.Job)}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
+                            people.AppendLine($"- {Core.Couples.FullName(npc)} ({npc.Gender}, {(npc.Child ? "child" : Jobs.Describe(npc.Job))}{pinned}): hunger {Needs.Hunger(npc, now):0.00}, {bed}, {where}");
                             if (Core.Couples.PartnerOf(town, npc) is { } partner) people.AppendLine($"    partner: {Core.Couples.FullName(partner)}{(npc.HasHome ? ", in the family's hut" : ", no house yet")}");
                             people.AppendLine($"    likes: {string.Join(", ", Core.Tastes.Of(npc.Id))}");
                             if (mod.Config.PlannerAssignsJobs)
@@ -488,6 +488,7 @@ public static class Commands
                             return TextCommandResult.Error($"Nobody named '{name}' in {town.Name}. People: " +
                                 string.Join(", ", town.Npcs.Select(n => n.Name)) + ".");
                         }
+                        if (npc.Child) return TextCommandResult.Error($"{npc.Name} is a child and has no job yet.");
                         if (string.Equals((string)args[2], "auto", System.StringComparison.OrdinalIgnoreCase))
                         {
                             npc.JobPinned = false;

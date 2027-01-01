@@ -497,3 +497,4 @@ Tool racks (decision 635): racks go up on the end walls of the shed and longhous
 Well (decision 638): a roofed stone well goes up in the town square at once, free. Check the roof and stone ring look right, the water stays in, nobody walks into it, and farmers and the cook draw water there.
 Couples (decision 640): people show a first and family name; after some game days two become a couple and share one. The town history and the people list say who.
 Family houses (decision 641): a couple gets a hut, both move into it, and nobody else sleeps there. The people list says whether a couple has a house yet.
+Children (decision 642): a child appears beside a parent, wears clothes, is smaller, walks and sleeps with the right animations, sleeps in the family hut, and never works.

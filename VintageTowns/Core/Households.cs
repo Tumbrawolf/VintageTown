@@ -48,6 +48,14 @@ public static class Households
             a.Home = b.Home = Corner(hut);
             a.HasHome = b.HasHome = true;
         }
+
+        // Children live where a parent does
+        foreach (var child in town.Npcs.Where(n => n.Child))
+            if (town.Npcs.FirstOrDefault(p => p.HasHome && child.Parents.Contains(p.Id)) is { } parent)
+            {
+                child.Home = parent.Home;
+                child.HasHome = true;
+            }
     }
 
     private static RectData? Free(TownData town, List<RectData> huts, NpcData a, NpcData b)

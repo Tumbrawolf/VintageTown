@@ -16,7 +16,7 @@ public static class Tailoring
     /// <summary>Leather kept in store once everyone has a coat.</summary>
     public const int LeatherWanted = 8;
 
-    public static IEnumerable<NpcData> Coatless(TownData town) => town.Npcs.Where(n => n.Coat == "");
+    public static IEnumerable<NpcData> Coatless(TownData town) => town.Npcs.Where(n => n.Coat == "" && !n.Child);
 
     public static float Pace(bool winter, NpcData npc) => winter && npc.Coat == "" ? ColdPace : 1f;
 }
