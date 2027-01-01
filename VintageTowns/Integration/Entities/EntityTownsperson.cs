@@ -73,6 +73,8 @@ public class EntityTownsperson : EntityVillager
         && kitchen.Inputs.Any(i => i.Matches(stack.Collectible.Code.ToString()));
 
     /// <summary>Townspeople carry on with no player near (decision 422): the game would otherwise stop their AI.</summary>
+    private const float SmallFall = 1.5f;
+
     /// <summary>Armour takes the edge off what hurts (decision 597).</summary>
     public override bool ReceiveDamage(Vintagestory.API.Common.DamageSource damageSource, float damage)
     {
@@ -82,6 +84,8 @@ public class EntityTownsperson : EntityVillager
             Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Struck(this, damageSource);
             return false;
         }
+        // The knocks of a step or a short drop: walking is moved for them, and these added up to deaths (decision 664)
+        if (damageSource.Source == Vintagestory.API.Common.EnumDamageSource.Fall && damage <= SmallFall) return false;
         if (damageSource.Type != Vintagestory.API.Common.EnumDamageType.Heal && (damageSource.SourceEntity != null || damageSource.CauseEntity != null))
             damage *= WatchedAttributes.GetFloat(ArmourWork.Attribute, 1f);
         return base.ReceiveDamage(damageSource, damage);

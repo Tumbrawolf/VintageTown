@@ -28,3 +28,4 @@ A town is marked fixed only once its own seed passes. A replay gives the same la
 Running side by side since 2027-01-01 to compare: `longterm` (founded earlier, seed not logged then), `long2` seed 424242, `long3` seed 90210777.
 
 `long2` lost its only digging pit on day 3 to the planner throwing away a far pit (fixed in 723ef69), and that land has no second one, so its shed cannot get walls. A fresh town on the same seed (`rough1`) keeps its pit, digs and builds walls.
+| 90210777 | Two townspeople were hurt to death at one spot, gathering beside a black bear: each time they fled mid-climb a short drop hurt them, and they walked back | 2027-01-01 | Fix made (decision 664), not yet seen on the seed |

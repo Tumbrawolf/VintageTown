@@ -63,7 +63,7 @@ public partial class GatherFinder
 
     /// <summary>Patches somebody could not walk to: what lies beside one is out of reach too, so it is all left together.</summary>
     private readonly List<(int x, int z, long until)> unreachable = new();
-    private const int PatchReach = 24;
+    private const int PatchReach = 24, ThreatDays = 2;
 
     public void ShunPatch(GatherTarget t, long forMs)
     {
@@ -272,6 +272,11 @@ public partial class GatherFinder
                 candidates.Add(new GatherTarget(GatherKind.Item, e.Pos.AsBlockPos, e.EntityId));
 
         // Food is gathered by what the town wants (decision 388): not once it holds enough of that food, and the foods that keep best first
+        // Nothing is gathered beside a beast somebody has lately seen (decision 664): they fled it and walked straight back
+        double today = api.World.Calendar.TotalDays;
+        candidates.RemoveAll(c => town.Threats.Any(t => today - t.Day < ThreatDays
+            && (double)(t.Pos.X - c.Pos.X) * (t.Pos.X - c.Pos.X) + (double)(t.Pos.Z - c.Pos.Z) * (t.Pos.Z - c.Pos.Z) <= PatchReach * PatchReach));
+
         var foodRule = new Dictionary<string, (bool wanted, int tier)>();
         (bool wanted, int tier) RuleFor(GatherTarget t)
         {
