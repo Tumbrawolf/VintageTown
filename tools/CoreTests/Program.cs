@@ -1886,6 +1886,20 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     Check("new world: a town with no land is tried further out", next.Tries == 1 && next.Name == "Marlpit" && VintageTowns.Core.WorldTownPlan.Apart(0, 0, next.X, next.Z) > 4700);
 }
 
+{
+    var (posts, beam) = VintageTowns.Core.ShelterPlan.Cells(true);
+    Check("fire cover: posts on two opposite sides only", posts.Count == 4 && posts.All(c => System.Math.Abs(c.x) == 1 && c.z == 0));
+    Check("fire cover: the beam lies over the fire and both posts", beam.Count == 3 && beam.Contains((0, 2, 0)) && beam.All(c => c.y == 2));
+}
+
+{
+    var some = new Dictionary<string, int> { ["game:redmeat-raw"] = 10 };
+    var veg = new Dictionary<string, int> { ["game:vegetable-carrot"] = 48 };
+    var big = VintageTowns.Core.Cooking.Meal(new Dictionary<string, int>(), veg, new Dictionary<string, int>(), some, 0, 8, 0, false, 0);
+    Check("cooking: a big stew takes wood enough to finish", big != null && big.Inputs[1].Quantity * VintageTowns.Core.Cooking.FirewoodSeconds >= 150 + VintageTowns.Core.Cooking.HeatingSeconds);
+    Check("cooking: a small pot takes less", VintageTowns.Core.Cooking.WoodFor(40) < VintageTowns.Core.Cooking.WoodFor(150));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

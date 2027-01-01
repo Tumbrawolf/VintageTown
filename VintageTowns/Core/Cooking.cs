@@ -33,7 +33,17 @@ public static class Cooking
     /// <summary>With less than this left before it spoils, nothing is held back: it is eaten.</summary>
     public const double EatAnywayHours = 24;
 
-    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, Firewood = 4, PotsWanted = 3, StarterPots = 2;
+    public const int GrainPerServing = 2, PotServings = 6, FewestServings = 2, PotsWanted = 3, StarterPots = 2;
+
+    /// <summary>What one piece of firewood burns for, and how long a pot takes to come to the boil.</summary>
+    public const int FirewoodSeconds = 24, HeatingSeconds = 40;
+
+    /// <summary>Firewood enough to see a pot through (decision 660): a big pot burns far longer than a small one.</summary>
+    public static int WoodFor(double cookingSeconds) => (int)Math.Ceiling((cookingSeconds + HeatingSeconds) / FirewoodSeconds);
+
+    /// <summary>The game cooks a pot for ten seconds an item, and never under forty.</summary>
+    private static Ingredient Wood(IEnumerable<Ingredient> food) =>
+        Ingredient.Of(WoodFor(Math.Max(40, food.Where(i => i.Patterns[0] != Jug).Sum(i => i.Quantity) * 10)), "game:firewood");
 
     /// <summary>
     /// The pot of porridge worth cooking now, as what has to be fetched for it, or null. Porridge takes two lots of grain, and a
@@ -50,7 +60,7 @@ public static class Cooking
         int servings = Math.Min(Math.Min(PotServings, Math.Max(oneKind, twoKinds)), people - (int)Math.Ceiling(mealsStored));
         if (servings < FewestServings) return null;
 
-        var inputs = new List<Ingredient> { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood") };
+        var inputs = new List<Ingredient> { Ingredient.Of(1, "game:claypot-*-fired") };
         if (twoKinds >= servings) { inputs.Add(Ingredient.Of(servings, kinds[0].Key)); inputs.Add(Ingredient.Of(servings, kinds[1].Key)); }
         else inputs.Add(Ingredient.Of(servings * GrainPerServing, kinds[0].Key));
         // With comb enough, honey goes over every serving: squeezed into the pot, leaving its wax (decision 614). The pot has
@@ -59,6 +69,7 @@ public static class Cooking
         foreach (var extra in new[] { vegetables, fruit })
             if (extra.Where(e => e.Value >= servings).OrderByDescending(e => liked?.Invoke(e.Key) ?? 0).ThenByDescending(e => e.Value).ThenBy(e => e.Key, StringComparer.Ordinal).FirstOrDefault() is { Key: { } code })
                 inputs.Add(Ingredient.Of(servings, code));
+        inputs.Insert(1, Wood(inputs.Skip(1)));
         return new Recipe("porridge", $"pot of porridge ({servings} servings)", "item:game:firewood", 1, inputs.ToArray(), Servings: servings);
     }
 
@@ -76,7 +87,7 @@ public static class Cooking
     private static int Wanted(double mealsStored, int people, int most) => Math.Min(Math.Min(PotServings, most), people - (int)Math.Ceiling(mealsStored));
 
     private static Recipe Pot(string id, string name, int servings, IEnumerable<Ingredient> food) => new(id, $"pot of {name} ({servings} servings)", "item:game:firewood", 1,
-        new[] { Ingredient.Of(1, "game:claypot-*-fired"), Ingredient.Of(Firewood, "game:firewood") }.Concat(food).ToArray(), Servings: servings);
+        new[] { Ingredient.Of(1, "game:claypot-*-fired"), Wood(food) }.Concat(food).ToArray(), Servings: servings);
 
     /// <summary>A stew of two lots to a serving: of two kinds where there is enough of each, else both of one.</summary>
     private static Recipe? Stew(string id, string name, IReadOnlyDictionary<string, int> main, double mealsStored, int people, IReadOnlyDictionary<string, int>? extra, Func<string, int>? liked)

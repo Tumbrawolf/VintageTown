@@ -311,6 +311,13 @@ public class TownData
     public int BuildUp { get; set; }
 
     /// <summary>The other towns it knows of.</summary>
+    /// <summary>The cooking fire that has a cover over it (decision 659), and which way its beam lies.</summary>
+    [ProtoMember(95)]
+    public BlockCoord? FireShelter { get; set; }
+
+    [ProtoMember(96)]
+    public bool FireShelterAlongX { get; set; }
+
     [ProtoMember(94)]
     public List<NeighbourData> Neighbours { get; set; } = new();
 

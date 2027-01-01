@@ -197,17 +197,27 @@ public static class KitchenWork
         return true;
     }
 
+    private static int WoodShort(BlockEntityFirepit fire, int wanted) =>
+        fire.fuelSlot.Empty ? wanted
+        : fire.fuelSlot.Itemstack!.Collectible.Code.Path == "firewood" ? System.Math.Max(0, wanted - fire.fuelSlot.Itemstack.StackSize) : 0;
+
+    /// <summary>Firewood still to be brought to see the pot on this fire through.</summary>
+    public static int WoodShort(IWorldAccessor world, BlockCoord c) => Fire(world, c) is { } fire ? WoodShort(fire, Core.Cooking.WoodFor(fire.maxCookingTime())) : 0;
+
     /// <summary>Feeds the fire from the bag and lights it.</summary>
     public static bool Light(IWorldAccessor world, BlockCoord c, IInventory bag, Ingredient? wood = null)
     {
         if (Fire(world, c) is not { } fire) return false;
-        if (fire.fuelSlot.Empty)
+        // Wood left over from the last pot is made up to what this one takes
+        var fuel = wood ?? Ingredient.Of(Core.Cooking.WoodFor(fire.maxCookingTime()), "game:firewood");
+        int short_ = System.Math.Min(WoodShort(fire, fuel.Quantity), Count(bag, fuel));
+        if (short_ > 0 && Take(bag, Ingredient.Of(short_, fuel.Patterns)) is { } logs)
         {
-            var fuel = wood ?? Ingredient.Of(1, "game:firewood");
-            if (Take(bag, Ingredient.Of(System.Math.Min(fuel.Quantity, System.Math.Max(1, Count(bag, fuel))), fuel.Patterns)) is not { } logs) return false;
-            fire.fuelSlot.Itemstack = logs;
+            if (fire.fuelSlot.Empty) fire.fuelSlot.Itemstack = logs;
+            else fire.fuelSlot.Itemstack!.StackSize += logs.StackSize;
             fire.fuelSlot.MarkDirty();
         }
+        if (fire.fuelSlot.Empty) return false;
         fire.igniteFuel();
         fire.canIgniteFuel = true;
         fire.MarkDirty(true);

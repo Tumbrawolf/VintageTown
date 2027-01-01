@@ -99,9 +99,11 @@ public class AiTaskTownCook : AiTaskTownBase
             case KitchenWork.State.Stalled:
                 // Rain can put a fire out; after three goes the pot comes off instead
                 if (relights >= 3) return GoToFire(town, Step.Collect, "taking the pot off a fire that will not stay lit");
-                if (bag.Any(s => s.Itemstack?.Collectible.Code.Path == "firewood")) return GoToFire(town, Step.Light, "going to light the fire again");
-                return Fetch(town, tp, bag, new Recipe("relight", "fire", "item:game:firewood", 1, new[] { Ingredient.Of(2, "game:firewood") }))
-                    ?? Idle(npc, "no firewood to light the fire again");
+                int carried = bag.Where(s => s.Itemstack?.Collectible.Code.Path == "firewood").Sum(s => s.StackSize);
+                int needed = town.Firepit is { } cold ? KitchenWork.WoodShort(world, cold) : 0;
+                if (carried >= needed) return GoToFire(town, Step.Light, "going to light the fire again");
+                return Fetch(town, tp, bag, new Recipe("relight", "fire", "item:game:firewood", 1, new[] { Ingredient.Of(needed, "game:firewood") }))
+                    ?? (carried > 0 ? GoToFire(town, Step.Light, "going to light the fire again with what they have") : Idle(npc, "no firewood to light the fire again"));
         }
 
         // Looking over every store is not for every moment

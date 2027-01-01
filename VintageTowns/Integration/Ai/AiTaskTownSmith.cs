@@ -155,6 +155,8 @@ public class AiTaskTownSmith : AiTaskTownBase
             else if (Get(town, bag, s => SmithWork.IsChunk(s, lacking), 1, $"{lacking} ore").going) return true;
         }
         bool molten = fire != null && !fire.inputSlot.Empty;
+        // Put out with charcoal still on it, as rain does, it only wants lighting again (decision 660)
+        if (molten && !fire!.IsBurning && !fire.fuelSlot.Empty && !fire.canIgniteFuel) return Go(Step.Stoke, town.Forge!.Value, "going to light the forge again");
         if (molten && !fire!.IsBurning && fire.fuelSlot.Empty)
         {
             var (have, going) = Get(town, bag, s => SmithWork.Path(s) == "charcoal", Smithing.FuelLeast, "charcoal");
