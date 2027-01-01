@@ -496,3 +496,4 @@ Bags (decision 634): with coats done and spare leather or flax, the town makes a
 Tool racks (decision 635): racks go up on the end walls of the shed and longhouse and one in each work building, and each hangs its own tools. Check the tools show on the rack and the rack sits flat on the wall.
 Well (decision 638): a roofed stone well goes up in the town square at once, free. Check the roof and stone ring look right, the water stays in, nobody walks into it, and farmers and the cook draw water there.
 Couples (decision 640): people show a first and family name; after some game days two become a couple and share one. The town history and the people list say who.
+Family houses (decision 641): a couple gets a hut, both move into it, and nobody else sleeps there. The people list says whether a couple has a house yet.

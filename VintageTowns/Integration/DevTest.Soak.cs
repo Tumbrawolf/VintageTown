@@ -438,6 +438,10 @@ public static partial class DevTest
         }
         api.Logger.Notification(Soak + "held: {0}", held.Count == 0 ? "nothing" : string.Join(", ", held.Select(h => $"{h.Value} {h.Key}")));
         if (mod.Piles != null && town.Pile != null) api.Logger.Notification(Soak + "pile: {0}", mod.Piles.Describe(town).Replace("\n", " / "));
+        foreach (var house in town.Npcs.Where(n => n.HasHome).GroupBy(n => n.Home))
+            api.Logger.Notification(Soak + "family house at {0}, {1}: {2}; others sleeping there: {3}", house.Key.X, house.Key.Z,
+                string.Join(", ", house.Select(n => $"{n.Name} {(n.HasBed && Core.Households.OwnBed(town, n, n.Bed) ? "in it" : "not in it")}")),
+                town.Npcs.Count(n => n.HasBed && !(n.HasHome && n.Home.Equals(house.Key)) && Core.Households.Reserved(town, n.Bed)));
         if (mod.SiteWork != null && town.Site != null) api.Logger.Notification(Soak + "site: {0}", mod.SiteWork.Describe(town).Replace("\n", " / "));
         if (town.Cellar is { } hatch && mod.Roads != null && CellarWork.Next(api.World.BlockAccessor, town) is var step && step.stage != CellarWork.Stage.Done)
             api.Logger.Notification(Soak + "cellar: {0} at {1} (hatch {2}), supplied {3}; road cells {4}, tidy {5}", step.stage, step.pos, hatch,

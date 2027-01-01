@@ -150,6 +150,12 @@ public class NpcData
     /// <summary>The day the couple paired.</summary>
     [ProtoMember(44)] public int PairedDay { get; set; }
 
+    /// <summary>Whether this person has a family house.</summary>
+    [ProtoMember(45)] public bool HasHome { get; set; }
+
+    /// <summary>The corner of the family's hut.</summary>
+    [ProtoMember(46)] public BlockCoord Home { get; set; }
+
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>
     public bool Camping => Away && PackedDays > 1;
 

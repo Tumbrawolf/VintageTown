@@ -1736,6 +1736,34 @@ kin.Npcs.RemoveAll(n => n.Id == firstPair!.Value.a.Id);
 VintageTowns.Core.Couples.Pair(kin, 4, 0, () => 0.0, _ => 0);
 Check("families: someone whose partner is gone is single again", kin.Npcs.All(n => n.PartnerId == ""));
 
+var hearth = new TownData();
+foreach (var id in new[] { "a", "b", "c", "d" }) hearth.Npcs.Add(new NpcData { Id = id, Name = id, Family = id });
+for (int i = 0; i < 8; i++) hearth.Beds.Add(new BlockCoord(100 + i % 4, 1, 100 + i / 4));
+hearth.Built.Add(new BuildSiteData { Building = "longhouse", Area = new RectData { X = 100, Z = 100, Width = 7, Depth = 13 } });
+TownRegistry.AssignBeds(hearth);
+hearth.Npcs[0].PartnerId = "b"; hearth.Npcs[1].PartnerId = "a";
+TownRegistry.AssignBeds(hearth);
+Check("family house: a couple with no hut has none, and the town wants one", !hearth.Npcs[0].HasHome
+    && VintageTowns.Core.Building.BuildOrder.Wanted(hearth, false).Contains("hut"));
+hearth.Site = new BuildSiteData { Building = "hut", Area = new RectData { X = 200, Z = 200, Width = 7, Depth = 7 } };
+TownRegistry.AssignBeds(hearth);
+Check("family house: a hut just staked is already theirs, so they ask only once", hearth.Npcs[0].HasHome && hearth.Npcs[1].HasHome);
+hearth.Built.Add(hearth.Site);
+hearth.Site = null;
+for (int i = 0; i < 4; i++) hearth.Beds.Add(new BlockCoord(201 + i % 2, 1, 201 + i / 2));
+TownRegistry.AssignBeds(hearth);
+bool InHut(NpcData n) => n.HasBed && n.Bed.X >= 200;
+Check("family house: the couple moves out of the longhouse into the hut", InHut(hearth.Npcs[0]) && InHut(hearth.Npcs[1]));
+Check("family house: nobody else is given a bed in it", !InHut(hearth.Npcs[2]) && !InHut(hearth.Npcs[3]) && hearth.Npcs[2].HasBed && hearth.Npcs[3].HasBed);
+hearth.Npcs.Add(new NpcData { Id = "e", Name = "e", Job = "farmer" });
+for (int i = hearth.Beds.Count - 1; i >= 0; i--) if (hearth.Beds[i].X < 200) hearth.Beds.RemoveAt(i);
+TownRegistry.AssignBeds(hearth);
+Check("family house: someone with nowhere else still doesn't get the spare family bed", !InHut(hearth.Npcs[4]) && !hearth.Npcs[4].HasBed);
+hearth.Npcs.RemoveAt(1);
+hearth.Npcs[0].PartnerId = "";
+TownRegistry.AssignBeds(hearth);
+Check("family house: the one left keeps the house", hearth.Npcs[0].HasHome && InHut(hearth.Npcs[0]));
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

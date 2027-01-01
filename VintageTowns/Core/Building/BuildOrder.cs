@@ -39,19 +39,24 @@ public static class BuildOrder
     }
 
     /// <summary>
-    /// More people without a bed of their own than free beds for them. Never more huts than would house everyone, and none while a
-    /// house still stands empty (decision 511).
+    /// A couple without a house (decision 640), or more people without a bed of their own than free beds for them. For the latter,
+    /// never more huts than would house them all, and none while a house still stands empty (decision 511).
     /// </summary>
     private static bool NeedsHut(TownData town, int huts)
     {
-        bool Lived(RectData a) => town.Npcs.Any(n => n.HasBed && n.Bed.X >= a.X && n.Bed.X < a.X + a.Width && n.Bed.Z >= a.Z && n.Bed.Z < a.Z + a.Depth);
+        if (town.Npcs.Any(n => n.PartnerId != "" && !n.HasHome)) return true;
+        bool Owned(RectData a) => town.Npcs.Any(n => n.HasHome && n.Home.X == a.X && n.Home.Z == a.Z);
+        bool Lived(RectData a) => Owned(a) || town.Npcs.Any(n => n.HasBed && n.Bed.X >= a.X && n.Bed.X < a.X + a.Width && n.Bed.Z >= a.Z && n.Bed.Z < a.Z + a.Depth);
         if (town.Built.Append(town.Site).Any(b => b?.Building == Design.Hut.Key && !Lived(b.Area))) return false;
         var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == Design.Longhouse.Key).Select(b => b!.Area).ToList();
         bool Shared(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
         // A bed in a work house is only a home to those it is for (decision 615)
         bool Homeless(NpcData n) => !n.HasBed || Shared(n.Bed) || TownRegistry.LodgersAt(town, n.Bed) is { Length: > 0 } job && job != n.Job;
-        int without = town.Npcs.Count(Homeless);
-        int free = town.Beds.Count(b => !Shared(b) && TownRegistry.LodgersAt(town, b) == "" && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)));
-        return without > free && huts < (town.Npcs.Count + HutBeds - 1) / HutBeds;
+        int without = town.Npcs.Count(n => !n.HasHome && Homeless(n));
+        int free = town.Beds.Count(b => !Shared(b) && !Households.Reserved(town, b) && TownRegistry.LodgersAt(town, b) == ""
+            && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)));
+        int families = town.Npcs.Where(n => n.HasHome).Select(n => n.Home).Distinct().Count();
+        int singles = town.Npcs.Count(n => !n.HasHome);
+        return without > free && huts - families < (singles + HutBeds - 1) / HutBeds;
     }
 }

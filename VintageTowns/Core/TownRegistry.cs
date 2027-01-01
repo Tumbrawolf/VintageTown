@@ -119,19 +119,26 @@ public class TownRegistry
     /// </summary>
     public static void AssignBeds(TownData town)
     {
+        Households.Assign(town);
         var free = new HashSet<BlockCoord>(town.Beds);
+        // Nobody else sleeps in a family's house (decision 640)
+        foreach (var npc in town.Npcs.Where(n => n.HasBed && !Households.MaySleep(town, n, n.Bed))) npc.HasBed = false;
 
         // The longhouse is the overflow (decision 435): anyone who can have a bed elsewhere moves out of it
         var longhouses = town.Built.Append(town.Site).Where(b => b?.Building == "longhouse").Select(b => b!.Area).ToList();
         bool Overflow(BlockCoord bed) => longhouses.Any(a => bed.X >= a.X && bed.X < a.X + a.Width && bed.Z >= a.Z && bed.Z < a.Z + a.Depth);
-        // Lower is better: their own job's house, a home, the longhouse, somebody else's work house
-        int Rank(NpcData n, BlockCoord bed) => LodgersAt(town, bed) is { Length: > 0 } job ? job == n.Job ? 0 : 3 : Overflow(bed) ? 2 : 1;
+        // Lower is better: their family's house, their own job's house, a home, the longhouse, somebody else's work house
+        int Rank(NpcData n, BlockCoord bed) => Households.OwnBed(town, n, bed) ? -1
+            : LodgersAt(town, bed) is { Length: > 0 } job ? job == n.Job ? 0 : 3 : Overflow(bed) ? 2 : 1;
+        // A family with beds of its own sleeps at home, whatever their work
+        bool AtHome(NpcData n) => n.HasHome && town.Beds.Any(b => Households.OwnBed(town, n, b));
+        bool May(NpcData n, BlockCoord bed) => Households.MaySleep(town, n, bed);
 
         foreach (var npc in town.Npcs.Where(n => n.HasBed))
             if (!free.Remove(npc.Bed)) npc.HasBed = false;
 
         // Those a house is for take its beds, from whoever is only borrowing one if need be
-        foreach (var npc in town.Npcs.Where(n => !(n.HasBed && Rank(n, n.Bed) == 0)).ToList())
+        foreach (var npc in town.Npcs.Where(n => !AtHome(n) && !(n.HasBed && Rank(n, n.Bed) == 0)).ToList())
         {
             var mine = town.Beds.Where(b => LodgersAt(town, b) == npc.Job && npc.Job != "").ToList();
             if (mine.Count == 0) continue;
@@ -153,7 +160,7 @@ public class TownRegistry
 
         foreach (var npc in town.Npcs.Where(n => n.HasBed).ToList())
         {
-            var better = free.Where(b => Rank(npc, b) < Rank(npc, npc.Bed)).OrderBy(b => Rank(npc, b)).Take(1).ToList();
+            var better = free.Where(b => May(npc, b) && Rank(npc, b) < Rank(npc, npc.Bed)).OrderBy(b => Rank(npc, b)).Take(1).ToList();
             if (better.Count == 0) continue;
             free.Remove(better[0]);
             free.Add(npc.Bed);
@@ -162,8 +169,9 @@ public class TownRegistry
 
         foreach (var npc in town.Npcs.Where(n => !n.HasBed))
         {
-            if (free.Count == 0) break;
-            var bed = free.OrderBy(b => Rank(npc, b)).First();
+            var open = free.Where(b => May(npc, b)).OrderBy(b => Rank(npc, b)).ToList();
+            if (open.Count == 0) continue;
+            var bed = open[0];
             free.Remove(bed);
             npc.Bed = bed;
             npc.HasBed = true;

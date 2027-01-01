@@ -15,7 +15,7 @@ public static class Newcomers
         double Next() => today + gapDays * (0.5 + chance);
         if (town.NextNewcomerDay <= 0) { town.NextNewcomerDay = Next(); return false; }
         if (today < town.NextNewcomerDay || town.Rallying) return false;
-        if (!town.Beds.Any(b => !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)))) return false;
+        if (!town.Beds.Any(b => !Households.Reserved(town, b) && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(b)))) return false;
         town.NextNewcomerDay = Next();
         return true;
     }
