@@ -188,7 +188,9 @@ public class AiTaskTownBuilder : AiTaskTownBase
         System.Func<ItemStack, bool> stone = s => IsGame(s, "stone-" + rock), clay = s => IsGame(s, "clay-");
         if (Held(tp, stone) < Masonry.StonesEach)
             return Source(town, from, stone) is { } heap ? Fetch(heap, stone, 32, $"{rock} stones for the walls") : null;
-        return Source(town, from, clay) is { } lump ? Fetch(lump, clay, 4, "clay to bed the stones in") : null;
+        if (Source(town, from, clay) is { } lump) return Fetch(lump, clay, 4, "clay to bed the stones in");
+        ClayDig.AskForWalls(world, town);
+        return null;
     }
 
     /// <summary>Packed earth from soil: pack what is carried, else fetch some. Null when there is no soil either.</summary>

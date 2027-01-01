@@ -61,12 +61,13 @@ public partial class AiTaskTownExplorer
         if (Exploration.IsTimber(kind) && town.FoodDaysNow < FoodDaysToPack) return null;   // nothing to eat out there but what is packed
         if (kind == Exploration.ClaySite)
         {
-            // Only for a potter who is short, with a shovel to dig it. A lone digger stays while there is road work; with more, the
-            // others put clay first (decision 519)
+            // Only for a potter who is short or for stalled walls, with a shovel to dig it. A lone digger stays while there is road
+            // work, unless the walls wait on it; with more, the others put clay first (decision 519)
             bool spare = Pottery.PutsClayFirst(town, npc);
-            if (!town.Npcs.Any(n => n.Job == Jobs.Potter) || Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Shovel) return null;
-            if (town.FoodDaysNow < FoodDaysToPack || !spare && Mod?.Roads?.HasWork(town) == true) return null;
-            if (HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("clay-") == true) >= Pottery.ClayWanted) return null;
+            bool walls = ClayDig.WallsAsking(world, town);
+            if (Person!.RightHandItemSlot?.Itemstack?.Collectible.Tool != EnumTool.Shovel) return null;
+            if (town.FoodDaysNow < FoodDaysToPack || !spare && !walls && Mod?.Roads?.HasWork(town) == true) return null;
+            if (!ClayDig.Wanted(world, town, HunterWork.Stored(world, town, s => s?.Collectible?.Code?.Path.StartsWith("clay-") == true))) return null;
             if (Mod?.Areas is { } areas && ClayDig.AnyForTown(world, areas, town)) return null;   // there is clay near home (decision 596)
         }
         if (Camps.Pick(town.Finds, town.Camps, town.Center, kind, world.Calendar.TotalDays) is not { } site) return null;

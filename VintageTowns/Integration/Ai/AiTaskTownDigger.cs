@@ -289,7 +289,7 @@ public class AiTaskTownDigger : AiTaskTownBase
     {
         var mod = Mod!;
         int bagged = tp.Carry!.Where(s => IsClay(s.Itemstack)).Sum(s => s.StackSize);
-        if (!full && bagged < ClayLoad && Pottery.WantsClay(town, HunterWork.Stored(world, town, IsClay) + bagged)
+        if (!full && bagged < ClayLoad && ClayDig.Wanted(world, town, HunterWork.Stored(world, town, IsClay) + bagged)
             && ClayDig.Next(world, mod, town, npc.Id, from) is { } next)
         {
             if (IsShovel(Hand.Itemstack))

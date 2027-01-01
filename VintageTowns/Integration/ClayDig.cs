@@ -94,6 +94,18 @@ public static class ClayDig
         return Pottery.Diggable(p.Y, round.Select(n => ba.GetRainMapHeightAt(n.X, n.Z)).ToArray());
     }
 
+    // Builders short of clay for cobblestone walls, and until when that stands: they need it with no potter in the town (decision 631)
+    private static readonly Dictionary<string, long> forWalls = new();
+    public const int WallClay = 16;
+
+    public static void AskForWalls(IWorldAccessor world, TownData town) => forWalls[town.Id] = world.ElapsedMilliseconds + 10 * 60_000;
+
+    public static bool WallsAsking(IWorldAccessor world, TownData town) => forWalls.TryGetValue(town.Id, out long until) && world.ElapsedMilliseconds < until;
+
+    /// <summary>Clay is fetched for the potter while short, or for the walls.</summary>
+    public static bool Wanted(IWorldAccessor world, TownData town, int stored) =>
+        Core.Pottery.WantsClay(town, stored) || stored < WallClay && WallsAsking(world, town);
+
     /// <summary>The nearest clay nobody else is at, and where to stand to dig it.</summary>
     public static (BlockPos at, BlockCoord stand)? Next(IWorldAccessor world, VintageTownsModSystem mod, TownData town, string who, Vec3d from)
     {
