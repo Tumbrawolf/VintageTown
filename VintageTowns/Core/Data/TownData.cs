@@ -270,6 +270,10 @@ public class TownData
     [ProtoMember(83)]
     public bool OutcastsRolled { get; set; }
 
+    /// <summary>Raised plots on rock that soil is carried to (decision 633): FloorY is the ground, RimY the soil's top layer.</summary>
+    [ProtoMember(84)]
+    public List<PitStoreData> SoilPlots { get; set; } = new();
+
     /// <summary>Where the town's quern stands.</summary>
     [ProtoMember(47)]
     public BlockCoord? Quern { get; set; }

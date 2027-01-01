@@ -18,7 +18,7 @@ public class AiTaskTownDigger : AiTaskTownBase
 {
     public const string Code = "vintagetowns-digger";
 
-    private enum Step { Deliver, Dig, FetchShovel, FetchLadders, FetchEarth, Pave, Clay }
+    private enum Step { Deliver, Dig, FetchShovel, FetchLadders, FetchEarth, Pave, Clay, FetchTopsoil, Patch, Plot }
 
     /// <summary>Packed earth the digger carries to lay the road (decision 398).</summary>
     private const int EarthCarried = 64;
@@ -34,6 +34,7 @@ public class AiTaskTownDigger : AiTaskTownBase
         tp.Carry!.Where(s => !s.Empty && !DigFinder.IsLadder(s.Itemstack) && !(keepLid && RoadWork.IsLidSoil(s.Itemstack)) && !(keepEarth && (RoadWork.IsEarth(s.Itemstack) || RoadWork.IsStonePath(s.Itemstack) || RoadWork.IsHay(s.Itemstack) || RoadWork.IsDeckLog(s.Itemstack) || RoadWork.IsRammed(s.Itemstack) || PitFence.IsGate(s.Itemstack) || PitFence.IsDoor(s.Itemstack) || PitFence.IsFence(s.Itemstack) || CellarWork.IsHatch(s.Itemstack) || CellarWork.IsContainer(s.Itemstack))));
 
     private bool spotLadder;
+    private BlockPos? plotAt;                  // a patch of soil to take, or a place on a raised plot to fill
     private int spotWall = -1;
 
     private readonly double bedtimeHour, wakeHour;
@@ -120,6 +121,8 @@ public class AiTaskTownDigger : AiTaskTownBase
             target = dest.Value;
             return Doing($"bringing soil to storage at {target}", true);
         }
+        // Soil to the raised plots comes before the road and the clay: it is the town's food (decision 633)
+        if (PlanPlot(town, npc, tp, from, full) is { } plotting) return plotting;
         // Clay for the potter (decision 596): spare diggers put it ahead of the road, a lone one after it
         if (Pottery.PutsClayFirst(town, npc) && PlanClay(town, npc, tp, from, full) is { } first) return first;
         // 1b. Lay the town's road (decision 398): packed earth from the chests, outward from the square
@@ -203,6 +206,75 @@ public class AiTaskTownDigger : AiTaskTownBase
     }
 
     /// <summary>Digging clay near town, and bringing it home; null when there is none of that to do.</summary>
+    private static bool IsTopsoil(ItemStack? s) => s?.Block?.Code is { Domain: "game" } c && c.Path.StartsWith("soil-");
+
+    private const int PlotLoad = 12;
+
+    /// <summary>The next move in filling a raised plot: a load of soil from storage or from patches, then laying it.</summary>
+    private bool? PlanPlot(TownData town, NpcData npc, EntityTownsperson tp, Vec3d from, bool full)
+    {
+        if (town.SoilPlots.Count == 0 || Mod is not { } mod) return null;
+        int missing = SoilPlotWork.Missing(world, town).Count();
+        if (missing == 0) return null;
+        int bagged = tp.Carry!.Where(s => IsTopsoil(s.Itemstack)).Sum(s => s.StackSize);
+        if (bagged < Math.Min(PlotLoad, missing) && (!full || bagged > 0))
+        {
+            if (TownStorage.FindNearest(world, town, from, s => IsTopsoil(s)) is { } heap)
+            {
+                step = Step.FetchTopsoil;
+                target = heap.storage;
+                return Doing($"fetching soil for the plots from storage at {target}", true);
+            }
+            if (SoilPlotWork.NextPatch(world, mod, town, npc.Id, from) is { } patch)
+            {
+                if (IsShovel(Hand.Itemstack))
+                {
+                    step = Step.Patch;
+                    plotAt = patch.at;
+                    target = patch.stand;
+                    return Doing($"going to dig a patch of soil at {new BlockCoord(patch.at.X, patch.at.Y, patch.at.Z)}", true);
+                }
+                SoilPlotWork.Release(mod, patch.at, npc.Id);
+                if (TownStorage.FindNearest(world, town, from, IsShovel) is not { } shovel) return null;
+                step = Step.FetchShovel;
+                target = shovel.storage;
+                return Doing($"fetching a shovel from storage at {target}", true);
+            }
+        }
+        if (bagged == 0 || SoilPlotWork.NextPlace(world, mod, town, npc.Id, from) is not { } place) return null;
+        step = Step.Plot;
+        plotAt = place.at;
+        target = place.stand;
+        return Doing($"going to lay soil on the plot at {new BlockCoord(place.at.X, place.at.Y, place.at.Z)}", true);
+    }
+
+    private string DigPatch(EntityTownsperson tp, BlockPos pos)
+    {
+        var ba = world.BlockAccessor;
+        if (Mod?.Digging is not { } digging || !SoilPlotWork.StillThere(world, pos)) return "that patch of soil is gone; moving on";
+        var drops = digging.DropsOf(pos);
+        ba.SetBlock(0, pos);
+        ba.TriggerNeighbourBlockUpdate(pos);
+        var hand = Hand;
+        hand.Itemstack?.Collectible.DamageItem(world, entity, hand, 1, true);
+        hand.MarkDirty();
+        foreach (var drop in drops) TownStorage.GiveOrDrop(world, tp.Carry!, drop, entity.Pos.XYZ);
+        return "took a patch of soil";
+    }
+
+    private string LayPlot(EntityTownsperson tp, BlockPos pos)
+    {
+        var ba = world.BlockAccessor;
+        var there = ba.GetBlock(pos);
+        if (there.Id != 0 && there.Replaceable < 6000 || Mod?.SiteWork?.Occupied(pos) == true) return "that place on the plot is not free; moving on";
+        if (tp.Carry!.FirstOrDefault(s => IsTopsoil(s.Itemstack)) is not { } load) return "had no soil left";
+        ba.SetBlock(load.Itemstack!.Block.BlockId, pos);
+        ba.TriggerNeighbourBlockUpdate(pos);
+        load.TakeOut(1);
+        load.MarkDirty();
+        return $"laid soil on the plot at {new BlockCoord(pos.X, pos.Y, pos.Z)}";
+    }
+
     private bool? PlanClay(TownData town, NpcData npc, EntityTownsperson tp, Vec3d from, bool full)
     {
         var mod = Mod!;
@@ -254,6 +326,11 @@ public class AiTaskTownDigger : AiTaskTownBase
         var npcId = Membership()?.npc.Id;
         if (failed || tp?.Carry == null)
         {
+            if (step is Step.Patch or Step.Plot && plotAt != null)
+            {
+                if (failed) SoilPlotWork.Shun(world, plotAt);
+                if (npcId != null && Mod is { } at) SoilPlotWork.Release(at, plotAt, npcId);
+            }
             if (spot != null && npcId != null) Mod?.Digging?.Release(spot, npcId);
             if (paveCell != null && npcId != null) Mod?.Roads?.Release(paveCell, npcId);
             if (step == Step.Clay && clayAt != null)
@@ -279,6 +356,36 @@ public class AiTaskTownDigger : AiTaskTownBase
             if (workTime < workSeconds) return true;
             Doing(DigClay(tp, clayAt), false);
             if (npcId != null && Mod is { } m) ClayDig.Release(m, clayAt, npcId);
+            tp.SaveCarry();
+            return false;
+        }
+
+        if (step == Step.FetchTopsoil)
+        {
+            if (!Arrived(2.5)) return true;
+            int had = tp.Carry.Where(s => IsTopsoil(s.Itemstack)).Sum(s => s.StackSize);
+            int took = TownStorage.Take(world, target, tp.Carry, s => IsTopsoil(s), Math.Max(0, PlotLoad - had));
+            tp.SaveCarry();
+            if (took == 0) retryAfterMs = entity.World.ElapsedMilliseconds + 10_000;
+            Doing($"took {took} soil from storage for the plots", false);
+            return false;
+        }
+
+        if (step is Step.Patch or Step.Plot && plotAt != null)
+        {
+            if (!working)
+            {
+                if (!Arrived(2.4)) return true;
+                pathTraverser.Stop();
+                if (animMeta != null) entity.AnimManager.StopAnimation(animMeta.Code);
+                workAnims = AnimationUtil.Start(entity, workAnimation);
+                working = true;
+                entity.Pos.Yaw = (float)Math.Atan2(plotAt.X + 0.5 - entity.Pos.X, plotAt.Z + 0.5 - entity.Pos.Z);
+            }
+            workTime += dt * pace;
+            if (workTime < workSeconds) return true;
+            Doing(step == Step.Patch ? DigPatch(tp, plotAt) : LayPlot(tp, plotAt), false);
+            if (npcId != null && Mod is { } done) SoilPlotWork.Release(done, plotAt, npcId);
             tp.SaveCarry();
             return false;
         }

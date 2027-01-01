@@ -71,7 +71,7 @@ public static class Commands
     /// A new town on the best ground near <paramref name="near"/> (decision 532): its layout planned there and its first people
     /// standing in the square (decision 530).
     /// </summary>
-    internal static (TownData town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near)
+    internal static (TownData? town, string note) Found(ICoreServerAPI api, VintageTownsModSystem mod, Core.TownRegistry towns, string name, BlockPos near)
     {
         var centre = new BlockCoord(near.X, near.Y, near.Z);
         Core.Layout.TownLayout? layout = null;
@@ -81,6 +81,10 @@ public static class Commands
             var wide = new Core.Layout.LandMap(near.X, near.Z, Core.Layout.TownSite.Reach + Core.Layout.TownSite.Timber);
             wide.Build(new GameLandSource(api.World.BlockAccessor));
             var spot = Core.Layout.TownSite.Best(wide, near.X, near.Z) ?? (near.X, near.Z);
+            // Too little soil even for raised plots: no town (decision 633)
+            int soil = Core.Layout.SoilPlots.SoilColumns(wide, spot.x, spot.z);
+            if (soil < Core.Layout.SoilPlots.FewestSoil)
+                return (null, $"There is too little soil near here for a town to feed itself ({soil} blocks of ground); try somewhere else.");
             var planned = PlanAt(api, spot.x, spot.z);
             if (planned.layout.Valid)
             {
@@ -267,6 +271,7 @@ public static class Commands
                             return TextCommandResult.Error($"A town named '{name}' already exists.");
                         }
                         var (town, note) = Found(api, mod, towns, name, args.Caller.Entity.Pos.AsBlockPos);
+                        if (town == null) return TextCommandResult.Error(note);
                         return TextCommandResult.Success(
                             $"Created town '{town.Name}' at {town.Center}. Found {town.Beds.Count} bed(s) " +
                             $"in enclosed rooms and {town.Storage.Count} storage container(s)." + note);

@@ -177,7 +177,8 @@ public class AiTaskTownBuilder : AiTaskTownBase
         var recipe = Recipes.Find("rammed")!;
         if (TownCrafting.Ready(tp, recipe)) { making = recipe; return Go(Step.Make, Here(), "ramming earth for the walls"); }
         if (Source(town, from, RoadWork.IsEarth) is { } earth) return Fetch(earth, RoadWork.IsEarth, EarthCarried, "packed earth to ram for the walls");
-        return PackSoil(town, tp, from) ?? GetStone(town, tp, from);
+        // With raised plots to fill, the soil goes to them and the walls are stone (decision 633)
+        return (town.SoilPlots.Count == 0 ? PackSoil(town, tp, from) : null) ?? GetStone(town, tp, from);
     }
 
     /// <summary>No planks and no soil: stones and clay for cobblestone (decision 631). Null when there is not enough of both.</summary>

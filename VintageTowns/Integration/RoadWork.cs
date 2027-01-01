@@ -927,6 +927,8 @@ public class RoadWork
         EnsureFenceOrder(town, orders);
         if (cellars.ContainsKey(town.Id) || Fencing(town) != null) return;
         if (Lidding(town)) return;   // the dirt comes from what has been dug
+        // Soil is wanted for the raised plots before the road takes it (decision 633)
+        if (town.SoilPlots.Count > 0 && SoilPlotWork.Missing(api.World, town).Any()) return;
         if (Covering(town))
         {
             int hay = 0, grass = 0;

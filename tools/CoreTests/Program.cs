@@ -1047,6 +1047,12 @@ Check("brick walls: lime, then quicklime, then mortar, then brickwork",
 Check("brick walls: without a quern lime comes only from shells", Brickwork.NextOrder(new Dictionary<string, int> { ["stone-chalk"] = 6 }, 40, false) == null
     && Brickwork.NextOrder(new Dictionary<string, int> { ["seashell-scallop-latte"] = 2 }, 40, false) == "lime-shells");
 Check("brick walls: every kind of order has a recipe", new[] { "lime", "lime-shells", "quicklime", "mortar", "brickwork-gray", "brickwork-red", "brickwork-fire", "brick-blue", "brick-red", "brick-fire" }.All(id => Recipes.Find(id) != null));
+var openLand = new TestLand();
+var openMap = new LandMap(0, 0, 70);
+for (int x = -70; x <= 70; x++) for (int z = -70; z <= 70; z++) openLand.Set(x, z, 100); openMap.Build(openLand);
+Check("rocky ground: a plot goes on flat ground at one block of soil a column",
+    SoilPlots.Spot(openMap, 0, 0, new List<Rect>()) is { soil: SoilPlots.Side * SoilPlots.Side, level: var plotLevel } && plotLevel == openMap.At(0, 0).Height);
+Check("rocky ground: flat soil counts toward founding, and enough of it", SoilPlots.SoilColumns(openMap, 0, 0, 40) >= SoilPlots.FewestSoil);
 Check("stone walls: cobblestone is made of the rock there is most of, and only with enough",
     Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 12, ["game:stone-basalt"] = 40 }) == "basalt" && Masonry.RockFor(new Dictionary<string, int> { ["game:stone-granite"] = 7 }) == null);
 Check("goods in use: a poisonous mushroom has no use and may leave a full chest", !GoodsInUse.HasUse("mushroom-deathcap-normal", false) && GoodsInUse.IsLitter("mushroom-deathcap-normal"));
