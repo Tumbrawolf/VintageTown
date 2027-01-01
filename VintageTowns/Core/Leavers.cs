@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using VintageTowns.Core.Data;
 
@@ -33,7 +34,7 @@ public static class Leavers
     }
 
     /// <summary>Noted by name, and given a place at the town's outcast camp if there is room; a town without one gets one.</summary>
-    public static void Join(TownData town, NpcData npc)
+    public static void Join(TownData town, NpcData npc, bool outsider = false, double foodDays = 0)
     {
         string name = Couples.FullName(npc);
         town.Camped.Add(name);
@@ -43,8 +44,14 @@ public static class Leavers
             town.Outcasts = new OutcastCampData { X = x, Z = z };
             town.OutcastsRolled = true;
         }
+        // What they carried with them goes into the camp's stores
+        if (foodDays > 0)
+            town.Outcasts.Stores[CampLife.Meat] = town.Outcasts.Stores.GetValueOrDefault(CampLife.Meat) + (int)Math.Round(foodDays * 2);
         if (town.Outcasts.People.Count < Most)
-            town.Outcasts.People.Add(new CamperData { Id = npc.Id, Name = name, Gender = npc.Gender, Child = npc.Child, Rough = !npc.Child && Rough(npc.Id) });
+            town.Outcasts.People.Add(new CamperData
+            {
+                Id = npc.Id, Name = name, Gender = npc.Gender, Child = npc.Child, Rough = !npc.Child && Rough(npc.Id), Outsider = outsider, Person = npc,
+            });
     }
 
     /// <summary>Drops from the camp anyone no longer counted out there, such as one who went back to settle.</summary>

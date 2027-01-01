@@ -2304,6 +2304,43 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
         && VintageTowns.Core.Leavers.Says(poor.Outcasts.People[0], "Poor").Length > 0);
 }
 
+{
+    var camp = new VintageTowns.Core.Data.OutcastCampData();
+    for (int i = 0; i < 4; i++) camp.People.Add(new VintageTowns.Core.Data.CamperData { Id = "k" + i, Name = "Kit" + i });
+    VintageTowns.Core.CampLife.Live(camp, 100, false, false, 500);
+    Check("a new camp lives its first day", camp.Lived == 1 && camp.Day == 100 && camp.Stores.Count > 0);
+    VintageTowns.Core.CampLife.Live(camp, 140, false, false, 500);
+    int lived = camp.Lived;
+    Check("with nobody near, a camp rests once it has a few days' food", VintageTowns.Core.CampLife.Settled(camp, 500) && lived is > 2 and < 30);
+    VintageTowns.Core.CampLife.Live(camp, 150, true, false, 500);
+    Check("with someone near it goes on, and keeps no more than it can", camp.Lived == lived + 10 && VintageTowns.Core.CampLife.FoodDays(camp, 500) <= VintageTowns.Core.CampLife.MostDays + 1);
+    double full = VintageTowns.Core.CampLife.FoodDays(camp, 500);
+    VintageTowns.Core.CampLife.Live(camp, 156, true, true, 500);
+    Check("winter hunting alone does not feed it: the stores run down", VintageTowns.Core.CampLife.FoodDays(camp, 500) < full - 2);
+
+    var meat = VintageTowns.Core.CampLife.Meat;
+    camp.Stores[meat] = 10; camp.Shown[meat] = 10;
+    VintageTowns.Core.CampLife.Counted(camp, meat, 4);
+    bool taken = camp.Stores[meat] == 4;
+    VintageTowns.Core.CampLife.Counted(camp, meat, 9);
+    Check("what is taken from the vessel is gone and what is put in is theirs", taken && camp.Stores[meat] == 9);
+
+    var home = new VintageTowns.Core.Data.TownData { Id = "home", Name = "Home" };
+    var host = new VintageTowns.Core.Data.TownData { Id = "host", Name = "Host", FoodDaysNow = 20 };
+    host.Npcs.Add(new VintageTowns.Core.Data.NpcData { Id = "h1", Name = "Hal" });
+    host.Beds.Add(new VintageTowns.Core.Data.BlockCoord(1, 100, 1));
+    host.Beds.Add(new VintageTowns.Core.Data.BlockCoord(2, 100, 1));
+    VintageTowns.Core.Leavers.Join(home, new VintageTowns.Core.Data.NpcData { Id = "w", Name = "Wen", Family = "Ash" }, foodDays: 3);
+    Check("a leaver brings their food to the camp", home.Outcasts!.Stores[meat] == 6);
+    Check("a town with a spare bed and food can shelter", VintageTowns.Core.CampLife.CanShelter(host) && VintageTowns.Core.CampLife.FreeBeds(host) == 2);
+    var guest = VintageTowns.Core.CampLife.Shelter(host, home, home.Outcasts.People[0]);
+    Check("a guest is taken in until spring, with a bed and no match made", host.Npcs.Count == 2 && guest.Guest == "home" && guest.HasBed
+        && !VintageTowns.Core.Couples.Ready(guest) && home.Outcasts.People.Count == 0 && home.Camped.Count == 0);
+    VintageTowns.Core.CampLife.Return(host, home, guest);
+    Check("and goes back to the camp", host.Npcs.Count == 1 && home.Outcasts.People.Count == 1 && home.Camped.Count == 1 && guest.Guest == ""
+        && home.Outcasts.People[0].Name == "Wen Ash");
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

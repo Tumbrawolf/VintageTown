@@ -60,8 +60,18 @@ public sealed partial class SleepWork
     /// </summary>
     private void Depart(TownData town, SleepState sleep, NpcData npc, Ledger ledger, int day)
     {
-        SleepDecline.TakeFood(ledger, code => sleep.FoodDays.GetValueOrDefault(code), 3);
         sleep.Joined.Remove(npc.Id);
+        // A guest who has had enough goes back to the camp they came from
+        if (npc.Guest != "" && mod.Towns.Towns.FirstOrDefault(t => t.Id == npc.Guest) is { Outcasts: not null } home)
+        {
+            CampLife.Return(town, home, npc);
+            api.Logger.Notification("[VintageTowns] {0} (asleep): {1} went back to the camp", town.Name, Couples.FullName(npc));
+            return;
+        }
+        double Held() => ledger.Stock.Sum(s => s.Value * sleep.FoodDays.GetValueOrDefault(s.Key));
+        double before = Held();
+        SleepDecline.TakeFood(ledger, code => sleep.FoodDays.GetValueOrDefault(code), 3);
+        double carried = before - Held();
         if (npc.HasOwnChest) sleep.LeftChests.Add(npc.OwnChest);
         npc.HasOwnChest = npc.HasBed = npc.HasHome = false;
 
@@ -71,7 +81,7 @@ public sealed partial class SleepWork
             .OrderBy(Away).FirstOrDefault();
         if (to == null)
         {
-            Leavers.Join(town, npc);
+            Leavers.Join(town, npc, foodDays: carried);
             api.Logger.Notification("[VintageTowns] {0} (asleep): {1} left, with nowhere near to go", town.Name, Couples.FullName(npc));
             return;
         }

@@ -60,9 +60,9 @@ public static class Households
             if (npc.HasHome && !huts.Any(h => Corner(h).Equals(npc.Home))) npc.HasHome = false;
         MoveOut(town);
 
-        foreach (var a in town.Npcs.Where(n => n.PartnerId != "").OrderBy(n => n.PairedDay).ThenBy(n => n.Id, System.StringComparer.Ordinal).ToList())
+        foreach (var a in town.Npcs.Where(n => n.PartnerId != "" && n.Guest == "").OrderBy(n => n.PairedDay).ThenBy(n => n.Id, System.StringComparer.Ordinal).ToList())
         {
-            if (Couples.PartnerOf(town, a) is not { } b) continue;
+            if (Couples.PartnerOf(town, a) is not { Guest: "" } b) continue;
             if (a.HasHome) { b.Home = a.Home; b.HasHome = true; continue; }
             if (b.HasHome) { a.Home = b.Home; a.HasHome = true; continue; }
             if (Free(town, huts, a, b) is not { } hut) continue;

@@ -163,6 +163,13 @@ public class NpcData
     [ProtoMember(48)] public int BornDay { get; set; }
 
     /// <summary>The ids of a child's parents.</summary>
+    /// <summary>Sheltering for the winter: the town whose camp they came from; empty otherwise.</summary>
+    [ProtoMember(50)]
+    public string Guest { get; set; } = "";
+    /// <summary>A guest who came from a camp's own outcasts, not from a town.</summary>
+    [ProtoMember(51)]
+    public bool Outsider { get; set; }
+
     [ProtoMember(49)] public List<string> Parents { get; set; } = new();
 
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>

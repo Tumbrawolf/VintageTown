@@ -146,6 +146,18 @@ The game's own storms, on its own schedule (about every 15 days by default, less
   routes should draw raids *away* from towns, and guards on caravans push them back.
 - Detail belongs in the 0.5 plan, with caravans and escorts.
 
+### Three kinds of camp (decision 724)
+
+Only the first is built, in 0.2.
+
+| Kind | How it lives | What it wants |
+|---|---|---|
+| **Settled** | Stays put, with a few plots; hunts and forages | To be accepted into a town |
+| **Roaming** | No farm; packs up and moves every few days after food | To keep fed |
+| **Bandit** | Makes camp by ruins or woods; raids towns and traders | Supplies |
+
+A settled camp never grows of itself (720): the yearly growth above is for bandit camps. 4 in 5 bandit camps prefer not to kill: whoever they hurt, they heal and send home.
+
 ## 6. What the simulation says
 
 400 towns, 20 years, recommended settings, with brutal raids:

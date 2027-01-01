@@ -485,6 +485,10 @@ public class CamperData
     [ProtoMember(5)] public bool Rough { get; set; }
     /// <summary>Has been given a body in the world.</summary>
     [ProtoMember(6)] public bool Bodied { get; set; }
+    /// <summary>One of the outcasts who were there from the start, from no town.</summary>
+    [ProtoMember(7)] public bool Outsider { get; set; }
+    /// <summary>The person as they were, to be that person again in a town.</summary>
+    [ProtoMember(8)] public NpcData? Person { get; set; }
 }
 
 /// <summary>A book on a town's shelf.</summary>
@@ -645,6 +649,15 @@ public class OutcastCampData
     [ProtoMember(4)] public bool Built { get; set; }
     /// <summary>Those who left the town for want of food and had no other to go to.</summary>
     [ProtoMember(5)] public System.Collections.Generic.List<CamperData> People { get; set; } = new();
+    /// <summary>Food the camp has, in pieces by item code.</summary>
+    [ProtoMember(6)] public System.Collections.Generic.Dictionary<string, int> Stores { get; set; } = new();
+    /// <summary>How much of each was last seen in the storage vessel.</summary>
+    [ProtoMember(7)] public System.Collections.Generic.Dictionary<string, int> Shown { get; set; } = new();
+    [ProtoMember(8)] public BlockCoord? Vessel { get; set; }
+    [ProtoMember(9)] public System.Collections.Generic.List<BlockCoord> Plots { get; set; } = new();
+    /// <summary>The last day lived through, and how many have been.</summary>
+    [ProtoMember(10)] public int Day { get; set; }
+    [ProtoMember(11)] public int Lived { get; set; }
 }
 
 /// <summary>The town's animal pen (decision 623): its sides, the height its animals stand on, and whether it lies in an old pit.</summary>

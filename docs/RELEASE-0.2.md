@@ -24,6 +24,11 @@ protected until 0.3 brings joining and the messenger (709).
 - **Stayers:** about 1 in 4 never leave (686). After 14 days unfed (pick) they may die, 1 in 20 a day (pick), and get a grave.
 - A town with nobody left has **fallen**.
 
+**Camps** (719 to 723): a fire, hay lean-tos, a buried storage vessel and a few turnip plots, 150 to 300 blocks out. Food from
+hunting and foraging simply arrives. No children and no growth. With nobody near, a camp rests once it has 5 days' food. In
+autumn it asks a town with spare longhouse beds to take its people in until spring. The other two kinds of camp (724) wait
+for danger in 0.4.
+
 ## 3. Ruins
 
 - A fallen town looks worn and broken: roofs part gone, some walls missing, doors off, fields run wild, a little left in the

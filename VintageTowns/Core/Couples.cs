@@ -29,7 +29,7 @@ public static class Couples
     }
 
     /// <summary>Whether someone is single and settled enough to pair: grown, taken in for good, and not going short.</summary>
-    public static bool Ready(NpcData n) => n.PartnerId == "" && !n.Child && !n.OnTrial && n.DaysShort == 0;
+    public static bool Ready(NpcData n) => n.PartnerId == "" && n.Guest == "" && !n.Child && !n.OnTrial && n.DaysShort == 0;
 
     /// <summary>Parent and child, or two with a parent in common: never a couple.</summary>
     public static bool Related(NpcData a, NpcData b) =>
