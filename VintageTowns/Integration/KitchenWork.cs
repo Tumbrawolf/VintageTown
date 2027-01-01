@@ -219,7 +219,8 @@ public static class KitchenWork
     {
         if (Fire(world, c) is not { } fire) return 0;
         int taken = 0;
-        foreach (var slot in new[] { fire.outputSlot, fire.inputSlot }.Concat(fire.otherCookingSlots))
+        // The pot comes off last: taken first, the game throws what was in it on the ground
+        foreach (var slot in new[] { fire.outputSlot }.Concat(fire.otherCookingSlots.ToList()).Append(fire.inputSlot))
         {
             if (slot.Empty) continue;
             var stack = slot.TakeOutWhole();
