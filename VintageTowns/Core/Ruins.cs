@@ -8,7 +8,7 @@ namespace VintageTowns.Core;
 /// </summary>
 public static class Ruins
 {
-    public const double Roof = 0.4, Wall = 0.12, Door = 0.7, Overgrowth = 0.12, Kept = 0.2, Returning = 0.2;
+    public const double Roof = 0.4, Wall = 0.12, Door = 0.7, Overgrowth = 0.12, Trees = 0.03, Kept = 0.2, Returning = 0.2;
     public const int MostStages = 5, MostSettlers = 5;
 
     /// <summary>How worn it is: once when it falls, and once more for each year since.</summary>

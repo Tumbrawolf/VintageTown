@@ -84,6 +84,24 @@ public static class RuinWork
                     if (stage > 1 && grass != null && ba.GetBlock(over).Id == 0 && ba.GetBlock(over.DownCopy()).SideSolid[BlockFacing.UP.Index]
                         && Ruins.Gone(x, 1, z, stage - 1, Ruins.Overgrowth)) ba.SetBlock(grass.BlockId, over);
                 }
+        // And from the second year young trees take root in and around the buildings (decision 691)
+        if (stage > 1)
+            foreach (var b in buildings)
+                for (int x = b.Area.X - 3; x <= b.Area.X + b.Area.Width + 2; x++)
+                    for (int z = b.Area.Z - 3; z <= b.Area.Z + b.Area.Depth + 2; z++)
+                    {
+                        if (!Ruins.Gone(x, 3, z, stage - 1, Ruins.Trees)) continue;
+                        var wood = (((x * 31 + z) % 3 + 3) % 3) switch { 0 => "oak", 1 => "birch", _ => "pine" };
+                        if (api.World.GetBlock(new AssetLocation("game", $"sapling-{wood}-free")) is not { } sapling) continue;
+                        for (int y = b.Level + 2; y >= b.Level - 2; y--)
+                        {
+                            var ground = new BlockPos(x, y, z);
+                            if (ba.GetBlock(ground).Code?.Path is not { } under || !(under.StartsWith("soil-") || under.StartsWith("forestfloor"))) continue;
+                            var over = ground.UpCopy();
+                            if (ba.GetBlock(over).Id == 0 || ba.GetBlock(over).Code?.Path.StartsWith("tallgrass") == true) ba.SetBlock(sapling.BlockId, over);
+                            break;
+                        }
+                    }
         // The fields run wild
         foreach (var area in WorkAreas.Pair(town.Markers, WorkAreas.Farm).areas)
             for (int x = area.MinX; x <= area.MaxX; x++)

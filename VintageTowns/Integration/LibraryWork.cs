@@ -78,7 +78,27 @@ public static class LibraryWork
             ba.SetBlock(shelf.BlockId, p);
             town.Bookshelf = new BlockCoord(x, y, z);
             api.Logger.Notification("[VintageTowns] {0} set its bookshelf in the {1} at {2}", town.Name, Design.Of(building.Building).Name, town.Bookshelf);
+            if (building.Building == Design.Library.Key) Furnish(api, area, y, spots);
             return;
+        }
+    }
+
+    /// <summary>A library has more shelves than the one, and a table to read at (decision 708).</summary>
+    private static void Furnish(ICoreServerAPI api, Rect area, int y, List<(int x, int z, BlockFacing wall)> spots)
+    {
+        var ba = api.World.BlockAccessor;
+        bool Free(BlockPos p) => ba.GetBlock(p).Replaceable >= 6000 && !ba.GetBlock(p).IsLiquid() && ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index];
+        var middle = new BlockPos(area.X + area.Width / 2, y, area.Z + area.Depth / 2);
+        if (Free(middle) && api.World.GetBlock(new AssetLocation("game:table-normal")) is { } table) ba.SetBlock(table.BlockId, middle);
+        int shelves = 0;
+        foreach (var (x, z, wall) in spots)
+        {
+            var p = new BlockPos(x, y, z);
+            if (shelves == 2 || !Free(p) || !ba.GetBlock(p.AddCopy(wall)).SideSolid[wall.Opposite.Index]) continue;
+            if (BlockFacing.HORIZONTALS.Any(f => ba.GetBlock(p.AddCopy(f)).Code?.Path.StartsWith("door-") == true)) continue;
+            if (api.World.GetBlock(new AssetLocation("vintagetowns", "townshelf-" + wall.Code)) is not { } shelf) return;
+            ba.SetBlock(shelf.BlockId, p);
+            shelves++;
         }
     }
 
@@ -86,7 +106,10 @@ public static class LibraryWork
     public static void Read(ICoreServerAPI api, IServerPlayer player, BlockPos pos)
     {
         var towns = api.ModLoader.GetModSystem<VintageTownsModSystem>().Towns.Towns;
-        var town = towns.FirstOrDefault(t => t.Bookshelf is { } s && s.X == pos.X && s.Y == pos.Y && s.Z == pos.Z);
+        // Any shelf in a library opens its town's books
+        var town = towns.FirstOrDefault(t => t.Bookshelf is { } s && s.X == pos.X && s.Y == pos.Y && s.Z == pos.Z)
+            ?? towns.FirstOrDefault(t => t.Built.Any(b => b.Building == Design.Library.Key && b.Level + 1 == pos.Y
+                && pos.X >= b.Area.X && pos.X < b.Area.X + b.Area.Width && pos.Z >= b.Area.Z && pos.Z < b.Area.Z + b.Area.Depth));
         if (town == null) return;
         var pages = new List<Page>();
         foreach (var (kind, tab) in Shelves)
