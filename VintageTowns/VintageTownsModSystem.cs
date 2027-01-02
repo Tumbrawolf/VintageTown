@@ -74,6 +74,7 @@ public class VintageTownsModSystem : ModSystem
         api.RegisterEntity(EntityTownsperson.ClassName, typeof(EntityTownsperson));
         api.RegisterBlockClass(Integration.Blocks.BlockWorkMarker.ClassName, typeof(Integration.Blocks.BlockWorkMarker));
         api.RegisterBlockClass(Integration.Blocks.BlockStall.ClassName, typeof(Integration.Blocks.BlockStall));
+        api.RegisterBlockClass(Integration.Blocks.BlockNoticeBoard.ClassName, typeof(Integration.Blocks.BlockNoticeBoard));
         api.RegisterBlockClass(Integration.Blocks.BlockTownShelf.ClassName, typeof(Integration.Blocks.BlockTownShelf));
         api.RegisterItemClass(Integration.Items.ItemSurveyStick.ClassName, typeof(Integration.Items.ItemSurveyStick));
         api.RegisterItemClass(Integration.Items.ItemDeed.ClassName, typeof(Integration.Items.ItemDeed));
@@ -290,8 +291,9 @@ public class VintageTownsModSystem : ModSystem
         var builds = Builds = new AutoBuild(api, this);
         api.Event.RegisterGameTickListener(_ => { if (Config.AutoBuild) foreach (var town in Awake) builds.Run(town); }, 60_000);
 
-        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.FireShelter.Run(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
+        api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.FireShelter.Run(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.NoticeWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
+        Integration.NoticeWork.StartServer(api);
         Integration.LibraryWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.TileWork.Run(api, this, town); }, 60_000);

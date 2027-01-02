@@ -22,16 +22,21 @@ public static class MarketWork
         api.Network.GetChannel(TownWindow.Channel).SetMessageHandler<TradePacket>((player, p) => Trade(api, player, p));
 
     /// <summary>Stands the stall near a corner of the square, on the first clear ground there.</summary>
-    public static void Place(IWorldAccessor world, TownData town)
+    public static void Place(IWorldAccessor world, TownData town) => town.Stall = InSquare(world, town, "vintagetowns:stall", town.Stall, "a market stall");
+
+    /// <summary>
+    /// Stands one of the town's own fittings near a corner of the square, unless it is standing already; one taken down goes up
+    /// again. Returns where it stands.
+    /// </summary>
+    public static BlockCoord? InSquare(IWorldAccessor world, TownData town, string code, BlockCoord? current, string what)
     {
-        if (town.Layout is not { Valid: true } data) return;
+        if (town.Layout is not { Valid: true } data) return current;
         var ba = world.BlockAccessor;
-        if (world.GetBlock(new AssetLocation("vintagetowns:stall")) is not { } stall) return;
-        if (town.Stall is { } at)
+        if (world.GetBlock(new AssetLocation(code)) is not { } block) return current;
+        if (current is { } at)
         {
             var there = new BlockPos(at.X, at.Y, at.Z);
-            if (ba.GetChunkAtBlockPos(there) == null || ba.GetBlock(there).BlockId == stall.BlockId) return;
-            town.Stall = null;   // taken down: another goes up
+            if (ba.GetChunkAtBlockPos(there) == null || ba.GetBlock(there).BlockId == block.BlockId) return current;
         }
         var square = Core.Layout.TownLayout.FromData(data).Square;
         foreach (int inset in new[] { 1, 2, 3 })
@@ -43,11 +48,11 @@ public static class MarketWork
                 bool Clear(BlockPos q) => ba.GetBlock(q) is { } b && (b.Id == 0 || b.Replaceable >= 6000 && !b.IsLiquid());
                 if (!Clear(p) || !Clear(p.UpCopy()) || !ba.GetBlock(p.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
                 if (world.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 1f, 1.5f, e => e.Alive && e is EntityAgent).Length > 0) continue;
-                ba.SetBlock(stall.BlockId, p);
-                town.Stall = new BlockCoord(p.X, p.Y, p.Z);
-                world.Logger.Notification("[VintageTowns] {0} set up a market stall at {1}, {2}, {3}", town.Name, p.X, p.Y, p.Z);
-                return;
+                ba.SetBlock(block.BlockId, p);
+                world.Logger.Notification("[VintageTowns] {0} set up {1} at {2}, {3}, {4}", town.Name, what, p.X, p.Y, p.Z);
+                return new BlockCoord(p.X, p.Y, p.Z);
             }
+        return null;
     }
 
     private static TownData? TownAt(ICoreServerAPI api, BlockPos pos)
@@ -59,14 +64,14 @@ public static class MarketWork
     }
 
     /// <summary>The town's goods, counted by code path.</summary>
-    private static Dictionary<string, int> Held(IWorldAccessor world, TownData town) =>
+    internal static Dictionary<string, int> Held(IWorldAccessor world, TownData town) =>
         town.Holdings.SelectMany(at => TownStorage.Inventory(world, at)?.Where(s => !s.Empty) ?? Enumerable.Empty<ItemSlot>())
             .Where(s => s.Itemstack?.Collectible?.Code?.Domain == "game")
             .GroupBy(s => s.Itemstack!.Collectible.Code.Path).ToDictionary(g => g.Key, g => g.Sum(s => s.StackSize));
 
-    private static bool FoodShort(TownData town) => town.FoodDaysNow < 2 * TownData.RallyBelowFoodDays;
+    internal static bool FoodShort(TownData town) => town.FoodDaysNow < 2 * TownData.RallyBelowFoodDays;
 
-    private static int Purse(TownData town) => town.Purse ?? Market.StartingPurse;
+    internal static int Purse(TownData town) => town.Purse ?? Market.StartingPurse;
 
     public static void Open(ICoreServerAPI api, IServerPlayer player, BlockPos pos, string said)
     {
@@ -150,11 +155,11 @@ public static class MarketWork
         return "Sold.";
     }
 
-    private static IEnumerable<ItemSlot> Pockets(IServerPlayer player) =>
+    internal static IEnumerable<ItemSlot> Pockets(IServerPlayer player) =>
         new[] { GlobalConstants.hotBarInvClassName, GlobalConstants.backpackInvClassName }
             .SelectMany(name => (IEnumerable<ItemSlot>?)player.InventoryManager.GetOwnInventory(name) ?? Enumerable.Empty<ItemSlot>());
 
-    private static int Count(IServerPlayer player, string code) =>
+    internal static int Count(IServerPlayer player, string code) =>
         Pockets(player).Where(s => s.Itemstack?.Collectible?.Code?.ToString() == code).Sum(s => s.StackSize);
 
     private static void Spend(IServerPlayer player, int gears)
@@ -167,7 +172,7 @@ public static class MarketWork
         }
     }
 
-    private static void Hand(IWorldAccessor world, IServerPlayer player, ItemStack stack)
+    internal static void Hand(IWorldAccessor world, IServerPlayer player, ItemStack stack)
     {
         if (!player.InventoryManager.TryGiveItemstack(stack, true)) world.SpawnItemEntity(stack, player.Entity.Pos.XYZ);
     }

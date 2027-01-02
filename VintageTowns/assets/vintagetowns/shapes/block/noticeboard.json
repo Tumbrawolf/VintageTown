@@ -1,0 +1,13 @@
+{
+	"textureWidth": 16,
+	"textureHeight": 16,
+	"textures": {"wood": "game:block/wood/debarked/oak", "paper": "game:block/cloth/linen/plain"},
+	"elements": [
+		{"name": "postL", "from": [1, 0, 7], "to": [3, 15, 9], "faces": {"north": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "east": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "south": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "west": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "up": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "down": {"texture": "#wood", "uv": [0, 0, 16, 16]}}},
+		{"name": "postR", "from": [13, 0, 7], "to": [15, 15, 9], "faces": {"north": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "east": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "south": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "west": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "up": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "down": {"texture": "#wood", "uv": [0, 0, 16, 16]}}},
+		{"name": "board", "from": [3, 6, 7.5], "to": [13, 14, 8.5], "faces": {"north": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "east": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "south": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "west": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "up": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "down": {"texture": "#wood", "uv": [0, 0, 16, 16]}}},
+		{"name": "top", "from": [0, 15, 6], "to": [16, 16, 10], "faces": {"north": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "east": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "south": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "west": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "up": {"texture": "#wood", "uv": [0, 0, 16, 16]}, "down": {"texture": "#wood", "uv": [0, 0, 16, 16]}}},
+		{"name": "noteA", "from": [4, 9, 7.25], "to": [7, 13, 8.75], "faces": {"north": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "east": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "south": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "west": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "up": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "down": {"texture": "#paper", "uv": [0, 0, 16, 16]}}},
+		{"name": "noteB", "from": [8, 7, 7.25], "to": [12, 11, 8.75], "faces": {"north": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "east": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "south": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "west": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "up": {"texture": "#paper", "uv": [0, 0, 16, 16]}, "down": {"texture": "#paper", "uv": [0, 0, 16, 16]}}}
+	]
+}

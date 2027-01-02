@@ -255,6 +255,9 @@ public class TownData
     public BlockCoord? Stall { get; set; }
     [ProtoMember(79)]
     public int? Purse { get; set; }
+    /// <summary>Where the notice board stands (decision 741).</summary>
+    [ProtoMember(112)]
+    public BlockCoord? Board { get; set; }
 
     /// <summary>The hatches of the small cellars under houses and work buildings, dug or being dug (decision 627).</summary>
     [ProtoMember(80)]

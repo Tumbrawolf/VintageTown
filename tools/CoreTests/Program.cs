@@ -2381,6 +2381,21 @@ Check("an ordinary step up is not", !VintageTowns.Core.Walking.Footing.TooHighTo
     Check("with the stores empty the hungry give up", some.left.Count > 0 && starving.Npcs.Count == 40 - some.left.Count);
 }
 
+{
+    var none = new List<string>();
+    var bare = VintageTowns.Core.NoticeBoard.Requests(new Dictionary<string, int>(), true, true, none);
+    Check("notice board: five requests at most", bare.Count == VintageTowns.Core.NoticeBoard.Shown);
+    Check("notice board: short of food, it asks for food first, two kinds of it", VintageTowns.Core.Market.Of(bare[0].Kind)!.Food && VintageTowns.Core.Market.Of(bare[1].Kind)!.Food && bare.Count(r => VintageTowns.Core.Market.Of(r.Kind)!.Food) == 2);
+    Check("notice board: then what the building wants", VintageTowns.Core.NoticeBoard.Building.Contains(bare[2].Kind));
+    Check("notice board: no tools asked for unless wanted", bare.All(r => r.Kind != "axe-"));
+    var axe = VintageTowns.Core.NoticeBoard.Requests(new Dictionary<string, int>(), false, false, new List<string> { "axe-" });
+    Check("notice board: a wanted tool comes first, one of them", axe[0].Kind == "axe-" && axe[0].Amount == 1);
+    var full = VintageTowns.Core.Market.Goods.ToDictionary(g => g.Kind + "x", g => g.Keep);
+    Check("notice board: nothing asked of a town that has enough", VintageTowns.Core.NoticeBoard.Requests(full, false, true, none).Count == 0);
+    Check("notice board: pays better than the stall", bare.All(r => r.Gears > r.Amount / VintageTowns.Core.Market.Of(r.Kind)!.Lot * VintageTowns.Core.Market.Pays(new Dictionary<string, int>(), r.Kind)!.Value));
+    Check("notice board: stores said in words", VintageTowns.Core.NoticeBoard.Words(0, 32) == "none" && VintageTowns.Core.NoticeBoard.Words(10, 32) == "a little" && VintageTowns.Core.NoticeBoard.Words(32, 32) == "enough" && VintageTowns.Core.NoticeBoard.Words(60, 32) == "plenty");
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

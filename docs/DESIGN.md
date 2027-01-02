@@ -1225,3 +1225,4 @@ Noted, not yet designed in detail or built.
 | 750 | A stranger's first welcome varies by town: some start a little warm, some cold (user choice). |
 | 751 | On a shared server each player's standing is their own (user choice). |
 | 752 | 0.3 starts with the notice board (user choice). |
+| 753 | The first notice board: five requests at most (two of them food), food first when food is short, then what the building wants, and a tool when someone is without. A request pays more than the market stall, in gears while the town has them and spare goods after. Standing for it comes with the standing step. |
