@@ -31,6 +31,7 @@ public class VintageTownsModSystem : ModSystem
     /// <summary>Our own walker, used by townspeople when <see cref="TownsConfig.OwnPathfinder"/> is on.</summary>
     public Integration.Walking.TownWalkers? Walkers { get; private set; }
     public Integration.WoundWork? Wounds { get; private set; }
+    public Integration.LeaveWork? Leaving { get; private set; }
     public SelfCheck SelfCheck { get; } = new();
     public GameIds GameIds { get; private set; } = new();
     public TownScanner? Scanner { get; private set; }
@@ -272,6 +273,7 @@ public class VintageTownsModSystem : ModSystem
         // Towns run on their own: their land stays loaded with nobody near (decision 422)
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { StorageStacks.Refresh(api.World, town); Integration.SpoilWork.Refresh(api.World, town); CellarWork.Refresh(api.World, town); CellarWork.Close(api, town); CellarWork.Furnish(api, town); Integration.YardWork.MoveIn(api.World, town); Integration.CraftHouse.MoveIn(api.World, town); Integration.HouseStores.Furnish(api, town); ShedWork.Furnish(api, town); SiteWork?.CheckRepairs(town); SignWork.Run(api, town, SiteWork); if (Areas != null) Integration.GraveWork.Run(api, town, () => Areas.Planned(town)); Integration.BedChests.Furnish(api, town); Piles?.Follow(town); if (Digging != null) PitWork.Run(api.World, town, Digging, Fields); } }, 5_000);
         Wounds = new Integration.WoundWork(api, this);
+        Leaving = new Integration.LeaveWork(api, this);
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Wounds.Tick(town); }, 1_000);
         api.Event.RegisterGameTickListener(_ => Wounds.Follow(), 100);
         var keeper = new TownKeeper(api);

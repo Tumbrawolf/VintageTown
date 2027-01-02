@@ -156,10 +156,12 @@ public static class OutcastWork
         if (season is EnumSeason.Fall or EnumSeason.Winter)
         {
             double walk = mod.Config.LeaverWalk;
+            var cal = api.World.Calendar;
+            double winter = CampLife.WinterDays(cal.TotalDays % cal.DaysPerYear, cal.DaysPerMonth, cal.GetHemisphere(new BlockPos(camp.X, town.Center.Y, camp.Z)) == EnumHemisphere.South);
             double Away(TownData t) => System.Math.Sqrt(System.Math.Pow(t.Center.X - camp.X, 2) + System.Math.Pow(t.Center.Z - camp.Z, 2));
             foreach (var camper in camp.People.ToList())
             {
-                if (mod.Towns.Towns.Where(t => CampLife.CanShelter(t) && Away(t) <= walk).OrderBy(Away).FirstOrDefault() is not { } host) break;
+                if (mod.Towns.Towns.Where(t => CampLife.CanShelter(t, winter) && Away(t) <= walk).OrderBy(Away).FirstOrDefault() is not { } host) break;
                 var npc = CampLife.Shelter(host, town, camper);
                 npc.LastFedTotalHours = api.World.Calendar.TotalHours;
                 TownRegistry.Record(host, today, $"{npc.Name} came in from a camp to winter here.", lasting: true);

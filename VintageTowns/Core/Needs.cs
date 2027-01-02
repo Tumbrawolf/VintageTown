@@ -38,7 +38,8 @@ public static class Needs
 
     /// <summary>Eating food worth <paramref name="satiety"/>; a person needs <paramref name="satietyPerDay"/> a day.</summary>
     public static void Eat(NpcData npc, double satiety, double satietyPerDay, double nowTotalHours) =>
-        SetHunger(npc, Hunger(npc, nowTotalHours) - satiety / Math.Max(1, satietyPerDay), nowTotalHours);
+        // Those in from the camps ration, and make food go twice as far (decision 726)
+        SetHunger(npc, Hunger(npc, nowTotalHours) - satiety / (npc.Guest == "" ? 1 : CampLife.Ration) / Math.Max(1, satietyPerDay), nowTotalHours);
 
     /// <summary>
     /// How much food (satiety) a town eats from its stores for the days nobody was near: what its people

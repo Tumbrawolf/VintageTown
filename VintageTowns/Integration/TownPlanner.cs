@@ -40,7 +40,11 @@ public class TownPlanner
         if (town.Rallying != wasShort)
             api.Logger.Notification("[VintageTowns] {0}: {1:0.#} days of food; {2}", town.Name, town.FoodDaysNow,
                 town.Rallying ? "food is short, building is on hold (decision 409)" : "enough again, building goes on");
+        int last = town.MoodDay;
         Morale.UpTo(town, today, p => Needs.Hunger(p, hours), rng);
+        // A new morning seen through, not one made up after time away: the hungry may give up (decision 725)
+        if (last == today - 1) mod.Leaving?.Morning(town, today);
+        if (town.Npcs.Count == 0) return;
 
         foreach (var change in Adviser.JobChanges(view))
         {

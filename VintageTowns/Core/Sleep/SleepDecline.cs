@@ -83,6 +83,17 @@ public static class SleepDecline
         return (left, died);
     }
 
+    /// <summary>
+    /// A morning in a town somebody is watching (decision 725): the same rules, but only while the stores are truly short, so
+    /// one person who could not get to their food does not count as famine.
+    /// </summary>
+    public static (List<NpcData> left, List<NpcData> died) Awake(TownData town, int day, Random rng, double foodDays)
+    {
+        if (foodDays >= 1) return (new(), new());
+        foreach (var n in town.Npcs.Where(n => n.Job == Jobs.Hunter || n.OnTrial)) n.DaysShort = 0;
+        return Run(town, day, rng);
+    }
+
     /// <summary>Takes up to <paramref name="days"/> days of food for one person out of the stores (decision 688).</summary>
     public static void TakeFood(Ledger ledger, Func<string, double> foodDays, double days)
     {

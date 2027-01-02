@@ -18,8 +18,6 @@ public sealed partial class SleepWork
 {
     private double GrowDaysOfChild => mod.Config.ChildGrowsUpInYears * api.World.Calendar.DaysPerYear;
 
-    private int WalkTo => mod.Config.LeaverWalk;
-
     private System.Func<int, Ledger, SleepTown, bool>? People(TownData town, SleepState sleep)
     {
         if (mod.Spawner is not { } spawner) return null;
@@ -75,10 +73,7 @@ public sealed partial class SleepWork
         if (npc.HasOwnChest) sleep.LeftChests.Add(npc.OwnChest);
         npc.HasOwnChest = npc.HasBed = npc.HasHome = false;
 
-        long Away(TownData t) => (long)(t.Center.X - town.Center.X) * (t.Center.X - town.Center.X) + (long)(t.Center.Z - town.Center.Z) * (t.Center.Z - town.Center.Z);
-        var to = mod.Towns.Towns.Where(t => t != town && t.Fallen == 0 && t.Npcs.Count > 0 && Away(t) <= (long)WalkTo * WalkTo && t.FoodDaysNow >= Births.FoodDaysWanted
-                && t.Beds.Any(b => !Households.Reserved(t, b) && !t.Npcs.Any(n => n.HasBed && n.Bed.Equals(b))))
-            .OrderBy(Away).FirstOrDefault();
+        var to = LeaveWork.Nearby(mod, town);
         if (to == null)
         {
             Leavers.Join(town, npc, foodDays: carried);
@@ -112,7 +107,7 @@ public sealed partial class SleepWork
     {
         var known = mod.Towns.Towns.ToDictionary(t => t.Id, t => t.Npcs.Select(n => n.Id).ToHashSet());
         foreach (var person in api.World.LoadedEntities.Values.OfType<Entities.EntityTownsperson>()
-            .Where(e => known.TryGetValue(e.TownId, out var ids) && !ids.Contains(e.NpcId)).ToList())
+            .Where(e => known.TryGetValue(e.TownId, out var ids) && !ids.Contains(e.NpcId) && mod.Leaving?.Walking(e.EntityId) != true).ToList())
             api.World.DespawnEntity(person, new EntityDespawnData { Reason = EnumDespawnReason.Removed });
     }
 

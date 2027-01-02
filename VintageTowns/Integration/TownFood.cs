@@ -133,6 +133,18 @@ public static class TownFood
         return ate;
     }
 
+    /// <summary>Takes food worth up to <paramref name="satiety"/> out of the town's stores, what spoils soonest first; returns its worth.</summary>
+    public static double TakeFor(IWorldAccessor world, TownData town, double satiety)
+    {
+        var stores = town.Storage.Where(p => world.BlockAccessor.GetChunkAtBlockPos(p.X, p.Y, p.Z) != null)
+            .Select(p => TownStorage.Inventory(world, p)).Where(i => i != null).Select(i => i!).ToList();
+        double taken = 0;
+        foreach (var slot in stores.SelectMany(s => s).Where(s => !s.Empty).Select(s => (slot: s, order: Urgency(world, s))).OrderBy(x => x.order).Select(x => x.slot).ToList())
+            while (!slot.Empty && Portion(world, slot.Itemstack, null) is > 0 and var each && satiety - taken >= each)
+                taken += Consume(world, slot, null);
+        return taken;
+    }
+
     /// <summary>
     /// Settles the time nobody was near: the town eats what it needed from its stores, down to a reserve,
     /// and everyone wakes up fed or a little hungry. Returns false if some storage isn't loaded yet.

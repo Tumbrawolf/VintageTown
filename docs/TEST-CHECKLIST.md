@@ -523,3 +523,6 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - Where a town's leavers have camped: a fire, hay beds under the lean-tos, people sitting with their names (some "(rough)"), each saying a line when right-clicked.
 - A camp: a storage vessel under a hay block a few steps from the fire, six turnip plots to one side. In autumn its people appear in a town with spare longhouse beds; in spring they are back.
 - A library: a table in the middle and two more shelves; any of its shelves opens the town's books. A ruin in its second year has saplings in and around its buildings.
+- [ ] Empty a watched town's stores for a few days: people say they are leaving (chat), walk out of town and are gone; the
+      town history says why. With any food stored, nobody leaves.
+- [ ] In autumn a camp is taken in only by a town with food for the whole winter and the newcomers; with less, they stay out.

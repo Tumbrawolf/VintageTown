@@ -461,7 +461,7 @@ public class TownData
     public bool Rallying => FoodDaysNow < RallyBelowFoodDays;
 
     /// <summary>How many people the town has to feed: everyone but those on trial (decision 569).</summary>
-    public int Mouths => Npcs.FindAll(n => !n.OnTrial).Count;
+    public int Mouths => Npcs.FindAll(n => !n.OnTrial && n.Guest == "").Count + (Npcs.FindAll(n => n.Guest != "").Count + 1) / 2;   // guests ration
 }
 
 /// <summary>One of a town's dead.</summary>

@@ -18,7 +18,7 @@ public static class Births
     /// <summary>A child eats this share of what an adult does.</summary>
     public const double FoodShare = 0.5;
 
-    public static double Appetite(NpcData n) => n.Child ? FoodShare : 1;
+    public static double Appetite(NpcData n) => (n.Child ? FoodShare : 1) * (n.Guest == "" ? 1 : CampLife.Ration);
 
     public static IEnumerable<NpcData> ChildrenOf(TownData town, NpcData a) => town.Npcs.Where(c => c.Parents.Contains(a.Id));
 

@@ -13,11 +13,13 @@ public static class CampLife
 {
     public const string Meat = "game:redmeat-cooked", Berries = "game:fruit-blueberry", Turnips = "game:vegetable-turnip";
     public const double EnoughDays = Births.FoodDaysWanted, MostDays = 12;
+    /// <summary>Outcasts ration: they eat half as much as others, so their food goes twice as far (decision 726).</summary>
+    public const double Ration = 0.5;
     /// <summary>What spoils soonest is eaten first; the worth of a piece is about what it fills.</summary>
     public static readonly (string code, int worth)[] Foods = { (Berries, 80), (Turnips, 100), (Meat, 250) };
 
     public static double FoodDays(OutcastCampData camp, double perDay) => camp.People.Count == 0 ? 0
-        : Foods.Sum(f => (double)camp.Stores.GetValueOrDefault(f.code) * f.worth) / (camp.People.Count * perDay);
+        : Foods.Sum(f => (double)camp.Stores.GetValueOrDefault(f.code) * f.worth) / (camp.People.Count * perDay * Ration);
 
     /// <summary>Some days of food put by and its plots long enough sown: it can be left to itself.</summary>
     public static bool Settled(OutcastCampData camp, double perDay) => camp.Lived >= 2 && FoodDays(camp, perDay) >= EnoughDays;
@@ -34,7 +36,7 @@ public static class CampLife
             Add(Meat, mouths * (winter ? 1 : 2));
             if (!winter) Add(Berries, mouths * 3);
         }
-        double need = mouths * perDay;
+        double need = mouths * perDay * Ration;
         foreach (var (code, worth) in Foods)
         {
             if (need <= 0) break;
@@ -69,9 +71,20 @@ public static class CampLife
     public static int FreeBeds(TownData town) =>
         town.Beds.Count(bed => !Households.Reserved(town, bed) && !town.Npcs.Any(n => n.HasBed && n.Bed.Equals(bed)));
 
-    /// <summary>Whether a town has a bed to spare in its longhouse and food enough to share it over the winter.</summary>
-    public static bool CanShelter(TownData town) =>
-        town.Fallen == 0 && town.Npcs.Count > 0 && town.FoodDaysNow >= Births.FoodDaysWanted && FreeBeds(town) > 0;
+    /// <summary>Days of winter still to be got through: three months at most, less as it wears on.</summary>
+    public static double WinterDays(double dayOfYear, int daysPerMonth, bool south)
+    {
+        double year = daysPerMonth * 12, end = daysPerMonth * (south ? 8 : 2);
+        return Math.Min(daysPerMonth * 3, ((end - dayOfYear) % year + year) % year);
+    }
+
+    /// <summary>
+    /// Whether a town has a bed to spare in its longhouse and food stored to see itself and one more through the rest of the
+    /// winter (decision 726).
+    /// </summary>
+    public static bool CanShelter(TownData town, double winterDays) =>
+        town.Fallen == 0 && town.Npcs.Count > 0 && FreeBeds(town) > 0
+        && town.FoodDaysNow * town.Mouths >= Math.Max(winterDays, EnoughDays) * (town.Mouths + Ration);
 
     /// <summary>One of the camp is taken into a town as a guest until spring.</summary>
     public static NpcData Shelter(TownData host, TownData home, CamperData camper)
@@ -90,6 +103,8 @@ public static class CampLife
         npc.HasBed = npc.HasHome = npc.HasOwnChest = false;
         home.Outcasts!.People.Remove(camper);
         home.Camped.Remove(camper.Name);
+        // What is stored now has to go round one more, so the next is judged on that
+        if (host.Mouths > 0) host.FoodDaysNow = host.FoodDaysNow * host.Mouths / (host.Mouths + Ration);
         host.Npcs.Add(npc);
         TownRegistry.AssignBeds(host);
         return npc;
