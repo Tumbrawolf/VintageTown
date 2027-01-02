@@ -264,7 +264,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
             if (npk != null) supplies.Fertilisers[s.Collectible.Code.ToShortString()] = npk;
         }
         foreach (var slot in tp.Carry!) Count(slot.Itemstack);
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
         {
             var inv = TownStorage.Inventory(world, storage);
             if (inv == null) continue;

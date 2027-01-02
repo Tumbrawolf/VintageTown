@@ -297,7 +297,7 @@ public class AiTaskTownCook : AiTaskTownBase
 
     private IEnumerable<ItemStack> Held(TownData town, IInventory bag)
     {
-        foreach (var at in town.Storage)
+        foreach (var at in town.Holdings)
             if (TownStorage.Inventory(world, at) is { } inventory)
                 foreach (var slot in inventory)
                     if (!slot.Empty) yield return slot.Itemstack!;

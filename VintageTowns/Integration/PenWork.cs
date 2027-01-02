@@ -170,7 +170,7 @@ public static class PenWork
     {
         int had = 0;
         foreach (var match in new System.Func<string, bool>[] { p => p == "drygrass", p => p.StartsWith("grain-") })
-            foreach (var at in town.Storage)
+            foreach (var at in town.Holdings)
             {
                 if (TownStorage.Inventory(world, at) is not { } inv) continue;
                 foreach (var slot in inv)

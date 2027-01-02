@@ -622,7 +622,7 @@ public class AiTaskTownGatherer : AiTaskTownBase
     {
         if (!HasCutter(tp, from)) return false;
         int dry = 0;
-        foreach (var storage in town.Storage)
+        foreach (var storage in town.Holdings)
             if (TownStorage.Inventory(world, storage) is { } inv)
                 foreach (var slot in inv)
                     if (slot.Itemstack?.Collectible?.Code?.Path == "drygrass") dry += slot.StackSize;
