@@ -302,6 +302,8 @@ public class TownWalkers
         var prev = w.Index > 0 ? w.Path.Steps[w.Index - 1] : step;
         if (step.Move != Move.Climb && step.Move != Move.Drop && prev.Move != Move.Climb && Footing.Fell(step.Pos.Y, prev.Pos.Y, pos.Y))
         {
+            // Still on the way down (sand giving way under them, say): wait for the landing before looking for a way on
+            if (!e.OnGround && !e.Swimming && pos.Motion.Y < -0.04 && now - w.LastMoveMs < 3000) return;
             Log($"#{e.EntityId} FELL: at {pos.X:0.0},{pos.Y:0.0},{pos.Z:0.0}, heading for {step.Pos} ({step.Move}), came from {prev.Pos} ({prev.Move}), narrow: {(w.Index < NarrowFlags(w).Length && NarrowFlags(w)[w.Index])}");
             NoteFall(e, prev.Pos, pos, now);
             Stuck(w, step);

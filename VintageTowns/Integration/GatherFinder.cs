@@ -62,15 +62,17 @@ public partial class GatherFinder
     public void Shun(GatherTarget t, long forMs) => reservations.Force(KeyOf(t), "shunned", api.World.ElapsedMilliseconds, forMs);
 
     /// <summary>Patches somebody could not walk to: what lies beside one is out of reach too, so it is all left together.</summary>
-    private readonly List<(int x, int z, long until)> unreachable = new();
-    private const int PatchReach = 24, ThreatDays = 2;
+    private readonly List<(int x, int z, int reach, long until)> unreachable = new();
+    private const int PatchReach = 24, BedReach = 64, ThreatDays = 2;
 
     public void ShunPatch(GatherTarget t, long forMs)
     {
         Shun(t, forMs);
         long now = api.World.ElapsedMilliseconds;
         unreachable.RemoveAll(u => u.until <= now);
-        unreachable.Add((t.Pos.X, t.Pos.Z, now + forMs));
+        // A second failure close by means the whole stretch is cut off (a long reed bed over the water), not one patch of it
+        bool again = unreachable.Any(u => System.Math.Abs(u.x - t.Pos.X) <= BedReach && System.Math.Abs(u.z - t.Pos.Z) <= BedReach);
+        unreachable.Add((t.Pos.X, t.Pos.Z, again ? BedReach : PatchReach, now + forMs));
     }
 
     public void Invalidate(TownData town) => cache.Remove(town.Id);
@@ -365,7 +367,7 @@ public partial class GatherFinder
             if (foodOnly && !Edible(t)) continue;   // a food emergency: no sticks and stones
             if (t.Kind == GatherKind.Reeds && !wantReeds) continue;   // only chests are made of them: none are cut for stock (decision 479)
             if (reservations.IsTakenByOther(KeyOf(t), owner, now)) continue;
-            if (unreachable.Any(u => u.until > now && System.Math.Abs(u.x - t.Pos.X) <= PatchReach && System.Math.Abs(u.z - t.Pos.Z) <= PatchReach)) continue;
+            if (unreachable.Any(u => u.until > now && System.Math.Abs(u.x - t.Pos.X) <= u.reach && System.Math.Abs(u.z - t.Pos.Z) <= u.reach)) continue;
             if (!IsStillThere(t, gatherer, hand)) { if (t.Kind == GatherKind.Berries) Diagnose(t, gatherer, hand); continue; }
             reservations.TryReserve(KeyOf(t), owner, now, ReserveMs);
             reason = "";

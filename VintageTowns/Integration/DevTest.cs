@@ -33,6 +33,7 @@ public static partial class DevTest
     {
         var mode = Environment.GetEnvironmentVariable("VINTAGETOWNS_DEVTEST");
         if (mode == "town") { StartSoak(api, mod); return; }
+        if (mode == "load") { StartLoad(api, mod); return; }
         if (mode != "1") return;
 
         var spawn = api.World.DefaultSpawnPosition.AsBlockPos;

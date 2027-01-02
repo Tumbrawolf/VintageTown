@@ -35,6 +35,9 @@ public sealed partial class SleepWork
     private const int Chatty = 10;
     private readonly Dictionary<string, int> livedNow = new();
     private double slowedUntil;
+    /// <summary>What living through sleeping days has cost since last zeroed, for the load test.</summary>
+    public static double SpentMs;
+    public static int DaysLived;
 
     /// <summary>Lives through days for the towns nobody is near, as many as fit in the budget.</summary>
     private void LiveDays(int today)
@@ -49,8 +52,10 @@ public sealed partial class SleepWork
         {
             if (done > 0 && clock.Elapsed.TotalMilliseconds > Budget) break;
             livedNow[town.Id] = town.Sleep!.Advance(today, People(town, town.Sleep));
+            DaysLived += livedNow[town.Id];
             done++;
         }
+        if (done > 0) SpentMs += clock.Elapsed.TotalMilliseconds;
         if (done < due.Count) slowedUntil = calendar.TotalDays + 1;
     }
 

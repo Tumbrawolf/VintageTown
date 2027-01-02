@@ -16,7 +16,8 @@ param(
     [int]$Port = 42999,
     [string]$Seed = "",     # a new town on this world seed, to replay one that failed (docs\FAILED-SEEDS.md)
     [switch]$Natural,
-    [string]$Climate = ""   # a new world starting in: hot, warm, temperate, cool or icy
+    [string]$Climate = "",  # a new world starting in: hot, warm, temperate, cool or icy
+    [string]$Mode = "town"  # "load" runs the many-towns load test, which ends by itself
 )
 
 $ErrorActionPreference = "Stop"
@@ -50,7 +51,7 @@ if ($Rebuild -or -not (Test-Path $target)) {
 $stop = Join-Path $data "stop"
 if (Test-Path $stop) { Remove-Item $stop }
 
-$env:VINTAGETOWNS_DEVTEST = if ($Natural) { "" } else { "town" }   # natural: the world founds its own towns
+$env:VINTAGETOWNS_DEVTEST = if ($Natural) { "" } else { $Mode }   # natural: the world founds its own towns
 $parts = @()
 if ($Seed) { $parts += "Seed: '$Seed'" }
 if ($Climate) { $parts += "WorldConfiguration: { startingClimate: '$Climate' }" }
@@ -74,5 +75,6 @@ while ((Get-Date) -lt $end -and -not (Test-Path $stop)) {
     Get-ChildItem (Join-Path $data "Saves") -Filter "*.vcdbs" | ForEach-Object { Copy-Item $_.FullName (Join-Path $checkpoints "$label.vcdbs") }
 
     if (-not (Select-String -Path $log -Pattern "Soak\] Done after" -Quiet)) { throw "The server ended early; see $log" }
+    if ($Mode -eq "load") { break }
 }
 Write-Host "$(Get-Date -Format T) finished"
