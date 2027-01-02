@@ -47,7 +47,9 @@ public class AiTaskTownRescue : AiTaskTownBase
         GuardWork.Hostiles(world, who.Pos.XYZ, 16).Length == 0
         || GuardWork.Guards(world, town).Any(g => GuardWork.Armed(g) && g.Pos.DistanceTo(who.Pos.XYZ) <= 12);
 
-    public override bool ShouldExecute()
+    protected override bool Urgent => true;
+
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

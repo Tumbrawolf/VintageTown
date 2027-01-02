@@ -29,7 +29,7 @@ public class AiTaskTownPlay : AiTaskTownBase
     public AiTaskTownPlay(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig) { }
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         long now = world.ElapsedMilliseconds;
         if (now < nextMs) return false;

@@ -49,7 +49,7 @@ public class AiTaskTownCook : AiTaskTownBase
     /// <summary>Nothing to cook: a cook is free for other work, and a farmer standing in goes back to the field.</summary>
     private bool Idle(NpcData npc, string why) => npc.Job == Jobs.Cook ? Doing(NoWork(why, Jobs.Cook), false) : Why(why);
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

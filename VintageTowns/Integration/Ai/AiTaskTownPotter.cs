@@ -51,7 +51,7 @@ public class AiTaskTownPotter : AiTaskTownBase
     private static bool RawJug(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("jug-") && c.Path.EndsWith("-raw");
     private static bool RawVessel(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } c && c.Path.StartsWith("storagevessel-") && c.Path.EndsWith("-raw");
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

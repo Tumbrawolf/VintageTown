@@ -54,7 +54,7 @@ public class AiTaskTownGuard : AiTaskTownBase
 
     private static BlockCoord At(Entity e) { var p = e.Pos.AsBlockPos; return new BlockCoord(p.X, p.Y, p.Z); }
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

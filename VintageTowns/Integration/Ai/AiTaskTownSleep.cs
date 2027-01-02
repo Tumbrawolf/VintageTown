@@ -33,7 +33,11 @@ public class AiTaskTownSleep : AiTaskTownBase
 
     private bool IsNight => Needs.IsSleepTime(world.Calendar.HourOfDay, bedtimeHour, wakeHour);
 
-    public override bool ShouldExecute()
+    protected override bool Urgent => true;
+
+    protected override bool OnTheRoad => true;
+
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!IsNight) return Why("not bedtime");

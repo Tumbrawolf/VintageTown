@@ -85,7 +85,10 @@ public class TownWalkers
     public WalkPath Plan(BlockCoord from, BlockCoord goal, int reach = 0, ISet<BlockCoord>? avoid = null)
     {
         world.Clear();
-        return Pathfinder.Find(world, from, goal, profile, reach, avoid);
+        api.World.FrameProfiler.Mark("town-before-plan");   // so a profile run shows route finding on its own
+        var path = Pathfinder.Find(world, from, goal, profile, reach, avoid);
+        api.World.FrameProfiler.Mark(path.Found ? "town-plan" : "town-plan-failed");
+        return path;
     }
 
     public bool Standable(int x, int y, int z) { world.Clear(); return Pathfinder.Standable(world, x, y, z, profile); }

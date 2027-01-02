@@ -3,6 +3,7 @@ using VintageTowns.Integration.Crafting;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
 using VintageTowns.Core.Planning;
@@ -27,6 +28,50 @@ public abstract class AiTaskTownBase : AiTaskBase
     }
 
     protected VintageTownsModSystem? Mod => entity.Api.ModLoader.GetModSystem<VintageTownsModSystem>();
+
+    private long askAgainMs;
+    /// <summary>
+    /// The game puts the question to every task of every person on every tick, and answering can mean looking through every chest in
+    /// town (the load test, decision 269). After a "no" it is not asked again for about this long.
+    /// </summary>
+    private const int AskEveryMs = 900, AskSpreadMs = 200;
+
+    public sealed override bool ShouldExecute()
+    {
+        long now = entity.World.ElapsedMilliseconds;
+        if (now < askAgainMs) return false;
+        if (!Urgent && MidJob(now) || !OnTheRoad && Membership()?.npc.Away == true) { askAgainMs = now + AskEveryMs; return false; }
+        if (Wants()) { startedMs = now; return true; }
+        askAgainMs = now + AskEveryMs + entity.World.Rand.Next(AskSpreadMs);
+        return false;
+    }
+
+    /// <summary>Food, sleep and someone down can break into another job; everything else waits for it to end.</summary>
+    protected virtual bool Urgent => false;
+
+    /// <summary>
+    /// A job just begun can still give way to one ranked above it, so the ranking holds when somebody comes free; once it is
+    /// under way nothing ordinary is asked until it ends or fails. Strolling and play give way at any time.
+    /// </summary>
+    private const int SettlingMs = 2000;
+    private long startedMs;
+
+    private bool MidJob(long now)
+    {
+        if (entity.GetBehavior<EntityBehaviorTaskAI>()?.TaskManager is not { } manager) return false;
+        foreach (var task in manager.ActiveTasksBySlot)
+            if (task is AiTaskTownBase other && other != this && other is not (AiTaskTownStroll or AiTaskTownPlay)) return now - other.startedMs > SettlingMs;
+        return false;
+    }
+
+    /// <summary>
+    /// Someone on a trip knows nothing of the work back home: only the trip itself and their own food, sleep and wounds are
+    /// asked after.
+    /// </summary>
+    protected virtual bool OnTheRoad => false;
+
+    /// <summary>Whether there is something for this task to do now.</summary>
+    protected abstract bool Wants();
 
     /// <summary>Logs only when AI debugging is on (VintageTownsModSystem.DebugAi).</summary>
     protected void DebugLog(string message)

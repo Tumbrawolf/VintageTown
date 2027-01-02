@@ -14,13 +14,15 @@ namespace VintageTowns.Integration;
 
 /// <summary>
 /// VINTAGETOWNS_DEVTEST=load: the many-towns load test (decision 269). Founds towns of 25 people, awake with nobody near, and at
-/// 1, 2, 4, 8 and 16 towns writes down what the server's main thread spends on a tick. Then lets them all sleep and times the
+/// 1, 2 and 4 towns writes down what the server's main thread spends on a tick. Then lets them all sleep and times the
 /// days they live through. Run with tools/townrun.ps1 -Mode load on a fresh name.
 /// </summary>
 public static partial class DevTest
 {
     private const int LoadPeople = 25, LoadApart = 640, SettleSeconds = 60, MeasureSeconds = 120, SleptDays = 10;
-    private static readonly int[] LoadSteps = { 0, 1, 2, 4, 8, 16 };
+    private static readonly int[] LoadSteps = { 0, 1, 2, 4 };   // 8 and 16 once four keeps up
+    /// <summary>VINTAGETOWNS_DEVTEST=profile: one town, with every tick's breakdown written to the log while it is measured.</summary>
+    private static readonly int[] ProfileSteps = { 1 };
 
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
 
@@ -30,8 +32,9 @@ public static partial class DevTest
         return process.Threads.Cast<ProcessThread>().FirstOrDefault(t => t.Id == id)?.TotalProcessorTime ?? TimeSpan.Zero;
     }
 
-    private static void StartLoad(ICoreServerAPI api, VintageTownsModSystem mod)
+    private static void StartLoad(ICoreServerAPI api, VintageTownsModSystem mod, bool profile)
     {
+        var steps = profile ? ProfileSteps : LoadSteps;
         mod.Config.SleepDistance = 0;
         // Where the time goes in a stalled tick. Switched on before the first tick: switching it mid-tick crashes the game.
         api.World.FrameProfiler.PrintSlowTicksThreshold = 200;
@@ -105,12 +108,13 @@ public static partial class DevTest
             switch (phase)
             {
                 case "found":
-                    if (towns.Count < LoadSteps[step]) { if (founding == 0) Found(); return; }
+                    if (towns.Count < steps[step]) { if (founding == 0) Found(); return; }
                     phase = "settle"; since = now;
                     return;
                 case "settle":
                     if (now - since < SettleSeconds) return;
                     phase = "measure"; since = now; intervals.Clear();
+                    if (profile) api.World.FrameProfiler.PrintSlowTicksThreshold = 1;
                     cpuFrom = process.TotalProcessorTime.TotalMilliseconds; mainFrom = MainThreadTime(main).TotalMilliseconds;
                     return;
                 case "measure":
@@ -121,7 +125,8 @@ public static partial class DevTest
                     api.Logger.Notification(Soak + "LOAD awake: {0} towns, {1} bodies | main thread {2:0.0} ms of each tick, busy {3:0}% | tick every {4:0.0} ms, 95th {5:0.0}, worst {6:0} | {7:0.00} cores | {8} MB",
                         towns.Count, bodies, busy / intervals.Count, busy / wall * 100, sorted.Average(), sorted[(int)(sorted.Count * 0.95)], sorted[^1],
                         (process.TotalProcessorTime.TotalMilliseconds - cpuFrom) / wall, process.WorkingSet64 / (1024 * 1024));
-                    if (++step < LoadSteps.Length) { phase = "found"; return; }
+                    api.World.FrameProfiler.PrintSlowTicksThreshold = 200;
+                    if (++step < steps.Length) { phase = "found"; return; }
                     mod.Config.SleepDistance = 200;
                     phase = "falling"; since = now;
                     return;

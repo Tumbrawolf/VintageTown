@@ -39,8 +39,52 @@ public class GameWalkWorld : IWalkWorld
             return fluid.Code?.Path.Contains("lava") == true ? Cell.Hazard : Cell.Water;
         if (block == null || block.Id == 0) return Cell.Air;
 
-        string path = block.Code?.Path ?? "";
+        var kind = KindOf(block);
+        if (kind.Named is { } named) return named;
 
+        // The upper half of a door is a separate multiblock part: it is the door if a door block sits next to it
+        if (kind.Multiblock)
+        {
+            foreach (var (dx, dy, dz) in new[] { (0, -1, 0), (0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -2, 0) })
+            {
+                var near = blocks.GetBlock(new BlockPos(x + dx, y + dy, z + dz));
+                string np = near?.Code?.Path ?? "";
+                if (np.StartsWith("door-") || np.Contains("fencegate")) return Cell.Door;
+            }
+        }
+
+        var boxes = block.GetCollisionBoxes(blocks, pos);
+        if (boxes == null || boxes.Length == 0) return Cell.Air;   // grass, flowers, an open door, torches
+        float top = 0;
+        foreach (var b in boxes) if (b.Y2 > top) top = b.Y2;
+        if (top > 1.05f) return Cell.Blocked;                      // fences and walls: not stood on, not walked through
+        if (top > 0.1f && kind.Stacks) return Cell.Blocked;   // stacks too: they lie in rows with a way between
+        // Something lying low on the ground (a loose boulder, a skin of snow) is walked over. Counted as a step it looked a block
+        // high, and the climb planned from it was nearly two (decision 565). Not with rock close overhead: getting up onto it
+        // lifts the head into that, so it is left as a step, which the route then goes round.
+        if (top <= 0.35f && blocks.GetBlock(pos.DownCopy()) is { } under && under.SideSolid[BlockFacing.UP.Index]
+            && blocks.GetBlock(pos.UpCopy(2)).GetCollisionBoxes(blocks, pos.UpCopy(2)) is not { Length: > 0 }) return Cell.Air;
+        Cell cell = top >= 0.95f ? Cell.Solid : top >= 0.9f ? Cell.Solid | Cell.Low : top > 0.1f ? Cell.Step : Cell.Air;
+        if (cell != Cell.Air && kind.Road) cell |= Cell.Road;
+        return cell;
+    }
+
+    /// <summary>
+    /// What a block's name alone says about walking on it, worked out once for each kind of block: a long route looks at tens of
+    /// thousands of squares, and comparing names for each was much of what it cost.
+    /// </summary>
+    private readonly record struct Kind(Cell? Named, bool Multiblock, bool Stacks, bool Road);
+    private readonly Dictionary<int, Kind> kinds = new();
+
+    private Kind KindOf(Block block)
+    {
+        if (kinds.TryGetValue(block.Id, out var known)) return known;
+        string path = block.Code?.Path ?? "";
+        return kinds[block.Id] = new Kind(NamedCell(block, path), path.StartsWith("multiblock"), path == "groundstorage", ids.IsBlockIn("roadBlocks", block));
+    }
+
+    private static Cell? NamedCell(Block block, string path)
+    {
         // Liquids: water can be waded, anything else (lava) hurts
         if (block.IsLiquid())
             return path.Contains("lava") ? Cell.Hazard : Cell.Water;
@@ -62,30 +106,6 @@ public class GameWalkWorld : IWalkWorld
             return Cell.Door;
         if (path.Contains("trapdoor")) return Cell.Blocked;
 
-        // The upper half of a door is a separate multiblock part: it is the door if a door block sits next to it
-        if (path.StartsWith("multiblock"))
-        {
-            foreach (var (dx, dy, dz) in new[] { (0, -1, 0), (0, 1, 0), (1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -2, 0) })
-            {
-                var near = blocks.GetBlock(new BlockPos(x + dx, y + dy, z + dz));
-                string np = near?.Code?.Path ?? "";
-                if (np.StartsWith("door-") || np.Contains("fencegate")) return Cell.Door;
-            }
-        }
-
-        var boxes = block.GetCollisionBoxes(blocks, pos);
-        if (boxes == null || boxes.Length == 0) return Cell.Air;   // grass, flowers, an open door, torches
-        float top = 0;
-        foreach (var b in boxes) if (b.Y2 > top) top = b.Y2;
-        if (top > 1.05f) return Cell.Blocked;                      // fences and walls: not stood on, not walked through
-        if (top > 0.1f && path == "groundstorage") return Cell.Blocked;   // stacks too: they lie in rows with a way between
-        // Something lying low on the ground (a loose boulder, a skin of snow) is walked over. Counted as a step it looked a block
-        // high, and the climb planned from it was nearly two (decision 565). Not with rock close overhead: getting up onto it
-        // lifts the head into that, so it is left as a step, which the route then goes round.
-        if (top <= 0.35f && blocks.GetBlock(pos.DownCopy()) is { } under && under.SideSolid[BlockFacing.UP.Index]
-            && blocks.GetBlock(pos.UpCopy(2)).GetCollisionBoxes(blocks, pos.UpCopy(2)) is not { Length: > 0 }) return Cell.Air;
-        Cell cell = top >= 0.95f ? Cell.Solid : top >= 0.9f ? Cell.Solid | Cell.Low : top > 0.1f ? Cell.Step : Cell.Air;
-        if (cell != Cell.Air && ids.IsBlockIn("roadBlocks", block)) cell |= Cell.Road;
-        return cell;
+        return null;
     }
 }

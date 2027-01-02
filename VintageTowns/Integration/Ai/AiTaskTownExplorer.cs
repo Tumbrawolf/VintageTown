@@ -53,7 +53,9 @@ public partial class AiTaskTownExplorer : AiTaskTownBase
     private double PerDay => Mod?.Config.SatietyPerDay ?? 1000;
     private double Packed() => Person?.Carry?.Sum(s => TownFood.Satiety(world, s.Itemstack, entity) * (s.Itemstack?.StackSize ?? 0)) ?? 0;
 
-    public override bool ShouldExecute()
+    protected override bool OnTheRoad => true;
+
+    protected override bool Wants()
     {
         if (WaitingToRetry || world.ElapsedMilliseconds < restUntil) return false;
         if (Membership() is not { } m || Person?.Carry is null) return false;

@@ -33,7 +33,9 @@ public class AiTaskTownFoodRun : AiTaskTownBase
         return TownFood.Satiety(world, stack, entity) > 0;
     }
 
-    public override bool ShouldExecute()
+    protected override bool Urgent => true;
+
+    protected override bool Wants()
     {
         if (WaitingToRetry || !PreconditionsSatisfied()) return false;
         var m = Membership();

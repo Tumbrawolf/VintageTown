@@ -75,6 +75,6 @@ while ((Get-Date) -lt $end -and -not (Test-Path $stop)) {
     Get-ChildItem (Join-Path $data "Saves") -Filter "*.vcdbs" | ForEach-Object { Copy-Item $_.FullName (Join-Path $checkpoints "$label.vcdbs") }
 
     if (-not (Select-String -Path $log -Pattern "Soak\] Done after" -Quiet)) { throw "The server ended early; see $log" }
-    if ($Mode -eq "load") { break }
+    if ($Mode -ne "town") { break }
 }
 Write-Host "$(Get-Date -Format T) finished"

@@ -26,7 +26,7 @@ public class AiTaskTownTorches : AiTaskTownBase
 
     private EntityTownsperson? Person => entity as EntityTownsperson;
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry || Membership() is not { } m || Person?.Carry is not { } bag) return false;
         var (town, npc) = m;

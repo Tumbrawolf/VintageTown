@@ -24,7 +24,11 @@ public class AiTaskTownEat : AiTaskTownBase
         hungerThreshold = taskConfig["hungerThreshold"].AsDouble(0.6);
     }
 
-    public override bool ShouldExecute()
+    protected override bool Urgent => true;
+
+    protected override bool OnTheRoad => true;
+
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

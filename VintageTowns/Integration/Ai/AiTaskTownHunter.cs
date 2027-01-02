@@ -67,7 +67,7 @@ public partial class AiTaskTownHunter : AiTaskTownBase
         !(leftAlone.TryGetValue(e.EntityId, out long until) && until > world.ElapsedMilliseconds)
         && Mod?.Reservations.IsTakenByOther($"prey:{e.EntityId}", npc, world.ElapsedMilliseconds) != true;
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

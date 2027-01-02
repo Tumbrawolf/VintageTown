@@ -49,7 +49,7 @@ for danger in 0.4.
 - Server limit on living towns: 300. If the server is slowed, the longest unvisited catch up weekly instead of daily (704).
 - Their days are worked a few towns at a time rather than all at midnight (pick).
 - A window lists the towns you have found: name, direction and distance, and how it was when you last saw it (703).
-- A load test with many towns sets the figures.
+- A load test with many towns sets the figures: run 2027-01-02 (729). Four awake towns of 25 take about 30 ms of each 50 ms tick, and a sleeping town about 5 ms for each day. `tools/townrun.ps1 -Name load -Mode load` repeats it; `-Mode profile` records where each tick goes.
 
 ## 6. Simulated pasts
 

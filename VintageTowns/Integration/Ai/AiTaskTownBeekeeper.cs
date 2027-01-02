@@ -62,7 +62,7 @@ public class AiTaskTownBeekeeper : AiTaskTownBase
     private static BlockCoord Of(BlockPos p) => new(p.X, p.Y, p.Z);
     private static bool IsHoney(ItemStack? s) => s?.Collectible?.Code is { Domain: "game" } code && code.Path == "honeycomb";
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

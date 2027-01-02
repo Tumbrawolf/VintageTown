@@ -86,7 +86,7 @@ public class AiTaskTownFarmer : AiTaskTownBase
         return Why(activity, result);
     }
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");

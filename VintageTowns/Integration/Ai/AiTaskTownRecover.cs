@@ -19,7 +19,11 @@ public class AiTaskTownRecover : AiTaskTownBase
     public AiTaskTownRecover(EntityAgent entity, JsonObject taskConfig, JsonObject aiConfig)
         : base(entity, taskConfig, aiConfig) { }
 
-    public override bool ShouldExecute()
+    protected override bool Urgent => true;
+
+    protected override bool OnTheRoad => true;
+
+    protected override bool Wants()
     {
         if (!PreconditionsSatisfied()) return Why("preconditions not met");
         if (Membership() is not { } m || !Wounds.Recovering(m.npc, world.Calendar.TotalDays)) return Why("not recovering");

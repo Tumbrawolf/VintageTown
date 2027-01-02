@@ -266,7 +266,7 @@ public class AiTaskTownBuilder : AiTaskTownBase
         return Go(Step.Deliver, shelf, $"bringing what it dug to storage at {shelf}");
     }
 
-    public override bool ShouldExecute()
+    protected override bool Wants()
     {
         if (WaitingToRetry) return Why("waiting to retry after a failed walk");
         if (!PreconditionsSatisfied()) return Why("preconditions not met");
