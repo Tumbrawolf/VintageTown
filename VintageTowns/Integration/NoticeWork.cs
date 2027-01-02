@@ -126,7 +126,7 @@ public static class NoticeWork
     }
 
     /// <summary>Gears while the town has them; after that, goods it can spare of the same worth (decision 748).</summary>
-    private static string Pay(ICoreServerAPI api, IServerPlayer player, TownData town, Market.Good brought, int gears)
+    internal static string Pay(ICoreServerAPI api, IServerPlayer player, TownData town, Market.Good? brought, int gears)
     {
         var world = api.World;
         int purse = MarketWork.Purse(town), coin = System.Math.Min(purse, gears);

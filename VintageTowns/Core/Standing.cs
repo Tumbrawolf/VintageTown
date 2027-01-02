@@ -42,6 +42,13 @@ public static class Standing
         (80, "Honoured"), (55, "Trusted"), (30, "Liked"), (10, "Known"), (-5, "Stranger"), (-20, "Wary"), (-60, "Distrusted"),
     };
 
+    /// <summary>Where a word stands among the words, from 0 for Hated to 7 for Honoured.</summary>
+    public static int Rank(string word)
+    {
+        for (int i = 0; i < Words.Length; i++) if (Words[i].word == word) return Words.Length - i;
+        return 0;
+    }
+
     public static string Word(double opinion)
     {
         foreach (var (over, word) in Words) if (opinion >= over) return word;
@@ -114,6 +121,25 @@ public static class Standing
             who.Opinions[player] = (float)Math.Min(Most, to);
         }
         return counted;
+    }
+
+    /// <summary>
+    /// Something a player did for one person: they think much better of them, their family better, and the others a little
+    /// (decision 735). At most twice that in a day for any one player.
+    /// </summary>
+    public static void Favour(TownData town, string player, NpcData who, double day, double speed = 1)
+    {
+        double gain = Allow(town, player, "favour", 6 * speed, 12 * speed, day);
+        if (gain <= 0) return;
+        bool mourning = town.Mourning.TryGetValue(player, out var until) && day < until;
+        foreach (var other in Adults(town))
+        {
+            bool kin = other.Id == who.PartnerId || who.Parents.Contains(other.Id);
+            double share = other.Id == who.Id ? gain : kin ? gain / 2 : gain / 6;
+            double was = Opinion(town, other, player), to = was + share * Math.Max(0.05, 1 - Math.Max(0, was) / Most);
+            if (other.Grudges.Contains(player) || mourning) to = Math.Min(to, Math.Max(was, GrudgeCap));
+            other.Opinions[player] = (float)Math.Min(Most, to);
+        }
     }
 
     private static double Allow(TownData town, string player, string kind, double amount, double cap, double day)

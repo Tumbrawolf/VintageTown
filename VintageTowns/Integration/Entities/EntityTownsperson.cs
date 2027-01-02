@@ -162,6 +162,9 @@ public class EntityTownsperson : EntityVillager
     /// <summary>Set when their time has run out, so that this time they do die.</summary>
     public bool PastHelp { get; set; }
 
+    /// <summary>Until this moment (world milliseconds) they stand and listen to a player.</summary>
+    public long TalkingUntilMs;
+
     public override void OnInteract(EntityAgent byEntity, ItemSlot itemslot, Vec3d hitPosition, EnumInteractMode mode)
     {
         if (mode == EnumInteractMode.Interact && WatchedAttributes.GetBool(WoundWork.DownAttribute))
@@ -169,8 +172,6 @@ public class EntityTownsperson : EntityVillager
             if (Api.Side == EnumAppSide.Server) Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Interact(this, byEntity, itemslot);
             return;
         }
-        if (mode == EnumInteractMode.Interact && itemslot.Empty && Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer met })
-            Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Standing?.Greet(this, met);
         // Those in a camp only talk
         if (mode == EnumInteractMode.Interact && TownId.StartsWith(Core.Leavers.Prefix))
         {
@@ -178,11 +179,11 @@ public class EntityTownsperson : EntityVillager
                 && Api.ModLoader.GetModSystem<VintageTownsModSystem>() is { } system) OutcastWork.Talk(system, speaking, this);
             return;
         }
-        // Asking the leader for a copy of a book (decision 702)
-        if (mode == EnumInteractMode.Interact && itemslot.Empty && Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer asking }
-            && Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Towns.FindNpc(TownId, NpcId) is { } me && me.town.LeaderId == me.npc.Id)
+        // Stopping to talk, with nothing in hand, opens our own window in place of the game's (decision 756)
+        if (mode == EnumInteractMode.Interact && itemslot.Empty && byEntity is EntityPlayer && TownId != "")
         {
-            LibraryWork.Offer((Vintagestory.API.Server.ICoreServerAPI)Api, asking, me.town);
+            if (Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer met })
+                Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Talks?.Open(this, met);
             return;
         }
         base.OnInteract(byEntity, itemslot, hitPosition, mode);

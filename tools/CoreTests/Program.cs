@@ -2453,6 +2453,57 @@ Check("an ordinary step up is not", !VintageTowns.Core.Walking.Footing.TooHighTo
     Check("standing: worth goes by market price", VintageTowns.Core.Standing.Worth("log-placed-oak-ud", 4) == 2 && VintageTowns.Core.Standing.Worth("axe-flint", 1) == 6);
 }
 
+// ---- Talk and personal wants
+{
+    var root = AppContext.BaseDirectory;
+    while (!System.IO.Directory.Exists(System.IO.Path.Combine(root, "VintageTowns", "assets"))) root = System.IO.Path.GetDirectoryName(root.TrimEnd('/', '\\'))!;
+    var assets = System.IO.Path.Combine(root, "VintageTowns", "assets", "vintagetowns");
+    var lines = System.Text.Json.JsonSerializer.Deserialize<List<TalkLine>>(System.IO.File.ReadAllText(System.IO.Path.Combine(assets, "config", "talk.json")),
+        new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+    var words = System.IO.File.ReadAllText(System.IO.Path.Combine(assets, "lang", "en.json"));
+    Check("talk: every line has words", lines.All(l => words.Contains($"\"talk-{l.Id}\"")));
+    Check("talk: no two lines share an id", lines.Select(l => l.Id).Distinct().Count() == lines.Count);
+    var jobNames = typeof(Jobs).GetFields().Where(f => f.IsLiteral).Select(f => (string)f.GetRawConstantValue()!).ToHashSet();
+    Check("talk: lines ask only for things that exist", lines.All(l => (l.Job == null || jobNames.Contains(l.Job))
+        && (l.AtLeast == null || l.AtLeast == "Hated" || Standing.Rank(l.AtLeast) > 0) && (l.AtMost == null || l.AtMost == "Hated" || Standing.Rank(l.AtMost) > 0)));
+    var plain = new TalkFacts("", "steady", 0, 10, "summer", false, false, false, false, false, false);
+    string[] topics = { Talk.Greet, Talk.How, Talk.Work, Talk.Help, Talk.News, Talk.Place };
+    Check("talk: there is always something to say", topics.All(t => new[] { -100.0, -40, -10, 0, 20, 40, 60, 90 }.Where(o => Talk.Open(t, o))
+        .All(o => Talk.Pick(lines, t, plain with { Opinion = o }, new(), 0.5) != null)));
+    Check("talk: a child always has something", Talk.Pick(lines, Talk.Greet, plain with { Child = true }, new(), 0.5) != null
+        && Talk.Pick(lines, Talk.How, plain with { Child = true }, new(), 0.5) != null);
+    var heard = new List<string>();
+    var spoken = Enumerable.Range(0, 5).Select(_ => Talk.Pick(lines, Talk.How, plain, heard, 0.0)!.Id).ToList();
+    Check("talk: lines are not repeated while there are others", spoken.Distinct().Count() == 5);
+    var hungry = plain with { Hungry = true };
+    Check("talk: what presses is likelier to be said", Enumerable.Range(0, 100)
+        .Count(i => Talk.Pick(lines, Talk.How, hungry, new(), i / 100.0)!.Hungry == true) > 30);
+    Check("talk: nothing untrue is said", Enumerable.Range(0, 100).All(i => Talk.Fits(Talk.Pick(lines, Talk.How, plain, new(), i / 100.0)!, plain)));
+    Check("talk: a stranger is not told the news", Talk.Open(Talk.Work, 0) && !Talk.Open(Talk.News, 0) && Talk.Open(Talk.News, 15) && !Talk.Open(Talk.How, -90));
+
+    var who = new NpcData { Id = "w1", Job = Jobs.Woodcutter };
+    var wanted = Enumerable.Range(0, 20).Select(d => Wants.Choose(who, false, _ => false, d * Wants.Lasts)).ToList();
+    Check("wants: a woodcutter wants now a metal axe, now food they like",
+        wanted.Contains("tool:axe") && wanted.Any(w => w.StartsWith("food:") && Tastes.Of("w1").Contains(w.Substring(5))));
+    Check("wants: no tool is wanted where the town has one", Enumerable.Range(0, 20).All(d => !Wants.Choose(who, false, _ => true, d * Wants.Lasts).StartsWith("tool:")));
+    Check("wants: the bereaved want flowers", Wants.Current(who, true, _ => false, 5) == Wants.Flowers);
+    Check("wants: one want is held for a while", Wants.Current(who, false, _ => false, 8) == Wants.Flowers);
+    Wants.Met(who, 9);
+    Check("wants: once met there is nothing for a few days", Wants.Current(who, false, _ => false, 10) == "" && Wants.Current(who, false, _ => false, 15) != "");
+    Check("wants: only the right things do", Wants.Accepts("flowers", "flower-cornflower-free") && Wants.Accepts("food:rye", "bread-rye-perfect")
+        && !Wants.Accepts("food:rye", "bread-spelt-perfect") && Wants.Accepts("tool:axe", "axe-felling-copper") && !Wants.Accepts("tool:axe", "axe-flint"));
+
+    var liking = new TownData { Id = "plain-favour" };
+    liking.Npcs.Add(new NpcData { Id = "a" }); liking.Npcs.Add(new NpcData { Id = "b" });
+    double wasA = Standing.Opinion(liking, liking.Npcs[0], "p"), wasB = Standing.Opinion(liking, liking.Npcs[1], "p");
+    Standing.Favour(liking, "p", liking.Npcs[0], 1);
+    Check("wants: a favour is felt most by the one it was for",
+        Standing.Opinion(liking, liking.Npcs[0], "p") - wasA > Standing.Opinion(liking, liking.Npcs[1], "p") - wasB
+        && Standing.Opinion(liking, liking.Npcs[1], "p") > wasB);
+    for (int i = 0; i < 5; i++) Standing.Favour(liking, "p", liking.Npcs[0], 1);
+    Check("wants: favours are capped by the day", Standing.Opinion(liking, liking.Npcs[0], "p") - wasA <= 12.01);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 

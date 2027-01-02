@@ -99,12 +99,17 @@ public static partial class DevTest
         if (logged.Count <= 6) logged.Clear();
         long listener = 0;
         int tallied = -1;
+        bool rehearsed = false;
         listener = api.Event.RegisterGameTickListener(_ =>
         {
             double ran = (DateTime.UtcNow - started).TotalMinutes;
             int today = (int)api.World.Calendar.TotalDays;
             if (today != tallied) { tallied = today; Stores(api, town, today); }
-            try { Give(api, mod, town); Snapshot(api, mod, town, ran, was, logged); }
+            try
+            {
+                Give(api, mod, town); Snapshot(api, mod, town, ran, was, logged);
+                if (!rehearsed && ran > 2) rehearsed = mod.Talks?.Rehearse(town) == true;
+            }
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
             if (ran < minutes && !File.Exists(stop)) return;
             api.Event.UnregisterGameTickListener(listener);

@@ -176,6 +176,10 @@ public class NpcData
     [ProtoMember(53)]
     public System.Collections.Generic.List<string> Grudges { get; set; } = new();
 
+    /// <summary>What they want for themselves just now (Wants), and the day it was chosen or last met.</summary>
+    [ProtoMember(54)] public string Want { get; set; } = "";
+    [ProtoMember(55)] public int WantDay { get; set; }
+
     [ProtoMember(49)] public List<string> Parents { get; set; } = new();
 
     /// <summary>On a trip long enough that they sleep where they are (decision 437).</summary>

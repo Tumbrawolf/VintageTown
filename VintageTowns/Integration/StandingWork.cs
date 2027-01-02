@@ -262,22 +262,7 @@ public sealed class StandingWork
         api.Logger.Notification("[VintageTowns] {0}: {1} was killed by a player", town.Name, npc.Name);
     }
 
-    /// <summary>What a townsperson calls out when spoken to, by what they think of the player.</summary>
-    public void Greet(EntityTownsperson who, IServerPlayer player)
-    {
-        if (mod.Towns.FindNpc(who.TownId, who.NpcId) is not { } found || found.npc.Child) return;
-        string word = Standing.Word(Standing.Opinion(found.town, found.npc, player.PlayerUID));
-        string said = word switch
-        {
-            "Honoured" => $"{player.PlayerName}! It does me good to see you.",
-            "Trusted" => "Welcome back, friend.",
-            "Liked" => "Good to see you.",
-            "Known" => "Hello again.",
-            "Stranger" => "Good day, traveller.",
-            "Wary" => "What is it you want?",
-            "Distrusted" => "You had better move along.",
-            _ => "Get away from me.",
-        };
-        player.SendMessage(GlobalConstants.GeneralChatGroup, $"{found.npc.Name}: {said} ({word})", EnumChatType.Notification);
-    }
+    /// <summary>Something done for one townsperson (decision 735).</summary>
+    public void Favour(TownData town, IServerPlayer player, NpcData who) =>
+        Weigh(town, player.PlayerUID, () => Standing.Favour(town, player.PlayerUID, who, Day, mod.Config.StandingSpeed));
 }

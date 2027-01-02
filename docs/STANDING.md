@@ -120,9 +120,12 @@ start neutral, and those who liked you die or leave.
 5. **If refused,** people tell you why, for example "Marta hasn't forgiven the broken fence". Ask again
    after 5 days.
 
-A yes starts a project for your home, the same hut the town builds for couples, on a 12 × 12 plot. **[Jess] You buy the lot**
+A yes starts a project for your home, the same hut the town builds for couples, on one of the town's lots. **[Jess]** Lots come in the town's three sizes (8 × 10, 12 × 14 and 16 × 20) and a player may
+hold one of each (decision 760). With a hut: 10, 15 and 25 gears (the middle figure decided, the others proposed). **[Jess] You buy the lot**
 (decisions 298 and 301): joining only unlocks buying one; nothing is free. The price scales with its size and is paid in gears or
-goods, the town offers a few places, and you pick one.
+goods, the town offers a few places, and you pick one. **[Jess]** With a hut on it the lot is 15 gears, or goods worth that; a town takes 4 players as
+members, which a server can change (decision 757). **[Jess]** A lot may cover rough ground, so lots fit into gaps the
+town cannot use itself; for a hut the town levels only the ground under it (decision 758).
 
 ## 5. Membership
 

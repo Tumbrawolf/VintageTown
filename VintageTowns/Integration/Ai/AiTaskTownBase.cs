@@ -40,6 +40,7 @@ public abstract class AiTaskTownBase : AiTaskBase
     {
         long now = entity.World.ElapsedMilliseconds;
         if (now < askAgainMs) return false;
+        if (!Urgent && entity is EntityTownsperson { TalkingUntilMs: var listening } && now < listening) return false;
         if (!Urgent && MidJob(now) || !OnTheRoad && Membership()?.npc.Away == true) { askAgainMs = now + AskEveryMs; return false; }
         if (Wants()) { startedMs = now; return true; }
         askAgainMs = now + AskEveryMs + entity.World.Rand.Next(AskSpreadMs);
@@ -48,6 +49,9 @@ public abstract class AiTaskTownBase : AiTaskBase
 
     /// <summary>Food, sleep and someone down can break into another job; everything else waits for it to end.</summary>
     protected virtual bool Urgent => false;
+
+    /// <summary>Whether this job can be put down to speak with someone.</summary>
+    public bool Interruptible => !Urgent;
 
     /// <summary>
     /// A job just begun can still give way to one ranked above it, so the ranking holds when somebody comes free; once it is

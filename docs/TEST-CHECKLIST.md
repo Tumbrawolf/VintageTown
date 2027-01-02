@@ -526,3 +526,11 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - [ ] Empty a watched town's stores for a few days: people say they are leaving (chat), walk out of town and are gone; the
       town history says why. With any food stored, nobody leaves.
 - [ ] In autumn a camp is taken in only by a town with food for the whole winter and the newcomers; with less, they stay out.
+
+## Talk (0.3)
+
+- Right-click a townsperson with an empty hand: our window opens, not the game's dialogue, and they stand still.
+- Ask each question: nothing said is untrue. A stranger is not offered the news.
+- Once Known, "Anything I can do?" may name something for themselves. Bring it and press Give: they thank you, pay, and think better of you.
+- The leader's window has a button for the town's books.
+- Close the window: they go back to work.

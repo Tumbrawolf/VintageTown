@@ -55,6 +55,7 @@ public class VintageTownsModSystem : ModSystem
     public Stakes? Stakes { get; private set; }
     public AreaWork? Areas { get; private set; }
     public Integration.StandingWork? Standing { get; private set; }
+    public Integration.TalkWork? Talks { get; private set; }
     internal AutoBuild? Builds { get; private set; }
     public SiteWork? SiteWork { get; private set; }
     public ICoreServerAPI? ServerApi => sapi;
@@ -296,6 +297,7 @@ public class VintageTownsModSystem : ModSystem
         Integration.MarketWork.StartServer(api);
         Integration.NoticeWork.StartServer(api);
         Standing = new Integration.StandingWork(api, this);
+        Talks = new Integration.TalkWork(api, this);
         Integration.LibraryWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.TileWork.Run(api, this, town); }, 60_000);
