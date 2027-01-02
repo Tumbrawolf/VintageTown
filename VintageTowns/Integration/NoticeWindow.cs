@@ -19,6 +19,7 @@ public class NoticePacket
     [ProtoMember(8)] public string Stores { get; set; } = "";
     [ProtoMember(9)] public string History { get; set; } = "";
     [ProtoMember(10)] public string Said { get; set; } = "";
+    [ProtoMember(11)] public string You { get; set; } = "";
 }
 
 /// <summary>A player handing the town what a request asks for.</summary>
@@ -73,6 +74,8 @@ public class GuiDialogNotice : GuiDialog
             // protobuf leaves an empty list null on arrival
             var kinds = data.Kinds ?? new List<string>();
             double y = top;
+            composer.AddStaticText($"To this town you are: {data.You}.", CairoFont.WhiteSmallText(), ElementBounds.Fixed(0, y, Width, Row));
+            y += Row;
             composer.AddStaticText(kinds.Count == 0 ? "The town wants for nothing just now." : data.Said.Length > 0 ? data.Said : "The town would be glad of:",
                 CairoFont.WhiteSmallishText(), ElementBounds.Fixed(0, y, Width, Row));
             y += Row + 6;

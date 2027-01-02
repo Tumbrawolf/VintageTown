@@ -169,6 +169,12 @@ public class NpcData
     /// <summary>A guest who came from a camp's own outcasts, not from a town.</summary>
     [ProtoMember(51)]
     public bool Outsider { get; set; }
+    /// <summary>What they think of each player they know of, from -100 to 100 (docs/STANDING.md).</summary>
+    [ProtoMember(52)]
+    public System.Collections.Generic.Dictionary<string, float> Opinions { get; set; } = new();
+    /// <summary>Players who killed one of their family: never thought of better than Wary.</summary>
+    [ProtoMember(53)]
+    public System.Collections.Generic.List<string> Grudges { get; set; } = new();
 
     [ProtoMember(49)] public List<string> Parents { get; set; } = new();
 

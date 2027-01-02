@@ -55,6 +55,16 @@ public static class MarketWork
         return null;
     }
 
+    private static VintageTownsModSystem Mod(ICoreServerAPI api) => api.ModLoader.GetModSystem<VintageTownsModSystem>();
+
+    /// <summary>The market is closed to those the town distrusts.</summary>
+    private static bool Shunned(TownData town, IServerPlayer player)
+    {
+        if (Core.Standing.Of(town, player.PlayerUID) >= Core.Standing.MarketClosedBelow) return false;
+        player.SendMessage(GlobalConstants.GeneralChatGroup, $"No one in {town.Name} will trade with you.", EnumChatType.Notification);
+        return true;
+    }
+
     private static TownData? TownAt(ICoreServerAPI api, BlockPos pos)
     {
         var towns = api.ModLoader.GetModSystem<VintageTownsModSystem>().Towns.Towns;
@@ -98,6 +108,7 @@ public static class MarketWork
         var pos = new BlockPos(p.X, p.Y, p.Z);
         if (player.Entity.Pos.DistanceTo(pos.ToVec3d().Add(0.5, 0.5, 0.5)) > Reach) return;
         if (api.World.BlockAccessor.GetBlock(pos) is not Blocks.BlockStall || TownAt(api, pos) is not { } town) return;
+        if (Shunned(town, player)) return;
         string said = p.Code == "" ? Sell(api, player, town) : Buy(api, player, town, p.Code);
         Open(api, player, pos, said);
     }
@@ -126,6 +137,7 @@ public static class MarketWork
         Spend(player, price);
         town.Purse = Purse(town) + price;
         api.Logger.Notification("[VintageTowns] {0} sold {1} to {2} for {3} gears", town.Name, path, player.PlayerName, price);
+        Mod(api).Standing?.Traded(town, player, path, Market.Of(path)!.Lot, false);
         return "Bought.";
     }
 
@@ -152,6 +164,7 @@ public static class MarketWork
         town.Purse = Purse(town) - pays;
         Hand(world, player, new ItemStack(gear, pays));
         api.Logger.Notification("[VintageTowns] {0} bought {1} {2} from {3} for {4} gears", town.Name, lot, code.Path, player.PlayerName, pays);
+        Mod(api).Standing?.Traded(town, player, code.Path, lot, true);
         return "Sold.";
     }
 

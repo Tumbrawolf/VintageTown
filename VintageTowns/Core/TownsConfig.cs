@@ -140,4 +140,7 @@ public class TownsConfig
     /// 0 founds it where asked regardless.
     /// </summary>
     public int FoundingSearch { get; set; } = 576;
+
+    /// <summary>How fast players earn a town's trust: 1 as designed, 2 twice as fast, 0.5 half (decision 734).</summary>
+    public double StandingSpeed { get; set; } = 1;
 }

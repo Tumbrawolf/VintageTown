@@ -258,6 +258,18 @@ public class TownData
     /// <summary>Where the notice board stands (decision 741).</summary>
     [ProtoMember(112)]
     public BlockCoord? Board { get; set; }
+    /// <summary>What each player has done today that counts towards a daily limit, by player, kind and day.</summary>
+    [ProtoMember(113)]
+    public Dictionary<string, double> DayTallies { get; set; } = new();
+    /// <summary>Things taken or broken that can still be put right (decision 736).</summary>
+    [ProtoMember(114)]
+    public List<Wrong> Wrongs { get; set; } = new();
+    /// <summary>Players who killed someone here, and until what day no good turn lifts them past Wary.</summary>
+    [ProtoMember(115)]
+    public Dictionary<string, double> Mourning { get; set; } = new();
+    /// <summary>Blocks players put down inside town buildings, which are theirs to take up again.</summary>
+    [ProtoMember(116)]
+    public List<BlockCoord> PlayerBlocks { get; set; } = new();
 
     /// <summary>The hatches of the small cellars under houses and work buildings, dug or being dug (decision 627).</summary>
     [ProtoMember(80)]

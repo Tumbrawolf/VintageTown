@@ -54,6 +54,7 @@ public class VintageTownsModSystem : ModSystem
     public Piles? Piles { get; private set; }
     public Stakes? Stakes { get; private set; }
     public AreaWork? Areas { get; private set; }
+    public Integration.StandingWork? Standing { get; private set; }
     internal AutoBuild? Builds { get; private set; }
     public SiteWork? SiteWork { get; private set; }
     public ICoreServerAPI? ServerApi => sapi;
@@ -294,6 +295,7 @@ public class VintageTownsModSystem : ModSystem
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) { Integration.NewcomerWork.Run(api, this, town); Integration.ChestMaker.Founding(api, town); Integration.FoundingHouse.Run(api, this, town); Integration.BagWork.Run(api, town); Integration.RackWork.Run(api, town); Integration.WellWork.Run(api, this, town); Integration.FamilyWork.Run(api, this, town); Integration.QuernWork.Place(api.World, town); Integration.KitchenHouse.MoveIn(api.World, town); Integration.FireShelter.Run(api.World, town); Integration.ToolUpgrade.Run(api.World, town); Integration.PenWork.Run(api, this, town); Integration.MarketWork.Place(api.World, town); Integration.NoticeWork.Place(api.World, town); Integration.OutcastWork.Run(api, this, town); } }, 30_000);
         Integration.MarketWork.StartServer(api);
         Integration.NoticeWork.StartServer(api);
+        Standing = new Integration.StandingWork(api, this);
         Integration.LibraryWork.StartServer(api);
         api.Event.OnEntityLoaded += Integration.PenWork.Keep;
         api.Event.RegisterGameTickListener(_ => { foreach (var town in Awake) Integration.TileWork.Run(api, this, town); }, 60_000);

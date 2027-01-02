@@ -79,6 +79,8 @@ public class EntityTownsperson : EntityVillager
     public override bool ReceiveDamage(Vintagestory.API.Common.DamageSource damageSource, float damage)
     {
         // Down already: no further harm, only less time (decision 609)
+        if (Api?.Side == EnumAppSide.Server && damage > 0 && damageSource.Type != Vintagestory.API.Common.EnumDamageType.Heal)
+            Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Standing?.Struck(this, damageSource);
         if (Api?.Side == EnumAppSide.Server && WatchedAttributes.GetBool(WoundWork.DownAttribute) && damageSource.Type != Vintagestory.API.Common.EnumDamageType.Heal)
         {
             Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Struck(this, damageSource);
@@ -167,6 +169,8 @@ public class EntityTownsperson : EntityVillager
             if (Api.Side == EnumAppSide.Server) Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Wounds?.Interact(this, byEntity, itemslot);
             return;
         }
+        if (mode == EnumInteractMode.Interact && itemslot.Empty && Api.Side == EnumAppSide.Server && byEntity is EntityPlayer { Player: Vintagestory.API.Server.IServerPlayer met })
+            Api.ModLoader.GetModSystem<VintageTownsModSystem>()?.Standing?.Greet(this, met);
         // Those in a camp only talk
         if (mode == EnumInteractMode.Interact && TownId.StartsWith(Core.Leavers.Prefix))
         {
@@ -197,6 +201,7 @@ public class EntityTownsperson : EntityVillager
         }
         bool died = Alive && reason == EnumDespawnReason.Death && Api?.Side == EnumAppSide.Server;
         base.Die(reason, damageSourceForDeath);
+        if (died) Api!.ModLoader.GetModSystem<VintageTownsModSystem>()?.Standing?.Died(this);
         if (died) Api!.ModLoader.GetModSystem<VintageTownsModSystem>()?.OnTownspersonDied(this);
     }
 }

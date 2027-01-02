@@ -46,6 +46,7 @@ public static class NoticeWork
         var held = MarketWork.Held(api.World, town);
         var packet = new NoticePacket { Title = $"{town.Name}: notice board", X = pos.X, Y = pos.InternalY, Z = pos.Z, Said = said };
         int purse = MarketWork.Purse(town);
+        packet.You = Standing.Word(Standing.Of(town, player.PlayerUID));
         foreach (var request in Requests(api, town))
         {
             packet.Kinds.Add(request.Kind);
@@ -62,6 +63,9 @@ public static class NoticeWork
             about.Add("What is on people's minds:");
             about.AddRange(Adviser.Needs(view).Take(6).Select(n => $"{n.Name}: {n.Reason}. {n.Project}."));
         }
+        about.Add("");
+        about.Add("How people here see you:");
+        about.AddRange(town.Npcs.Where(n => !n.Child).Select(n => $"{n.Name}: {Standing.Word(Standing.Opinion(town, n, player.PlayerUID))}"));
         packet.About = string.Join("\n", about);
 
         var stores = Market.Goods.Select(g => (g, have: NoticeBoard.Held(held, g))).Where(s => s.have > 0)
@@ -113,6 +117,9 @@ public static class NoticeWork
 
         int pay = System.Math.Max(1, request.Gears * stored / request.Amount);
         string paid = Pay(api, player, town, good, pay);
+        var before = MarketWork.Held(world, town);
+        int had = NoticeBoard.Held(before, good) - stored;
+        Mod(api).Standing?.Filled(town, player, good.Kind, stored, Standing.Need(System.Math.Max(0, had), good.Keep, good.Food, MarketWork.FoodShort(town)));
         TownRegistry.Record(town, world.Calendar.TotalDays, $"{player.PlayerName} brought {stored} {request.Name}.");
         api.Logger.Notification("[VintageTowns] {0}: {1} brought {2} {3} and was paid {4}", town.Name, player.PlayerName, stored, request.Name, paid);
         return $"Thank you. You were paid {paid}.";

@@ -2396,6 +2396,63 @@ Check("an ordinary step up is not", !VintageTowns.Core.Walking.Footing.TooHighTo
     Check("notice board: stores said in words", VintageTowns.Core.NoticeBoard.Words(0, 32) == "none" && VintageTowns.Core.NoticeBoard.Words(10, 32) == "a little" && VintageTowns.Core.NoticeBoard.Words(32, 32) == "enough" && VintageTowns.Core.NoticeBoard.Words(60, 32) == "plenty");
 }
 
+{
+    TownData Folk(params string[] ids) { var liked = new TownData { Id = "plain" }; foreach (var id in ids) liked.Npcs.Add(new NpcData { Id = id }); return liked; }
+    var id0 = Enumerable.Range(0, 100).Select(i => "t" + i).First(i => VintageTowns.Core.Standing.Welcome(i) == 0);
+    var liked = Folk("a", "b"); liked.Id = id0;
+    Check("standing: a stranger in a plain town", VintageTowns.Core.Standing.Word(VintageTowns.Core.Standing.Of(liked, "p")) == "Stranger");
+    Check("standing: some towns are warm and some cold", Enumerable.Range(0, 100).Select(i => VintageTowns.Core.Standing.Welcome("t" + i)).Distinct().Count() == 3);
+    var got = VintageTowns.Core.Standing.Earn(liked, "p", VintageTowns.Core.Deed.Gift, 100, 3, 1);
+    Check("standing: a day's gifts are capped", got == 4 && VintageTowns.Core.Standing.Earn(liked, "p", VintageTowns.Core.Deed.Gift, 100, 3, 1) == 0);
+    Check("standing: and count again the next day", VintageTowns.Core.Standing.Earn(liked, "p", VintageTowns.Core.Deed.Gift, 100, 3, 2) == 4);
+    for (int d = 3; d < 60; d++) { VintageTowns.Core.Standing.Earn(liked, "p", VintageTowns.Core.Deed.Gift, 100, 3, d); VintageTowns.Core.Standing.Earn(liked, "p", VintageTowns.Core.Deed.Quest, 100, 3, d); }
+    double high = VintageTowns.Core.Standing.Of(liked, "p");
+    Check("standing: gifts and quests reach the top slowly, never past it", high > 80 && high <= 100);
+    liked.Npcs.Add(new NpcData { Id = "new" });
+    Check("standing: a newcomer waters it down", VintageTowns.Core.Standing.Of(liked, "p") < high - 20);
+    liked.Npcs.Add(new NpcData { Id = "kid", Parents = new List<string> { "a", "b" } });
+    Check("standing: a grown child starts with half their parents' view", Math.Abs(VintageTowns.Core.Standing.Opinion(liked, liked.Npcs[^1], "p") - liked.Npcs[0].Opinions["p"] / 2) < 0.01);
+
+    var wronged = Folk("a", "b"); wronged.Id = id0;
+    var at = new BlockCoord(1, 2, 3);
+    wronged.Wrongs.Add(new VintageTowns.Core.Wrong { Player = "p", Block = true, Code = "game:planks", Count = 5, At = at, Hours = 10 });
+    VintageTowns.Core.Standing.Judge(wronged, 10.5, 1, _ => false);
+    Check("standing: nothing is held against you for an hour", VintageTowns.Core.Standing.Of(wronged, "p") == 0);
+    VintageTowns.Core.Standing.Judge(wronged, 11, 1, _ => false);
+    Check("standing: then it counts", VintageTowns.Core.Standing.Of(wronged, "p") == -5);
+    Check("standing: putting it back restores three quarters", VintageTowns.Core.Standing.Amend(wronged, "p", true, "game:planks", 5) == 5 && Math.Abs(VintageTowns.Core.Standing.Of(wronged, "p") + 1.25) < 0.01);
+    wronged.Wrongs.Add(new VintageTowns.Core.Wrong { Player = "p", Code = "game:bread", Count = 4, Worth = 4, Hours = 20 });
+    Check("standing: put back in time, it never counted", VintageTowns.Core.Standing.Amend(wronged, "p", false, "game:bread", 6) == 4 && wronged.Wrongs.Count == 0);
+    wronged.Wrongs.Add(new VintageTowns.Core.Wrong { Player = "q", Code = "game:bread", Count = 4, Worth = 400, Hours = 20 });
+    VintageTowns.Core.Standing.Judge(wronged, 20.1, 1, _ => true);
+    Check("standing: leaving town settles it, and theft costs at most 30 a day", VintageTowns.Core.Standing.Of(wronged, "q") == -30);
+
+    var harmed = Folk("victim", "widow", "other"); harmed.Id = id0; harmed.Npcs[0].PartnerId = "widow";
+    VintageTowns.Core.Standing.Struck(harmed, "p", harmed.Npcs[0]);
+    Check("standing: the one struck minds most", harmed.Npcs[0].Opinions["p"] == -30 && harmed.Npcs[2].Opinions["p"] == -10);
+    var victim = harmed.Npcs[0]; harmed.Npcs.RemoveAt(0);
+    VintageTowns.Core.Standing.Killed(harmed, "p", victim, 30);
+    for (int d = 1; d < 29; d++) VintageTowns.Core.Standing.Earn(harmed, "p", VintageTowns.Core.Deed.Quest, 100, 3, d);
+    Check("standing: no gift lifts a killer past Wary for a season", VintageTowns.Core.Standing.Of(harmed, "p") <= -5);
+    for (int d = 40; d < 200; d++) VintageTowns.Core.Standing.Earn(harmed, "p", VintageTowns.Core.Deed.Quest, 100, 3, d);
+    Check("standing: and the family never forgives beyond it", harmed.Npcs[0].Opinions["p"] <= -5 && harmed.Npcs[1].Opinions["p"] > 30);
+}
+
+{
+    var id0 = Enumerable.Range(0, 100).Select(i => "t" + i).First(i => VintageTowns.Core.Standing.Welcome(i) == 0);
+    var giving = new TownData { Id = id0 }; giving.Npcs.Add(new NpcData { Id = "a" });
+    VintageTowns.Core.Standing.Give(giving, "p", "bread-spelt-perfect", 8, 3, false, 5, 1);
+    double up = VintageTowns.Core.Standing.Of(giving, "p");
+    Check("standing: bread given when badly needed counts", up > 3 && up <= 4);
+    VintageTowns.Core.Standing.Take(giving, "p", "bread-spelt-perfect", 8, 6);
+    Check("standing: taking your own gift back only undoes it", Math.Abs(VintageTowns.Core.Standing.Of(giving, "p")) < 0.01 && giving.Wrongs.Count == 0);
+    VintageTowns.Core.Standing.Take(giving, "p", "bread-spelt-perfect", 1, 6);
+    VintageTowns.Core.Standing.Give(giving, "p", "bread-spelt-perfect", 1, 3, false, 6.5, 1);
+    VintageTowns.Core.Standing.Judge(giving, 20, 1, _ => false);
+    Check("standing: a loaf taken and returned costs nothing", Math.Abs(VintageTowns.Core.Standing.Of(giving, "p")) < 0.01);
+    Check("standing: worth goes by market price", VintageTowns.Core.Standing.Worth("log-placed-oak-ud", 4) == 2 && VintageTowns.Core.Standing.Worth("axe-flint", 1) == 6);
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
