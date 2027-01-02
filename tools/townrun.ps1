@@ -48,6 +48,14 @@ if ($Rebuild -or -not (Test-Path $target)) {
     Add-Content (Join-Path $run "builds.txt") "$(Get-Date -Format s)  $(git -C $root log -1 --format='%h %s')"
 }
 
+# A copied data folder still names the save it was copied from, in full: it must open its own
+$config = Join-Path $data "serverconfig.json"
+if (Test-Path $config) {
+    $own = (Join-Path $data "Saves\default.vcdbs").Replace("\", "\\")
+    $text = [IO.File]::ReadAllText($config)
+    [IO.File]::WriteAllText($config, [regex]::Replace($text, '("SaveFileLocation"\s*:\s*")[^"]*(")', { param($m) $m.Groups[1].Value + $own + $m.Groups[2].Value }))
+}
+
 $stop = Join-Path $data "stop"
 if (Test-Path $stop) { Remove-Item $stop }
 

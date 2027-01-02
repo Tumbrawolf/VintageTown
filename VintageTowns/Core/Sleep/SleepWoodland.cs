@@ -46,7 +46,7 @@ public static class SleepForestry
             }
 
         int felled = 0;
-        for (int i = 0; i < town.Woodcutters * town.TreesAWoodcutterADay && ledger.Has("game:axe-*") && !LogsEnough(ledger); i++)
+        for (int i = 0; i < town.Woodcutters * town.TreesAWoodcutterADay && ledger.Has("game:axe-*") && (town.Storehouse || !LogsEnough(ledger)); i++)
         {
             if (wood.Standing.Where(t => t.Value > 0).OrderByDescending(t => t.Value).ThenBy(t => t.Key, System.StringComparer.Ordinal).Select(t => t.Key).FirstOrDefault()
                 is not { } kind) break;

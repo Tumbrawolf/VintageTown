@@ -75,7 +75,7 @@ public static class SleepForage
             }
             else if (ledger.Stock.GetValueOrDefault(spot.Item) >= Wanted(spot.Item)) continue;
             // Grass for a roof is cut past the usual store of it, as awake: what the roof wants is its own limit
-            if (!roofing && Stockpile.Full(held, spot.Item.Substring(spot.Item.IndexOf(':') + 1))) continue;
+            if (!roofing && !town.Storehouse && Stockpile.Full(held, spot.Item.Substring(spot.Item.IndexOf(':') + 1))) continue;
             ledger.Add(spot.Item, spot.Amount);
             if (spot.Also != "") ledger.Add(spot.Also, spot.AlsoAmount);
             spot.Picked = true;

@@ -323,7 +323,7 @@ public static class SleepTrades
         // The first is the one left standing
         foreach (var hive in town.Hives.Skip(1))
         {
-            if (hive.DaysLeft > 0 || Stockpile.Full(ledger.Stock.ToDictionary(e => e.Key.Substring(e.Key.IndexOf(':') + 1), e => e.Value), "honeycomb")) continue;
+            if (hive.DaysLeft > 0 || !town.Storehouse && Stockpile.Full(ledger.Stock.ToDictionary(e => e.Key.Substring(e.Key.IndexOf(':') + 1), e => e.Value), "honeycomb")) continue;
             if (SleepSupply.Held(ledger, "game:skep-*-empty-*") == 0 && !SleepSupply.Craft(ledger, "skep") && !SleepSupply.Craft(ledger, "skep-papyrus")) break;
             SleepSupply.TakeOne(ledger, c => Recipes.Match("game:skep-*-empty-*", c));
             ledger.Add(Cooking.Comb, hive.Comb);

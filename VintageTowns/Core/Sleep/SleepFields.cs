@@ -91,7 +91,7 @@ public static class SleepFields
                 plot.Nutrients[crop.Nutrient] = Math.Min(100, plot.Nutrients[crop.Nutrient] + CompostGives);
             if (!ledger.Take(Ingredient.Of(1, crop.Seed))) continue;
             plot.Crop = crop.Type;
-            plot.DaysLeft = crop.GrowDays;
+            plot.DaysLeft = (int)Math.Ceiling(crop.GrowDays * town.Slowness - 0.001f);
             if (crop.Other) other++; else food++;
             sown++;
             work--;

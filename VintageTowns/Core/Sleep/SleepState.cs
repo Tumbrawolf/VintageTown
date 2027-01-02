@@ -99,6 +99,10 @@ public sealed class SleepState
     [ProtoMember(75)] public List<string> Joined = new();
     /// <summary>Bed chests of people who left, who took what was in them.</summary>
     [ProtoMember(76)] public List<Data.BlockCoord> LeftChests = new();
+    /// <summary>How much longer than their best the town's crops take, poor as its soil is.</summary>
+    [ProtoMember(77)] public float Slowness = 1;
+    /// <summary>A storehouse with room: nothing is left uncollected for being enough (as awake).</summary>
+    [ProtoMember(78)] public bool Storehouse;
     /// <summary>The town is being made to match, and what is left of that.</summary>
     [ProtoMember(20)] public bool Waking;
 
@@ -117,7 +121,7 @@ public sealed class SleepState
             Mouths = Mouths, FoodWanted = FoodWanted, OtherWanted = OtherWanted, Farmers = Farmers, Woodcutters = Woodcutters, Orders = Orders, Plots = Plots, Woodland = Woodland, SeedsPerTree = SeedsPerTree,
             Gatherers = Gatherers, Hunters = Hunters, Helpers = Helpers, Spots = Spots, Traps = Traps, Seed = Seed, TrapCatch = TrapCatch, Bait = Bait,
             Diggers = Diggers, Miners = Miners, Digs = Digs, Mines = Mines,
-            Builders = Builders, Pieces = Pieces, FreeMortar = FreeMortar,
+            Builders = Builders, Pieces = Pieces, FreeMortar = FreeMortar, Slowness = Slowness, Storehouse = Storehouse,
             Cellar = Cellar, Roads = Roads, Potters = Potters, Smiths = Smiths, Tailors = Tailors, Beekeeper = Beekeeper, Kilns = Kilns, Fired = Fired, InKiln = InKiln,
             Tiles = Tiles, Bricks = Bricks, Forge = Forge, AnvilDown = AnvilDown, Lantern = Lantern, Quern = Quern, Water = Water, Mould = Mould,
             Chunks = Chunks, Users = Users, Barrels = Barrels, Coatless = Coatless, Coats = Coats, Hives = Hives,

@@ -50,6 +50,16 @@ market prices, so a stack of logs matters in a town short of wood.
   daily limit still applies.
 - **It slows near the top.** Each gain shrinks as opinion rises, so Honoured takes real time.
 
+**[Jess] These are the speeds by default, with a server setting to make them faster or slower** (2027-01-02).
+**[Jess] What raises standing:** gifts to the town, fair trade, favours for people, help in emergencies and completing
+quests (2027-01-02).
+
+**[Jess] Quests are a mix of three kinds** (2027-01-02): the town's real needs from the notice board, longer stories
+(finding a lost person, scouting a ruin), and townspeople's own chains that follow their life and family.
+
+**[Jess] The standing words unlock what the table above says, the vote to join works as in section 4, and members share
+storage on a running balance** (2027-01-02).
+
 **[Jess: feels about right] How long to reach 40, about the point where a vote would pass** (an in-game day is 48 real minutes,
 visiting daily):
 
@@ -74,13 +84,14 @@ without blame (decision 84).
 | Missing a member's duty | 10 | |
 | Not answering a messenger | None | Being away isn't a crime |
 
+- **[Jess] Time to undo** (2027-01-02).
 - **Accidents:** nothing is judged until you leave town or an in-game hour passes. Put it back and
   nothing happened.
 - **Making amends:** returning or replacing what was taken within 3 days restores three quarters.
 - **Killing can't be bought off.** No gift lifts you above Wary for a full season afterwards.
 
-**Fading:** away from town, opinions above Known drift down about 1 point every 9 days, never below
-half their best. Bad opinions fade half as fast. Members don't fade.
+**[Jess] Opinions do not fade while you are away** (2027-01-02). Standing still slips as a town changes: newcomers
+start neutral, and those who liked you die or leave.
 
 ## 4. Joining
 

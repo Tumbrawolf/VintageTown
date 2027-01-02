@@ -182,6 +182,7 @@ public sealed partial class SleepWork
         state.FoodDays[SleepDay.Meal] = 1;
 
         var types = new HashSet<string>(state.Start.Keys.Where(k => k.StartsWith("game:seeds-")).Select(k => k.Substring("game:seeds-".Length)));
+        double nominal = 0, actual = 0;   // days the planted crops should take, and what their soil makes of it
         foreach (var area in farms)
             for (int x = area.MinX; x <= area.MaxX; x++)
                 for (int z = area.MinZ; z <= area.MaxZ; z++)
@@ -195,13 +196,25 @@ public sealed partial class SleepWork
                         && crop.CropProps is { } props)
                     {
                         plot.Crop = type;
-                        plot.DaysLeft = (int)Math.Ceiling(Math.Max(0, props.GrowthStages - stage) / (double)Math.Max(1, props.GrowthStages) * GrowDays(props));
+                        // Poor soil is slow: the game's own time for this plot, not the crop's best. Water is not counted: a sleeping
+                        // town's fields are taken as fully watered (decision 740)
+                        double perStage = farm.GetHoursForNextStage(), perDay = world.Calendar.HoursPerDay;
+                        var growing = new TreeAttribute();
+                        farm.ToTreeAttributes(growing);
+                        double toNext = Math.Clamp(growing.GetDouble("totalHoursForNextStage") - world.Calendar.TotalHours, 0, perStage);
+                        int stagesLeft = Math.Max(0, props.GrowthStages - stage);
+                        plot.DaysLeft = stagesLeft == 0 ? 0 : (int)Math.Ceiling((toNext + (stagesLeft - 1) * perStage) / perDay);
+                        nominal += GrowDays(props);
+                        actual += perStage * props.GrowthStages / perDay;
                         types.Add(type);
                     }
                     state.Plots.Add(plot);
                 }
         foreach (var type in types)
             if (Facts(type) is { } facts) state.Crops.Add(facts);
+        if (nominal > 0) state.Slowness = (float)Math.Clamp(actual / nominal, 1, 5);
+        state.Storehouse = Discards.StorehouseRoom(world, town);
+        api.Logger.Notification("[VintageTowns] {0}: crops grow {1:0.0} times as long as at their best", town.Name, state.Slowness);
 
         foreach (var code in state.Start.Keys.Concat(state.Crops.SelectMany(c => new[] { c.Produce, c.Also })).Distinct().ToList())
         {
@@ -381,7 +394,7 @@ public sealed partial class SleepWork
                 continue;
             }
             if (!facts.TryGetValue(plot.Crop, out var crop) || api.World.GetBlock(new AssetLocation("game", $"crop-{plot.Crop}-1")) is not BlockCrop { CropProps: { } props }) continue;
-            int stage = Math.Clamp(props.GrowthStages - (int)Math.Ceiling(plot.DaysLeft / (double)Math.Max(1, crop.GrowDays) * props.GrowthStages), 1, props.GrowthStages);
+            int stage = Math.Clamp(props.GrowthStages - (int)Math.Ceiling(plot.DaysLeft / (double)Math.Max(1f, crop.GrowDays * sleep.Slowness) * props.GrowthStages), 1, props.GrowthStages);
             if (api.World.GetBlock(new AssetLocation("game", $"crop-{plot.Crop}-{stage}")) is { } block && there.BlockId != block.BlockId) ba.SetBlock(block.BlockId, over);
             Settle(land, props);
         }

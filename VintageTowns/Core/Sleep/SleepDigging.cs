@@ -56,12 +56,12 @@ public static class SleepDigging
         // Then the roads, and the pits with what is left of the day
         int roads = hungry ? 0 : SleepRoads.Run(ledger, town, town.Diggers * BlocksADiggerADay - cellar);
         town.Paved = roads;
-        int dug = cellar + (hungry || !ledger.Has("game:shovel-*") ? 0 : Work(ledger, town.Digs, town.Diggers * BlocksADiggerADay - cellar - roads, luck, true));
-        int mined = !ledger.Has("game:pickaxe-*") ? 0 : Work(ledger, town.Mines, town.Miners * BlocksAMinerADay, luck, false);
+        int dug = cellar + (hungry || !ledger.Has("game:shovel-*") ? 0 : Work(ledger, town.Digs, town.Diggers * BlocksADiggerADay - cellar - roads, luck, true, town.Storehouse));
+        int mined = !ledger.Has("game:pickaxe-*") ? 0 : Work(ledger, town.Mines, town.Miners * BlocksAMinerADay, luck, false, town.Storehouse);
         return (dug, mined);
     }
 
-    private static int Work(Ledger ledger, List<SleepDig> list, int budget, Random luck, bool digging)
+    private static int Work(Ledger ledger, List<SleepDig> list, int budget, Random luck, bool digging, bool keepAll)
     {
         int done = 0;
         bool noWayDown = false;
@@ -71,7 +71,7 @@ public static class SleepDigging
             if (done >= budget) break;
             if (at.Done || noWayDown && !at.Quarry) continue;
             // The quarry is left once the town has all the rock and loose stone it keeps
-            if (at.Quarry && Full(ledger, "game:rock-granite") && Full(ledger, "game:stone-granite")) break;
+            if (at.Quarry && !keepAll && Full(ledger, "game:rock-granite") && Full(ledger, "game:stone-granite")) break;
             // No more soil is dug than the town has a use for
             if (digging && at.Item.StartsWith("game:soil-") && Held("game:soil-") >= Digging.SoilCap) break;
             if (at.Ladder)
@@ -93,7 +93,7 @@ public static class SleepDigging
             string item = at.Item;
             int amount = at.Amount;
             if (at.Whole != "" && Held("game:stone-") >= Quarrying.StonesWanted) { item = at.Whole; amount = 1; }
-            if (item != "" && (at.Ore || !Full(ledger, item))) ledger.Add(item, amount);
+            if (item != "" && (at.Ore || keepAll || !Full(ledger, item))) ledger.Add(item, amount);
             if (digging && item.StartsWith("game:soil-") && luck.NextDouble() < Bootstrap.FlintChance) ledger.Add("game:flint", 1);
         }
         return done;

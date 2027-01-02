@@ -75,6 +75,8 @@ public sealed class SleepTown
     /// <summary>Plots of food and of other crops the town wants standing.</summary>
     public int FoodWanted { get; set; } = int.MaxValue;
     public int OtherWanted { get; set; } = int.MaxValue;
+    public float Slowness { get; set; } = 1;
+    public bool Storehouse { get; set; }
     public int PlotsAFarmerADay = 20, TreesAWoodcutterADay = 2, TreeGrowDays = 60, SeedsPerTree = 2;
 }
 

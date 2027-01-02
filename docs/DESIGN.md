@@ -1205,3 +1205,11 @@ Noted, not yet designed in detail or built.
 | 730 | A shared list of what a town holds, so that counts would not open every chest, was tried and dropped (user choice). On a town with 20 storage places a count took 2.0 us from the list against 6.9 us opening the chests, and 13.5 us just after a chest had changed; job checks cost the same per tick either way. Counting chests is not where the time goes | Measured and user choice (2027-01-02) | |
 | 731 | A builder who cannot stand at the usual spot beside a wall picks another within reach, and one that cannot be walked to is left for ten minutes. With no room anywhere, the leaves at the spot are broken away. Found when birch leaves held one town's walls at 45 of 88. |
 | 732 | A spot nobody can find a way to, chest or empty space for a new pile, is not delivered to for five minutes. Found when a woodcutter 200 blocks out tried one spot every half minute until bedtime. |
+| 733 | A sleeping town's crops take as long as the game gives each plot, poor as its soil may be, and with a storehouse it leaves nothing uncollected for being enough. In the first comparison the sleeping town had 31 days of food to the awake town's 10, and felled no trees where the awake town felled 36. |
+| 734 | 0.3 standing is earned at the draft speeds, with a server setting to change them (user choice). |
+| 735 | Standing is raised by gifts to the town, fair trade, favours for people, help in emergencies and completing quests (user choice). |
+| 736 | The town always knows, but there is time to undo: nothing is judged for an in-game hour or until you leave, and returning it within 3 days restores most of the loss (user choice). |
+| 737 | Opinions do not fade while you are away. Standing slips only as newcomers arrive and friends die or leave (user choice). |
+| 738 | Quests are a mix of the town's real needs, longer stories and townspeople's own chains (user choice). |
+| 739 | The standing words unlock things, the town votes on who joins, and members share storage on a running balance, all as drafted in STANDING.md (user choice). |
+| 740 | A sleeping town's fields are taken as fully watered (user choice). |
