@@ -54,6 +54,20 @@ market prices, so a stack of logs matters in a town short of wood.
 **[Jess] What raises standing:** gifts to the town, fair trade, favours for people, help in emergencies and completing
 quests (2027-01-02).
 
+**[Jess] Board, market, home and messengers** (2027-01-02): the notice board shows everything (needs, projects,
+history and stores) to everyone; the market is as in section 7; you buy a lot and choose either a town-built hut or bare
+land to build on, at a lower price; a messenger walks to you when you are near enough, and far away you get a written
+message.
+
+**[Jess] Harm, duties, leaving and rewards** (2027-01-02): harm and killing cost what section 3 says; skipping duties
+lowers standing slowly; a home is held for the grace period then reclaimed with nothing of yours lost; a finished quest
+or request earns standing and payment from what the town can spare.
+
+**[Jess] Talk, first sight and several players** (2027-01-02): each townsperson shows their own word and greets you to
+match; a stranger's welcome varies by town; on a shared server each player is judged alone.
+
+**[Jess] The notice board is built first**, ahead of the order in section 9, once 0.2's comparison is done.
+
 **[Jess] Quests are a mix of three kinds** (2027-01-02): the town's real needs from the notice board, longer stories
 (finding a lost person, scouting a ruin), and townspeople's own chains that follow their life and family.
 

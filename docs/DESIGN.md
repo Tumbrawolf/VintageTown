@@ -1213,3 +1213,15 @@ Noted, not yet designed in detail or built.
 | 738 | Quests are a mix of the town's real needs, longer stories and townspeople's own chains (user choice). |
 | 739 | The standing words unlock things, the town votes on who joins, and members share storage on a running balance, all as drafted in STANDING.md (user choice). |
 | 740 | A sleeping town's fields are taken as fully watered (user choice). |
+| 741 | The notice board shows needs, projects, history and stores to everyone, stranger or member (user choice). |
+| 742 | The market works as drafted: prices follow scarcity, pay in gears or goods, a limited town purse, winter stores kept back, standing moves prices up to 15% (user choice). |
+| 743 | A new member buys a lot and picks either a town-built hut or, for less, bare land to build on (user choice). |
+| 744 | A town reaches an absent member by a walking messenger when near enough, and by a written message when far (user choice). |
+| 745 | Hurting and killing cost what STANDING.md section 3 says: killing cannot be bought off (user choice). |
+| 746 | Skipping member duties lowers standing slowly and never costs your place (user choice). |
+| 747 | On leaving or being cast out, plot and home are held 54 in-game days of play (server setting), then reclaimed, with your things kept in town storage (user choice). |
+| 748 | A finished quest or request earns standing and payment in gears or goods the town can spare (user choice). |
+| 749 | Each townsperson shows their own opinion as a word and greets you to match; known players get fuller talk and rumours (user choice). |
+| 750 | A stranger's first welcome varies by town: some start a little warm, some cold (user choice). |
+| 751 | On a shared server each player's standing is their own (user choice). |
+| 752 | 0.3 starts with the notice board (user choice). |
