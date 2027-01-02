@@ -260,7 +260,7 @@ public abstract class AiTaskTownBase : AiTaskBase
                 failed = true;
                 Failing($"cannot walk to {target}: {why}");
                 var at = new BlockPos(target.X, target.Y, target.Z);
-                if (TownStorage.Inventory(world, target) != null) TownStorage.CannotReach(world, target);
+                TownStorage.CannotReach(world, target);   // an empty spot for a new pile counts too
                 DebugLog($"no path to {target} ({world.BlockAccessor.GetBlock(at).Code?.Path}): {why}");
             }
             return;

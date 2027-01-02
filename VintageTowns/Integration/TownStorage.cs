@@ -64,8 +64,10 @@ public static class TownStorage
     public static bool LatelyRefused(IWorldAccessor world, BlockCoord at, ItemStack stack) =>
         refused.TryGetValue((at, stack.Collectible.Code.ToString()), out long until) && world.ElapsedMilliseconds < until;
 
+    // Nor is anything carried to a place lately found to have no way to it: the same delivery was tried for ever
     private static bool Refused(IWorldAccessor world, BlockCoord at, ItemSlot source) =>
-        source.Itemstack?.Collectible?.Code is { } code && refused.TryGetValue((at, code.ToString()), out long until) && world.ElapsedMilliseconds < until;
+        noWay.TryGetValue(at, out long shut) && world.ElapsedMilliseconds < shut
+        || source.Itemstack?.Collectible?.Code is { } code && refused.TryGetValue((at, code.ToString()), out long until) && world.ElapsedMilliseconds < until;
 
     /// <summary>A delivery moved nothing: whatever the reason, nobody is sent back there with the same goods for a while.</summary>
     private static void Refuse(IWorldAccessor world, BlockCoord at, System.Collections.Generic.List<ItemSlot> goods)
