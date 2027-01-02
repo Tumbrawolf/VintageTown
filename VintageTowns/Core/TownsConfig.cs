@@ -143,4 +143,10 @@ public class TownsConfig
 
     /// <summary>How fast players earn a town's trust: 1 as designed, 2 twice as fast, 0.5 half (decision 734).</summary>
     public double StandingSpeed { get; set; } = 1;
+
+    /// <summary>How many players one town takes as members (decision 757).</summary>
+    public int MembersPerTown { get; set; } = 4;
+
+    /// <summary>How many towns one player may belong to (decision 270).</summary>
+    public int TownsPerPlayer { get; set; } = 1;
 }

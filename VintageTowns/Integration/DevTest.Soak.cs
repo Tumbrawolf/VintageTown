@@ -108,7 +108,11 @@ public static partial class DevTest
             try
             {
                 Give(api, mod, town); Snapshot(api, mod, town, ran, was, logged);
-                if (!rehearsed && ran > 2) rehearsed = mod.Talks?.Rehearse(town) == true;
+                if (!rehearsed && ran > 2)
+                {
+                    rehearsed = mod.Talks?.Rehearse(town) == true;
+                    if (rehearsed && File.Exists(Path.Combine(GamePaths.DataPath, "rehearse-join"))) MemberWork.Rehearse(api, mod, town);
+                }
             }
             catch (Exception e) { api.Logger.Error(Soak + "Snapshot failed: {0}", e); }
             if (ran < minutes && !File.Exists(stop)) return;

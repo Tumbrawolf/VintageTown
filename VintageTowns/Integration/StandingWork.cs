@@ -186,6 +186,8 @@ public sealed class StandingWork
         if (block.Id == 0) return;
         if (Near200(at.X, at.Z) is { } near && near.PlayerBlocks.Remove(at)) return;
         if (Owner(block, at) is not { } town) return;
+        // A member's own lot is theirs to do with as they like
+        if (Membership.Of(town, player.PlayerUID)?.Lots.Any(l => Membership.RectOf(l).Contains(at.X, at.Z)) == true) return;
         string uid = player.PlayerUID, code = block.FirstCodePart();
         // Breaking a store takes what is in it
         if (town.Holdings.Contains(at)) foreach (var (item, count) in Boxed(at)) Weigh(town, uid, () => Standing.Take(town, uid, item, count, Hours));

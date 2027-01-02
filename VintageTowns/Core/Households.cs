@@ -20,7 +20,7 @@ public static class Households
 
     /// <summary>Whether this bed is in somebody's family house.</summary>
     public static bool Reserved(TownData town, BlockCoord bed) =>
-        Huts(town).Any(h => Within(h, bed) && town.Npcs.Any(n => n.HasHome && n.Home.Equals(Corner(h))));
+        Membership.InLot(town, bed.X, bed.Z) || Huts(town).Any(h => Within(h, bed) && town.Npcs.Any(n => n.HasHome && n.Home.Equals(Corner(h))));
 
     /// <summary>Whether this person may sleep in this bed: it is in nobody's family house, or in their own.</summary>
     public static bool MaySleep(TownData town, NpcData npc, BlockCoord bed) => OwnBed(town, npc, bed) || !Reserved(town, bed);

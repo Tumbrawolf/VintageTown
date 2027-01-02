@@ -349,6 +349,7 @@ public partial class GatherFinder
         bool Edible(GatherTarget t) => t.Kind is GatherKind.Berries or GatherKind.Mushroom || Ripe(t);
         bool hungry = town.FoodDaysNow < Bootstrap.LowFoodDays;
         // An errand comes first; then, while stores are low, anything to eat; grass last
+        candidates.RemoveAll(t => Membership.InLot(town, t.Pos.X, t.Pos.Z));
         foreach (var t in candidates.OrderBy(t => forChest.Contains(t.Pos) && t.Kind == GatherKind.Reeds || first != null && first(t) ? -2 : hungry && Edible(t) ? -1 : t.Kind is GatherKind.Grass or GatherKind.Tule ? 1 : 0).ThenBy(t => RuleFor(t).tier).ThenBy(t => from.SquareDistanceTo(t.Pos.X + 0.5, t.Pos.Y, t.Pos.Z + 0.5)))
         {
             if (t.Kind is GatherKind.Berries or GatherKind.Mushroom && !RuleFor(t).wanted) { skippedFull++; continue; }

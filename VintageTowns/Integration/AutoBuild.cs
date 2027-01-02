@@ -56,7 +56,7 @@ public class AutoBuild
                 api.Logger.Notification("[VintageTowns] {0} could not stake its {1}: {2}", town.Name, key, said);
             refused[id] = said;
             // Nowhere left for a house or a shed: the town plans more room
-            if (key != Design.Longhouse.Key && key != Design.Food.Key && key != BuildOrder.Cellar && !Design.Of(key).IsWork
+            if (key != Design.Longhouse.Key && key != Design.MemberHut.Key && key != Design.Food.Key && key != BuildOrder.Cellar && !Design.Of(key).IsWork
                 && (said.Contains("every lot has a building") || said.Contains("no lot is big enough") || said.Contains("is not free")))
                 mod.Areas?.MoreLots(town);
             mod.Complaint(town, "The town", "building", said);

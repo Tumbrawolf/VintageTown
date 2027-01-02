@@ -79,7 +79,7 @@ public static class WellWork
         if (town.Layout is not { Valid: true } data) return;
         var layout = TownLayout.FromData(data);
         var ba = api.World.BlockAccessor;
-        var keepOff = layout.Lots.Select(l => l.Area).Append(layout.Square).ToList();
+        var keepOff = layout.Lots.Select(l => l.Area).Append(layout.Square).Concat(Membership.Lots(town)).ToList();
         if (layout.Civic is { } civic) keepOff.Add(civic);
         keepOff.AddRange(town.Built.Append(town.Site).Where(s => s != null).Select(s => s!.Area).Select(a => new Rect(a.X, a.Z, a.Width, a.Depth)));
         foreach (var job in WorkAreas.AllJobs)

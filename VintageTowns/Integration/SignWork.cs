@@ -85,7 +85,7 @@ public static class SignWork
         return tree.GetString("text");
     }
 
-    private static void Place(ICoreServerAPI api, Block sign, BlockPos at, string title, int outX, int outZ)
+    internal static void Place(ICoreServerAPI api, Block sign, BlockPos at, string title, int outX, int outZ)
     {
         var ba = api.World.BlockAccessor;
         ba.SetBlock(sign.BlockId, at);

@@ -112,6 +112,10 @@ public class TownData
     /// <summary>Storage-area ground stacks that hold goods. Not saved; found again by looking.</summary>
     public List<BlockCoord> Stacks { get; set; } = new();
 
+    /// <summary>Players who belong here, or have asked to (docs/STANDING.md section 4).</summary>
+    [ProtoMember(117)]
+    public List<Member> Members { get; set; } = new();
+
     /// <summary>Everywhere goods can be counted and taken from: the chests, then the storage-area stacks.</summary>
     /// <summary>Blocks a player picked to be filled with water (decision 433).</summary>
     [ProtoMember(31)]

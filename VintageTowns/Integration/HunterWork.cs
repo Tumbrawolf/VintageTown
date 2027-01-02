@@ -97,7 +97,7 @@ public static class HunterWork
             if (Math.Abs(spot.Y - town.Center.Y) > 12) continue;
             if (ba.GetBlock(spot).Id != 0 && ba.GetBlock(spot).Replaceable < 6000 || ba.GetBlock(spot, BlockLayersAccess.Fluid).Id != 0) continue;
             if (!ba.GetBlock(spot.DownCopy()).SideSolid[BlockFacing.UP.Index]) continue;
-            if (world.Claims.Get(spot)?.Length > 0 || town.Traps.Any(t => Math.Abs(t.X - spot.X) + Math.Abs(t.Z - spot.Z) < 10)) continue;
+            if (world.Claims.Get(spot)?.Length > 0 || Membership.InLot(town, spot.X, spot.Z) || town.Traps.Any(t => Math.Abs(t.X - spot.X) + Math.Abs(t.Z - spot.Z) < 10)) continue;
             return spot;
         }
         return null;

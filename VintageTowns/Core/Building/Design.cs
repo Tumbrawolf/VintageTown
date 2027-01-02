@@ -12,6 +12,9 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
     /// <summary>A hut for a family: 5 by 5 inside, one door, 4 beds (BUILDER.md section 2).</summary>
     public static readonly Design Hut = new("hut", "hut", 7, 7, 1, new[] { 1, 5 });
 
+    /// <summary>The hut the town builds on a lot a member has bought: a family hut's shape, with two beds that are theirs.</summary>
+    public static readonly Design MemberHut = new("memberhut", "member's hut", 7, 7, 1, new[] { 1 });
+
     /// <summary>The food building that stands over the cellar (decision 427): the cellar's outline, one door, no beds.</summary>
     public static readonly Design Food = new("food", "food building", Cellar.Outline, Cellar.Outline + 4, 1, System.Array.Empty<int>());   // and the kitchen (615)
 
@@ -35,7 +38,7 @@ public record Design(string Key, string Name, int Across, int Along, int Doors, 
     public static readonly Design[] Works = { Farmhouse, MinersHut, Guardhouse, CraftHouse, Smithy, Lumberyard };
     public bool IsWork => System.Array.Exists(Works, w => w.Key == Key);
 
-    public static Design Of(string key) => key == Workshop.Key ? Workshop : key == Library.Key ? Library : key == Hut.Key ? Hut : key == Food.Key ? Food : key == Shed.Key ? Shed
+    public static Design Of(string key) => key == MemberHut.Key ? MemberHut : key == Workshop.Key ? Workshop : key == Library.Key ? Library : key == Hut.Key ? Hut : key == Food.Key ? Food : key == Shed.Key ? Shed
         : System.Array.Find(Works, w => w.Key == key) ?? Longhouse;
 
     /// <summary>A bed against each long side at every place along.</summary>

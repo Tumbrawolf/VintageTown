@@ -534,3 +534,11 @@ Founding on rocky or mountain ground (decision 645): the town moves to nearby gr
 - Once Known, "Anything I can do?" may name something for themselves. Bring it and press Give: they thank you, pay, and think better of you.
 - The leader's window has a button for the town's books.
 - Close the window: they go back to work.
+
+## Joining (0.3)
+
+- Once Liked, a townsperson's window offers "Could I join the town?". Ask, come back after seven in the evening, and talk to anyone: you are told the answer.
+- Refused: a reason is given, and asking again within 5 days is turned down.
+- As a member, "I would like a lot of land": pick a size, with or without a hut, then one of the places. Gears are taken, or goods held in the hand.
+- The lot has a sign and corner torches. With a hut, the town builds one on it.
+- Put a chest and a bed on your lot: townspeople leave both alone.

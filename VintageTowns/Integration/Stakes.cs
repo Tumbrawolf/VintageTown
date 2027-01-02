@@ -78,6 +78,13 @@ public class Stakes
             if (layout.Civic is not { } civic) return $"{town.Name} has no civic site. Plan the town layout first.";
             places.Add((Footprint.Place(design, civic, layout.CivicFaces), layout.CivicFaces));
         }
+        else if (design == Design.MemberHut)
+        {
+            // On the lot the member paid for
+            if (Core.Membership.AwaitingHut(town) is not { } bought) return "No member is waiting for a hut.";
+            var facing = (Facing)bought.Faces;
+            places.Add((Footprint.Place(design, Core.Membership.RectOf(bought), facing), facing));
+        }
         else
         {
             var toward = design == Design.Workshop ? Districts.KilnYard(layout) : layout.Square;
@@ -91,6 +98,7 @@ public class Stakes
         }
 
         var taken = town.Built.Append(town.Site).Where(b => b != null).Select(b => RectOf(b!.Area)).ToList();
+        if (design != Design.MemberHut) taken.AddRange(Core.Membership.Lots(town));
         if (design != Design.Food && town.Cellar is { } cellar) taken.Add(new Rect(cellar.X - 1, cellar.Z - 1, Core.Building.Cellar.Outline, Core.Building.Cellar.Outline));
         string why = design == Design.Food ? "there is no room beside the cellar for the kitchen" : "no lot is big enough";
         foreach (var (area, faces) in places)

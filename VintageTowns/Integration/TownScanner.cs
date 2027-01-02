@@ -139,6 +139,8 @@ public class TownScanner
                 var coord = new BlockCoord(p.X, p.Y, p.Z);
                 if (ba.GetChunkAtBlockPos(p) != null && ids.IsBlockIn("bedHeads", ba.GetBlock(p)) && !town.Owned.Contains(coord)) town.Owned.Add(coord);
             }
+        // What stands on a member's lot is theirs: the town neither sleeps in their beds nor uses their chests
+        town.Owned.RemoveAll(p => Membership.InLot(town, p.X, p.Z));
         foreach (var pos in town.Owned.ToList())
         {
             if (ba.GetChunkAtBlockPos(pos.X, pos.Y, pos.Z) == null) continue;

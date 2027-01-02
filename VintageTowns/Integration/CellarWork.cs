@@ -675,7 +675,7 @@ public static class CellarWork
         var lots = layout.Lots.OrderBy(l => Math.Abs(l.Area.MidX - layout.Square.MidX) + Math.Abs(l.Area.MidZ - layout.Square.MidZ))
             .Where(l => l.Area.Width >= Cellar.Outline && l.Area.Depth >= Cellar.Outline)
             .Select(l => new Rect(l.Area.MidX - Cellar.Outline / 2, l.Area.MidZ - Cellar.Outline / 2, Cellar.Outline, Cellar.Outline))
-            .Where(a => !taken.Any(t => t.Overlaps(a, 1))).ToList();
+            .Where(a => !taken.Concat(Membership.Lots(town)).Any(t => t.Overlaps(a, 1))).ToList();
         // Soil wherever there is any; only then into rock, which the town digs out with no pick (decision 620)
         foreach (bool rock in new[] { false, true })
         {

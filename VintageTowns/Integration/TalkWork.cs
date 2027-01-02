@@ -9,6 +9,7 @@ using Vintagestory.API.MathTools;
 using Vintagestory.API.Server;
 using VintageTowns.Core;
 using VintageTowns.Core.Data;
+using VintageTowns.Core.Layout;
 using VintageTowns.Core.Planning;
 using VintageTowns.Integration.Crafting;
 using VintageTowns.Integration.Entities;
@@ -99,7 +100,19 @@ public sealed class TalkWork
     {
         var uid = player.PlayerUID;
         var facts = Facts(who, town, npc, uid);
-        string said = topic == "give" ? Give(player, who, town, npc) : Speak(uid, player.PlayerName, who, town, npc, topic, facts);
+        var offered = new List<(string key, string label)>();
+        string said = topic == "give" ? Give(player, who, town, npc)
+            : topic == "join" ? Ask(player, town, npc)
+            : topic == "lots" ? Sizes(uid, town, offered)
+            : topic.StartsWith("lot:") ? Places(uid, town, topic, offered)
+            : topic.StartsWith("take:") ? Take(player, town, topic)
+            : Speak(uid, player.PlayerName, who, town, npc, topic, facts);
+        // What the vote came to is told by whoever is next spoken to
+        if (topic == Talk.Greet && Membership.Of(town, uid) is { Answer.Length: > 0 } told)
+        {
+            said += " " + told.Answer;
+            told.Answer = "";
+        }
 
         // The opinion may just have changed
         double opinion = Standing.Opinion(town, npc, uid);
@@ -111,16 +124,86 @@ public sealed class TalkWork
             Said = said.Trim(),
         };
         void Button(string key, string label) { packet.Keys.Add(key); packet.Labels.Add(label); }
-        foreach (var (key, label) in new[] { (Talk.How, "How are you?"), (Talk.Work, "What is the town working on?"), (Talk.Help, "Anything I can do?"),
-                     (Talk.News, "What is the news?"), (Talk.Place, "Tell me about this place.") })
-            if (Talk.Open(key, opinion) && (!npc.Child || key == Talk.How)) Button(key, label);
-        // A want is shown once it has been told of
-        if (!npc.Child && npc.Want != "" && Talk.Open(Talk.News, opinion) && topic is Talk.Help or "give")
-            Button("give", $"Give {Wants.Amount(npc.Want)} of what {npc.Name} asked for");
-        if (town.LeaderId == npc.Id) Button("books", "Could I have a copy of a book?");
+        if (offered.Count > 0)
+        {
+            foreach (var (key, label) in offered) Button(key, label);
+            Button(Talk.Greet, "Never mind.");
+        }
+        else
+        {
+            foreach (var (key, label) in new[] { (Talk.How, "How are you?"), (Talk.Work, "What is the town working on?"), (Talk.Help, "Anything I can do?"),
+                         (Talk.News, "What is the news?"), (Talk.Place, "Tell me about this place.") })
+                if (Talk.Open(key, opinion) && (!npc.Child || key == Talk.How)) Button(key, label);
+            // A want is shown once it has been told of
+            if (!npc.Child && npc.Want != "" && Talk.Open(Talk.News, opinion) && topic is Talk.Help or "give")
+                Button("give", $"Give {Wants.Amount(npc.Want)} of what {npc.Name} asked for");
+            if (town.LeaderId == npc.Id) Button("books", "Could I have a copy of a book?");
+            if (!npc.Child)
+            {
+                var member = Membership.Of(town, uid);
+                if (member?.Joined == true) Button("lots", "I would like a lot of land.");
+                else if (member is not { VoteDay: > 0 } && Talk.Open(Talk.News, opinion)) Button("join", "Could I join the town?");
+            }
+        }
 
         Listen(who);
         api.Network.GetChannel(TownWindow.Channel).SendPacket(packet, player);
+    }
+
+    /// <summary>Asking to be one of them: taken to the others that evening, or turned down at once with the reason.</summary>
+    private string Ask(IServerPlayer player, TownData town, NpcData npc)
+    {
+        if (npc.Child) return "You want a grown one for that.";
+        double day = api.World.Calendar.TotalDays;
+        int elsewhere = mod.Towns.Towns.Count(t => t.Id != town.Id && Membership.Belongs(t, player.PlayerUID));
+        if (Membership.MayNotAsk(town, player.PlayerUID, day, mod.Config.MembersPerTown, elsewhere, mod.Config.TownsPerPlayer) is { } why) return why;
+        Membership.Ask(town, player.PlayerUID, player.PlayerName, day);
+        TownRegistry.Record(town, day, $"{player.PlayerName} asked to join.");
+        return "I will put it to the others. We talk it over this evening. Come back after.";
+    }
+
+    private static string Size(LotSize size)
+    {
+        var (w, d) = Membership.SizeOf(size);
+        return $"{size} ({w} by {d})";
+    }
+
+    private static string Sizes(string uid, TownData town, List<(string, string)> offered)
+    {
+        if (Membership.Of(town, uid) is not { Joined: true } member) return "Lots are for our own.";
+        var free = new[] { LotSize.Small, LotSize.Medium, LotSize.Large }.Where(s => !Membership.Holds(member, s)).ToList();
+        foreach (var size in free)
+            foreach (bool hut in new[] { true, false })
+                offered.Add(($"lot:{(int)size}:{(hut ? 1 : 0)}", $"{Size(size)}, {(hut ? "with a hut" : "bare")}: {Membership.Price(size, hut)} gears"));
+        return free.Count == 0 ? "You have one of each already."
+            : "You may have one of each size. Gears, or goods worth as much held in your hand.";
+    }
+
+    private string Places(string uid, TownData town, string topic, List<(string, string)> offered)
+    {
+        var parts = topic.Split(':');
+        if (parts.Length != 3 || !int.TryParse(parts[1], out int n) || n is < 0 or > 2) return "";
+        var size = (LotSize)n;
+        bool hut = parts[2] == "1";
+        if (Membership.Of(town, uid) is not { Joined: true } member || Membership.Holds(member, size)) return Sizes(uid, town, offered);
+        var places = MemberWork.Offers(api, mod, town, size, hut);
+        if (places.Count == 0) return "There is no ground for that just now.";
+        var said = new List<string>();
+        string[] which = { "first", "second", "third" };
+        for (int i = 0; i < places.Count; i++)
+        {
+            said.Add($"The {which[i]} is {MemberWork.Where(api, town, places[i])}.");
+            offered.Add(($"take:{n}:{parts[2]}:{places[i].X}:{places[i].Z}", $"Take the {which[i]}: {Membership.Price(size, hut)} gears"));
+        }
+        return string.Join(" ", said);
+    }
+
+    private string Take(IServerPlayer player, TownData town, string topic)
+    {
+        var parts = topic.Split(':');
+        if (parts.Length != 5 || !int.TryParse(parts[1], out int n) || n is < 0 or > 2
+            || !int.TryParse(parts[3], out int x) || !int.TryParse(parts[4], out int z)) return "";
+        return MemberWork.Buy(api, mod, player, town, (LotSize)n, parts[2] == "1", x, z);
     }
 
     /// <summary>What is answered: a line that is true just now, and after it what is really the case.</summary>

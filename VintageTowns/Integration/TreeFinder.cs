@@ -138,7 +138,7 @@ public class TreeFinder
             problem = "the tree is gone";
             return null;
         }
-        if (api.World.Claims.Get(treeBase)?.Length > 0)
+        if (api.World.Claims.Get(treeBase)?.Length > 0 || town != null && Membership.InLot(town, treeBase.X, treeBase.Z))
         {
             problem = "trees are on claimed land";
             return null;

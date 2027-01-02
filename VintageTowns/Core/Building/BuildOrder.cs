@@ -25,6 +25,8 @@ public static class BuildOrder
         if (town.Cellar == null) wanted.Add(Cellar);
         else if (cellarDug && !sites.Contains(Design.Food.Key)) wanted.Add(Design.Food.Key);
         if (!sites.Contains(Design.Shed.Key)) wanted.Add(Design.Shed.Key);
+        // A member has paid for theirs
+        if (Membership.AwaitingHut(town) != null) wanted.Add(Design.MemberHut.Key);
         // The work buildings in their order (decision 615), filled job or not; homes come between while people lack beds
         void Want(Design d) { if (!sites.Contains(d.Key)) wanted.Add(d.Key); }
         Want(Design.Farmhouse);

@@ -387,6 +387,7 @@ public static class SmithWork
         var layout = TownLayout.FromData(data);
         var keepOff = new List<Rect>(layout.RoadArms) { layout.Square };
         keepOff.AddRange(layout.Lots.Select(l => l.Area));
+        keepOff.AddRange(Membership.Lots(town));
         foreach (var b in town.Built.Append(town.Site))
             if (b != null) keepOff.Add(new Rect(b.Area.X, b.Area.Z, b.Area.Width, b.Area.Depth));
         var ba = world.BlockAccessor;

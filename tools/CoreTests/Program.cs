@@ -2504,6 +2504,56 @@ Check("an ordinary step up is not", !VintageTowns.Core.Walking.Footing.TooHighTo
     Check("wants: favours are capped by the day", Standing.Opinion(liking, liking.Npcs[0], "p") - wasA <= 12.01);
 }
 
+// ---- Joining a town and buying lots
+{
+    var id0 = Enumerable.Range(0, 100).Select(i => "t" + i).First(i => Standing.Welcome(i) == 0);
+    var home = new TownData { Id = id0 };
+    foreach (var id in new[] { "a", "b", "c" }) home.Npcs.Add(new NpcData { Id = id, Name = id.ToUpper() });
+    void Think(float a, float b, float c) { home.Npcs[0].Opinions["p"] = a; home.Npcs[1].Opinions["p"] = b; home.Npcs[2].Opinions["p"] = c; }
+
+    Think(20, 20, 20);
+    Check("join: only the well liked may ask", Membership.MayNotAsk(home, "p", 1, 4, 0, 1) != null);
+    Think(40, 40, 10);
+    Check("join: the liked may", Membership.MayNotAsk(home, "p", 1, 4, 0, 1) == null);
+    Check("join: nobody may sit at two fires", Membership.MayNotAsk(home, "p", 1, 4, 1, 1) != null);
+    Check("join: the vote is that evening", Membership.VoteTime(3.2) > 3.7 && Membership.VoteTime(3.2) < 3.9 && Membership.VoteTime(3.9) > 4.7);
+    Membership.Ask(home, "p", "Pat", 1.2);
+    Check("join: asking twice is no use", Membership.MayNotAsk(home, "p", 1.3, 4, 0, 1) != null);
+    var (yes, _) = Membership.Vote(home, home.Members[0], 1.8);
+    Check("join: two of three is enough", yes && Membership.Belongs(home, "p"));
+    Check("join: a full town takes no more", Membership.MayNotAsk(home, "q", 2, 1, 0, 1) != null);
+
+    home.Members.Clear();
+    Think(70, 20, 20);
+    Membership.Ask(home, "p", "Pat", 1.2);
+    var (no, why) = Membership.Vote(home, home.Members[0], 1.8);
+    Check("join: a refusal names who and why", !no && why.Contains("B says we do not know you"));
+    Check("join: and it is some days before asking again",
+        Membership.MayNotAsk(home, "p", 3, 4, 0, 1)!.Contains("Ask again") && Membership.MayNotAsk(home, "p", 7, 4, 0, 1) == null);
+    home.Wrongs.Add(new Wrong { Player = "p", Block = true, Judged = true });
+    Membership.Ask(home, "p", "Pat", 8);
+    Check("join: a broken thing is remembered as the reason", Membership.Vote(home, home.Members[0], 8.8).said.Contains("what you broke"));
+
+    var square = new VintageTowns.Core.Layout.Rect(-12, -12, 25, 25);
+    var taken = new List<VintageTowns.Core.Layout.Rect> { square, new(-40, -40, 80, 20) };
+    var gaps = Membership.Gaps(square, taken, VintageTowns.Core.Layout.LotSize.Small, _ => true, 48);
+    Check("lots: places are offered clear of the town and of each other", gaps.Count == 3
+        && gaps.All(g => !taken.Any(t => t.Overlaps(g, 1))) && gaps.All(g => gaps.All(o => o == g || !o.Overlaps(g, 8))));
+    Check("lots: unusable ground is not offered", Membership.Gaps(square, taken, VintageTowns.Core.Layout.LotSize.Small, _ => false, 48).Count == 0);
+    Check("lots: prices go by size, and bare costs less", Membership.Price(VintageTowns.Core.Layout.LotSize.Medium, true) == 15
+        && Membership.Price(VintageTowns.Core.Layout.LotSize.Small, false) < Membership.Price(VintageTowns.Core.Layout.LotSize.Small, true));
+
+    var member = Membership.Of(home, "p")!; member.Joined = true;
+    member.Lots.Add(new PlayerLot { Area = new RectData { X = 20, Z = 20, Width = 12, Depth = 14 }, Size = 1, Hut = true });
+    Check("lots: one of each size", Membership.Holds(member, VintageTowns.Core.Layout.LotSize.Medium) && !Membership.Holds(member, VintageTowns.Core.Layout.LotSize.Large));
+    Check("lots: a paid-for hut is wanted", VintageTowns.Core.Building.BuildOrder.Wanted(home, false).Contains("memberhut"));
+    home.Built.Add(new BuildSiteData { Building = "memberhut", Area = new RectData { X = 22, Z = 22, Width = 7, Depth = 7 } });
+    Check("lots: and not wanted once it stands", Membership.AwaitingHut(home) == null);
+    var bed = new BlockCoord(23, 100, 23);
+    home.Npcs[0].HasHome = false;
+    Check("lots: nobody of the town sleeps in a player's bed", !Households.MaySleep(home, home.Npcs[0], bed) && Households.MaySleep(home, home.Npcs[0], new BlockCoord(0, 100, 0)));
+}
+
 Console.WriteLine(failed == 0 ? "\nAll passed." : $"\n{failed} failed.");
 return failed == 0 ? 0 : 1;
 
