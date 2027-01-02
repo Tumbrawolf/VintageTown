@@ -483,9 +483,29 @@ public partial class SiteWork
         var site = town.Site!;
         var (dx, dz) = WallPlan.Outward(AreaOf(site), at.X, at.Z);
         if (dx != 0) dz = 0;
-        int y = (GroundAt(at.X + dx, at.Z + dz, site.Level) ?? site.Level) + 1;
-        return new BlockPos(at.X + dx, y, at.Z + dz);
+        var walkers = api.ModLoader.GetModSystem<VintageTownsModSystem>().Walkers;
+        long now = api.World.ElapsedMilliseconds;
+        BlockPos? first = null;
+        // Somewhere there is room to stand: further out, or a step along, where leaves or the like are in the way
+        for (int outward = 1; outward <= 3; outward++)
+            foreach (int along in new[] { 0, -1, 1, -2, 2 })
+            {
+                int px = at.X + dx * outward + (dz != 0 ? along : 0), pz = at.Z + dz * outward + (dx != 0 ? along : 0);
+                if ((px - at.X) * (px - at.X) + (pz - at.Z) * (pz - at.Z) > 16) continue;   // out of reach of the wall from there
+                var stand = new BlockPos(px, (GroundAt(px, pz, site.Level) ?? site.Level) + 1, pz);
+                first ??= stand;
+                if (!Skipped(stand, now) && walkers?.Standable(stand.X, stand.Y, stand.Z) != false) return stand;
+            }
+        // Nowhere at all: the nearest spot, with the leaves there broken away so it can be stood in
+        var beside = first ?? new BlockPos(at.X + dx, site.Level + 1, at.Z + dz);
+        var ba = api.World.BlockAccessor;
+        foreach (var p in new[] { beside, beside.UpCopy() })
+            if (ba.GetBlock(p).BlockMaterial == EnumBlockMaterial.Leaves) ba.BreakBlock(p, null, 0f);
+        return beside;
     }
+
+    /// <summary>A spot that could not be walked to: another one is tried for the next ten minutes.</summary>
+    public void SkipStand(BlockPos p) => skipped[WallKey(p)] = api.World.ElapsedMilliseconds + 10 * 60_000;
 
     /// <summary>Whether a person or animal is where a block would go.</summary>
     public bool Occupied(BlockPos p, Entity? except = null) => api.World.GetEntitiesAround(p.ToVec3d().Add(0.5, 0.5, 0.5), 3, 3, e => e is EntityAgent { Alive: true } && e != except)

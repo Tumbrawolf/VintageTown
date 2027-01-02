@@ -416,10 +416,13 @@ public class AiTaskTownBuilder : AiTaskTownBase
         return null;
     }
 
+    private BlockPos? standBy;
+
     /// <summary>Walk to the ground beside the wall, outside, and work on it from there.</summary>
     private bool Outside(TownData town, Step next, string activity)
     {
         var by = Mod!.SiteWork!.StandBy(town, wall!);
+        standBy = by;
         return Go(next, new BlockCoord(by.X, by.Y, by.Z), $"{activity} at {new BlockCoord(wall!.X, wall.Y, wall.Z)}");
     }
 
@@ -500,7 +503,11 @@ public class AiTaskTownBuilder : AiTaskTownBase
         {
             if (cell != null && m != null) Mod?.SiteWork?.Release(cell, m.Value.npc.Id);
             if (failed && wall != null && step == Step.Roof && !fromGround.Contains(wall)) fromGround.Add(wall);   // no way up: try from the ground
-            else if (failed && wall != null && Placing) Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
+            else if (failed && wall != null && Placing)
+            {
+                Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
+                if (step is Step.Wall or Step.Door && standBy != null) Mod?.SiteWork?.SkipStand(standBy);   // and from somewhere else next time
+            }
             return false;
         }
         var (town, npc) = m.Value;
