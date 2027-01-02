@@ -355,7 +355,10 @@ public class AiTaskTownBuilder : AiTaskTownBase
                 {
                     wall = next.pos;
                     roofCell = next.cell;
-                    var by = (fromGround.Contains(next.pos) ? null : site.ScaffoldStand(town, next.pos)) ?? site.RoofStandBy(town, next.pos);
+                    var up = fromGround.Contains(next.pos) ? null : site.ScaffoldStand(town, next.pos);
+                    if (up != null && site.IsSkipped(up)) { fromGround.Add(next.pos); up = null; }   // that scaffold could not be climbed: from the ground, without trying again
+                    standBy = up;
+                    var by = up ?? site.RoofStandBy(town, next.pos);
                     return Go(Step.Roof, new BlockCoord(by.X, by.Y, by.Z), $"going to thatch the roof at {new BlockCoord(wall.X, wall.Y, wall.Z)}");
                 }
                 if (GetPart(town, tp, from, Recipes.Find(next.cell.Ridge ? "ridge" : "roof")!, isPiece, 16, "thatch roofing") is { } getting) return getting;
@@ -502,7 +505,11 @@ public class AiTaskTownBuilder : AiTaskTownBase
         if (failed && !handOver || tp?.Carry == null || m == null)
         {
             if (cell != null && m != null) Mod?.SiteWork?.Release(cell, m.Value.npc.Id);
-            if (failed && wall != null && step == Step.Roof && !fromGround.Contains(wall)) fromGround.Add(wall);   // no way up: try from the ground
+            if (failed && wall != null && step == Step.Roof && !fromGround.Contains(wall))
+            {
+                fromGround.Add(wall);   // no way up: try from the ground
+                if (standBy != null) Mod?.SiteWork?.SkipStand(standBy);
+            }
             else if (failed && wall != null && Placing)
             {
                 Mod?.SiteWork?.Skip(wall);   // no way to that spot: another one first
