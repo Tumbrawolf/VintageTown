@@ -20,6 +20,8 @@ public sealed class SleepWoodland
     [ProtoMember(2)] public List<SleepSapling> Saplings = new();
     /// <summary>Empty places in the town's forestry, where a seed may be planted.</summary>
     [ProtoMember(3)] public int FreeSpots;
+    /// <summary>What a tree of this town's gives, from those it could reach as it fell asleep; 0 = the usual.</summary>
+    [ProtoMember(4)] public int LogsEach;
 }
 
 /// <summary>
@@ -28,7 +30,10 @@ public sealed class SleepWoodland
 /// </summary>
 public static class SleepForestry
 {
-    /// <summary>What a felled tree has been seen to give, over 139 trees in a long test town.</summary>
+    /// <summary>
+    /// What a felled tree has been seen to give, over 139 trees in a long test town; used where the town's own trees could not be
+    /// read.
+    /// </summary>
     public const int LogsATree = 6, SticksATree = 4;
 
     /// <summary>A felled tree's seeds are taken only while the town is short of them, as when awake.</summary>
@@ -51,7 +56,7 @@ public static class SleepForestry
             if (wood.Standing.Where(t => t.Value > 0).OrderByDescending(t => t.Value).ThenBy(t => t.Key, System.StringComparer.Ordinal).Select(t => t.Key).FirstOrDefault()
                 is not { } kind) break;
             wood.Standing[kind]--;
-            ledger.Add("game:log-placed-" + kind + "-ud", LogsATree);
+            ledger.Add("game:log-placed-" + kind + "-ud", wood.LogsEach > 0 ? wood.LogsEach : LogsATree);
             ledger.Add("game:stick", SticksATree);
             string seed = "game:treeseed-" + kind;
             ledger.Add(seed, System.Math.Min(town.SeedsPerTree, SeedStock - ledger.Stock.GetValueOrDefault(seed)));

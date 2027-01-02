@@ -1921,7 +1921,7 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
 {
     var seedStock = new Dictionary<string, int> { ["game:seeds-spelt"] = 4, ["game:seeds-turnip"] = 4, ["game:axe-flint"] = 1, ["game:compost"] = 5 };
     var fieldLedger = new VintageTowns.Core.Sleep.Ledger(seedStock);
-    var fieldTown = new VintageTowns.Core.Sleep.SleepTown { Mouths = 0, Farmers = 1, Woodcutters = 1, TreeGrowDays = 5, SeedsPerTree = 2,
+    var fieldTown = new VintageTowns.Core.Sleep.SleepTown { Mouths = 0, Farmers = 1, Woodcutters = 1, TreesAWoodcutterADay = 2, TreeGrowDays = 5, SeedsPerTree = 2,
         Crops = new() { ["spelt"] = new("spelt", 6, "game:grain-spelt", 6, "game:seeds-spelt", 2, -5, 0, 30), ["turnip"] = new("turnip", 4, "game:vegetable-turnip", 2, "game:seeds-turnip", 2, -5, 1, 30) } };
     for (int i = 0; i < 4; i++) fieldTown.Plots.Add(new VintageTowns.Core.Sleep.SleepPlot());
     fieldTown.Woodland.Standing["oak"] = 3;
@@ -1981,7 +1981,7 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
 {
     var foraging = new VintageTowns.Core.Sleep.SleepTown { Mouths = 3, Gatherers = 1, Hunters = 1, Traps = 2, Seed = 5, Winter = d => d >= 100,
         FoodDays = c => c is "game:fruit-blueberry" or "game:redmeat-cooked" ? 0.2 : 0 };
-    for (int i = 0; i < 14; i++) foraging.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { X = i, Kind = "berries", Item = "game:fruit-blueberry", Amount = 4, Regrow = 3 });
+    for (int i = 0; i < VintageTowns.Core.Sleep.SleepForage.PicksAGathererADay + 4; i++) foraging.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { X = i, Kind = "berries", Item = "game:fruit-blueberry", Amount = 4, Regrow = 3 });
     foraging.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { Kind = "loose", Item = "game:stick", Amount = 1 });
     foraging.TrapCatch["game:redmeat-raw"] = 2;
     foraging.Bait.Add("game:fruit-blueberry");
@@ -2058,7 +2058,8 @@ Check("pits: rock with low spots but nothing dug is not a hollow to use", PitPla
     for (int i = 0; i < 4; i++) field.Pieces.Add(new VintageTowns.Core.Sleep.SleepPiece { Kind = "bed" });
     for (int i = 0; i < 12; i++) field.Spots.Add(new VintageTowns.Core.Sleep.SleepSpot { Kind = "grass", Item = "game:drygrass", Amount = 10 });
     var blade = new VintageTowns.Core.Sleep.Ledger(new System.Collections.Generic.Dictionary<string, int> { ["game:knife-generic-flint"] = 1, ["game:fruit-blueberry"] = 100 });
-    Check("sleeping gatherers cut only the grass the building wants", VintageTowns.Core.Sleep.SleepForage.Gather(blade, field, 1) == 10 && blade.Stock["game:drygrass"] == 100);
+    Check("sleeping gatherers cut only the grass the building wants", VintageTowns.Core.Sleep.SleepForage.Gather(blade, field, 1) == VintageTowns.Core.Sleep.SleepForage.PicksAGathererADay
+        && blade.Stock["game:drygrass"] == 10 * VintageTowns.Core.Sleep.SleepForage.PicksAGathererADay);
 }
 
 {

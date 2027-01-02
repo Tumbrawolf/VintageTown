@@ -77,7 +77,7 @@ public sealed class SleepTown
     public int OtherWanted { get; set; } = int.MaxValue;
     public float Slowness { get; set; } = 1;
     public bool Storehouse { get; set; }
-    public int PlotsAFarmerADay = 20, TreesAWoodcutterADay = 2, TreeGrowDays = 60, SeedsPerTree = 2;
+    public int PlotsAFarmerADay = 20, TreesAWoodcutterADay = 4, TreeGrowDays = 60, SeedsPerTree = 2;
 }
 
 /// <summary>What came of a day.</summary>

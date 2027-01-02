@@ -33,8 +33,11 @@ public sealed class SleepSpot
 /// </summary>
 public static class SleepForage
 {
-    /// <summary>Measured from awake towns: what one pair of hands gets to in a day.</summary>
-    public const int PicksAGathererADay = 10;
+    /// <summary>
+    /// What one pair of hands gets to in a day. Set against an awake town run from the same save: at 10 the sleeping town ended
+    /// 11 days with two thirds more food than the awake one.
+    /// </summary>
+    public const int PicksAGathererADay = 7;
     /// <summary>With less food than this in store others leave their work to gather.</summary>
     public const double UrgentDays = 3;
     public const int StonesWanted = 32, RoastsAHunterADay = 10;

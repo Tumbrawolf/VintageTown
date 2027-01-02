@@ -232,6 +232,11 @@ public sealed partial class SleepWork
                 state.Trees.Add(new SleepTree { X = at.X, Y = at.Y, Z = at.Z, Wood = wood });
                 state.Woodland.Standing[wood] = state.Woodland.Standing.GetValueOrDefault(wood) + 1;
             }
+            // Woods differ: a few of the town's own trees say what one is worth here
+            var sizes = state.Trees.Take(12).Select(t => trees.GetTree(town, new BlockPos(t.X, t.Y, t.Z), false, out _, true))
+                .Where(parts => parts != null).Select(parts => parts!.Count(p => trees.IsLog(ba.GetBlock(p)))).Where(n => n > 0).ToList();
+            if (sizes.Count > 0) state.Woodland.LogsEach = (int)Math.Round(sizes.Average());
+            api.Logger.Notification("[VintageTowns] {0}: a tree here gives about {1} logs, by {2} looked at", town.Name, state.Woodland.LogsEach, sizes.Count);
         }
 
         CaptureBuilding(town, state);   // first: the gatherers cut grass only if the site wants it
